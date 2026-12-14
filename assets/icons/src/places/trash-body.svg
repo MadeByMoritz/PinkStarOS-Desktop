@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Steel bin with ribs. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="15" y1="0" x2="49" y2="0"><stop offset="0" stop-color="#B4B4C2"/><stop offset="0.35" stop-color="#F6F6FA"/><stop offset="1" stop-color="#8C8C9C"/></linearGradient></defs>
+<path d="M14.5,18.5 H49.5 L46.4,55.3 a2,2 0 0 1 -2,1.7 H19.6 a2,2 0 0 1 -2,-1.7 Z" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<g stroke-linecap="round"><path d="M23.5,23 L24.5,52 M32,23 V52 M40.5,23 L39.5,52" stroke="#6E6E7E" stroke-width="2.2"/><path d="M24.6,23 L25.6,52 M33.1,23 V52 M41.6,23 L40.6,52" stroke="#FFFFFF" stroke-width="0.8" stroke-opacity="0.8"/></g>
+</svg>

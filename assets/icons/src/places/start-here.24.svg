@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- The PinkStar for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="2.5" x2="0" y2="22.5"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient><path id="s" d="M12,2.5 L14.35,9.26 L21.51,9.41 L15.8,13.74 L17.88,20.59 L12,16.5 L6.12,20.59 L8.2,13.74 L2.49,9.41 L9.65,9.26 Z"/></defs>
+<use href="#s" fill="#7A1535" stroke="#7A1535" stroke-width="2" stroke-linejoin="round"/>
+<use href="#s" fill="url(#f)"/>
+<path d="M12,4.2 L13.7,9.3 L18.6,9.6 Z M12,4.2 L10.3,9.3 L5.4,9.6 Z" fill="#FFFFFF" fill-opacity="0.45"/>
+</svg>

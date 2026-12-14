@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Two eighth notes. Engraved into the folder front. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="e" gradientUnits="userSpaceOnUse" x1="0" y1="33" x2="0" y2="50"><stop offset="0" stop-color="#E4E4EC"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient><g id="glyph"><path d="M27.5,36 L40.5,33 V45.5 A3.2,2.6 0 1 1 38,43.3 V37.4 L30,39.3 V47.5 A3.2,2.6 0 1 1 27.5,45.3 Z"/></g></defs>
+<use href="#glyph" y="1" fill="#0B0B0F" fill-opacity="0.6"/>
+<use href="#glyph" fill="url(#e)"/>
+</svg>

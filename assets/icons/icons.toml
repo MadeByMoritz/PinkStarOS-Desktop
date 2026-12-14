@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+#
+# Icon manifest for `cargo run -p xtask-assets --release -- icons`.
+#
+# Per icon:
+#   name     file name after the Icon Naming Specification
+#   context  directory of the context, see [[context]]
+#   layers   sources in src/ without .svg, drawn bottom to top; for a
+#            layer `a/b` the files a/b.16.svg and a/b.24.svg replace it at
+#            sizes up to 16 and up to 24 px when they exist
+#   aliases  further names, written as symlinks next to the icon
+#
+# Sources are square SVGs, usually 64x64; the .16 and .24 variants are
+# drawn on the pixel grid of their size. Elements with class "outline"
+# get the contour width from outline_px.
+
+[theme]
+name = "PinkStarOS"
+comment = "PinkStarOS icons: graphite, white and a touch of pink"
+inherits = "hicolor"
+example = "folder"
+sizes = [16, 22, 24, 32, 48, 64, 96, 128, 256]
+outline_px = [1, 1, 1, 1, 1, 1, 1.5, 2, 3]
+outline_class = "outline"
+outline_color = "#0B0B0F"
+shadow = { offset = [0, 1.2], blur = 1.3, opacity = 0.4, color = "#000000", min_size = 32 }
+
+[[context]]
+dir = "actions"
+name = "Actions"
+sizes = [16, 22, 24]
+
+[[context]]
+dir = "apps"
+name = "Applications"
+
+[[context]]
+dir = "categories"
+name = "Categories"
+
+[[context]]
+dir = "devices"
+name = "Devices"
+
+[[context]]
+dir = "mimetypes"
+name = "MimeTypes"
+
+[[context]]
+dir = "places"
+name = "Places"
+
+[[context]]
+dir = "status"
+name = "Status"
+
+# Places
+
+[[icon]]
+name = "folder"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front"]
+aliases = ["folder-remote"]
+
+[[icon]]
+name = "folder-open"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-open-front"]
+aliases = ["folder-drag-accept", "folder-visiting"]
+
+[[icon]]
+name = "user-home"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/home"]
+aliases = ["folder-home", "go-home-folder"]
+
+[[icon]]
+name = "user-desktop"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/desktop"]
+aliases = ["folder-desktop"]
+
+[[icon]]
+name = "folder-documents"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/documents"]
+aliases = ["folder-text", "folder-templates"]
+
+[[icon]]
+name = "folder-download"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/download"]
+aliases = ["folder-downloads"]
+
+[[icon]]
+name = "folder-music"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/music"]
+aliases = ["folder-sound"]
+
+[[icon]]
+name = "folder-pictures"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/pictures"]
+aliases = ["folder-images", "folder-image"]
+
+[[icon]]
+name = "folder-videos"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/videos"]
+aliases = ["folder-video", "folder-movies"]
+
+[[icon]]
+name = "user-trash"
+context = "places"
+layers = ["places/trash-body", "places/trash-lid"]
+aliases = ["trash-empty", "user-trash-empty"]
+
+[[icon]]
+name = "user-trash-full"
+context = "places"
+layers = ["places/trash-body", "places/trash-papers"]
+aliases = ["trash-full"]
+
+[[icon]]
+name = "network-workgroup"
+context = "places"
+layers = ["places/network-workgroup"]
+aliases = ["folder-network", "network-server", "network"]
+
+[[icon]]
+name = "start-here"
+context = "places"
+layers = ["places/start-here"]
+aliases = ["distributor-logo", "start-here-symbolic", "pinkstaros-logo"]
+

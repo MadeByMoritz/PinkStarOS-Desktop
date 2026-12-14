@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Bin for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="3" y1="0" x2="13" y2="0"><stop offset="0" stop-color="#B4B4C2"/><stop offset="0.4" stop-color="#F6F6FA"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient></defs>
+<path d="M3.5,4.5 H12.5 V14.5 H3.5 Z" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M6,6 H7 V13 H6 Z M9,6 H10 V13 H9 Z" fill="#7E7E8E"/>
+</svg>

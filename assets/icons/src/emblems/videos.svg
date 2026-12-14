@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Film frame with a play triangle. Engraved into the folder front. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="e" gradientUnits="userSpaceOnUse" x1="0" y1="33" x2="0" y2="50"><stop offset="0" stop-color="#E4E4EC"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient><g id="glyph"><path d="M22.5,33.5 H41.5 V49.5 H22.5 Z M24.5,35 V37 H26.5 V35 Z M24.5,40.5 V42.5 H26.5 V40.5 Z M24.5,46 V48 H26.5 V46 Z M37.5,35 V37 H39.5 V35 Z M37.5,40.5 V42.5 H39.5 V40.5 Z M37.5,46 V48 H39.5 V46 Z M29.5,37 V46 L36,41.5 Z" fill-rule="evenodd"/></g></defs>
+<use href="#glyph" y="1" fill="#0B0B0F" fill-opacity="0.6"/>
+<use href="#glyph" fill="url(#e)"/>
+</svg>

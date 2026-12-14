@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Open folder front for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="11" x2="0" y2="21"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient></defs>
+<path d="M5.5,6.5 H18.5 V11.5 H5.5 Z" fill="#FFFFFF" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/>
+<path d="M4.5,11.5 H23.5 L20.5,20.5 H1.5 Z" fill="url(#f)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

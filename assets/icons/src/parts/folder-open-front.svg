@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Open folder front, tilted forward. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="56"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="40"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="36"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient></defs>
+<path d="M12,30 L48,16.5 L53,30 Z" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/>
+<path d="M10.5,31.5 a1.5,1.5 0 0 1 1.5,-1.5 h49 a1.4,1.4 0 0 1 1.3,1.9 l-6.8,21.6 a2,2 0 0 1 -1.9,1.5 h-50.8 a1.2,1.2 0 0 1 -1.1,-1.6 z" fill="url(#f)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M12,30.8 h50 l-2,6.4 c-17,3 -36,3 -52,0 z" fill="url(#g)"/>
+</svg>

@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Lid with handle. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="7" x2="0" y2="18"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<path d="M26.5,11 V7.5 a1.5,1.5 0 0 1 1.5,-1.5 h8 a1.5,1.5 0 0 1 1.5,1.5 V11" fill="none" class="outline" stroke="#0B0B0F" stroke-linejoin="round" stroke-width="1"/>
+<rect x="11.5" y="11.5" width="41" height="7" rx="2.5" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="13.5" y="12.5" width="37" height="1.5" rx="0.75" fill="#FFFFFF" fill-opacity="0.8"/>
+</svg>
