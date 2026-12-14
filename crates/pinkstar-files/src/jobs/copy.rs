@@ -602,3 +602,39 @@ fn move_entry(src: &Path, meta: &Metadata, dst: &Path, ctx: &mut Ctx<'_>) -> Ste
     }
     Ok(dst)
 }
+
+/// Moves one file or folder to an exact destination path (which may have a
+/// different name), with the same conflict and cross-file-system handling
+/// as [`move_to`]. Used for restoring from the trash.
+pub fn move_as(
+    src: &Path,
+    dst: &Path,
+    cancel: &CancelToken,
+    handler: &mut dyn JobHandler,
+) -> JobReport {
+    let mut ctx = Ctx::new(cancel, handler);
+    let meta = match ctx.attempt(src, "read", || fs::symlink_metadata(src)) {
+        Ok(m) => m,
+        Err(_) => return ctx.finish(),
+    };
+    let parent_dev = dst
+        .parent()
+        .and_then(|p| fs::metadata(p).ok())
+        .map(|m| m.dev());
+    if parent_dev == Some(meta.dev()) {
+        ctx.progress.total_files = 1;
+    } else {
+        match scan(src, &mut ctx) {
+            Ok((f, b)) => {
+                ctx.progress.total_files = f;
+                ctx.progress.total_bytes = b;
+            }
+            Err(_) => return ctx.finish(),
+        }
+    }
+    ctx.start_working();
+    if let Ok(p) = move_entry(src, &meta, dst, &mut ctx) {
+        ctx.report.created.push(p);
+    }
+    ctx.finish()
+}

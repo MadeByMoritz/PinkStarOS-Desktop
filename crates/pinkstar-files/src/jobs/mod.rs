@@ -14,8 +14,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-pub use copy::{copy, move_to};
+pub use copy::{copy, move_as, move_to};
 pub use delete::delete;
+pub(crate) use delete::remove_tree;
 pub use simple::{create_dir, create_file, create_symlink, rename, unique_name};
 
 use crate::cancel::CancelToken;

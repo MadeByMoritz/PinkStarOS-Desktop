@@ -20,7 +20,9 @@ pub mod cancel;
 pub mod info;
 pub mod jobs;
 pub mod listing;
+pub mod search;
 pub mod sys;
+pub mod trash;
 
 pub use cancel::CancelToken;
 pub use info::{FileInfo, FileKind, InfoOptions};
