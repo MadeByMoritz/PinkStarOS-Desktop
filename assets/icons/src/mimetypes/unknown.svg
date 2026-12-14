@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Question mark. Drawn on parts/page. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<path d="M26,28 C26,22.5 29.5,20 33,20 C37,20 40.5,22.5 40.5,27 C40.5,32.5 33.5,33 33.5,39" fill="none" stroke="#6E6E7E" stroke-width="4.5" stroke-linecap="round"/><circle cx="33.5" cy="47" r="2.8" fill="#FF3D81"/>
+<!-- Glossy graphite question mark. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="ds" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter><linearGradient id="q" gradientUnits="userSpaceOnUse" x1="0" y1="70" x2="0" y2="200"><stop offset="0" stop-color="#5A5A68"/><stop offset="0.15" stop-color="#2A2A34"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="210"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
+<path d="M96,112 C96,88 110,74 130,74 C152,74 166,88 166,106 C166,132 136,134 136,160" transform="translate(3 5)" fill="none" stroke="#000000" stroke-opacity="0.35" stroke-width="26" stroke-linecap="round" filter="url(#ds)"/>
+<path d="M96,112 C96,88 110,74 130,74 C152,74 166,88 166,106 C166,132 136,134 136,160" fill="none" stroke="#0B0B0F" stroke-width="26" stroke-linecap="round"/><path d="M96,112 C96,88 110,74 130,74 C152,74 166,88 166,106 C166,132 136,134 136,160" fill="none" stroke="url(#q)" stroke-width="21" stroke-linecap="round"/><path d="M101,104 C104,90 114,82 128,81" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="5" stroke-linecap="round"/>
+<circle cx="136" cy="194" r="15" fill="url(#pk)" stroke="#7A1535" stroke-width="2"/><ellipse cx="132" cy="188" rx="6" ry="4" fill="#FFFFFF" fill-opacity="0.6"/>
 </svg>
