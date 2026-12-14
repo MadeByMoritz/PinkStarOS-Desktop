@@ -813,6 +813,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-files"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "pinkstar-xdg",
+ "rustix 1.1.6",
+ "tempfile",
+]
+
+[[package]]
 name = "pinkstar-ipc"
 version = "0.1.0"
 dependencies = [

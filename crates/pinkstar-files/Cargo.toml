@@ -1,0 +1,21 @@
+[package]
+name = "pinkstar-files"
+description = "File manager logic of the PinkStarOS desktop: listings, file jobs, trash, drives, search, thumbnails"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+pinkstar-xdg = { path = "../pinkstar-xdg" }
+rustix = { workspace = true, features = ["fs", "process"] }
+libc = "=0.2.191"
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true
