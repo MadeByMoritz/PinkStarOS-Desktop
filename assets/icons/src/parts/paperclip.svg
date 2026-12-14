@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Steel paper clip. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="236"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.3" stop-color="#E4E4EC"/><stop offset="0.55" stop-color="#B8B8C6"/><stop offset="0.8" stop-color="#D8D8E2"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient></defs>
+<path d="M100,180 V70 A28,28 0 0 1 156,70 V190 A42,42 0 0 1 72,190 V90" fill="none" stroke="#0B0B0F" stroke-width="22" stroke-linecap="round" transform="rotate(30 128 128)"/><path d="M100,180 V70 A28,28 0 0 1 156,70 V190 A42,42 0 0 1 72,190 V90" fill="none" stroke="url(#s)" stroke-width="14" stroke-linecap="round" transform="rotate(30 128 128)"/>
+</svg>

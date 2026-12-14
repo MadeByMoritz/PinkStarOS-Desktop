@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Crossing arrows. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M1,4.5 H4 L10,11.5 H13 M1,11.5 H4 L10,4.5 H13" fill="none" stroke="#C4C4D2" stroke-width="1.4"/><path d="M12,2 L15,4.5 L12,7 Z M12,9 L15,11.5 L12,14 Z" fill="#C4C4D2"/>
+</svg>

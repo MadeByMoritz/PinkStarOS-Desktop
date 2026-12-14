@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Opened envelope with the letter showing. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="ground" gradientUnits="userSpaceOnUse" cx="128" cy="226" r="112" gradientTransform="translate(128 226) scale(1 0.1) translate(-128 -226)"><stop offset="0" stop-color="#000000" stop-opacity="0.55"/><stop offset="0.6" stop-color="#000000" stop-opacity="0.22"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="210"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="140"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E4E4EC"/></linearGradient><linearGradient id="in" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="110"><stop offset="0" stop-color="#B4B4C2"/><stop offset="1" stop-color="#E4E4EC"/></linearGradient></defs>
+<ellipse cx="128" cy="224" rx="112" ry="8" fill="url(#ground)"/>
+<path d="M16,96 L128,24 L240,96 Z" fill="url(#in)" stroke="#6E6E7E" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="44" y="40" width="168" height="120" rx="3" fill="url(#l)" stroke="#8C8C9C" stroke-width="1.6"/><path d="M62,62 H150 M62,76 H190 M62,90 H176" stroke="#A8A8B6" stroke-width="4" stroke-linecap="round"/><rect x="62" y="48" width="36" height="5" rx="2.5" fill="#FF3D81"/>
+<path d="M16,96 L128,170 L240,96 V202 C240,206 236,210 232,210 H24 C20,210 16,206 16,202 Z" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><path d="M18,206 L104,148 M238,206 L152,148" stroke="#B4B4C2" stroke-width="3"/>
+</svg>

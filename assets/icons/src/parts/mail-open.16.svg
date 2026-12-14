@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Open envelope for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M0.5,6.5 L8,1.5 L15.5,6.5 V14.5 H0.5 Z" fill="#FAFAFC" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><rect x="3" y="3" width="10" height="5" fill="#FFFFFF" stroke="#C4C4D2" stroke-width="0.6"/><path d="M1,7 L8,11 L15,7" fill="none" stroke="#6E6E7E"/>
+</svg>

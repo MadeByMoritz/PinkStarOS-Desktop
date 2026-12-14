@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Sync arrows for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M3.5,8 A4.5,4.5 0 0 1 11.5,5 M12.5,8 A4.5,4.5 0 0 1 4.5,11" fill="none" stroke="#FF3D81" stroke-width="1.6"/><path d="M10,2 H13 V5 Z M6,14 H3 V11 Z" fill="#FF3D81"/>
+</svg>

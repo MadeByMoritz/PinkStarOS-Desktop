@@ -640,7 +640,7 @@ layers = ["status/broken"]
 name = "image-loading"
 context = "status"
 layers = ["status/loading-ring", "places/start-here"]
-aliases = ["process-working"]
+aliases = ["process-working", "process-working-symbolic", "content-loading-symbolic"]
 
 [[icon]]
 name = "user-available"
@@ -1671,3 +1671,137 @@ name = "face-shutmouth"
 context = "emotes"
 layers = ["emote/face", "emote/eyes", "emote/mouth-plain", "emote/blush"]
 aliases = ["face-shutmouth-symbolic"]
+
+# Status: mail, presence, tasks, sync, printing, updates, playback
+
+[[icon]]
+name = "mail-unread"
+context = "status"
+layers = ["parts/mail", "badges/star"]
+aliases = ["mail-unread-symbolic", "mail-message-unread"]
+
+[[icon]]
+name = "mail-read"
+context = "status"
+layers = ["parts/mail-open"]
+aliases = ["mail-read-symbolic", "mail-message-read"]
+
+[[icon]]
+name = "mail-replied"
+context = "status"
+layers = ["parts/mail-open", "badges/reply"]
+aliases = ["mail-replied-symbolic"]
+
+[[icon]]
+name = "mail-signed"
+context = "status"
+layers = ["parts/mail", "badges/check"]
+aliases = ["mail-signed-symbolic"]
+
+[[icon]]
+name = "mail-signed-verified"
+context = "status"
+layers = ["parts/mail", "badges/lock"]
+aliases = ["mail-signed-verified-symbolic"]
+
+[[icon]]
+name = "mail-attachment"
+context = "status"
+layers = ["parts/paperclip"]
+aliases = ["mail-attachment-symbolic"]
+
+[[icon]]
+name = "user-away"
+context = "status"
+layers = ["status/presence-away"]
+aliases = ["user-away-symbolic"]
+
+[[icon]]
+name = "user-idle"
+context = "status"
+layers = ["status/presence-idle"]
+aliases = ["user-idle-symbolic"]
+
+[[icon]]
+name = "user-busy"
+context = "status"
+layers = ["status/presence-busy"]
+aliases = ["user-busy-symbolic", "user-do-not-disturb"]
+
+[[icon]]
+name = "user-offline"
+context = "status"
+layers = ["status/presence-offline"]
+aliases = ["user-offline-symbolic", "user-invisible"]
+
+[[icon]]
+name = "appointment-soon"
+context = "status"
+layers = ["parts/calendar", "badges/clock"]
+aliases = ["appointment-soon-symbolic"]
+
+[[icon]]
+name = "appointment-missed"
+context = "status"
+layers = ["parts/calendar", "status/badge-off"]
+aliases = ["appointment-missed-symbolic"]
+
+[[icon]]
+name = "task-due"
+context = "status"
+layers = ["parts/calendar", "badges/check"]
+aliases = ["task-due-symbolic"]
+
+[[icon]]
+name = "task-past-due"
+context = "status"
+layers = ["parts/calendar", "badges/warning"]
+aliases = ["task-past-due-symbolic"]
+
+[[icon]]
+name = "sync-synchronizing"
+context = "status"
+layers = ["parts/sync"]
+aliases = ["sync-synchronizing-symbolic", "emblem-synchronizing-symbolic"]
+
+[[icon]]
+name = "sync-error"
+context = "status"
+layers = ["parts/sync", "status/badge-off"]
+aliases = ["sync-error-symbolic"]
+
+[[icon]]
+name = "printer-printing"
+context = "status"
+layers = ["devices/printer", "badges/busy"]
+aliases = ["printer-printing-symbolic"]
+
+[[icon]]
+name = "printer-error"
+context = "status"
+layers = ["devices/printer", "status/badge-off"]
+aliases = ["printer-error-symbolic", "printer-warning"]
+
+[[icon]]
+name = "software-update-available"
+context = "status"
+layers = ["mimetypes/package", "badges/up"]
+aliases = ["software-update-available-symbolic"]
+
+[[icon]]
+name = "software-update-urgent"
+context = "status"
+layers = ["mimetypes/package", "badges/warning"]
+aliases = ["software-update-urgent-symbolic"]
+
+[[icon]]
+name = "media-playlist-shuffle"
+context = "status"
+layers = ["parts/shuffle"]
+aliases = ["media-playlist-shuffle-symbolic"]
+
+[[icon]]
+name = "media-playlist-repeat"
+context = "status"
+layers = ["parts/repeat"]
+aliases = ["media-playlist-repeat-symbolic", "media-playlist-consecutive"]

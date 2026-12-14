@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Arrows going round. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M3,9 V6 C3,5 4,4 5,4 H12 M13,7 V10 C13,11 12,12 11,12 H4" fill="none" stroke="#C4C4D2" stroke-width="1.4"/><path d="M11,2 L14,4 L11,6 Z M5,10 L2,12 L5,14 Z" fill="#C4C4D2"/>
+</svg>

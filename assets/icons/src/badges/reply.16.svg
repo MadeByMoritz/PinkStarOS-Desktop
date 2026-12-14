@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Reply badge, 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="9.5" y="9.5" width="6" height="6" rx="1" fill="#2F7BE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M10,12 H11 V11 H12 V12 H14 V14 H13 V13 H12 V14 H11 V13 H10 Z" fill="#FFFFFF"/>
+</svg>
