@@ -47,21 +47,14 @@ pub struct FrameStyle {
 }
 
 /// Bevel colours of the border.
-pub fn bevel(active: bool) -> Bevel {
-    if active {
-        Bevel {
-            outline: colors::INK,
-            light: colors::GRAPHITE_LIGHT,
-            face: colors::GRAPHITE_FACE,
-            shadow: colors::INK,
-        }
-    } else {
-        Bevel {
-            outline: colors::GRAPHITE_LIGHT,
-            light: colors::INACTIVE_LIGHT,
-            face: colors::INACTIVE_MID,
-            shadow: colors::INACTIVE_SHADOW,
-        }
+pub fn bevel(_active: bool) -> Bevel {
+    // Active and inactive frames share the black look; only the pink accent
+    // line and the brighter title mark the active window.
+    Bevel {
+        outline: colors::INK,
+        light: colors::GRAPHITE_LIGHT,
+        face: colors::GRAPHITE_FACE,
+        shadow: colors::INK,
     }
 }
 
@@ -110,19 +103,11 @@ pub fn paint_titlebar(
     let outer = paint::rounded_top_rect(0.0, 0.0, w, h, r)?;
     paint::fill_path(&mut pixmap, &outer, bevel.outline, scale);
 
-    let stops: [(f32, Rgba); 3] = if style.active {
-        [
-            (0.0, colors::GRAPHITE_TOP),
-            (0.5, colors::GRAPHITE_MID),
-            (1.0, colors::INK),
-        ]
-    } else {
-        [
-            (0.0, colors::INACTIVE_TOP),
-            (0.5, colors::INACTIVE_MID),
-            (1.0, colors::INACTIVE_BOTTOM),
-        ]
-    };
+    let stops: [(f32, Rgba); 3] = [
+        (0.0, colors::GRAPHITE_TOP),
+        (0.5, colors::GRAPHITE_MID),
+        (1.0, colors::INK),
+    ];
     let inner = paint::rounded_top_rect(1.0, 1.0, w - 2.0, h - 2.0, r - 1.0)?;
     paint::fill_path_vgradient(&mut pixmap, &inner, 1.0, h - 1.0, &stops, scale);
 
@@ -142,7 +127,7 @@ pub fn paint_titlebar(
         ],
         scale,
     );
-    let gloss = if style.active { 110 } else { 90 };
+    let gloss = if style.active { 110 } else { 80 };
     paint::fill_rect(
         &mut pixmap,
         r - 1.0,
@@ -220,7 +205,7 @@ pub fn paint_titlebar(
         let (color, shadow) = if style.active {
             (colors::WHITE, colors::INK.with_alpha(200))
         } else {
-            (colors::INACTIVE_TEXT, colors::INK.with_alpha(90))
+            (colors::INACTIVE_TEXT, colors::INK.with_alpha(200))
         };
         text.draw_line(
             &mut pixmap,
@@ -251,38 +236,32 @@ fn paint_button(pixmap: &mut Pixmap, button: Button, area: Area, style: &FrameSt
     let pressed = style.pressed == Some(button);
     let close_hot = button == Button::Close && (hovered || pressed);
 
-    let (outline, mut top, mut mid, mut bottom, glyph, glyph_shadow) = if close_hot {
+    let (outline, mut top, mut mid, mut bottom, glyph) = if close_hot {
         (
             colors::WINE,
             colors::CLOSE_HOT_TOP,
             colors::PINK,
             colors::PINK_DARK,
             colors::WHITE,
-            colors::WINE.with_alpha(160),
-        )
-    } else if style.active {
-        (
-            colors::INK,
-            colors::GLASS_TOP,
-            colors::LIGHT_GRAY,
-            colors::GLASS_BOTTOM,
-            colors::INK,
-            colors::WHITE.with_alpha(140),
         )
     } else {
         (
-            colors::GRAPHITE_TOP,
-            colors::INACTIVE_LIGHT,
-            colors::INACTIVE_TOP,
-            colors::INACTIVE_BOTTOM,
-            colors::GRAPHITE_TOP,
-            colors::WHITE.with_alpha(60),
+            colors::INK,
+            colors::BUTTON_TOP,
+            colors::GRAPHITE_FACE,
+            colors::BUTTON_BOTTOM,
+            if style.active {
+                colors::WHITE
+            } else {
+                colors::LIGHT_GRAY
+            },
         )
     };
+    let glyph_shadow = colors::INK.with_alpha(200);
     if hovered && !close_hot {
-        top = top.mix(colors::WHITE, 0.3);
-        mid = mid.mix(colors::WHITE, 0.25);
-        bottom = bottom.mix(colors::WHITE, 0.15);
+        top = top.mix(colors::WHITE, 0.2);
+        mid = mid.mix(colors::WHITE, 0.15);
+        bottom = bottom.mix(colors::WHITE, 0.1);
     }
     if pressed {
         // A pressed plastic button looks lit from below.
@@ -316,8 +295,14 @@ fn paint_button(pixmap: &mut Pixmap, button: Button, area: Area, style: &FrameSt
                 y + 2.0,
                 y + s / 2.0,
                 &[
-                    (0.0, colors::WHITE.with_alpha(130)),
-                    (1.0, colors::WHITE.with_alpha(30)),
+                    (
+                        0.0,
+                        colors::WHITE.with_alpha(if close_hot { 130 } else { 70 }),
+                    ),
+                    (
+                        1.0,
+                        colors::WHITE.with_alpha(if close_hot { 30 } else { 8 }),
+                    ),
                 ],
                 scale,
             );
@@ -492,6 +477,11 @@ mod tests {
             panic!("titlebar");
         };
         assert_ne!(q.pixel(100, 27).map(|c| c.red()), Some(pink.r));
+        // Inactive frames keep the same dark body.
+        assert_eq!(
+            q.pixel(100, 14).map(|c| c.red()),
+            p.pixel(100, 14).map(|c| c.red())
+        );
     }
 
     #[test]

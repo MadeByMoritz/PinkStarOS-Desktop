@@ -140,8 +140,8 @@ daraus abgeleiteten Grautöne:
 | Graphit hell | `#4A4A56` | Lichtkante im aktiven Rahmen |
 | Graphit | `#3A3A44` | Anfang des Titelleisten-Verlaufs, Ende des Hintergrund-Verlaufs |
 | Graphit dunkel | `#1C1C22` | Mitte des Titelleisten-Verlaufs |
-| Grau | `#6E6E7E` | inaktive Titelleiste und Rahmen |
-| Hellgrau | `#C4C4D2` | Titeltext inaktiv, Glasknöpfe (Mitte) |
+| Grau | `#6E6E7E` | sekundärer Text |
+| Hellgrau | `#C4C4D2` | Titeltext und Symbole inaktiver Fenster |
 | Weiß | `#FFFFFF` | Titeltext aktiv, Glanz |
 
 ### Maße
@@ -163,8 +163,8 @@ daraus abgeleiteten Grautöne:
 - Aktiv: dunkler Graphit-Verlauf `#3A3A44` → `#1C1C22` (50 %) → `#0B0B0F`,
   obere Hälfte mit leichtem weißem Schimmer, oben 1 px Glanzlinie (Weiß, 43 %
   Deckkraft), Kontur 1 px Tinte, unten 2 px pinke Akzentlinie `#FF3D81`.
-- Inaktiv: flacheres mittleres Grau `#80808E` → `#6E6E7E` → `#5C5C6A`, Kontur
-  Graphit hell, kein Pink.
+- Inaktiv: dieselbe schwarze Titelleiste ohne pinke Linie (unten 1 px
+  Tinte), Glanz etwas schwächer, Titeltext in Hellgrau statt Weiß.
 - Titel: Moritz Beat SemiBold, 10 pt (13 px bei Scale 1), aktiv Weiß mit 1 px
   Schatten in Tinte, inaktiv Hellgrau. Links ausgerichtet mit 8 px Einzug, bei
   Platzmangel mit „…“ gekürzt. Links davor das App-Symbol aus dem Icon-Thema
@@ -173,19 +173,18 @@ daraus abgeleiteten Grautöne:
 
 ### Rahmen
 
-4 px Bevel, dunkel: außen 1 px Kontur, dann 1 px Lichtkante, 1 px Fläche,
-innen 1 px Schattenkante; rechts und unten gespiegelt, damit der Inhalt
-eingelassen wirkt. Aktiv: Tinte, `#4A4A56`, `#2A2A32`, Tinte. Inaktiv:
-`#4A4A56`, `#9A9AA8`, `#6E6E7E`, `#50505C`.
+4 px Bevel, dunkel, für aktive und inaktive Fenster gleich: außen 1 px
+Tinte, dann 1 px Lichtkante `#4A4A56`, 1 px Fläche `#2A2A32`, innen 1 px
+Tinte; rechts und unten gespiegelt, damit der Inhalt eingelassen wirkt.
 
 ### Knöpfe
 
-20 × 20 px, 4 px gerundet, plastische Glasknöpfe: Verlauf Weiß-Grau
-`#F4F4F8` → `#C4C4D2` → `#8A8A98`, obere Hälfte mit weißem Glanz
-(51 % → 12 %), Kontur 1 px Tinte, Symbole in Tinte mit hellem Schatten.
-Unter dem Zeiger heller. Der Schließen-Knopf wird bei Hover und Druck pink
-(`#FF8FB3` → `#FF3D81` → `#C13A5C`, Kontur Wein, Symbol Weiß). Gedrückt
-kehrt sich der Verlauf um. Inaktive Fenster: flachere graue Knöpfe.
+20 × 20 px, 4 px gerundet, dunkles Plastik im Schwarz der Leiste: Kontur
+Tinte, Verlauf `#5A5A68` → `#2A2A32` → `#14141A`, obere Hälfte mit
+schwacher Glanzkante, Symbole hell (aktiv Weiß, inaktiv Hellgrau) mit
+dunklem Schatten. Unter dem Zeiger hellt der Knopf auf; der Schließen-Knopf
+wird bei Hover und Druck pink (`#FF8FB3` → `#FF3D81` → `#C13A5C`, Kontur Wein,
+Symbol Weiß). Gedrückt kehrt sich der Verlauf um.
 
 ### Zeiger
 

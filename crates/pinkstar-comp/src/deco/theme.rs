@@ -74,6 +74,10 @@ pub mod colors {
     pub const INACTIVE_SHADOW: Rgba = Rgba::rgb(0x50, 0x50, 0x5C);
     pub const INACTIVE_TEXT: Rgba = LIGHT_GRAY;
 
+    /// Dark plastic title bar buttons.
+    pub const BUTTON_TOP: Rgba = Rgba::rgb(0x5A, 0x5A, 0x68);
+    pub const BUTTON_BOTTOM: Rgba = Rgba::rgb(0x14, 0x14, 0x1A);
+
     /// Glass button ramp (white to grey).
     pub const GLASS_TOP: Rgba = Rgba::rgb(0xF4, 0xF4, 0xF8);
     pub const GLASS_BOTTOM: Rgba = Rgba::rgb(0x8A, 0x8A, 0x98);
