@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! `cursors`: builds the Xcursor theme from `assets/cursors/`.
+
+mod manifest;
+mod preview;
+mod render;
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::Path;
+
+use manifest::Manifest;
+use render::{RenderedCursor, Renderer};
+
+use crate::xcursor::{self, Image};
+use crate::{Context, Result};
+
+pub fn run(root: &Path, with_preview: bool) -> Result<()> {
+    let assets = root.join("assets/cursors");
+    let manifest_path = assets.join("cursors.toml");
+    let text = fs::read_to_string(&manifest_path)
+        .context(|| format!("cannot read {}", manifest_path.display()))?;
+    let manifest = Manifest::parse(&text).context(|| manifest_path.display().to_string())?;
+
+    let renderer = Renderer::new(&manifest, &assets.join("src"))?;
+    let cursors = manifest
+        .cursors
+        .iter()
+        .map(|cursor| renderer.render(cursor))
+        .collect::<Result<Vec<_>>>()?;
+
+    let out = root.join("dist/cursors");
+    let theme_dir = out.join(&manifest.theme.name);
+    write_theme(&manifest, &cursors, &theme_dir)?;
+    let links: usize = cursors.iter().map(|c| c.aliases.len()).sum();
+    println!(
+        "wrote {} cursors and {links} aliases to {}",
+        cursors.len(),
+        theme_dir.display()
+    );
+
+    if with_preview {
+        let sheet = out.join("preview.png");
+        let frames = out.join("preview-frames.png");
+        preview::contact_sheet(&cursors, &sheet)?;
+        preview::frame_sheet(&cursors, &frames)?;
+        println!("wrote {} and {}", sheet.display(), frames.display());
+    }
+    Ok(())
+}
+
+fn write_theme(manifest: &Manifest, cursors: &[RenderedCursor], theme_dir: &Path) -> Result<()> {
+    if theme_dir.exists() {
+        fs::remove_dir_all(theme_dir)
+            .context(|| format!("cannot remove {}", theme_dir.display()))?;
+    }
+    let cursor_dir = theme_dir.join("cursors");
+    fs::create_dir_all(&cursor_dir)
+        .context(|| format!("cannot create {}", cursor_dir.display()))?;
+
+    let index = format!(
+        "[Icon Theme]\nName={}\nComment={}\n",
+        manifest.theme.name, manifest.theme.comment
+    );
+    let index_path = theme_dir.join("index.theme");
+    fs::write(&index_path, index).context(|| format!("cannot write {}", index_path.display()))?;
+
+    for cursor in cursors {
+        let images: Vec<Image> = cursor
+            .sizes
+            .iter()
+            .flat_map(|sized| {
+                sized.frames.iter().map(move |frame| Image {
+                    nominal_size: sized.size,
+                    width: frame.width(),
+                    height: frame.height(),
+                    xhot: sized.hotspot.0,
+                    yhot: sized.hotspot.1,
+                    delay: cursor.delay,
+                    pixels: frame
+                        .pixels()
+                        .iter()
+                        .map(|p| xcursor::argb(p.red(), p.green(), p.blue(), p.alpha()))
+                        .collect(),
+                })
+            })
+            .collect();
+        let data = xcursor::encode(&images).context(|| format!("cursor `{}`", cursor.name))?;
+        let path = cursor_dir.join(&cursor.name);
+        fs::write(&path, data).context(|| format!("cannot write {}", path.display()))?;
+
+        for alias in &cursor.aliases {
+            let link = cursor_dir.join(alias);
+            symlink(&cursor.name, &link).context(|| format!("cannot create {}", link.display()))?;
+        }
+    }
+    Ok(())
+}
