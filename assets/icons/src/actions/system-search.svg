@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Magnifier. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#5E5E6A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
+<path d="M9.5,9.5 L14,14" stroke="#0B0B0F" stroke-width="4" stroke-linecap="round"/><path d="M9.5,9.5 L14,14" stroke="#FF3D81" stroke-width="2" stroke-linecap="round"/><circle cx="6.5" cy="6.5" r="5" fill="#FAFAFC" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="6.5" cy="6.5" r="3.5" fill="none" stroke="#C4C4D2" stroke-width="1"/>
+</svg>

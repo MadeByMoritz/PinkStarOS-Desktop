@@ -694,3 +694,279 @@ context = "status"
 layers = ["status/avatar"]
 aliases = ["user-info", "stock_person"]
 
+# Actions (16, 22 and 24 px; the sources are drawn on the 16 px grid)
+
+[[icon]]
+name = "application-exit"
+context = "actions"
+layers = ["actions/application-exit"]
+
+[[icon]]
+name = "dialog-cancel"
+context = "actions"
+layers = ["actions/dialog-cancel"]
+aliases = ["gtk-cancel"]
+
+[[icon]]
+name = "dialog-ok"
+context = "actions"
+layers = ["actions/dialog-ok"]
+aliases = ["gtk-ok", "object-select"]
+
+[[icon]]
+name = "document-new"
+context = "actions"
+layers = ["actions/document-new"]
+
+[[icon]]
+name = "document-open"
+context = "actions"
+layers = ["actions/document-open"]
+
+[[icon]]
+name = "document-properties"
+context = "actions"
+layers = ["actions/document-properties"]
+
+[[icon]]
+name = "document-save"
+context = "actions"
+layers = ["actions/document-save"]
+aliases = ["document-save-as", "filesave"]
+
+[[icon]]
+name = "edit-copy"
+context = "actions"
+layers = ["actions/edit-copy"]
+
+[[icon]]
+name = "edit-cut"
+context = "actions"
+layers = ["actions/edit-cut"]
+
+[[icon]]
+name = "edit-delete"
+context = "actions"
+layers = ["actions/edit-delete"]
+aliases = ["delete", "edit-clear"]
+
+[[icon]]
+name = "edit-find"
+context = "actions"
+layers = ["actions/edit-find"]
+aliases = ["find", "edit-find-replace"]
+
+[[icon]]
+name = "edit-paste"
+context = "actions"
+layers = ["actions/edit-paste"]
+
+[[icon]]
+name = "edit-redo"
+context = "actions"
+layers = ["actions/edit-redo"]
+
+[[icon]]
+name = "edit-rename"
+context = "actions"
+layers = ["actions/edit-rename"]
+
+[[icon]]
+name = "edit-undo"
+context = "actions"
+layers = ["actions/edit-undo"]
+
+[[icon]]
+name = "folder-new"
+context = "actions"
+layers = ["actions/folder-new"]
+
+[[icon]]
+name = "go-down"
+context = "actions"
+layers = ["actions/go-down"]
+aliases = ["go-bottom"]
+
+[[icon]]
+name = "go-home"
+context = "actions"
+layers = ["actions/go-home"]
+
+[[icon]]
+name = "go-next"
+context = "actions"
+layers = ["actions/go-next"]
+aliases = ["go-forward", "next"]
+
+[[icon]]
+name = "go-previous"
+context = "actions"
+layers = ["actions/go-previous"]
+aliases = ["go-back", "previous"]
+
+[[icon]]
+name = "go-up"
+context = "actions"
+layers = ["actions/go-up"]
+aliases = ["go-top"]
+
+[[icon]]
+name = "list-add"
+context = "actions"
+layers = ["actions/list-add"]
+aliases = ["add", "contact-new"]
+
+[[icon]]
+name = "list-remove"
+context = "actions"
+layers = ["actions/list-remove"]
+aliases = ["remove"]
+
+[[icon]]
+name = "media-eject"
+context = "actions"
+layers = ["actions/media-eject"]
+
+[[icon]]
+name = "media-playback-pause"
+context = "actions"
+layers = ["actions/media-playback-pause"]
+aliases = ["media-pause"]
+
+[[icon]]
+name = "media-playback-start"
+context = "actions"
+layers = ["actions/media-playback-start"]
+aliases = ["media-play"]
+
+[[icon]]
+name = "media-playback-stop"
+context = "actions"
+layers = ["actions/media-playback-stop"]
+aliases = ["media-stop"]
+
+[[icon]]
+name = "object-rotate-left"
+context = "actions"
+layers = ["actions/object-rotate-left"]
+
+[[icon]]
+name = "object-rotate-right"
+context = "actions"
+layers = ["actions/object-rotate-right"]
+
+[[icon]]
+name = "open-menu"
+context = "actions"
+layers = ["actions/open-menu"]
+aliases = ["application-menu", "view-more"]
+
+[[icon]]
+name = "pan-down"
+context = "actions"
+layers = ["actions/pan-down"]
+
+[[icon]]
+name = "pan-end"
+context = "actions"
+layers = ["actions/pan-end"]
+
+[[icon]]
+name = "pan-start"
+context = "actions"
+layers = ["actions/pan-start"]
+
+[[icon]]
+name = "pan-up"
+context = "actions"
+layers = ["actions/pan-up"]
+
+[[icon]]
+name = "process-stop"
+context = "actions"
+layers = ["actions/process-stop"]
+
+[[icon]]
+name = "system-log-out"
+context = "actions"
+layers = ["actions/system-log-out"]
+aliases = ["system-logout"]
+
+[[icon]]
+name = "system-reboot"
+context = "actions"
+layers = ["actions/system-reboot"]
+
+[[icon]]
+name = "system-search"
+context = "actions"
+layers = ["actions/system-search"]
+
+[[icon]]
+name = "system-shutdown"
+context = "actions"
+layers = ["actions/system-shutdown"]
+
+[[icon]]
+name = "tab-new"
+context = "actions"
+layers = ["actions/tab-new"]
+
+[[icon]]
+name = "view-grid"
+context = "actions"
+layers = ["actions/view-grid"]
+
+[[icon]]
+name = "view-list"
+context = "actions"
+layers = ["actions/view-list"]
+
+[[icon]]
+name = "view-refresh"
+context = "actions"
+layers = ["actions/view-refresh"]
+aliases = ["reload", "view-reload", "refresh"]
+
+[[icon]]
+name = "window-close"
+context = "actions"
+layers = ["actions/window-close"]
+aliases = ["close", "gtk-close"]
+
+[[icon]]
+name = "window-maximize"
+context = "actions"
+layers = ["actions/window-maximize"]
+
+[[icon]]
+name = "window-minimize"
+context = "actions"
+layers = ["actions/window-minimize"]
+
+[[icon]]
+name = "window-restore"
+context = "actions"
+layers = ["actions/window-restore"]
+
+[[icon]]
+name = "zoom-in"
+context = "actions"
+layers = ["actions/zoom-in"]
+
+[[icon]]
+name = "zoom-original"
+context = "actions"
+layers = ["actions/zoom-original"]
+aliases = ["zoom-fit-best"]
+
+[[icon]]
+name = "zoom-out"
+context = "actions"
+layers = ["actions/zoom-out"]
+
+[[icon]]
+name = "system-lock-screen"
+context = "actions"
+layers = ["apps/padlock"]
+aliases = ["lock"]
