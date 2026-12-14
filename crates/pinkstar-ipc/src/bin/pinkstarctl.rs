@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 
 use pinkstar_ipc::client::Client;
-use pinkstar_ipc::{socket_path, Action, Request, StateData};
+use pinkstar_ipc::{quote_word, socket_path, Action, Request, StateData};
 
 const USAGE: &str = "\
 Usage: pinkstarctl <command>
@@ -39,7 +39,16 @@ fn run(args: &[String]) -> Result<(), String> {
     let request = match command.as_str() {
         "state" => Request::State,
         "action" => {
-            let text = rest.join(" ");
+            // Several arguments come from a shell that already split them;
+            // quote them again so 'spawn sh -c "a b"' survives the trip.
+            let text = match rest {
+                [single] => single.clone(),
+                [verb, args @ ..] => std::iter::once(verb.clone())
+                    .chain(args.iter().map(|a| quote_word(a)))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                [] => String::new(),
+            };
             // Validate locally for a friendlier error before connecting.
             text.parse::<Action>().map_err(|e| e.to_string())?;
             Request::Action { action: text }

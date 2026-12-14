@@ -27,7 +27,8 @@ sudo openvt -c "$DEV_VT" -s -f -- runuser -u "$(id -un)" -- env -i \
 i=0
 until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
     i=$((i + 1))
-    if [ $i -gt 100 ] || ! dev_pid >/dev/null; then
+    pid=$(cat "$PID_FILE" 2>/dev/null || true)
+    if [ $i -gt 150 ] || { [ -n "$pid" ] && [ ! -d "/proc/$pid" ]; }; then
         echo "Compositor startet nicht, siehe $LOG_FILE" >&2
         tail -n 20 "$LOG_FILE" >&2
         exit 1
@@ -40,5 +41,5 @@ ctl action spawn foot --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desk
 sleep 0.3
 ctl action spawn foot --title "System" -e sh -c "uname -a; echo; date; echo; exec sh"
 sleep 0.3
-ctl action spawn foot --title "Prozesse" -e top
+ctl action spawn foot --title "Speicher" -e sh -c "free -h; echo; df -h /; exec sh"
 echo "pinkstar-comp läuft auf VT $DEV_VT (PID $(dev_pid)), Log: $LOG_FILE"

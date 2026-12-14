@@ -680,6 +680,10 @@ impl Comp {
         self.workspaces.entry(name.clone()).or_default();
         if self.active_output.is_none() {
             self.active_output = Some(name.clone());
+            // Start with the pointer in the middle of the first output.
+            if let Some(geo) = self.space.output_geometry(output) {
+                self.pointer_pos = (geo.loc + geo.size.downscale(2).to_point()).to_f64();
+            }
         }
         // Windows that opened while no output existed land here.
         let orphans: Vec<WinId> = self

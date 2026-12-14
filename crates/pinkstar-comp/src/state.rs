@@ -129,6 +129,9 @@ pub struct Comp {
     pub cursor_status: CursorImageStatus,
     pub ipc: IpcServer,
 
+    /// Pointer position, mirrored here because handlers run while Smithay
+    /// holds the pointer lock and must not ask the pointer for it.
+    pub pointer_pos: Point<f64, Logical>,
     pub deco_press: Option<DecoPress>,
     /// Keys whose press was used by a binding; their release is swallowed.
     pub suppressed_keys: Vec<Keycode>,
@@ -257,6 +260,7 @@ impl Comp {
             cursor,
             cursor_status: CursorImageStatus::default_named(),
             ipc,
+            pointer_pos: Point::from((0.0, 0.0)),
             deco_press: None,
             suppressed_keys: Vec::new(),
             logo_tap: false,
@@ -265,10 +269,7 @@ impl Comp {
     }
 
     pub fn pointer_location(&self) -> Point<f64, Logical> {
-        self.seat
-            .get_pointer()
-            .map(|p| p.current_location())
-            .unwrap_or_default()
+        self.pointer_pos
     }
 
     pub fn outputs(&self) -> Vec<Output> {

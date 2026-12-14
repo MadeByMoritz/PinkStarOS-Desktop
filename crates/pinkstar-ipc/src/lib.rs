@@ -8,7 +8,7 @@
 mod action;
 pub mod client;
 
-pub use action::{Action, Direction, ParseActionError};
+pub use action::{quote_word, split_words, Action, Direction, ParseActionError};
 
 use serde::{Deserialize, Serialize};
 

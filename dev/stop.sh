@@ -6,7 +6,7 @@ set -eu
 
 if pid=$(dev_pid); then
     # Ask politely first, then by signal; only the saved PID is touched.
-    PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" quit >/dev/null 2>&1 || true
+    PINKSTAR_SOCKET="$RUN_DIR/comp.sock" timeout 3 "$CTL" quit >/dev/null 2>&1 || true
     i=0
     while [ -d "/proc/$pid" ] && [ $i -lt 30 ]; do
         sleep 0.1

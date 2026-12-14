@@ -22,8 +22,12 @@ const EXTENSIONS: [&str; 3] = ["jpg", "jpeg", "png"];
 
 pub struct Background {
     path: Option<PathBuf>,
-    /// Decoded source image, dropped after all outputs got their copy.
+    /// Decoded source image. It is only kept until the outputs got their
+    /// scaled copy, because a 4K picture alone costs about 33 MiB.
     source: Option<RgbaImage>,
+    /// Decoding runs on a thread started with the compositor, so it overlaps
+    /// with the GPU and display set-up.
+    pending: Option<std::sync::mpsc::Receiver<Option<RgbaImage>>>,
     failed: bool,
     per_output: HashMap<String, ((u32, u32), MemoryRenderBuffer)>,
     gradient: Option<MemoryRenderBuffer>,
@@ -58,6 +62,16 @@ fn images_in(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+fn load(path: &Path) -> Option<RgbaImage> {
+    match image::open(path) {
+        Ok(img) => Some(img.to_rgba8()),
+        Err(e) => {
+            warn!(path = %path.display(), "cannot load background: {e}");
+            None
+        }
+    }
+}
+
 /// Pick the configured image or a random one from the directories.
 pub fn choose(config: &BackgroundConfig) -> Option<PathBuf> {
     if !config.image.is_empty() {
@@ -90,9 +104,17 @@ impl Background {
             Some(p) => info!(path = %p.display(), "background image"),
             None => info!("no background image found, using gradient"),
         }
+        let pending = path.clone().map(|p| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(load(&p));
+            });
+            rx
+        });
         Self {
             path,
             source: None,
+            pending,
             failed: false,
             per_output: HashMap::new(),
             gradient: None,
@@ -118,15 +140,14 @@ impl Background {
     }
 
     fn decode(&mut self) -> Option<&RgbaImage> {
+        if let Some(rx) = self.pending.take() {
+            self.source = rx.recv().ok().flatten();
+            self.failed = self.source.is_none();
+        }
         if self.source.is_none() && !self.failed {
             let path = self.path.clone()?;
-            match image::open(&path) {
-                Ok(img) => self.source = Some(img.to_rgba8()),
-                Err(e) => {
-                    warn!(path = %path.display(), "cannot load background: {e}");
-                    self.failed = true;
-                }
-            }
+            self.source = load(&path);
+            self.failed = self.source.is_none();
         }
         self.source.as_ref()
     }
@@ -149,9 +170,7 @@ impl Background {
         let Some(source) = self.decode() else {
             return self.gradient();
         };
-        let scaled = image::DynamicImage::ImageRgba8(source.clone())
-            .resize_to_fill(size.0, size.1, FilterType::Triangle)
-            .to_rgba8();
+        let scaled = crop_to_fill(source, size);
         let buffer = MemoryRenderBuffer::from_slice(
             scaled.as_raw(),
             smithay::backend::allocator::Fourcc::Abgr8888,
@@ -164,6 +183,7 @@ impl Background {
         );
         self.per_output
             .insert(output.to_owned(), (size, buffer.clone()));
+        self.source = None;
         Some((buffer, (size.0 as i32, size.1 as i32)))
     }
 
@@ -192,9 +212,30 @@ impl Background {
     }
 }
 
+/// Scale `source` so it covers `size` and cut off what sticks out.
+fn crop_to_fill(source: &RgbaImage, size: (u32, u32)) -> RgbaImage {
+    let (sw, sh) = (f64::from(source.width()), f64::from(source.height()));
+    let factor = (f64::from(size.0) / sw).max(f64::from(size.1) / sh);
+    let crop_w = (f64::from(size.0) / factor).round().clamp(1.0, sw) as u32;
+    let crop_h = (f64::from(size.1) / factor).round().clamp(1.0, sh) as u32;
+    let x = (source.width() - crop_w) / 2;
+    let y = (source.height() - crop_h) / 2;
+    let view = image::imageops::crop_imm(source, x, y, crop_w, crop_h).to_image();
+    image::imageops::resize(&view, size.0, size.1, FilterType::Triangle)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crop_keeps_aspect_and_size() {
+        let src = RgbaImage::from_fn(400, 100, |x, _| image::Rgba([(x % 256) as u8, 0, 0, 255]));
+        let out = crop_to_fill(&src, (100, 100));
+        assert_eq!(out.dimensions(), (100, 100));
+        let out = crop_to_fill(&src, (800, 100));
+        assert_eq!(out.dimensions(), (800, 100));
+    }
 
     #[test]
     fn configured_image_wins() {

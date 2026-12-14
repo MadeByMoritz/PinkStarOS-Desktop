@@ -164,6 +164,7 @@ impl Comp {
             _ => None,
         };
         self.update_deco_hover(&under);
+        self.pointer_pos = pos;
         pointer.motion(
             self,
             focus,

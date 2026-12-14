@@ -151,7 +151,8 @@ pub fn split_words(input: &str) -> Result<Vec<String>, ParseActionError> {
     Ok(words)
 }
 
-fn quote_word(word: &str) -> String {
+/// Quote a word so that [`split_words`] returns it unchanged.
+pub fn quote_word(word: &str) -> String {
     if !word.is_empty()
         && word
             .chars()
