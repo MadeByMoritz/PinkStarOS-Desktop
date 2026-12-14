@@ -7,13 +7,10 @@ use std::path::{Path, PathBuf};
 use resvg::tiny_skia::{Pixmap, Transform};
 
 use super::manifest::{Cursor, Manifest};
-use crate::raster::{self, Rgba};
+use crate::compose::{self, Shadow};
+use crate::raster::Rgba;
 use crate::svg::{self, Document};
 use crate::{Context, Error, Result};
-
-/// Sub-pixel shifts tried per axis when fitting a layer to the pixel grid,
-/// smallest first so that ties keep the layer where it was drawn.
-const NUDGES: [f32; 8] = [0.0, 0.125, -0.125, 0.25, -0.25, 0.375, -0.375, 0.5];
 
 /// Images of one cursor at one nominal size.
 pub struct SizedImages {
@@ -51,10 +48,7 @@ pub struct Renderer<'a> {
 impl<'a> Renderer<'a> {
     pub fn new(manifest: &'a Manifest, src_dir: &Path) -> Result<Self> {
         let outline = manifest.outline_color()?;
-        let outline_luma = (0.2126 * f32::from(outline.red)
-            + 0.7152 * f32::from(outline.green)
-            + 0.0722 * f32::from(outline.blue))
-            / 255.0;
+        let outline_luma = compose::luma(outline);
         Ok(Self {
             manifest,
             src_dir: src_dir.to_path_buf(),
@@ -98,7 +92,10 @@ impl<'a> Renderer<'a> {
             let places = match documents.first() {
                 Some(first) => first
                     .iter()
-                    .map(|layer| self.fit_to_grid(layer, size, scale))
+                    .map(|layer| {
+                        let places = compose::fit_to_grid(&[layer], size, self.outline_luma)?;
+                        Ok(places.first().copied().unwrap_or_default())
+                    })
                     .collect::<Result<Vec<_>>>()?,
                 None => Vec::new(),
             };
@@ -218,73 +215,18 @@ impl<'a> Renderer<'a> {
         Ok(frames)
     }
 
-    /// Places a layer at `scale`, shifted by the fraction of a pixel that
-    /// puts its edges onto pixel boundaries best, one axis after the other.
-    fn fit_to_grid(&self, layer: &Document, size: u32, scale: f32) -> Result<Transform> {
-        let place = |dx: f32, dy: f32| Transform::from_row(scale, 0.0, 0.0, scale, dx, dy);
-        let blur = |dx: f32, dy: f32| -> Result<f32> {
-            let image = svg::render(&[(layer, place(dx, dy))], size, size)?;
-            Ok(raster::edge_blur(&image, self.outline_luma))
-        };
-        let best = |score: &dyn Fn(f32) -> Result<f32>| -> Result<f32> {
-            let mut best = (0.0, f32::INFINITY);
-            for nudge in NUDGES {
-                let value = score(nudge)?;
-                // Demand a clear gain before moving away from the drawing.
-                if value < best.1 * 0.98 {
-                    best = (nudge, value);
-                }
-            }
-            Ok(best.0)
-        };
-        let dx = best(&|nudge| blur(nudge, 0.0))?;
-        let dy = best(&|nudge| blur(dx, nudge))?;
-        Ok(place(dx, dy))
-    }
-
     /// Renders the placed layers and puts the drop shadow below.
     fn render_frame(&self, layers: &[(&Document, Transform)], size: u32) -> Result<Pixmap> {
-        let shape = svg::render(layers, size, size)?;
-        let shadow = &self.manifest.theme.shadow;
-        let scale = size as f32 / self.manifest.theme.canvas;
-        let [dx, dy] = shadow.offset;
-        let cast: Vec<_> = layers
-            .iter()
-            .map(|(doc, place)| (*doc, place.post_translate(dx * scale, dy * scale)))
-            .collect();
-        let cast = svg::render(&cast, size, size)?;
-
-        let mut alpha: Vec<f32> = cast
-            .pixels()
-            .iter()
-            .map(|p| f32::from(p.alpha()) / 255.0)
-            .collect();
-        raster::gaussian_blur(
-            &mut alpha,
-            size as usize,
-            size as usize,
-            shadow.blur * scale,
-        );
-
-        let mut out = Pixmap::new(size, size)
-            .ok_or_else(|| Error::new(format!("cannot allocate a {size}x{size} pixmap")))?;
-        let color = self.shadow_color;
-        for (i, value) in alpha.iter().enumerate() {
-            let a = (value * shadow.opacity * 255.0).round().clamp(0.0, 255.0) as u8;
-            if a > 0 {
-                let (x, y) = ((i as u32) % size, (i as u32) / size);
-                raster::fill_rect(
-                    &mut out,
-                    x as i32,
-                    y as i32,
-                    1,
-                    1,
-                    Rgba { alpha: a, ..color },
-                );
-            }
-        }
-        raster::blit(&mut out, &shape, 0, 0, 1);
-        Ok(out)
+        let theme = &self.manifest.theme;
+        let scale = size as f32 / theme.canvas;
+        let [dx, dy] = theme.shadow.offset;
+        let shadow = Shadow {
+            offset: (dx * scale, dy * scale),
+            blur: theme.shadow.blur * scale,
+            opacity: theme.shadow.opacity,
+            color: self.shadow_color,
+        };
+        compose::render(layers, size, Some(&shadow))
     }
 }
 

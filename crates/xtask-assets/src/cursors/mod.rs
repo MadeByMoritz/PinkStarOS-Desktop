@@ -7,7 +7,7 @@ mod render;
 
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use manifest::Manifest;
 use render::{RenderedCursor, Renderer};
@@ -15,7 +15,8 @@ use render::{RenderedCursor, Renderer};
 use crate::xcursor::{self, Image};
 use crate::{Context, Result};
 
-pub fn run(root: &Path, with_preview: bool) -> Result<()> {
+/// Builds `dist/cursors/<theme>/` and returns its path.
+pub fn build(root: &Path, with_preview: bool) -> Result<PathBuf> {
     let assets = root.join("assets/cursors");
     let manifest_path = assets.join("cursors.toml");
     let text = fs::read_to_string(&manifest_path)
@@ -46,7 +47,7 @@ pub fn run(root: &Path, with_preview: bool) -> Result<()> {
         preview::frame_sheet(&cursors, &frames)?;
         println!("wrote {} and {}", sheet.display(), frames.display());
     }
-    Ok(())
+    Ok(theme_dir)
 }
 
 fn write_theme(manifest: &Manifest, cursors: &[RenderedCursor], theme_dir: &Path) -> Result<()> {

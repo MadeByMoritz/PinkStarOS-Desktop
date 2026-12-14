@@ -4,10 +4,14 @@
 //! Turns the hand-written sources below `assets/` into installable files
 //! below `dist/`. Run `xtask-assets help` for the list of commands.
 
+mod compose;
 mod cursors;
 mod error;
+mod icons;
 mod raster;
+mod sheet;
 mod svg;
+mod theme;
 mod xcursor;
 
 use std::path::PathBuf;
@@ -15,30 +19,31 @@ use std::path::PathBuf;
 pub use error::{Context, Error, Result};
 
 const USAGE: &str = "\
-usage: xtask-assets <command> [options]
+usage: xtask-assets <command> [--preview]
 
 commands:
-  cursors [--preview]   build the Xcursor theme into dist/cursors/
-                        --preview also writes contact sheets as PNG
-  help                  show this text";
+  cursors   build the Xcursor theme into dist/cursors/
+  icons     build the icon theme and avatars into dist/icons/
+  theme     build both and merge them into dist/theme/
+  help      show this text
+
+--preview also writes contact sheets as PNG next to the output";
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let command = args.next();
-    let rest: Vec<String> = args.collect();
-    match command.as_deref() {
-        Some("cursors") => {
-            let mut preview = false;
-            for arg in &rest {
-                match arg.as_str() {
-                    "--preview" => preview = true,
-                    other => {
-                        return Err(Error::new(format!("unknown option `{other}`\n\n{USAGE}")))
-                    }
-                }
-            }
-            cursors::run(&repo_root()?, preview)
+    let mut preview = false;
+    for arg in args {
+        match arg.as_str() {
+            "--preview" => preview = true,
+            other => return Err(Error::new(format!("unknown option `{other}`\n\n{USAGE}"))),
         }
+    }
+    let root = repo_root()?;
+    match command.as_deref() {
+        Some("cursors") => cursors::build(&root, preview).map(drop),
+        Some("icons") => icons::build(&root, preview).map(drop),
+        Some("theme") => theme::build(&root, preview),
         Some("help" | "--help" | "-h") => {
             println!("{USAGE}");
             Ok(())
