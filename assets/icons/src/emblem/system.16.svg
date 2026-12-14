@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: gear. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#3A3A44" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M7,3 H9 V4 H10 V5 H11 V7 H12 V9 H11 V11 H10 V12 H9 V13 H7 V12 H6 V11 H5 V9 H4 V7 H5 V5 H6 V4 H7 Z M7,7 V9 H9 V7 Z" fill="#FFFFFF" fill-rule="evenodd"/>
+</svg>

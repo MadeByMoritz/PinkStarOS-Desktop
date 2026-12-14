@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: note. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#FF3D81" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M6,4 L12,3 V10 H10 V11 H9 V10 H10 V6 L7,6.6 V11 H6 V12 H4 V11 H6 Z" fill="#FFFFFF"/>
+</svg>

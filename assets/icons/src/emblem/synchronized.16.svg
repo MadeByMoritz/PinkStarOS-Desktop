@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: chasing arrows. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#FF3D81" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M4,8 A4,4 0 0 1 11,5.5 M12,8 A4,4 0 0 1 5,10.5" fill="none" stroke="#FFFFFF" stroke-width="1.3"/>
+</svg>

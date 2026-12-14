@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: lightning. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#E03030" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M9,3 L6,8 H8 L7,13 L11,7 H9 L10,3 Z" fill="#FFFFFF"/>
+</svg>

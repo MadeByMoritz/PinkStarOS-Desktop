@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: exclamation mark. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#FFC21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="7" y="3" width="2" height="6" fill="#24242C"/><rect x="7" y="10" width="2" height="2" fill="#24242C"/>
+</svg>

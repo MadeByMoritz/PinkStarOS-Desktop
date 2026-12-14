@@ -1805,3 +1805,125 @@ name = "media-playlist-repeat"
 context = "status"
 layers = ["parts/repeat"]
 aliases = ["media-playlist-repeat-symbolic", "media-playlist-consecutive"]
+
+# Emblems
+
+[[icon]]
+name = "emblem-default"
+context = "emblems"
+layers = ["emblem/default"]
+aliases = ["emblem-ok-symbolic", "emblem-default-symbolic"]
+
+[[icon]]
+name = "emblem-favorite"
+context = "emblems"
+layers = ["emblem/favorite"]
+aliases = ["emblem-favorite-symbolic", "emblem-starred"]
+
+[[icon]]
+name = "emblem-important"
+context = "emblems"
+layers = ["emblem/important"]
+aliases = ["emblem-important-symbolic"]
+
+[[icon]]
+name = "emblem-readonly"
+context = "emblems"
+layers = ["emblem/readonly"]
+aliases = ["emblem-readonly-symbolic", "emblem-locked", "emblem-nowrite"]
+
+[[icon]]
+name = "emblem-shared"
+context = "emblems"
+layers = ["emblem/shared"]
+aliases = ["emblem-shared-symbolic", "emblem-share", "emblem-people"]
+
+[[icon]]
+name = "emblem-symbolic-link"
+context = "emblems"
+layers = ["emblem/symbolic-link"]
+aliases = ["emblem-symbolic-link-symbolic", "emblem-link"]
+
+[[icon]]
+name = "emblem-synchronized"
+context = "emblems"
+layers = ["emblem/synchronized"]
+aliases = ["emblem-synchronized-symbolic", "emblem-synchronizing", "emblem-sync"]
+
+[[icon]]
+name = "emblem-system"
+context = "emblems"
+layers = ["emblem/system"]
+aliases = ["emblem-system-symbolic"]
+
+[[icon]]
+name = "emblem-unreadable"
+context = "emblems"
+layers = ["emblem/unreadable"]
+aliases = ["emblem-unreadable-symbolic", "emblem-noaccess"]
+
+[[icon]]
+name = "emblem-documents"
+context = "emblems"
+layers = ["emblem/documents"]
+aliases = ["emblem-documents-symbolic"]
+
+[[icon]]
+name = "emblem-downloads"
+context = "emblems"
+layers = ["emblem/downloads"]
+aliases = ["emblem-downloads-symbolic"]
+
+[[icon]]
+name = "emblem-mail"
+context = "emblems"
+layers = ["emblem/mail"]
+aliases = ["emblem-mail-symbolic"]
+
+[[icon]]
+name = "emblem-photos"
+context = "emblems"
+layers = ["emblem/photos"]
+aliases = ["emblem-photos-symbolic"]
+
+[[icon]]
+name = "emblem-new"
+context = "emblems"
+layers = ["emblem/new"]
+aliases = ["emblem-new-symbolic"]
+
+[[icon]]
+name = "emblem-web"
+context = "emblems"
+layers = ["emblem/web"]
+aliases = ["emblem-web-symbolic"]
+
+[[icon]]
+name = "emblem-music"
+context = "emblems"
+layers = ["emblem/music"]
+aliases = ["emblem-sound"]
+
+[[icon]]
+name = "emblem-videos"
+context = "emblems"
+layers = ["emblem/videos"]
+aliases = ["emblem-video"]
+
+[[icon]]
+name = "emblem-package"
+context = "emblems"
+layers = ["emblem/package"]
+aliases = ["emblem-package-symbolic"]
+
+[[icon]]
+name = "emblem-urgent"
+context = "emblems"
+layers = ["emblem/urgent"]
+aliases = ["emblem-urgent-symbolic"]
+
+[[icon]]
+name = "emblem-noread"
+context = "emblems"
+layers = ["emblem/noread"]
+aliases = ["emblem-noread-symbolic"]

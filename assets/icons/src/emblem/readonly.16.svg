@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: padlock. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#C4C4D2" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M6,7 V5 A2,2 0 0 1 10,5 V7" fill="none" stroke="#24242C" stroke-width="1.4"/><rect x="4" y="7" width="8" height="5" fill="#24242C"/><rect x="7.5" y="8.5" width="1" height="2" fill="#FF3D81"/>
+</svg>

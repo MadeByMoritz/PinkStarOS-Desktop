@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: eye crossed out. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#C4C4D2" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M3,8 C5,5 11,5 13,8 C11,11 5,11 3,8 Z" fill="#FFFFFF"/><rect x="7" y="7" width="2" height="2" fill="#24242C"/>
+</svg>

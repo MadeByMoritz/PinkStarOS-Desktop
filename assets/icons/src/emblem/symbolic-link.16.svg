@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Emblem: curved link arrow. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#3A3A44" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M4,12 V9 C4,7 5,6 7,6 H9 M9,3 L13,6 L9,9 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.6"/>
+</svg>
