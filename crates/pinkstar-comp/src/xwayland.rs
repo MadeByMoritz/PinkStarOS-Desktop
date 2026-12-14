@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! XWayland: X11 applications as normal windows.
+//!
+//! Managed X11 windows go through the same layout as Wayland windows.
+//! Override-redirect windows (menus, tooltips) keep their own position and
+//! are drawn above everything else.
+
+use std::process::Stdio;
+
+use smithay::desktop::Window;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Rectangle};
+use smithay::wayland::selection::SelectionTarget;
+use smithay::wayland::xwayland_shell::{XWaylandShellHandler, XWaylandShellState};
+use smithay::xwayland::xwm::{Reorder, ResizeEdge, XwmId};
+use smithay::xwayland::{X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler};
+use tracing::{info, warn};
+
+use crate::drag::Edges;
+use crate::state::{Comp, WinId};
+
+impl Comp {
+    /// Start XWayland in the background; X11 apps get `DISPLAY` once it is
+    /// ready.
+    pub fn start_xwayland(&mut self) {
+        let spawned = XWayland::spawn(
+            &self.dh,
+            None,
+            std::iter::empty::<(String, String)>(),
+            std::iter::empty::<String>(),
+            true,
+            Stdio::null(),
+            Stdio::null(),
+            |_| (),
+        );
+        let (xwayland, client) = match spawned {
+            Ok(v) => v,
+            Err(e) => {
+                warn!("XWayland not available: {e}");
+                return;
+            }
+        };
+        let dh = self.dh.clone();
+        let inserted = self
+            .lh
+            .insert_source(xwayland, move |event, _, comp| match event {
+                XWaylandEvent::Ready {
+                    x11_socket,
+                    display_number,
+                } => match X11Wm::start_wm(comp.lh.clone(), &dh, x11_socket, client.clone()) {
+                    Ok(wm) => {
+                        info!(display = display_number, "XWayland ready");
+                        comp.xwm = Some(wm);
+                        comp.x_display = Some(display_number);
+                    }
+                    Err(e) => warn!("cannot start the X11 window manager: {e}"),
+                },
+                XWaylandEvent::Error => warn!("XWayland failed to start"),
+            });
+        if let Err(e) = inserted {
+            warn!("cannot watch XWayland: {e}");
+        }
+    }
+
+    fn window_for_x11(&self, surface: &X11Surface) -> Option<WinId> {
+        self.windows.iter().find_map(|(id, info)| {
+            matches!(info.window.x11_surface(), Some(x) if x == surface).then_some(*id)
+        })
+    }
+
+    fn forget_x11(&mut self, window: &X11Surface) {
+        self.x11_overrides
+            .retain(|w| w.x11_surface() != Some(window));
+        if let Some(id) = self.window_for_x11(window) {
+            crate::backend::snapshot_closing(self, id);
+            self.remove_window(id);
+        }
+        self.redraw_pointer_outputs();
+        let outputs = self.outputs();
+        for o in outputs {
+            crate::backend::queue_redraw(self, &o);
+        }
+    }
+}
+
+impl XWaylandShellHandler for Comp {
+    fn xwayland_shell_state(&mut self) -> &mut XWaylandShellState {
+        &mut self.xwayland_shell_state
+    }
+
+    fn surface_associated(&mut self, _xwm: XwmId, _surface: WlSurface, window: X11Surface) {
+        // Keyboard focus may have been waiting for the Wayland surface.
+        if let Some(id) = self.window_for_x11(&window) {
+            if self.focused == Some(id) {
+                self.focus_window(Some(id));
+            }
+        }
+    }
+}
+
+impl XwmHandler for Comp {
+    fn xwm_state(&mut self, _xwm: XwmId) -> &mut X11Wm {
+        match self.xwm.as_mut() {
+            Some(wm) => wm,
+            // Smithay only calls the handler from events of a running window
+            // manager, which is stored before its first event arrives.
+            None => unreachable!("X11 event without a window manager"),
+        }
+    }
+
+    fn new_window(&mut self, _xwm: XwmId, _window: X11Surface) {}
+
+    fn new_override_redirect_window(&mut self, _xwm: XwmId, _window: X11Surface) {}
+
+    fn map_window_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Err(e) = window.set_mapped(true) {
+            warn!("cannot map X11 window: {e}");
+            return;
+        }
+        if self.window_for_x11(&window).is_none() {
+            self.add_window(Window::new_x11_window(window));
+        }
+    }
+
+    fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        let loc = window.geometry().loc;
+        let w = Window::new_x11_window(window);
+        self.space.map_element(w.clone(), loc, false);
+        self.x11_overrides.push(w);
+        let outputs = self.outputs();
+        for o in outputs {
+            crate::backend::queue_redraw(self, &o);
+        }
+    }
+
+    fn unmapped_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        if !window.is_override_redirect() {
+            let _ = window.set_mapped(false);
+        }
+        self.forget_x11(&window);
+    }
+
+    fn destroyed_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.forget_x11(&window);
+    }
+
+    fn configure_request(
+        &mut self,
+        _xwm: XwmId,
+        window: X11Surface,
+        x: Option<i32>,
+        y: Option<i32>,
+        w: Option<u32>,
+        h: Option<u32>,
+        _reorder: Option<Reorder>,
+    ) {
+        match self.window_for_x11(&window) {
+            // Managed windows get the geometry of the layout again.
+            Some(id) => {
+                let output = self.windows.get(&id).map(|i| i.output.clone());
+                if let Some(output) = output {
+                    self.relayout(&output);
+                }
+            }
+            None => {
+                let mut geo = window.geometry();
+                if let Some(x) = x {
+                    geo.loc.x = x;
+                }
+                if let Some(y) = y {
+                    geo.loc.y = y;
+                }
+                if let Some(w) = w {
+                    geo.size.w = w as i32;
+                }
+                if let Some(h) = h {
+                    geo.size.h = h as i32;
+                }
+                let _ = window.configure(geo);
+            }
+        }
+    }
+
+    fn configure_notify(
+        &mut self,
+        _xwm: XwmId,
+        window: X11Surface,
+        geometry: Rectangle<i32, Logical>,
+        _above: Option<u32>,
+    ) {
+        if let Some(w) = self
+            .x11_overrides
+            .iter()
+            .find(|w| w.x11_surface() == Some(&window))
+            .cloned()
+        {
+            self.space.map_element(w, geometry.loc, false);
+            let outputs = self.outputs();
+            for o in outputs {
+                crate::backend::queue_redraw(self, &o);
+            }
+        }
+    }
+
+    fn resize_request(&mut self, _xwm: XwmId, window: X11Surface, _button: u32, edge: ResizeEdge) {
+        if let Some(id) = self.window_for_x11(&window) {
+            let edges = match edge {
+                ResizeEdge::Top => Edges {
+                    top: true,
+                    ..Edges::default()
+                },
+                ResizeEdge::Bottom => Edges {
+                    bottom: true,
+                    ..Edges::default()
+                },
+                ResizeEdge::Left => Edges {
+                    left: true,
+                    ..Edges::default()
+                },
+                ResizeEdge::Right => Edges {
+                    right: true,
+                    ..Edges::default()
+                },
+                ResizeEdge::TopLeft => Edges {
+                    top: true,
+                    left: true,
+                    ..Edges::default()
+                },
+                ResizeEdge::TopRight => Edges {
+                    top: true,
+                    right: true,
+                    ..Edges::default()
+                },
+                ResizeEdge::BottomLeft => Edges {
+                    bottom: true,
+                    left: true,
+                    ..Edges::default()
+                },
+                ResizeEdge::BottomRight => Edges {
+                    bottom: true,
+                    right: true,
+                    ..Edges::default()
+                },
+            };
+            let pos = self.pointer_location();
+            self.start_resize(id, edges, pos);
+        }
+    }
+
+    fn move_request(&mut self, _xwm: XwmId, window: X11Surface, _button: u32) {
+        if let Some(id) = self.window_for_x11(&window) {
+            let pos = self.pointer_location();
+            self.start_move(id, pos, true);
+        }
+    }
+
+    fn maximize_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.window_for_x11(&window) {
+            self.set_maximized(id, true);
+        }
+    }
+
+    fn unmaximize_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.window_for_x11(&window) {
+            self.set_maximized(id, false);
+        }
+    }
+
+    fn fullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.window_for_x11(&window) {
+            self.set_fullscreen(id, true);
+        }
+    }
+
+    fn unfullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.window_for_x11(&window) {
+            self.set_fullscreen(id, false);
+        }
+    }
+
+    fn minimize_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.window_for_x11(&window) {
+            self.minimize(id);
+        }
+    }
+
+    fn allow_selection_access(&mut self, _xwm: XwmId, _selection: SelectionTarget) -> bool {
+        false
+    }
+}
