@@ -5,6 +5,8 @@
 # Per cursor:
 #   name     file name in the theme, usually the CSS cursor name
 #   layers   SVG files in src/, drawn bottom to top (32x32 units)
+#   small    replacement layers for sizes up to small_max, may use
+#            viewBox="0 0 24 24" to draw on the 24 px grid
 #   hotspot  point in SVG units; the pixel containing it is the hotspot
 #   rotate   static turn of the element `target` around `center`, clockwise;
 #            the hotspot turns along
@@ -17,6 +19,7 @@ name = "PinkStarOS"
 comment = "PinkStarOS cursors: white and pink, with the PinkStar as busy cursor"
 canvas = 32
 sizes = [24, 32, 48, 64, 96]
+small_max = 24
 outline = { class = "outline", color = "#7A1535", width = 2, min_px = 2 }
 shadow = { offset = [0.6, 1.0], blur = 0.8, opacity = 0.45, color = "#3A0818" }
 
@@ -74,6 +77,7 @@ aliases = [
 [[cursor]]
 name = "no-drop"
 layers = ["default.svg", "badge-no-drop.svg"]
+small = ["default.svg", "badge-no-drop-small.svg"]
 hotspot = [5.5, 3.5]
 aliases = ["dnd-no-drop"]
 
@@ -161,12 +165,14 @@ aliases = ["closedhand", "dnd-none", "fcf21c00b30f7e3f83fe0dfd12e71cff"]
 [[cursor]]
 name = "zoom-in"
 layers = ["zoom-in.svg"]
+small = ["zoom-in-small.svg"]
 hotspot = [13, 13]
 aliases = ["zoom_in", "f41c0e382c94c0958e07017e42b00462"]
 
 [[cursor]]
 name = "zoom-out"
 layers = ["zoom-out.svg"]
+small = ["zoom-out-small.svg"]
 hotspot = [13, 13]
 aliases = ["zoom_out", "f41c0e382c97c0938e07017e42800402"]
 

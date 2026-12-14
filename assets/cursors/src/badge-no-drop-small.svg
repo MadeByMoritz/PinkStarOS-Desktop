@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- No-entry badge for 24 px, drawn on the 24 px grid (viewBox 24). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="badge-fill" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="22"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient>
+  </defs>
+  <circle cx="18" cy="18" r="5" fill="#7A1535"/>
+  <circle cx="18" cy="18" r="4" fill="url(#badge-fill)"/>
+  <rect x="16" y="17" width="4" height="2" fill="#FFFFFF"/>
+</svg>

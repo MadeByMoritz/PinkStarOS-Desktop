@@ -20,7 +20,13 @@ schreibt das Xcursor-Theme nach `dist/cursors/PinkStarOS/` in den Größen 24,
 setzt den Schlagschatten selbst darunter, verbreitert die Kontur bei 24 px auf
 1 px und verschiebt jeden Zeiger um Bruchteile eines Pixels, bis die Kanten auf
 dem Pixelraster liegen. Der Ladestern dreht sich in 18 Bildern um 72 Grad;
-Verlauf und Glanz bleiben dabei stehen.
+Verlauf und Glanz bleiben dabei stehen. Wo die große Zeichnung bei 24 px zu
+fein wird, nennt das Manifest unter `small` eigene, auf dem 24-px-Raster
+gezeichnete Quellen (`viewBox="0 0 24 24"`).
+
+Im Kontaktbogen stehen alle Größen 1:1 nebeneinander, Markierungen am Rand
+zeigen Zeile und Spalte des Hotspots. Das gestrichelt umrahmte Bild am Ende ist
+die 24-px-Variante, dreifach vergrößert ohne Glättung.
 
 Zum Ausprobieren:
 
