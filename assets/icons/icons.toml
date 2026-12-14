@@ -134,3 +134,86 @@ context = "places"
 layers = ["places/start-here"]
 aliases = ["distributor-logo", "start-here-symbolic", "pinkstaros-logo"]
 
+# Devices
+
+[[icon]]
+name = "drive-harddisk"
+context = "devices"
+layers = ["devices/drive-harddisk"]
+aliases = ["drive-harddisk-system", "drive-harddisk-solidstate", "drive-multidisk"]
+
+[[icon]]
+name = "drive-removable-media"
+context = "devices"
+layers = ["devices/drive-removable-media"]
+aliases = ["drive-removable-media-usb", "media-removable", "media-flash"]
+
+[[icon]]
+name = "media-optical"
+context = "devices"
+layers = ["devices/media-optical"]
+aliases = ["drive-optical", "media-optical-cd", "media-optical-dvd"]
+
+[[icon]]
+name = "computer"
+context = "devices"
+layers = ["devices/tower", "devices/monitor-small"]
+aliases = ["computer-desktop", "system"]
+
+[[icon]]
+name = "input-keyboard"
+context = "devices"
+layers = ["devices/input-keyboard"]
+
+[[icon]]
+name = "input-mouse"
+context = "devices"
+layers = ["devices/input-mouse"]
+aliases = ["input-touchpad"]
+
+[[icon]]
+name = "audio-card"
+context = "devices"
+layers = ["devices/audio-card"]
+aliases = ["audio-speakers", "speaker"]
+
+[[icon]]
+name = "video-display"
+context = "devices"
+layers = ["devices/monitor"]
+aliases = ["display", "monitor"]
+
+[[icon]]
+name = "printer"
+context = "devices"
+layers = ["devices/printer"]
+aliases = ["printer-network"]
+
+[[icon]]
+name = "phone"
+context = "devices"
+layers = ["devices/phone"]
+aliases = ["smartphone", "phone-apple-iphone", "multimedia-player"]
+
+[[icon]]
+name = "battery"
+context = "devices"
+layers = ["devices/battery"]
+aliases = ["ups"]
+
+[[icon]]
+name = "network-wired"
+context = "devices"
+layers = ["devices/network-wired"]
+
+[[icon]]
+name = "network-wireless"
+context = "devices"
+layers = ["devices/network-wireless"]
+aliases = ["network-wireless-router"]
+
+[[icon]]
+name = "bluetooth"
+context = "devices"
+layers = ["devices/bluetooth"]
+

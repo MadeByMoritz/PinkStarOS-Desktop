@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Battery, three quarters charged. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="44"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="30"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="22" x2="0" y2="44"><stop offset="0" stop-color="#9BEA8C"/><stop offset="0.5" stop-color="#3FBF4A"/><stop offset="1" stop-color="#1E7F2A"/></linearGradient></defs>
+<rect x="56.5" y="26.5" width="5" height="11" rx="1.5" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="3.5" y="18.5" width="53" height="27" rx="4" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="7.5" y="22.5" width="34" height="19" rx="1.5" fill="url(#l)" stroke="#0B0B0F" stroke-width="0.8"/>
+<path d="M5,20 H55 V27 C38,29.5 22,29.5 5,27 Z" fill="url(#g)"/>
+</svg>

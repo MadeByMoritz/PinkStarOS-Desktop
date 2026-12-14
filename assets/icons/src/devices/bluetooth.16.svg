@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Bluetooth for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="3.5" y="0.5" width="9" height="15" rx="3" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M5,5 L10,10 L8,12 V4 L10,6 L5,11" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round" transform="translate(0.5 0)"/>
+</svg>

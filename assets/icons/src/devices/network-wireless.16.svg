@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Router for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<g fill="none" stroke-linecap="round"><path d="M3.5,5.5 A6,6 0 0 1 12.5,5.5 M6,8 A3,3 0 0 1 10,8" stroke="#0B0B0F" stroke-width="2.6"/><path d="M3.5,5.5 A6,6 0 0 1 12.5,5.5 M6,8 A3,3 0 0 1 10,8" stroke="#D6D6E0" stroke-width="1"/></g>
+<rect x="1.5" y="9.5" width="13" height="5" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="3" y="12" width="1" height="1" fill="#FF3D81"/><rect x="5" y="12" width="1" height="1" fill="#9A9AAA"/>
+</svg>
