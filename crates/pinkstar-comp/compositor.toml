@@ -23,13 +23,13 @@ natural_scroll = false
 pointer_speed = 0.0
 
 [cursor]
-# Xcursor-Thema. Leer: XCURSOR_THEME, sonst der eingebaute Pfeil.
+# Xcursor-Thema. Leer: XCURSOR_THEME, sonst PinkStarOS, sonst der eingebaute Pfeil.
 theme = ""
 size = 24
 
 [layout]
 # Abstand zwischen Kacheln und zum Bildschirmrand in Pixeln.
-gaps = 4
+gaps = 8
 
 [background]
 # Festes Bild (Pfad). Leer: zufälliges Bild aus "directory".

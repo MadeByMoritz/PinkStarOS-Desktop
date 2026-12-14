@@ -138,6 +138,29 @@ where
         }
     }
 
+    // Tiled windows sit on a dark scrim: the thin gaps between them show a
+    // calm, even line instead of slivers of the background picture.
+    let tiled = comp
+        .visible_placements(&name)
+        .iter()
+        .any(|(_, mode)| *mode == Mode::Tiled);
+    if tiled {
+        if let Some(work) = comp.work_area(output) {
+            let buffer = comp.scrims.entry(name.clone()).or_default();
+            let [r, g, b, a] = colors::INK.with_alpha(230).to_premultiplied_f32();
+            buffer.update((work.w, work.h), Color32F::new(r, g, b, a));
+            let loc = Point::<i32, Logical>::from((work.x - out_geo.loc.x, work.y - out_geo.loc.y))
+                .to_physical_precise_round(scale);
+            elements.push(OutputElement::Solid(SolidColorRenderElement::from_buffer(
+                buffer,
+                loc,
+                s,
+                1.0,
+                Kind::Unspecified,
+            )));
+        }
+    }
+
     {
         let map = layer_map_for_output(output);
         for layer_kind in [Layer::Bottom, Layer::Background] {

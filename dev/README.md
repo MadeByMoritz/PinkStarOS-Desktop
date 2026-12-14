@@ -57,6 +57,14 @@ Ohne Tastatur lassen sich alle Aktionen über `pinkstarctl` auslösen:
     target/release/pinkstarctl screenshot /tmp/bild.png
     target/release/pinkstarctl action vt 1
 
+## Schriften
+
+`dev/show.sh` und `dev/shot.sh` kopieren die Moritz-Schriften aus
+`assets/fonts/` nach `~/.local/share/fonts/pinkstaros` und die
+fontconfig-Datei nach `~/.config/fontconfig/conf.d/60-moritz-fonts.conf`.
+Die Testfenster starten foot mit `dev/foot.ini` (Moritz Code); die eigene
+foot-Konfiguration bleibt unberührt.
+
 ## Hintergründe
 
 Die Hintergrundbilder von PinkStarOS liegen nicht in diesem Repo. Für die

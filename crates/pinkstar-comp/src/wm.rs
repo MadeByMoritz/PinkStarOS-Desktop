@@ -139,13 +139,19 @@ impl Comp {
             }
             info.frame = Some((p.rect, client, p.mode));
             if ssd {
+                let icon_px =
+                    (f64::from(crate::deco::theme::metrics::ICON_SIZE) * scale).round() as u32;
+                let icon = self.icons.get(&info.app_id, icon_px);
                 info.decoration.update(
                     &mut self.text,
                     p.rect,
                     scale,
-                    &info.title,
-                    active,
-                    p.mode == Mode::Maximized,
+                    crate::decoration::Caption {
+                        title: &info.title,
+                        icon,
+                        active,
+                        maximized: p.mode == Mode::Maximized,
+                    },
                 );
             }
             self.space
@@ -608,6 +614,8 @@ impl Comp {
             .env("XDG_SESSION_TYPE", "wayland")
             .env("XDG_CURRENT_DESKTOP", "PinkStarOS")
             .env_remove("DISPLAY")
+            .env("XCURSOR_THEME", self.cursor.theme_name())
+            .env("XCURSOR_SIZE", self.config.cursor.size.to_string())
             .stdin(Stdio::null())
             // A separate process group keeps signals aimed at the compositor
             // away from the programs it started.

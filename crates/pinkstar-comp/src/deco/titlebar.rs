@@ -98,6 +98,7 @@ pub fn paint_titlebar(
     width: i32,
     scale: f32,
     title: &str,
+    icon: Option<&Pixmap>,
     style: &FrameStyle,
 ) -> Option<Pixmap> {
     let height = metrics::TITLEBAR_HEIGHT;
@@ -186,16 +187,36 @@ pub fn paint_titlebar(
     }
 
     let buttons = button_areas(width);
-    let max_width = (buttons[0].1.x - 2 * metrics::TITLE_INSET) as f32;
+    let accent = if style.active {
+        metrics::ACCENT_LINE as f32
+    } else {
+        1.0
+    };
+    let mut text_x = metrics::TITLE_INSET as f32;
+    if let Some(icon) = icon {
+        let size = metrics::ICON_SIZE as f32;
+        let y = ((h - accent - size) / 2.0).floor();
+        let paint = tiny_skia::PixmapPaint {
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..Default::default()
+        };
+        // The icon is loaded at the physical size; place it on whole pixels.
+        let px = (text_x * scale).round() as i32;
+        let py = (y * scale).round() as i32;
+        let factor = (size * scale) / icon.width().max(1) as f32;
+        let transform = if (factor - 1.0).abs() < f32::EPSILON {
+            tiny_skia::Transform::identity()
+        } else {
+            tiny_skia::Transform::from_scale(factor, factor)
+        };
+        pixmap.draw_pixmap(px, py, icon.as_ref(), &paint, transform, None);
+        text_x += size + metrics::ICON_GAP as f32;
+    }
+    let max_width = buttons[0].1.x as f32 - metrics::TITLE_INSET as f32 - text_x;
     if max_width > 8.0 && !title.is_empty() {
         let font = FontSpec::semibold(metrics::UI_FONT_PX);
-        let accent = if style.active {
-            metrics::ACCENT_LINE as f32
-        } else {
-            1.0
-        };
         let y = ((h - accent - font.line_height()) / 2.0).floor();
-        let x = metrics::TITLE_INSET as f32;
+        let x = text_x;
         let (color, shadow) = if style.active {
             (colors::WHITE, colors::INK.with_alpha(200))
         } else {
@@ -454,7 +475,7 @@ mod tests {
     #[test]
     fn titlebar_corners_and_accent() {
         let mut text = TextRenderer::new();
-        let Some(p) = paint_titlebar(&mut text, 200, 1.0, "foot", &style(true)) else {
+        let Some(p) = paint_titlebar(&mut text, 200, 1.0, "foot", None, &style(true)) else {
             panic!("titlebar");
         };
         assert_eq!((p.width(), p.height()), (200, 28));
@@ -467,7 +488,7 @@ mod tests {
         assert_eq!(px(100, 0).map(|c| c.3), Some(255));
         let pink = colors::PINK;
         assert_eq!(px(100, 27), Some((pink.r, pink.g, pink.b, 255)));
-        let Some(q) = paint_titlebar(&mut text, 200, 1.0, "foot", &style(false)) else {
+        let Some(q) = paint_titlebar(&mut text, 200, 1.0, "foot", None, &style(false)) else {
             panic!("titlebar");
         };
         assert_ne!(q.pixel(100, 27).map(|c| c.red()), Some(pink.r));
@@ -476,7 +497,7 @@ mod tests {
     #[test]
     fn titlebar_scales() {
         let mut text = TextRenderer::new();
-        let p = paint_titlebar(&mut text, 100, 2.0, "x", &style(true));
+        let p = paint_titlebar(&mut text, 100, 2.0, "x", None, &style(true));
         assert_eq!(p.map(|p| (p.width(), p.height())), Some((200, 56)));
     }
 

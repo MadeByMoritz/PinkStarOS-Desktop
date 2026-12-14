@@ -45,6 +45,7 @@ struct Key {
     height: i32,
     scale: u64,
     title: String,
+    icon: Option<u64>,
     style: FrameStyle,
 }
 
@@ -65,6 +66,14 @@ pub struct Decoration {
     pub pressed: Option<Button>,
 }
 
+/// What the title bar shows.
+pub struct Caption<'a> {
+    pub title: &'a str,
+    pub icon: Option<&'a Pixmap>,
+    pub active: bool,
+    pub maximized: bool,
+}
+
 impl Decoration {
     /// Make sure the textures match the frame; repaints only on change.
     pub fn update(
@@ -72,10 +81,14 @@ impl Decoration {
         text: &mut TextRenderer,
         frame: Rect,
         scale: f64,
-        title: &str,
-        active: bool,
-        maximized: bool,
+        caption: Caption<'_>,
     ) {
+        let Caption {
+            title,
+            icon,
+            active,
+            maximized,
+        } = caption;
         let style = FrameStyle {
             active,
             maximized,
@@ -87,6 +100,7 @@ impl Decoration {
             height: frame.h,
             scale: scale.to_bits(),
             title: title.to_owned(),
+            icon: icon.map(icon_id),
             style,
         };
         if self.key.as_ref() == Some(&key) {
@@ -97,7 +111,7 @@ impl Decoration {
         let b = metrics::BORDER;
         let side_h = (frame.h - t - b).max(0);
         let mut pieces = Vec::with_capacity(4);
-        if let Some(p) = titlebar::paint_titlebar(text, frame.w, s, title, &key.style) {
+        if let Some(p) = titlebar::paint_titlebar(text, frame.w, s, title, icon, &key.style) {
             pieces.push(Piece {
                 pixels: (p.width() as i32, p.height() as i32),
                 buffer: pixmap_to_buffer(&p, false),
@@ -190,6 +204,14 @@ where
     .ok()
 }
 
+/// Cheap identity of an icon pixmap for the cache key.
+fn icon_id(pixmap: &Pixmap) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    pixmap.data().hash(&mut h);
+    h.finish()
+}
+
 /// Client area inside a decorated frame.
 pub fn client_rect(frame: Rect) -> Rect {
     Rect::new(
@@ -262,17 +284,26 @@ mod tests {
         assert_eq!(hit_test(frame, client, 500.0, 100.0), None);
     }
 
+    fn caption(active: bool) -> Caption<'static> {
+        Caption {
+            title: "a",
+            icon: None,
+            active,
+            maximized: false,
+        }
+    }
+
     #[test]
     fn update_is_cached() {
         let mut text = TextRenderer::new();
         let mut deco = Decoration::default();
         let frame = Rect::new(0, 0, 300, 200);
-        deco.update(&mut text, frame, 1.0, "a", true, false);
+        deco.update(&mut text, frame, 1.0, caption(true));
         assert_eq!(deco.pieces.len(), 4);
         let before = deco.key.clone();
-        deco.update(&mut text, frame, 1.0, "a", true, false);
+        deco.update(&mut text, frame, 1.0, caption(true));
         assert_eq!(deco.key, before);
-        deco.update(&mut text, frame, 1.0, "a", false, false);
+        deco.update(&mut text, frame, 1.0, caption(false));
         assert_ne!(deco.key, before);
     }
 }

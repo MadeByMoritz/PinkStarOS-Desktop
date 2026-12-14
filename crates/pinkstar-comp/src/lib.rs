@@ -12,6 +12,7 @@ pub mod cursor;
 pub mod deco;
 pub mod decoration;
 pub mod handlers;
+pub mod icons;
 pub mod input;
 pub mod ipc;
 pub mod layout;

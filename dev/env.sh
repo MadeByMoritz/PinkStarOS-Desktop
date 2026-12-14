@@ -38,3 +38,28 @@ dev_pid() {
     [ "$(cat "/proc/$pid/comm")" = "pinkstar-comp" ] || return 1
     echo "$pid"
 }
+
+FOOT_CONFIG="$REPO/dev/foot.ini"
+
+# Make the Moritz fonts known to fontconfig for the dev session, so that
+# foot and other clients use them. Only the user's font directory and a
+# conf.d entry are touched.
+install_dev_fonts() {
+    fonts="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/pinkstaros"
+    confd="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
+    mkdir -p "$fonts" "$confd"
+    changed=0
+    for f in "$REPO"/assets/fonts/*.ttf "$REPO/assets/fonts/MOL1.0.txt"; do
+        if ! cmp -s "$f" "$fonts/$(basename "$f")"; then
+            cp "$f" "$fonts/"
+            changed=1
+        fi
+    done
+    if ! cmp -s "$REPO/assets/fonts/60-moritz-fonts.conf" "$confd/60-moritz-fonts.conf"; then
+        cp "$REPO/assets/fonts/60-moritz-fonts.conf" "$confd/"
+        changed=1
+    fi
+    if [ $changed -eq 1 ] && command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$fonts" >/dev/null 2>&1 || true
+    fi
+}

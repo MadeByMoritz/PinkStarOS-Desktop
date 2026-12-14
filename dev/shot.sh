@@ -10,6 +10,7 @@ scale=${3:-1}
 cd "$REPO"
 cargo build --release --bin pinkstar-comp --bin pinkstarctl
 mkdir -p dist/shots
+install_dev_fonts
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -34,9 +35,9 @@ SH
 # A private socket and config keep the run away from a live session.
 PINKSTAR_SOCKET="$tmp/comp.sock" "$COMP" --headless --size "$size" --scale "$scale" \
     --config "$tmp/compositor.toml" \
-    --spawn "foot --title Willkommen sh $tmp/welcome.sh" \
-    --spawn "foot --title Text sh $tmp/text.sh" \
-    --spawn "foot --title Farben sh $tmp/colors.sh" \
+    --spawn "foot -c $FOOT_CONFIG --title Willkommen sh $tmp/welcome.sh" \
+    --spawn "foot -c $FOOT_CONFIG --title Text sh $tmp/text.sh" \
+    --spawn "foot -c $FOOT_CONFIG --title Farben sh $tmp/colors.sh" \
     --screenshot "dist/shots/$name.png" --screenshot-delay 2500 \
     >"$tmp/log" 2>&1 || { tail -n 30 "$tmp/log" >&2; exit 1; }
 echo "dist/shots/$name.png"

@@ -609,7 +609,7 @@ mod tests {
         let (config, warnings) = parse(
             "version = 1\n[layout]\ngaps = 500\n[cursor]\nsize = 2\n[terminal]\ncommand = []\n",
         );
-        assert_eq!(config.layout.gaps, 4);
+        assert_eq!(config.layout.gaps, LayoutConfig::default().gaps);
         assert_eq!(config.cursor.size, 24);
         assert_eq!(config.terminal.command, vec!["foot".to_owned()]);
         assert_eq!(warnings.len(), 3);

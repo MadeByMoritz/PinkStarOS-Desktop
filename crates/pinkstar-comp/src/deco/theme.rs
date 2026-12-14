@@ -91,9 +91,12 @@ pub mod metrics {
     pub const BUTTON_MARGIN: i32 = 4;
     pub const BUTTON_RADIUS: f32 = 4.0;
     pub const TITLE_INSET: i32 = 8;
+    /// App icon in the title bar and the space after it.
+    pub const ICON_SIZE: i32 = 16;
+    pub const ICON_GAP: i32 = 6;
     /// Pink accent line at the bottom of the active title bar.
     pub const ACCENT_LINE: i32 = 2;
-    pub const GAP: i32 = 4;
+    pub const GAP: i32 = 8;
     /// 10 pt at 96 dpi.
     pub const UI_FONT_PX: f32 = 13.0;
 }

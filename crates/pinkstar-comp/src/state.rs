@@ -124,6 +124,9 @@ pub struct Comp {
     pub config: Config,
     pub config_path: Option<PathBuf>,
     pub text: TextRenderer,
+    pub icons: crate::icons::IconCache,
+    /// Dark layer between the background and tiled windows, per output.
+    pub scrims: HashMap<String, smithay::backend::renderer::element::solid::SolidColorBuffer>,
     pub background: Background,
     pub cursor: CursorManager,
     pub cursor_status: CursorImageStatus,
@@ -256,6 +259,8 @@ impl Comp {
             config,
             config_path,
             text: TextRenderer::new(),
+            icons: crate::icons::IconCache::default(),
+            scrims: HashMap::new(),
             background,
             cursor,
             cursor_status: CursorImageStatus::default_named(),

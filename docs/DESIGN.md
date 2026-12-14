@@ -154,7 +154,8 @@ daraus abgeleiteten Grautöne:
 | Ecken | oben 6 px gerundet, unten eckig |
 | Knöpfe in der Titelleiste | 20 × 20 px, Abstand 4 px, rechter Rand 4 px |
 | Leiste unten (Shell) | 36 px |
-| Lücken zwischen Kacheln | 4 px, ebenso zum Bildschirmrand |
+| Lücken zwischen Kacheln | 8 px, ebenso zum Bildschirmrand; darunter liegt eine dunkle Fläche (Tinte, 90 %), damit die Fugen ruhig und gleichmäßig wirken |
+| App-Symbol in der Titelleiste | 16 px, 8 px vom linken Rand, 6 px Abstand zum Titel |
 | Animationen | 120 bis 200 ms, ease-out |
 
 ### Titelleiste
@@ -166,7 +167,9 @@ daraus abgeleiteten Grautöne:
   Graphit hell, kein Pink.
 - Titel: Moritz Beat SemiBold, 10 pt (13 px bei Scale 1), aktiv Weiß mit 1 px
   Schatten in Tinte, inaktiv Hellgrau. Links ausgerichtet mit 8 px Einzug, bei
-  Platzmangel mit „…“ gekürzt.
+  Platzmangel mit „…“ gekürzt. Links davor das App-Symbol aus dem Icon-Thema
+  PinkStarOS (Name aus der Desktop-Datei der App, sonst eine passende
+  Kategorie wie `utilities-terminal`, sonst `applications-other`).
 
 ### Rahmen
 
@@ -186,8 +189,9 @@ kehrt sich der Verlauf um. Inaktive Fenster: flachere graue Knöpfe.
 
 ### Zeiger
 
-Eingebauter Pfeil: weißes Glas (Weiß → Hellgrau) mit Kontur in Tinte, bis ein
-Xcursor-Thema geladen ist.
+Standard ist das Xcursor-Thema PinkStarOS (überschreibbar mit `XCURSOR_THEME`
+oder in der Config). Fehlt es, zeichnet der Compositor einen eingebauten
+Pfeil: weißes Glas (Weiß → Hellgrau) mit Kontur in Tinte.
 
 ### Schrift
 
@@ -198,7 +202,11 @@ Xcursor-Thema geladen ist.
 | Überschriften | Moritz Pulse |
 | Terminal, Code | Moritz Code |
 
-Die Schriften stehen unter der MOL 1.0 und liegen in `assets/fonts/`.
+Die Oberfläche nutzt ausschließlich diese Schriften. Sie stehen unter der
+MOL 1.0 und liegen mit der fontconfig-Datei `60-moritz-fonts.conf` in
+`assets/fonts/`. Der Compositor bettet Moritz Beat für die Fenstertitel ein;
+Clients finden die Schriften über fontconfig (in der Entwicklung installieren
+`dev/show.sh` und `dev/shot.sh` sie nach `~/.local/share/fonts/pinkstaros`).
 
 ### Hintergrund
 

@@ -21,8 +21,12 @@ pub struct CursorImage {
     pub hotspot: Point<i32, Logical>,
 }
 
+/// Cursor theme of the distribution, used when nothing else is configured.
+pub const DEFAULT_THEME: &str = "PinkStarOS";
+
 pub struct CursorManager {
     theme: Option<xcursor::CursorTheme>,
+    theme_name: String,
     size: u32,
     cache: HashMap<(CursorIcon, i32), CursorImage>,
 }
@@ -30,7 +34,10 @@ pub struct CursorManager {
 impl CursorManager {
     pub fn new(config: &CursorConfig) -> Self {
         let name = if config.theme.is_empty() {
-            std::env::var("XCURSOR_THEME").unwrap_or_default()
+            std::env::var("XCURSOR_THEME")
+                .ok()
+                .filter(|t| !t.is_empty())
+                .unwrap_or_else(|| DEFAULT_THEME.to_owned())
         } else {
             config.theme.clone()
         };
@@ -40,9 +47,15 @@ impl CursorManager {
         });
         Self {
             theme,
+            theme_name: name,
             size: config.size,
             cache: HashMap::new(),
         }
+    }
+
+    /// Name of the theme handed to started programs.
+    pub fn theme_name(&self) -> &str {
+        &self.theme_name
     }
 
     /// Image for a cursor shape at an integer buffer scale.

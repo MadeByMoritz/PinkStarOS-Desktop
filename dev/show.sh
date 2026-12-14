@@ -7,6 +7,7 @@ set -eu
 cd "$REPO"
 cargo build --release --bin pinkstar-comp --bin pinkstarctl
 
+install_dev_fonts
 sudo_auth
 "$REPO/dev/stop.sh" --keep-vt
 mkdir -p "$RUN_DIR"
@@ -37,9 +38,9 @@ until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
 done
 
 ctl() { PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" "$@"; }
-ctl action spawn foot --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+Pfeile Fokus\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
+ctl action spawn foot -c "$FOOT_CONFIG" --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+Pfeile Fokus\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
 sleep 0.3
-ctl action spawn foot --title "System" -e sh -c "uname -a; echo; date; echo; exec sh"
+ctl action spawn foot -c "$FOOT_CONFIG" --title "System" -e sh -c "uname -a; echo; date; echo; exec sh"
 sleep 0.3
-ctl action spawn foot --title "Speicher" -e sh -c "free -h; echo; df -h /; exec sh"
+ctl action spawn foot -c "$FOOT_CONFIG" --title "Speicher" -e sh -c "free -h; echo; df -h /; exec sh"
 echo "pinkstar-comp läuft auf VT $DEV_VT (PID $(dev_pid)), Log: $LOG_FILE"
