@@ -1,0 +1,255 @@
+MORITZ OPEN LICENSE (MOL)
+Version 1.0, December 14, 2026
+
+Copyright (c) 2026 Moritz Eckhard Nickel
+(Made by Moritz / Moritzsoft / LayerNX / MoritzLabs / 343.im)
+
+TERMS AND CONDITIONS FOR USE, MODIFICATION AND DISTRIBUTION OF PUBLIC
+RELEASES AND FOR USE OF HOSTED SERVICES
+
+1. DEFINITIONS
+
+"License" shall mean the terms and conditions defined by Sections 1
+through 11 of this document.
+
+"Licensor" shall mean the copyright owner, Moritz Eckhard Nickel,
+acting under any of the names "Made by Moritz", "Moritzsoft",
+"LayerNX", "MoritzLabs" and "343.im", or an entity authorized by the
+copyright owner that is granting the License.
+
+"You" (or "Your") shall mean any individual or legal entity exercising
+permissions granted by this License.
+
+"Software" shall mean any copyrightable work of authorship made
+available under this License, including but not limited to source
+code, object code, documentation, configuration, fonts and associated
+media files.
+
+"Public Release" shall mean Software explicitly and intentionally
+published by the Licensor to the general public, for example in a
+public repository on GitHub, as a public download or through any
+other form of public publication.
+
+"Hosted Services" shall mean the tools, interfaces and other online
+functions that the Licensor operates on his own infrastructure and
+offers to the public free of charge, in particular the tools offered
+under the name "MoritzLabs".
+
+"Brand Elements" shall mean everything that identifies the Licensor
+or connects a product to him, in particular:
+
+  (a) the names "Moritz Eckhard Nickel", "Made by Moritz",
+      "Moritzsoft", "LayerNX", "MoritzLabs" and "343.im", their
+      abbreviations and the product names derived from them (such as
+      "LayerNX Search" and the "LNX" product names);
+  (b) logos, icons, wordmarks, mascots and other visual identifiers
+      of the Licensor;
+  (c) texts that name or describe the Licensor, such as copyright
+      lines in user interfaces, footers, "about" texts and slogans;
+  (d) the Licensor's legal notices (Impressum), privacy policy and
+      contact details, and links to them;
+  (e) links and references to the Licensor's websites, domains,
+      accounts and services.
+
+"Commissioned Work" shall mean any custom Software, assets or digital
+products created by the Licensor on a private, request or commission
+basis (Auftragsbasis) that are not explicitly made available to the
+general public as a Public Release.
+
+2. SCOPE
+
+2.1. One license for all names: This License applies to all Public
+     Releases and all Hosted Services of the Licensor, under whichever
+     of his names they appear: Made by Moritz, Moritzsoft, LayerNX,
+     MoritzLabs and 343.im. It is the license referred to at
+     legal.madebymoritz.de.
+
+2.2. Successor to the MSOL: This License replaces the Moritzsoft Open
+     License (MSOL) for everything the Licensor publishes on or after
+     the date stated above. Rights already granted under an earlier
+     MSOL version for a release published under that version remain
+     unaffected.
+
+2.3. Third-party components: Parts of a Public Release that come from
+     third parties (for example libraries or fonts) remain under their
+     own licenses. This License does not change those licenses.
+
+2.4. Website content: The content of the Licensor's own websites
+     (texts, legal documents, designs) is not a Public Release unless
+     the Licensor explicitly publishes it as one.
+
+3. GRANT OF LICENSE (PUBLIC RELEASES ONLY)
+
+Subject to the terms and conditions of this License, and strictly
+limited to Public Releases, the Licensor hereby grants to You a
+perpetual, worldwide, non-exclusive, no-charge, royalty-free license
+to use, run, reproduce, modify, prepare derivative works of, publicly
+display, publicly perform, sublicense, distribute and sell the
+Software and its derivative works, in source or object form, for any
+purpose, including commercial purposes.
+
+The Licensor cannot revoke this license. It ends only in the case
+described in Section 9. This license does not include any rights in
+the Brand Elements (Section 6).
+
+4. NO ATTRIBUTION, NO LICENSE TEXT (ZERO CLAUSE)
+
+This License waives any requirement for attribution for Public
+Releases. You are NOT required to include a copyright notice, this
+license text or any credit to the Licensor in copies or derivative
+works of the Software. You may publish Your derivative works under
+terms of Your own choice.
+
+5. HOSTED SERVICES (FAIR USE)
+
+5.1. Free use: Anyone may use the Hosted Services free of charge, for
+     private and for commercial purposes.
+
+5.2. Acceptable scope: The Hosted Services run on private
+     infrastructure and are meant for normal, reasonable use. They
+     must not be abused. Abuse is, in particular:
+
+  (a) load far beyond normal individual use, such as mass automated
+      requests or scraping;
+  (b) building Your own product or service permanently on top of a
+      Hosted Service, so that its load falls on the Licensor's
+      infrastructure, without the Licensor's prior consent;
+  (c) circumventing rate limits, access controls or blocks;
+  (d) attacking, probing or disrupting the infrastructure;
+  (e) unlawful use, or processing unlawful content;
+  (f) reselling access or charging others for it.
+
+5.3. No guarantee: The Hosted Services are offered voluntarily. There
+     is no entitlement to availability, to a particular function or
+     to continued operation. The Licensor may limit, change or
+     discontinue a Hosted Service, and may block individual users in
+     case of abuse, at any time and without notice.
+
+5.4. Software behind a service: The Software running behind a Hosted
+     Service is covered by Section 3 only if the Licensor has
+     published it as a Public Release.
+
+6. BRAND ELEMENTS (MANDATORY REMOVAL)
+
+6.1. Status: The Brand Elements identify the Licensor. As of the date
+     of this License they are not registered trademarks. They are
+     protected by copyright (in particular logos, graphics and texts)
+     and by the Licensor's rights in his name and business
+     designations, to the extent provided by applicable law. All
+     rights in the Brand Elements are reserved.
+
+6.2. Obligation: Before You distribute, publish, sublicense or sell
+     the Software or a derivative work, or make it available to third
+     parties as a service, You MUST remove all Brand Elements or
+     replace them with Your own. This includes, in particular, names,
+     logos, interface texts, footers, links to the Licensor's legal
+     notices and privacy policy, and links to the Licensor's websites.
+
+6.3. What may remain: The obligation in Section 6.2 does not cover
+
+  (a) this license text and copyright or author notices in source
+      code files and in the version history;
+  (b) technical identifiers that are not presented to end users, such
+      as package names, namespaces, file paths and configuration keys;
+  (c) a truthful, neutral statement of origin in plain text (for
+      example "based on <project> by Moritzsoft"), without logos and
+      without suggesting any endorsement. Such a statement is
+      permitted but never required.
+
+6.4. Private use: Purely private or internal use, where neither the
+     Software nor a service based on it is made available to third
+     parties, does not trigger the obligation in Section 6.2.
+
+6.5. Replaceability: The Licensor aims to build the Software so that
+     Brand Elements can be replaced easily (for example via
+     configuration files or asset folders). This is not a warranty.
+     You remain responsible for removing them completely.
+
+6.6. Your own legal notices: You alone are responsible for the legal
+     notices (Impressum, privacy policy) of anything You publish or
+     operate. The Licensor's legal notices must never be presented as
+     Yours.
+
+7. NO AFFILIATION / IMPERSONATION
+
+You may not use the Brand Elements to endorse or promote products
+derived from the Software, nor to claim official affiliation,
+successor status, partnership or approval by the Licensor, without
+specific prior written permission. Modified versions must not be
+passed off as the original Software.
+
+8. COMMISSIONED WORKS
+
+8.1. Excluded: Sections 3 and 4 do NOT apply to Commissioned Works or
+     to any Software or assets not explicitly published as a Public
+     Release. This License alone grants no rights in them.
+
+8.2. Ownership: Commissioned Works belong 100 percent to Moritz
+     Eckhard Nickel. He retains the copyright and all exclusive
+     rights, regardless of delivery, payment or handover of source
+     code, until rights are granted under Section 8.4.
+
+8.3. Before written confirmation: Any permission to use a
+     Commissioned Work, whether explicit or implied, is a simple,
+     non-transferable and revocable permission limited to the purpose
+     of the commission. The Licensor may restrict or revoke it at any
+     time, with or without cause.
+
+8.4. Grant by written confirmation: The Licensor may grant the client
+     any and all rights that can legally be granted, up to exclusive,
+     perpetual, worldwide, transferable and sublicensable rights of
+     use, including the rights to modify and to exploit the work
+     commercially. Such a grant is effective only if, and only to the
+     extent that, the Licensor has confirmed it in writing. From then
+     on the written confirmation takes precedence over Section 8.3,
+     and the rights granted can be revoked only as stated in the
+     confirmation or as provided by law.
+
+8.5. Non-transferable rights: Rights that cannot be transferred by
+     law, such as authorship itself, always remain with the Licensor.
+
+8.6. Brand Elements: Sections 6 and 7 also apply to Commissioned
+     Works, unless the written confirmation states otherwise.
+
+9. TERMINATION
+
+If You violate Section 6 or Section 7, Your rights under Section 3
+end automatically. They are reinstated as soon as the violation has
+been fully remedied. Abuse of the Hosted Services (Section 5) may lead
+to a block, but does not affect Your rights under Section 3.
+
+10. DISCLAIMER OF WARRANTY AND LIMITATION OF LIABILITY
+
+UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING, THE
+LICENSOR PROVIDES THE SOFTWARE AND THE HOSTED SERVICES ON AN "AS IS"
+BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR
+IMPLIED, INCLUDING, WITHOUT LIMITATION, ANY WARRANTIES OR CONDITIONS
+OF TITLE, NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A
+PARTICULAR PURPOSE. YOU ARE SOLELY RESPONSIBLE FOR DETERMINING THE
+APPROPRIATENESS OF USING OR REDISTRIBUTING THE SOFTWARE AND OF USING
+THE HOSTED SERVICES, AND ASSUME ANY RISKS ASSOCIATED WITH YOUR
+EXERCISE OF PERMISSIONS UNDER THIS LICENSE.
+
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSOR SHALL NOT BE
+LIABLE FOR ANY DAMAGES ARISING FROM THE USE OF THE SOFTWARE OR THE
+HOSTED SERVICES, NOR FOR CONFLICTS ARISING FROM BRAND ELEMENTS THAT
+YOU DID NOT REMOVE. LIABILITY THAT CANNOT BE EXCLUDED BY LAW, IN
+PARTICULAR FOR INTENT AND GROSS NEGLIGENCE, REMAINS UNAFFECTED.
+
+11. GENERAL
+
+11.1. Binding text: The English text of this License is binding.
+      Summaries and translations are provided for convenience only.
+
+11.2. Governing law: This License is governed by the law of the
+      Federal Republic of Germany. Mandatory consumer protection
+      rules of the country in which You live remain unaffected.
+
+11.3. Severability: If a provision of this License is invalid, the
+      remaining provisions stay in effect.
+
+11.4. New versions: The Licensor may publish new versions of this
+      License. A Public Release remains under the version under which
+      it was published.
+
+END OF TERMS AND CONDITIONS
