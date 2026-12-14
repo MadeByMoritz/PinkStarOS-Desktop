@@ -6,18 +6,18 @@ Diese Datei wird mit cargo-about erzeugt und nicht von Hand bearbeitet.
 Übersicht
 ---------
 {{#each overview}}
-{{name}} ({{count}})
+{{{name}}} ({{count}})
 {{/each}}
 
 {{#each licenses}}
 ------------------------------------------------------------------------------
-{{name}} ({{id}})
+{{{name}}} ({{{id}}})
 
 Verwendet von:
 {{#each used_by}}
   - {{crate.name}} {{crate.version}}{{#if crate.repository}} <{{crate.repository}}>{{/if}}
 {{/each}}
 
-{{text}}
+{{{text}}}
 
 {{/each}}

@@ -21,6 +21,8 @@ allow = [
     "Unicode-DFS-2016",
 ]
 confidence-threshold = 0.9
+# The list is the project policy, not every entry is in use yet.
+unused-allowed-license = "allow"
 
 # Eigene Crates tragen die MOL 1.0 über license-file und werden nicht
 # veröffentlicht (publish = false); cargo-deny übergeht sie deshalb.
