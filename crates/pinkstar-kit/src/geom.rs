@@ -241,6 +241,16 @@ impl IRect {
         IRect::new(x0, y0, x1 - x0, y1 - y0)
     }
 
+    /// Shrink by `d` device pixels on every side.
+    pub fn inset(&self, d: i32) -> IRect {
+        IRect::new(
+            self.x + d,
+            self.y + d,
+            (self.w - 2 * d).max(0),
+            (self.h - 2 * d).max(0),
+        )
+    }
+
     pub fn contains_rect(&self, o: &IRect) -> bool {
         o.x >= self.x && o.y >= self.y && o.right() <= self.right() && o.bottom() <= self.bottom()
     }

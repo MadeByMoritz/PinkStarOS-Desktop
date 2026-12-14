@@ -18,7 +18,6 @@ use tiny_skia::{
 
 use crate::geom::{IRect, Point, Rect};
 use crate::icons::IconCache;
-use crate::paint::rounded_rect;
 use crate::text::{FontSpec, TextRenderer, TextTarget};
 use crate::theme::{Plastic, Rgba, Theme};
 
@@ -144,6 +143,14 @@ impl<'a> Painter<'a> {
         !self.dev(r).intersect(&self.clip).is_empty()
     }
 
+    /// The part of the window being repainted, in logical coordinates of
+    /// the current offset; lists use it to paint only visible rows.
+    pub fn visible_rect(&self) -> Rect {
+        self.clip
+            .to_logical(self.scale)
+            .translate(-self.offset.x, -self.offset.y)
+    }
+
     /// Restrict drawing to `r` (intersected with the current clip).
     pub fn push_clip(&mut self, r: Rect) {
         self.clips.push(self.clip);
@@ -156,7 +163,7 @@ impl<'a> Painter<'a> {
         }
     }
 
-    /// Shift everything drawn afterwards, used by scrolled content.
+    /// Shift everything drawn afterwards.
     pub fn push_offset(&mut self, dx: f32, dy: f32) {
         self.offsets.push(self.offset);
         self.offset = Point::new(self.offset.x + dx, self.offset.y + dy);
@@ -201,6 +208,13 @@ impl<'a> Painter<'a> {
 
     fn to_local(&self, r: IRect) -> IRect {
         IRect::new(r.x - self.origin.0, r.y - self.origin.1, r.w, r.h)
+    }
+
+    fn fill_local_path(&mut self, path: &Path, paint: &Paint<'_>, rule: FillRule, t: Transform) {
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        self.pixmap.fill_path(path, paint, rule, t, mask);
     }
 
     // --- device space primitives -------------------------------------
@@ -255,20 +269,14 @@ impl<'a> Painter<'a> {
             Fill::Solid(c) => solid_paint(c),
             Fill::Vertical(stops) => gradient_paint(l.y as f32, l.bottom() as f32, stops, true),
         };
-        self.ensure_mask();
-        let bounds = self.layer_bounds();
-        let mask = mask_ref(&self.mask, self.clip, bounds);
-        self.pixmap.fill_path(
-            &path,
-            &paint,
-            FillRule::Winding,
-            Transform::identity(),
-            mask,
-        );
+        self.fill_local_path(&path, &paint, FillRule::Winding, Transform::identity());
     }
 
     /// A ring between two rounded device rectangles.
     fn ring_dev(&mut self, outer: IRect, radius: f32, width: i32, color: Rgba) {
+        if outer.intersect(&self.clip).is_empty() {
+            return;
+        }
         let inner = outer.inset(width);
         let l = self.to_local(outer);
         let li = self.to_local(inner);
@@ -278,15 +286,11 @@ impl<'a> Painter<'a> {
         let Some(path) = pb.finish() else {
             return;
         };
-        self.ensure_mask();
-        let bounds = self.layer_bounds();
-        let mask = mask_ref(&self.mask, self.clip, bounds);
-        self.pixmap.fill_path(
+        self.fill_local_path(
             &path,
             &solid_paint(color),
             FillRule::EvenOdd,
             Transform::identity(),
-            mask,
         );
     }
 
@@ -314,50 +318,130 @@ impl<'a> Painter<'a> {
         self.ring_dev(d, radius * self.scale, h, color);
     }
 
-    /// The plastic look: outline, three stop body and gloss on the upper half.
+    /// The plastic look of the window frames: outline, three stop body, a
+    /// soft sheen on the upper half, a crisp gloss line inside the top edge
+    /// and a dark line inside the bottom edge. Pressed plastic gets an inner
+    /// shadow along the top instead, so it looks sunk in.
     pub fn plastic(&mut self, r: Rect, radius: f32, p: &Plastic) {
         let o = self.dev(r);
+        if o.intersect(&self.clip).is_empty() {
+            return;
+        }
         let h = self.hair();
         let rad = radius * self.scale;
         self.round_dev(o, rad, Fill::Solid(p.outline));
         let inner = o.inset(h);
+        let irad = (rad - h as f32).max(0.0);
         self.round_dev(
             inner,
-            (rad - h as f32).max(0.0),
+            irad,
             Fill::Vertical(&[(0.0, p.top), (0.5, p.mid), (1.0, p.bottom)]),
         );
-        if p.gloss_top > 0 {
-            let gloss = IRect::new(inner.x + h, inner.y + h, inner.w - 2 * h, inner.h / 2 - h);
-            let white = self.theme.palette.white;
-            self.round_dev(
-                gloss,
-                (rad - 2.0 * h as f32).max(0.0),
-                Fill::Vertical(&[
-                    (0.0, white.with_alpha(p.gloss_top)),
-                    (1.0, white.with_alpha(p.gloss_bottom)),
-                ]),
+        let white = self.theme.palette.white;
+        if p.sheen_top > 0 {
+            let sheen = IRect::new(inner.x, inner.y, inner.w, inner.h / 2);
+            self.round_top_dev(
+                sheen,
+                irad,
+                &[
+                    (0.0, white.with_alpha(p.sheen_top)),
+                    (1.0, white.with_alpha(p.sheen_bottom)),
+                ],
             );
+        }
+        // Straight edge lines stop where the corner curve begins.
+        let corner = irad.ceil() as i32;
+        let line = |y| IRect::new(inner.x + corner, y, inner.w - 2 * corner, h);
+        if p.gloss_line > 0 {
+            self.fill_dev(line(inner.y), white.with_alpha(p.gloss_line));
+        }
+        if p.shade_line.a > 0 {
+            self.fill_dev(line(inner.bottom() - h), p.shade_line);
+        }
+        if p.sunk {
+            let ink = self.theme.palette.ink;
+            self.fill_dev(line(inner.y), ink.with_alpha(150));
+            self.fill_dev(line(inner.y + h), ink.with_alpha(60));
         }
     }
 
-    /// A sunken field: outline, face and an inner shadow along the top.
-    pub fn sunken(&mut self, r: Rect, radius: f32, face: Rgba, outline: Rgba) {
+    /// Rounded top corners, square bottom, filled with a vertical gradient.
+    fn round_top_dev(&mut self, r: IRect, radius: f32, stops: &[(f32, Rgba)]) {
+        if r.is_empty() || r.intersect(&self.clip).is_empty() {
+            return;
+        }
+        let l = self.to_local(r);
+        let Some(path) = rounded_top_rect(l.x as f32, l.y as f32, l.w as f32, l.h as f32, radius)
+        else {
+            return;
+        };
+        let paint = gradient_paint(l.y as f32, l.bottom() as f32, stops, true);
+        self.fill_local_path(&path, &paint, FillRule::Winding, Transform::identity());
+    }
+
+    /// A sunken well (fields, lists, tracks): ink outline, dark face, an
+    /// inner shadow along the top and left edge and a faint light line
+    /// along the bottom, so the face sits below the window surface.
+    pub fn sunken(&mut self, r: Rect, radius: f32, face: Rgba) {
         let o = self.dev(r);
+        if o.intersect(&self.clip).is_empty() {
+            return;
+        }
         let h = self.hair();
         let rad = radius * self.scale;
+        let p = &self.theme.palette;
+        let (outline, ink, light) = (p.outline, p.ink, p.bevel_light);
         self.round_dev(o, rad, Fill::Solid(outline));
         let inner = o.inset(h);
-        self.round_dev(inner, (rad - h as f32).max(0.0), Fill::Solid(face));
-        let shade = self.theme.palette.shadow.with_alpha(28);
-        let corner = rad.ceil() as i32;
+        let irad = (rad - h as f32).max(0.0);
+        self.round_dev(inner, irad, Fill::Solid(face));
+        let corner = irad.ceil() as i32;
         self.fill_dev(
             IRect::new(inner.x + corner, inner.y, inner.w - 2 * corner, h),
-            shade,
+            ink.with_alpha(200),
         );
         self.fill_dev(
-            IRect::new(inner.x, inner.y + corner, h, inner.h - 2 * corner),
-            shade.with_alpha(14),
+            IRect::new(inner.x + corner, inner.y + h, inner.w - 2 * corner, h),
+            ink.with_alpha(70),
         );
+        self.fill_dev(
+            IRect::new(
+                inner.x,
+                inner.y + corner.max(h),
+                h,
+                inner.h - 2 * corner.max(h),
+            ),
+            ink.with_alpha(90),
+        );
+        self.fill_dev(
+            IRect::new(
+                inner.x + corner,
+                inner.bottom() - h,
+                inner.w - 2 * corner,
+                h,
+            ),
+            light.with_alpha(110),
+        );
+    }
+
+    /// A raised flat panel (menus, popups, tooltips, group frames): outline,
+    /// light line along the top and left, dark line along the bottom and
+    /// right, like the bevel of the window frames.
+    pub fn raised(&mut self, r: Rect, face: Rgba) {
+        let o = self.dev(r);
+        if o.intersect(&self.clip).is_empty() {
+            return;
+        }
+        let h = self.hair();
+        let p = &self.theme.palette;
+        let (outline, light, dark) = (p.outline, p.bevel_light, p.bevel_dark);
+        self.fill_dev(o, outline);
+        let i = o.inset(h);
+        self.fill_dev(i, face);
+        self.fill_dev(IRect::new(i.x, i.y, i.w, h), light);
+        self.fill_dev(IRect::new(i.x, i.y, h, i.h), light);
+        self.fill_dev(IRect::new(i.x + h, i.bottom() - h, i.w - h, h), dark);
+        self.fill_dev(IRect::new(i.right() - h, i.y + h, h, i.h - h), dark);
     }
 
     /// The keyboard focus ring around `r`.
@@ -366,7 +450,7 @@ impl<'a> Painter<'a> {
         let out = m.focus_gap + m.focus_width;
         let o = self.dev(r.inflate(out));
         let w = self.px(m.focus_width);
-        let color = self.theme.palette.focus.with_alpha(210);
+        let color = self.theme.palette.focus.with_alpha(230);
         self.ring_dev(o, (radius + out) * self.scale, w, color);
     }
 
@@ -375,19 +459,20 @@ impl<'a> Painter<'a> {
         let o = self.dev(r);
         let w = self.px(self.theme.metrics.focus_width);
         let p = &self.theme.palette;
-        let (fill, ring) = (p.pink.with_alpha(36), p.pink);
+        let (fill, ring) = (p.pink.with_alpha(40), p.pink);
         self.round_dev(o, radius * self.scale, Fill::Solid(fill));
         self.ring_dev(o, radius * self.scale, w, ring);
     }
 
-    /// Soft drop shadow below a floating rectangle (menus, tooltips).
+    /// Soft drop shadow around and below a floating rectangle (menus,
+    /// tooltips); it extends `metrics.shadow` beyond `r`.
     pub fn shadow(&mut self, r: Rect, radius: f32) {
         let steps = self.px(self.theme.metrics.shadow);
         let base = self.dev(r);
         let drop = self.hair();
         let color = self.theme.palette.shadow;
         for i in (1..=steps).rev() {
-            let alpha = (60 / steps.max(1)) as u8;
+            let alpha = (110 / steps.max(1)) as u8;
             let o = IRect::new(
                 base.x - i + drop,
                 base.y - i + 2 * drop,
@@ -402,24 +487,48 @@ impl<'a> Painter<'a> {
         }
     }
 
-    /// Horizontal etched line (dark over light) starting at the top of `r`.
+    /// Horizontal etched line: a dark line with a light line below.
     pub fn etched_h(&mut self, x: f32, y: f32, w: f32) {
         let d = self.dev(Rect::new(x, y, w, 1.0));
         let h = self.hair();
         let p = &self.theme.palette;
-        let (dark, light) = (p.etch_dark, p.etch_light);
+        let (dark, light) = (p.bevel_dark, p.bevel_light);
         self.fill_dev(IRect::new(d.x, d.y, d.w, h), dark);
         self.fill_dev(IRect::new(d.x, d.y + h, d.w, h), light);
     }
 
-    /// Vertical etched line (dark left of light).
+    /// Vertical etched line: a dark line with a light line right of it.
     pub fn etched_v(&mut self, x: f32, y: f32, h: f32) {
         let d = self.dev(Rect::new(x, y, 1.0, h));
         let w = self.hair();
         let p = &self.theme.palette;
-        let (dark, light) = (p.etch_dark, p.etch_light);
+        let (dark, light) = (p.bevel_dark, p.bevel_light);
         self.fill_dev(IRect::new(d.x, d.y, w, d.h), dark);
         self.fill_dev(IRect::new(d.x + w, d.y, w, d.h), light);
+    }
+
+    /// Three short grip ridges centred in `r` (splitters, scroll thumbs),
+    /// each a light line over a dark one.
+    pub fn grip(&mut self, r: Rect, vertical_ridges: bool) {
+        let c = self.dev(r);
+        let h = self.hair();
+        let gap = 3 * h;
+        let len = self.px(6.0);
+        let p = &self.theme.palette;
+        let (light, dark) = (p.white.with_alpha(70), p.ink.with_alpha(180));
+        for k in -1..=1 {
+            if vertical_ridges {
+                let x = c.x + c.w / 2 + k * gap - h;
+                let y = c.y + (c.h - len) / 2;
+                self.fill_dev(IRect::new(x, y, h, len), light);
+                self.fill_dev(IRect::new(x + h, y, h, len), dark);
+            } else {
+                let y = c.y + c.h / 2 + k * gap - h;
+                let x = c.x + (c.w - len) / 2;
+                self.fill_dev(IRect::new(x, y, len, h), light);
+                self.fill_dev(IRect::new(x, y + h, len, h), dark);
+            }
+        }
     }
 
     /// Fill an arbitrary path given in logical coordinates.
@@ -429,9 +538,7 @@ impl<'a> Painter<'a> {
             Fill::Solid(c) => solid_paint(c),
             Fill::Vertical(stops) => {
                 let b = path.bounds();
-                let mut p = gradient_paint(b.top(), b.bottom(), stops, true);
-                p.shader.transform(t);
-                p
+                gradient_paint(b.top(), b.bottom(), stops, true)
             }
         };
         self.ensure_mask();
@@ -541,8 +648,7 @@ impl<'a> Painter<'a> {
         self.stroke_path(&path, radius * 0.16, wine);
         self.stroke_path(&path, radius * 0.06, white);
         let t = self.path_transform();
-        let mut paint = gradient_paint(center.y - radius, center.y + radius, &stops, true);
-        paint.shader.transform(t);
+        let paint = gradient_paint(center.y - radius, center.y + radius, &stops, true);
         self.ensure_mask();
         let bounds = self.layer_bounds();
         let mask = mask_ref(&self.mask, self.clip, bounds);
@@ -692,18 +798,6 @@ impl<'a> Painter<'a> {
     }
 }
 
-impl IRect {
-    /// Shrink by `d` device pixels on every side.
-    pub fn inset(&self, d: i32) -> IRect {
-        IRect::new(
-            self.x + d,
-            self.y + d,
-            (self.w - 2 * d).max(0),
-            (self.h - 2 * d).max(0),
-        )
-    }
-}
-
 /// Five pointed star path around `center`.
 pub fn star_path(center: Point, radius: f32, rotation: f32) -> Option<Path> {
     // Inner radius ratio of the PinkStarOS star.
@@ -773,6 +867,40 @@ fn gradient_paint(y0: f32, y1: f32, stops: &[(f32, Rgba)], anti_alias: bool) -> 
         anti_alias,
         ..Paint::default()
     }
+}
+
+/// Path of a rectangle with all corners rounded with radius `r`.
+pub fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
+    let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+    // Control point distance that approximates a quarter circle with a cubic.
+    let k = r * 0.552_284_8;
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + r, y);
+    pb.line_to(x + w - r, y);
+    pb.cubic_to(x + w - r + k, y, x + w, y + r - k, x + w, y + r);
+    pb.line_to(x + w, y + h - r);
+    pb.cubic_to(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h);
+    pb.line_to(x + r, y + h);
+    pb.cubic_to(x + r - k, y + h, x, y + h - r + k, x, y + h - r);
+    pb.line_to(x, y + r);
+    pb.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
+    pb.close();
+    pb.finish()
+}
+
+/// Path of a rectangle whose top two corners are rounded with radius `r`.
+pub fn rounded_top_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
+    let r = r.min(w / 2.0).min(h).max(0.0);
+    let k = r * 0.552_284_8;
+    let mut pb = PathBuilder::new();
+    pb.move_to(x, y + h);
+    pb.line_to(x, y + r);
+    pb.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
+    pb.line_to(x + w - r, y);
+    pb.cubic_to(x + w - r + k, y, x + w, y + r - k, x + w, y + r);
+    pb.line_to(x + w, y + h);
+    pb.close();
+    pb.finish()
 }
 
 #[cfg(test)]

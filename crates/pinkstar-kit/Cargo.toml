@@ -14,8 +14,6 @@ tiny-skia.workspace = true
 cosmic-text.workspace = true
 toml.workspace = true
 resvg = { version = "=0.51.0", default-features = false }
-
-[dev-dependencies]
 png.workspace = true
 
 [lints]

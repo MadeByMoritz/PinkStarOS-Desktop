@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Shared widget kit of the PinkStarOS desktop.
 //!
-//! Everything that defines the look of the desktop lives here so that the
-//! compositor (server side decorations), the shell and every app render the
-//! same design language: colours, metrics, fonts, the plastic primitives and
-//! a retained widget tree that paints into a CPU pixel buffer with damage
-//! tracking. Input arrives as backend independent [`event::Event`]s.
+//! The kit renders on the CPU: a retained tree of widgets measures, lays out
+//! and paints itself into a pixel buffer with tiny-skia, text comes from
+//! cosmic-text with the embedded Moritz fonts and icons from resvg. Input
+//! arrives as backend independent [`event::Event`]s, output is the frame
+//! buffer plus the damaged rectangles, so everything runs headless in tests
+//! and the gallery. An idle window does no work at all: there are no timers,
+//! only animations that stop when they are finished.
 
 pub mod event;
 pub mod geom;
 pub mod icons;
-pub mod paint;
 pub mod painter;
 pub mod text;
 pub mod theme;
-pub mod titlebar;
 
 pub use tiny_skia;

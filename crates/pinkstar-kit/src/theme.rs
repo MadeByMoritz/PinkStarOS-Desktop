@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Colours and metrics of the design language (see docs/DESIGN.md).
+//! The single theme source of the kit.
 //!
-//! [`Theme`] is the single source every widget reads its colours, plastic
-//! gradients, metrics, fonts and animation timing from. The constant modules
-//! below are the brand values the default theme is built from; the compositor
-//! uses them directly for its decorations.
+//! [`Theme`] holds every colour, plastic recipe, metric, font and animation
+//! timing a widget may use; widgets never contain colour or size literals.
+//! The default is the dark PinkStarOS look that matches the window frames of
+//! the compositor: black and graphite surfaces, white text and pink as a
+//! small accent.
 
 use crate::text::FontSpec;
 
@@ -42,20 +43,14 @@ impl Rgba {
         }
     }
 
-    /// Colour as `[r, g, b, a]` floats with premultiplied alpha, as used by
-    /// GPU clear colours.
-    pub fn to_premultiplied_f32(self) -> [f32; 4] {
-        let a = f32::from(self.a) / 255.0;
-        [
-            f32::from(self.r) / 255.0 * a,
-            f32::from(self.g) / 255.0 * a,
-            f32::from(self.b) / 255.0 * a,
-            a,
-        ]
+    /// Same colour with its alpha multiplied by `f`.
+    pub fn fade(self, f: f32) -> Rgba {
+        self.with_alpha((f32::from(self.a) * f.clamp(0.0, 1.0)).round() as u8)
     }
 }
 
-/// Brand colours from `farben.css` of PinkStarOS.
+/// Brand colours from `farben.css` of PinkStarOS and the graphite ramp of
+/// the window frames.
 pub mod colors {
     use super::Rgba;
 
@@ -63,7 +58,6 @@ pub mod colors {
     pub const PINK_LIGHT: Rgba = Rgba::rgb(0xFF, 0xC4, 0xD3);
     pub const PINK_DARK: Rgba = Rgba::rgb(0xC1, 0x3A, 0x5C);
     pub const WINE: Rgba = Rgba::rgb(0x7A, 0x15, 0x35);
-    pub const NIGHT: Rgba = Rgba::rgb(0x3A, 0x08, 0x18);
     pub const INK: Rgba = Rgba::rgb(0x0B, 0x0B, 0x0F);
     pub const GRAY: Rgba = Rgba::rgb(0x6E, 0x6E, 0x7E);
     pub const LIGHT_GRAY: Rgba = Rgba::rgb(0xC4, 0xC4, 0xD2);
@@ -72,41 +66,13 @@ pub mod colors {
     /// Graphite ramp of the active title bar and frame.
     pub const GRAPHITE_LIGHT: Rgba = Rgba::rgb(0x4A, 0x4A, 0x56);
     pub const GRAPHITE_TOP: Rgba = Rgba::rgb(0x3A, 0x3A, 0x44);
-    pub const GRAPHITE_MID: Rgba = Rgba::rgb(0x1C, 0x1C, 0x22);
     pub const GRAPHITE_FACE: Rgba = Rgba::rgb(0x2A, 0x2A, 0x32);
+    pub const GRAPHITE_MID: Rgba = Rgba::rgb(0x1C, 0x1C, 0x22);
 
-    /// Flat mid grey ramp of inactive title bars and frames.
-    pub const INACTIVE_LIGHT: Rgba = Rgba::rgb(0x9A, 0x9A, 0xA8);
-    pub const INACTIVE_TOP: Rgba = Rgba::rgb(0x80, 0x80, 0x8E);
-    pub const INACTIVE_MID: Rgba = Rgba::rgb(0x6E, 0x6E, 0x7E);
-    pub const INACTIVE_BOTTOM: Rgba = Rgba::rgb(0x5C, 0x5C, 0x6A);
-    pub const INACTIVE_SHADOW: Rgba = Rgba::rgb(0x50, 0x50, 0x5C);
-    pub const INACTIVE_TEXT: Rgba = LIGHT_GRAY;
-
-    /// Glass button ramp (white to grey).
+    /// Glass ramp of the title bar buttons (white to grey).
     pub const GLASS_TOP: Rgba = Rgba::rgb(0xF4, 0xF4, 0xF8);
     pub const GLASS_BOTTOM: Rgba = Rgba::rgb(0x8A, 0x8A, 0x98);
-}
-
-/// Sizes in logical pixels. Everything sits on a 4 px grid.
-pub mod metrics {
-    pub const GRID: i32 = 4;
-    pub const TITLEBAR_HEIGHT: i32 = 28;
-    pub const BORDER: i32 = 4;
-    pub const CORNER_RADIUS: f32 = 6.0;
-    pub const BUTTON_SIZE: i32 = 20;
-    pub const BUTTON_SPACING: i32 = 4;
-    pub const BUTTON_MARGIN: i32 = 4;
-    pub const BUTTON_RADIUS: f32 = 4.0;
-    pub const TITLE_INSET: i32 = 8;
-    /// Pink accent line at the bottom of the active title bar.
-    pub const ACCENT_LINE: i32 = 2;
-    pub const PANEL_HEIGHT: i32 = 36;
-    pub const GAP: i32 = 4;
-    /// 10 pt at 96 dpi.
-    pub const UI_FONT_PX: f32 = 13.0;
-    pub const ANIMATION_FAST_MS: u32 = 120;
-    pub const ANIMATION_SLOW_MS: u32 = 200;
+    pub const PINK_HOT_TOP: Rgba = Rgba::rgb(0xFF, 0x8F, 0xB3);
 }
 
 /// Cubic ease-out used by all animations, `t` in `0.0..=1.0`.
@@ -138,32 +104,39 @@ pub struct Palette {
     pub pink_light: Rgba,
     pub pink_dark: Rgba,
     pub wine: Rgba,
-    pub night: Rgba,
     pub ink: Rgba,
-    pub gray: Rgba,
-    pub light_gray: Rgba,
     pub white: Rgba,
     /// Window background.
     pub window: Rgba,
-    /// Top and bottom of chrome bars (menu bar, tab strip, toolbars).
+    /// Top and bottom of bars (menu bar, tab strip, list headers).
     pub chrome_top: Rgba,
     pub chrome_bottom: Rgba,
-    /// Background of fields, lists and other content areas.
-    pub surface: Rgba,
+    /// Raised panel inside a window (tab pages, group boxes).
+    pub panel: Rgba,
+    /// Background of sunken areas: fields, lists, tracks.
+    pub field: Rgba,
     /// Every second row of a list.
-    pub surface_alt: Rgba,
-    /// Outline of controls.
-    pub border: Rgba,
-    /// Light and dark halves of etched lines (separators, group boxes).
-    pub etch_light: Rgba,
-    pub etch_dark: Rgba,
+    pub field_alt: Rgba,
+    /// Outline of every control, like the ink contour of the frames.
+    pub outline: Rgba,
+    /// Light and dark lines of bevels and etched separators.
+    pub bevel_light: Rgba,
+    pub bevel_dark: Rgba,
+    /// Graphite ramp of raised plastic (buttons, thumbs, menu headers).
+    pub raised_top: Rgba,
+    pub raised_mid: Rgba,
+    pub raised_bottom: Rgba,
+    /// Glass ramp of knobs (slider, switch), as on the title bar buttons.
+    pub glass_top: Rgba,
+    pub glass_mid: Rgba,
+    pub glass_bottom: Rgba,
     pub text: Rgba,
     pub text_dim: Rgba,
     pub text_disabled: Rgba,
-    pub text_on_accent: Rgba,
-    pub selection: Rgba,
+    /// Text on glass knobs.
+    pub text_on_glass: Rgba,
     pub selection_text: Rgba,
-    /// Selection in a widget that does not have the keyboard focus.
+    /// Selection in a widget without keyboard focus.
     pub selection_inactive: Rgba,
     pub focus: Rgba,
     /// Row or item under the pointer.
@@ -180,30 +153,33 @@ impl Default for Palette {
             pink_light: PINK_LIGHT,
             pink_dark: PINK_DARK,
             wine: WINE,
-            night: NIGHT,
             ink: INK,
-            gray: GRAY,
-            light_gray: LIGHT_GRAY,
             white: WHITE,
-            window: Rgba::rgb(0xF5, 0xEE, 0xF1),
-            chrome_top: Rgba::rgb(0xFD, 0xF8, 0xFA),
-            chrome_bottom: Rgba::rgb(0xEA, 0xDC, 0xE2),
-            surface: WHITE,
-            surface_alt: Rgba::rgb(0xFD, 0xF3, 0xF6),
-            border: Rgba::rgb(0x9C, 0x82, 0x8D),
-            etch_light: WHITE,
-            etch_dark: Rgba::rgb(0xD3, 0xBF, 0xC7),
-            text: INK,
-            text_dim: GRAY,
-            text_disabled: Rgba::rgb(0xA8, 0x9C, 0xA2),
-            text_on_accent: WHITE,
-            selection: PINK,
+            window: Rgba::rgb(0x22, 0x22, 0x29),
+            chrome_top: GRAPHITE_TOP,
+            chrome_bottom: Rgba::rgb(0x24, 0x24, 0x2B),
+            panel: GRAPHITE_FACE,
+            field: Rgba::rgb(0x13, 0x13, 0x18),
+            field_alt: Rgba::rgb(0x18, 0x18, 0x1E),
+            outline: INK,
+            bevel_light: GRAPHITE_LIGHT,
+            bevel_dark: Rgba::rgb(0x0F, 0x0F, 0x13),
+            raised_top: Rgba::rgb(0x52, 0x52, 0x5E),
+            raised_mid: GRAPHITE_TOP,
+            raised_bottom: Rgba::rgb(0x22, 0x22, 0x29),
+            glass_top: GLASS_TOP,
+            glass_mid: LIGHT_GRAY,
+            glass_bottom: GLASS_BOTTOM,
+            text: Rgba::rgb(0xF2, 0xF2, 0xF6),
+            text_dim: Rgba::rgb(0x9A, 0x9A, 0xA8),
+            text_disabled: Rgba::rgb(0x5E, 0x5E, 0x6C),
+            text_on_glass: INK,
             selection_text: WHITE,
-            selection_inactive: Rgba::rgb(0xEC, 0xD5, 0xDE),
+            selection_inactive: GRAPHITE_LIGHT,
             focus: PINK,
-            hover: Rgba::rgb(0xFF, 0xE4, 0xEC),
-            tooltip: Rgba::rgb(0xFF, 0xF3, 0xF6),
-            shadow: NIGHT,
+            hover: Rgba::rgb(0x2E, 0x2E, 0x37),
+            tooltip: Rgba::rgb(0x16, 0x16, 0x1B),
+            shadow: Rgba::rgb(0x00, 0x00, 0x00),
         }
     }
 }
@@ -218,6 +194,8 @@ pub struct Metrics {
     pub control_height: f32,
     /// Inner horizontal padding of buttons and fields.
     pub control_padding: f32,
+    /// Smallest width of a push button, so button rows line up.
+    pub button_min_width: f32,
     /// Padding of windows, dialogs and group boxes.
     pub padding: f32,
     pub spacing: f32,
@@ -237,6 +215,9 @@ pub struct Metrics {
     pub menu_item_height: f32,
     pub menu_min_width: f32,
     pub tab_height: f32,
+    /// Height of the pink line on the selected tab, like the accent line of
+    /// the active title bar.
+    pub accent_line: f32,
     pub splitter: f32,
     pub icon_small: f32,
     pub icon_large: f32,
@@ -246,16 +227,19 @@ pub struct Metrics {
     pub wheel_step: f32,
     pub shadow: f32,
     pub spinner: f32,
+    /// Pointer travel before a press turns into a drag.
+    pub drag_threshold: f32,
 }
 
 impl Default for Metrics {
     fn default() -> Self {
         Self {
-            grid: metrics::GRID as f32,
+            grid: 4.0,
             radius: 4.0,
-            radius_large: metrics::CORNER_RADIUS,
+            radius_large: 6.0,
             control_height: 24.0,
             control_padding: 12.0,
+            button_min_width: 80.0,
             padding: 12.0,
             spacing: 8.0,
             spacing_small: 4.0,
@@ -265,15 +249,16 @@ impl Default for Metrics {
             focus_width: 2.0,
             focus_gap: 1.0,
             check_size: 16.0,
-            switch_width: 36.0,
+            switch_width: 40.0,
             switch_height: 20.0,
             slider_thumb: 16.0,
-            slider_track: 4.0,
+            slider_track: 8.0,
             progress_height: 16.0,
             menu_bar_height: 24.0,
             menu_item_height: 24.0,
             menu_min_width: 160.0,
             tab_height: 28.0,
+            accent_line: 2.0,
             splitter: 8.0,
             icon_small: 16.0,
             icon_large: 48.0,
@@ -282,6 +267,7 @@ impl Default for Metrics {
             wheel_step: 48.0,
             shadow: 4.0,
             spinner: 32.0,
+            drag_threshold: 4.0,
         }
     }
 }
@@ -290,6 +276,12 @@ impl Metrics {
     /// Space a focus ring needs outside of a widget.
     pub fn focus_outset(&self) -> f32 {
         self.focus_width + self.focus_gap
+    }
+
+    /// Margin around a widget that its painting may touch (focus ring,
+    /// shadows); used to size damage rectangles.
+    pub fn paint_outset(&self) -> f32 {
+        self.focus_outset().max(self.shadow) + 1.0
     }
 }
 
@@ -305,7 +297,8 @@ pub struct Fonts {
 
 impl Default for Fonts {
     fn default() -> Self {
-        let size = metrics::UI_FONT_PX;
+        // 10 pt at 96 dpi, like the window titles.
+        let size = 13.0;
         Self {
             ui: FontSpec::ui(size),
             ui_bold: FontSpec::ui_semibold(size),
@@ -313,7 +306,7 @@ impl Default for Fonts {
             heading: FontSpec {
                 mono: false,
                 weight: 700,
-                size: 17.0,
+                size: 16.0,
             },
             mono: FontSpec {
                 mono: true,
@@ -336,8 +329,8 @@ impl Default for Animation {
     fn default() -> Self {
         Self {
             enabled: true,
-            fast_ms: metrics::ANIMATION_FAST_MS,
-            slow_ms: metrics::ANIMATION_SLOW_MS,
+            fast_ms: 120,
+            slow_ms: 200,
         }
     }
 }
@@ -345,11 +338,13 @@ impl Default for Animation {
 /// Which plastic recipe a surface uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlasticKind {
-    /// Ordinary push buttons, combo boxes, scrollbar arrows.
+    /// Graphite push buttons, combo boxes, scrollbar arrows.
     Button,
-    /// Default buttons, checked toggles, check marks, slider fill.
+    /// Pink: default buttons, checked toggles, selected rows, progress.
     Accent,
-    /// Scrollbar and slider thumbs.
+    /// Light glass knobs, like the title bar buttons.
+    Glass,
+    /// Scrollbar thumbs: graphite, a little lighter than buttons.
     Thumb,
 }
 
@@ -362,18 +357,26 @@ pub struct VisualState {
     pub disabled: bool,
 }
 
-/// Colours of one plastic surface: outline, three-stop body gradient, gloss
-/// on the upper half and the text drawn on top.
+/// Colours of one plastic surface: outline, three-stop body gradient, the
+/// soft sheen on the upper half, the crisp gloss line along the top edge,
+/// the dark line along the bottom edge and the text drawn on top.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Plastic {
     pub outline: Rgba,
     pub top: Rgba,
     pub mid: Rgba,
     pub bottom: Rgba,
-    pub gloss_top: u8,
-    pub gloss_bottom: u8,
+    /// Alpha of the white sheen at the top and at the middle.
+    pub sheen_top: u8,
+    pub sheen_bottom: u8,
+    /// Alpha of the white gloss line inside the top edge.
+    pub gloss_line: u8,
+    /// Dark line inside the bottom edge; alpha 0 for none.
+    pub shade_line: Rgba,
     pub text: Rgba,
     pub text_shadow: Option<Rgba>,
+    /// Pressed plastic is drawn sunk in: content shifts down one pixel.
+    pub sunk: bool,
 }
 
 /// The complete look of the kit.
@@ -430,63 +433,60 @@ impl Theme {
                 .as_table()
                 .ok_or_else(|| ThemeError::UnknownSection(section.clone()))?;
             for (key, value) in entries {
-                let name = format!("{section}.{key}");
-                let bad = || ThemeError::BadValue(name.clone());
-                match section.as_str() {
-                    "palette" => {
-                        let slot = theme
-                            .palette
-                            .slot(key)
-                            .ok_or_else(|| ThemeError::UnknownKey(name.clone()))?;
-                        *slot = value.as_str().and_then(parse_color).ok_or_else(bad)?;
-                    }
-                    "metrics" => {
-                        let slot = theme
-                            .metrics
-                            .slot(key)
-                            .ok_or_else(|| ThemeError::UnknownKey(name.clone()))?;
-                        let v = number(value).ok_or_else(bad)?;
-                        if !(0.0..=512.0).contains(&v) {
-                            return Err(bad());
-                        }
-                        *slot = v;
-                    }
-                    "fonts" => {
-                        let v = number(value).filter(|v| (6.0..=72.0).contains(v));
-                        let v = v.ok_or_else(bad)?;
-                        match key.as_str() {
-                            "size" => {
-                                let f = &mut theme.fonts;
-                                f.ui.size = v;
-                                f.ui_bold.size = v;
-                                f.mono.size = v;
-                            }
-                            "small" => theme.fonts.small.size = v,
-                            "heading" => theme.fonts.heading.size = v,
-                            _ => return Err(ThemeError::UnknownKey(name)),
-                        }
-                    }
-                    "animation" => match key.as_str() {
-                        "enabled" => theme.animation.enabled = value.as_bool().ok_or_else(bad)?,
-                        "fast_ms" | "slow_ms" => {
-                            let v = value
-                                .as_integer()
-                                .and_then(|v| u32::try_from(v).ok())
-                                .filter(|v| *v <= 2000)
-                                .ok_or_else(bad)?;
-                            if key == "fast_ms" {
-                                theme.animation.fast_ms = v;
-                            } else {
-                                theme.animation.slow_ms = v;
-                            }
-                        }
-                        _ => return Err(ThemeError::UnknownKey(name)),
-                    },
-                    _ => return Err(ThemeError::UnknownSection(section.clone())),
-                }
+                theme.apply(section, key, value)?;
             }
         }
         Ok(theme)
+    }
+
+    fn apply(&mut self, section: &str, key: &str, value: &toml::Value) -> Result<(), ThemeError> {
+        let name = format!("{section}.{key}");
+        let bad = || ThemeError::BadValue(name.clone());
+        let unknown = || ThemeError::UnknownKey(name.clone());
+        match section {
+            "palette" => {
+                let slot = self.palette.slot(key).ok_or_else(unknown)?;
+                *slot = value.as_str().and_then(parse_color).ok_or_else(bad)?;
+            }
+            "metrics" => {
+                let slot = self.metrics.slot(key).ok_or_else(unknown)?;
+                let v = number(value).filter(|v| (0.0..=512.0).contains(v));
+                *slot = v.ok_or_else(bad)?;
+            }
+            "fonts" => {
+                let v = number(value).filter(|v| (6.0..=72.0).contains(v));
+                let v = v.ok_or_else(bad)?;
+                let f = &mut self.fonts;
+                match key {
+                    "size" => {
+                        f.ui.size = v;
+                        f.ui_bold.size = v;
+                        f.mono.size = v;
+                    }
+                    "small" => f.small.size = v,
+                    "heading" => f.heading.size = v,
+                    _ => return Err(unknown()),
+                }
+            }
+            "animation" => match key {
+                "enabled" => self.animation.enabled = value.as_bool().ok_or_else(bad)?,
+                "fast_ms" | "slow_ms" => {
+                    let v = value
+                        .as_integer()
+                        .and_then(|v| u32::try_from(v).ok())
+                        .filter(|v| *v <= 2000)
+                        .ok_or_else(bad)?;
+                    if key == "fast_ms" {
+                        self.animation.fast_ms = v;
+                    } else {
+                        self.animation.slow_ms = v;
+                    }
+                }
+                _ => return Err(unknown()),
+            },
+            _ => return Err(ThemeError::UnknownSection(section.to_owned())),
+        }
+        Ok(())
     }
 
     /// Colours of a plastic surface in the given state.
@@ -494,73 +494,138 @@ impl Theme {
         let p = &self.palette;
         let mut s = match kind {
             PlasticKind::Button => Plastic {
-                outline: p.border,
-                top: p.white,
-                mid: Rgba::rgb(0xF6, 0xEC, 0xF0),
-                bottom: Rgba::rgb(0xE4, 0xD0, 0xD8),
-                gloss_top: 160,
-                gloss_bottom: 20,
+                outline: p.outline,
+                top: p.raised_top,
+                mid: p.raised_mid,
+                bottom: p.raised_bottom,
+                sheen_top: 44,
+                sheen_bottom: 0,
+                gloss_line: 96,
+                shade_line: p.ink.with_alpha(0),
                 text: p.text,
-                text_shadow: Some(p.white.with_alpha(160)),
+                text_shadow: Some(p.ink.with_alpha(200)),
+                sunk: false,
             },
             PlasticKind::Accent => Plastic {
                 outline: p.wine,
-                top: p.pink_light.mix(p.pink, 0.35),
+                top: colors::PINK_HOT_TOP,
                 mid: p.pink,
                 bottom: p.pink_dark,
-                gloss_top: 150,
-                gloss_bottom: 25,
-                text: p.text_on_accent,
-                text_shadow: Some(p.wine.with_alpha(170)),
+                sheen_top: 110,
+                sheen_bottom: 24,
+                gloss_line: 150,
+                shade_line: p.wine.with_alpha(110),
+                text: p.white,
+                text_shadow: Some(p.wine.with_alpha(190)),
+                sunk: false,
+            },
+            PlasticKind::Glass => Plastic {
+                outline: p.outline,
+                top: p.glass_top,
+                mid: p.glass_mid,
+                bottom: p.glass_bottom,
+                sheen_top: 130,
+                sheen_bottom: 30,
+                gloss_line: 0,
+                shade_line: p.ink.with_alpha(60),
+                text: p.text_on_glass,
+                text_shadow: Some(p.white.with_alpha(140)),
+                sunk: false,
             },
             PlasticKind::Thumb => Plastic {
-                outline: p.pink_dark.mix(p.wine, 0.5),
-                top: p.pink_light.mix(p.white, 0.4),
-                mid: p.pink_light,
-                bottom: p.pink_light.mix(p.pink, 0.45),
-                gloss_top: 170,
-                gloss_bottom: 30,
+                outline: p.outline,
+                top: p.raised_top.mix(p.white, 0.08),
+                mid: p.bevel_light,
+                bottom: p.raised_mid,
+                sheen_top: 52,
+                sheen_bottom: 0,
+                gloss_line: 110,
+                shade_line: p.ink.with_alpha(0),
                 text: p.text,
                 text_shadow: None,
+                sunk: false,
             },
         };
         let h = state.hover.clamp(0.0, 1.0);
-        if h > 0.0 {
-            match kind {
-                PlasticKind::Button => {
-                    s.outline = s.outline.mix(p.pink_dark, h * 0.8);
-                    s.mid = s.mid.mix(p.hover, h);
-                    s.bottom = s.bottom.mix(p.pink_light, h * 0.8);
-                }
-                PlasticKind::Accent | PlasticKind::Thumb => {
-                    s.top = s.top.mix(p.white, h * 0.3);
-                    s.mid = s.mid.mix(p.white, h * 0.15);
-                    s.bottom = s.bottom.mix(p.white, h * 0.1);
-                }
-            }
+        if h > 0.0 && !state.disabled {
+            let lift = if kind == PlasticKind::Glass {
+                0.3
+            } else {
+                0.14
+            };
+            s.top = s.top.mix(p.white, h * lift);
+            s.mid = s.mid.mix(p.white, h * lift * 0.8);
+            s.bottom = s.bottom.mix(p.white, h * lift * 0.5);
         }
-        if state.pressed {
-            // Lit from below: the plastic looks pushed into the surface.
-            s.outline = s.outline.mix(p.wine, 0.4);
-            let darker = |c: Rgba| c.mix(p.pink_dark, 0.18);
+        if state.pressed && !state.disabled {
+            // Lit from below and darker: the plastic sinks into the surface.
             let (top, bottom) = (s.top, s.bottom);
-            s.top = darker(bottom);
-            s.mid = darker(s.mid);
-            s.bottom = darker(top);
-            s.gloss_top /= 3;
-            s.gloss_bottom = 0;
+            s.top = bottom.mix(p.ink, 0.25);
+            s.mid = s.mid.mix(p.ink, 0.2);
+            s.bottom = top.mix(p.ink, 0.15);
+            s.sheen_top = 0;
+            s.sheen_bottom = 0;
+            s.gloss_line = 0;
+            s.shade_line = p.ink.with_alpha(0);
+            s.sunk = true;
         }
         if state.disabled {
-            let flat = |c: Rgba| c.mix(p.window, 0.6);
-            s.outline = p.border.mix(p.window, 0.5);
+            let flat = |c: Rgba| c.mix(p.window, 0.65);
+            s.outline = s.outline.mix(p.window, 0.35);
             s.top = flat(s.top);
             s.mid = flat(s.mid);
             s.bottom = flat(s.bottom);
-            s.gloss_top /= 2;
+            s.sheen_top /= 3;
+            s.sheen_bottom /= 3;
+            s.gloss_line /= 3;
+            s.shade_line = s.shade_line.fade(0.3);
             s.text = p.text_disabled;
-            s.text_shadow = Some(p.white.with_alpha(200));
+            s.text_shadow = None;
         }
         s
+    }
+
+    /// Plastic of a selected row or item. Without the keyboard focus the
+    /// selection turns graphite so only one pink spot draws the eye.
+    pub fn selection(&self, focused: bool) -> Plastic {
+        let p = &self.palette;
+        if focused {
+            Plastic {
+                outline: p.wine,
+                top: p.pink,
+                mid: p.pink.mix(p.pink_dark, 0.55),
+                bottom: p.pink_dark,
+                sheen_top: 70,
+                sheen_bottom: 0,
+                gloss_line: 120,
+                shade_line: p.wine.with_alpha(120),
+                text: p.selection_text,
+                text_shadow: Some(p.wine.with_alpha(160)),
+                sunk: false,
+            }
+        } else {
+            Plastic {
+                outline: p.outline,
+                top: p.selection_inactive.mix(p.white, 0.08),
+                mid: p.selection_inactive,
+                bottom: p.raised_mid,
+                sheen_top: 36,
+                sheen_bottom: 0,
+                gloss_line: 70,
+                shade_line: p.ink.with_alpha(0),
+                text: p.text,
+                text_shadow: Some(p.ink.with_alpha(160)),
+                sunk: false,
+            }
+        }
+    }
+
+    /// Vertical gradient of bars: menu bar, tab strip, list headers.
+    pub fn chrome_stops(&self) -> [(f32, Rgba); 2] {
+        [
+            (0.0, self.palette.chrome_top),
+            (1.0, self.palette.chrome_bottom),
+        ]
     }
 
     /// Duration of a short transition, zero when animations are off.
@@ -597,24 +662,27 @@ impl Palette {
             "pink_light" => &mut self.pink_light,
             "pink_dark" => &mut self.pink_dark,
             "wine" => &mut self.wine,
-            "night" => &mut self.night,
             "ink" => &mut self.ink,
-            "gray" => &mut self.gray,
-            "light_gray" => &mut self.light_gray,
             "white" => &mut self.white,
             "window" => &mut self.window,
             "chrome_top" => &mut self.chrome_top,
             "chrome_bottom" => &mut self.chrome_bottom,
-            "surface" => &mut self.surface,
-            "surface_alt" => &mut self.surface_alt,
-            "border" => &mut self.border,
-            "etch_light" => &mut self.etch_light,
-            "etch_dark" => &mut self.etch_dark,
+            "panel" => &mut self.panel,
+            "field" => &mut self.field,
+            "field_alt" => &mut self.field_alt,
+            "outline" => &mut self.outline,
+            "bevel_light" => &mut self.bevel_light,
+            "bevel_dark" => &mut self.bevel_dark,
+            "raised_top" => &mut self.raised_top,
+            "raised_mid" => &mut self.raised_mid,
+            "raised_bottom" => &mut self.raised_bottom,
+            "glass_top" => &mut self.glass_top,
+            "glass_mid" => &mut self.glass_mid,
+            "glass_bottom" => &mut self.glass_bottom,
             "text" => &mut self.text,
             "text_dim" => &mut self.text_dim,
             "text_disabled" => &mut self.text_disabled,
-            "text_on_accent" => &mut self.text_on_accent,
-            "selection" => &mut self.selection,
+            "text_on_glass" => &mut self.text_on_glass,
             "selection_text" => &mut self.selection_text,
             "selection_inactive" => &mut self.selection_inactive,
             "focus" => &mut self.focus,
@@ -633,6 +701,7 @@ impl Metrics {
             "radius_large" => &mut self.radius_large,
             "control_height" => &mut self.control_height,
             "control_padding" => &mut self.control_padding,
+            "button_min_width" => &mut self.button_min_width,
             "padding" => &mut self.padding,
             "spacing" => &mut self.spacing,
             "spacing_small" => &mut self.spacing_small,
@@ -651,6 +720,7 @@ impl Metrics {
             "menu_item_height" => &mut self.menu_item_height,
             "menu_min_width" => &mut self.menu_min_width,
             "tab_height" => &mut self.tab_height,
+            "accent_line" => &mut self.accent_line,
             "splitter" => &mut self.splitter,
             "icon_small" => &mut self.icon_small,
             "icon_large" => &mut self.icon_large,
@@ -659,6 +729,7 @@ impl Metrics {
             "wheel_step" => &mut self.wheel_step,
             "shadow" => &mut self.shadow,
             "spinner" => &mut self.spinner,
+            "drag_threshold" => &mut self.drag_threshold,
             _ => return None,
         })
     }
@@ -673,6 +744,7 @@ mod tests {
         assert_eq!(colors::PINK.mix(colors::WINE, 0.0), colors::PINK);
         assert_eq!(colors::PINK.mix(colors::WINE, 1.0), colors::WINE);
         assert_eq!(colors::PINK.mix(colors::WINE, 7.0), colors::WINE);
+        assert_eq!(colors::PINK.fade(0.5).a, 128);
     }
 
     #[test]
@@ -684,21 +756,6 @@ mod tests {
             let v = ease_out(i as f32 / 10.0);
             assert!(v > last);
             last = v;
-        }
-    }
-
-    #[test]
-    fn metrics_follow_grid() {
-        for value in [
-            metrics::TITLEBAR_HEIGHT,
-            metrics::BORDER,
-            metrics::BUTTON_SIZE,
-            metrics::BUTTON_SPACING,
-            metrics::PANEL_HEIGHT,
-            metrics::GAP,
-            metrics::TITLE_INSET,
-        ] {
-            assert_eq!(value % metrics::GRID, 0, "{value} is off grid");
         }
     }
 
@@ -716,26 +773,46 @@ mod tests {
     }
 
     #[test]
-    fn default_theme_uses_brand_colors_and_grid() {
+    fn default_theme_is_dark_with_pink_accent() {
         let t = Theme::default();
-        assert_eq!(t.palette.pink, colors::PINK);
-        assert_eq!(t.palette.text, colors::INK);
-        let m = &t.metrics;
+        let p = &t.palette;
+        assert_eq!(p.focus, colors::PINK);
+        let luma = |c: Rgba| u32::from(c.r) + u32::from(c.g) + u32::from(c.b);
+        assert!(luma(p.window) < luma(p.text) / 4);
+        assert!(luma(p.field) < luma(p.window));
+        assert!(luma(p.raised_top) > luma(p.raised_bottom));
+    }
+
+    #[test]
+    fn default_metrics_are_on_grid() {
+        let m = Metrics::default();
         for v in [
             m.radius,
             m.control_height,
             m.control_padding,
+            m.button_min_width,
             m.padding,
             m.spacing,
             m.spacing_small,
             m.row_height,
+            m.indent,
             m.scrollbar,
             m.check_size,
             m.switch_width,
             m.switch_height,
+            m.slider_thumb,
+            m.slider_track,
+            m.progress_height,
+            m.menu_bar_height,
             m.menu_item_height,
+            m.menu_min_width,
             m.tab_height,
             m.splitter,
+            m.icon_small,
+            m.icon_large,
+            m.grid_cell_width,
+            m.grid_cell_height,
+            m.spinner,
         ] {
             assert_eq!(v % m.grid, 0.0, "{v} is off grid");
         }
@@ -796,37 +873,27 @@ mod tests {
     #[test]
     fn plastic_states_differ() {
         let t = Theme::default();
-        let normal = t.plastic(PlasticKind::Button, VisualState::default());
-        let hover = t.plastic(
+        let state = |hover, pressed, disabled| VisualState {
+            hover,
+            pressed,
+            disabled,
+        };
+        for kind in [
             PlasticKind::Button,
-            VisualState {
-                hover: 1.0,
-                ..VisualState::default()
-            },
-        );
-        let pressed = t.plastic(
-            PlasticKind::Button,
-            VisualState {
-                pressed: true,
-                ..VisualState::default()
-            },
-        );
-        let disabled = t.plastic(
-            PlasticKind::Button,
-            VisualState {
-                disabled: true,
-                ..VisualState::default()
-            },
-        );
-        assert_ne!(normal, hover);
-        assert_ne!(normal, pressed);
-        assert_eq!(disabled.text, t.palette.text_disabled);
-        assert!(pressed.top.r <= normal.bottom.r);
-    }
-
-    #[test]
-    fn premultiplied_clear_color() {
-        let c = colors::WHITE.with_alpha(0).to_premultiplied_f32();
-        assert_eq!(c, [0.0, 0.0, 0.0, 0.0]);
+            PlasticKind::Accent,
+            PlasticKind::Glass,
+            PlasticKind::Thumb,
+        ] {
+            let normal = t.plastic(kind, state(0.0, false, false));
+            let hover = t.plastic(kind, state(1.0, false, false));
+            let pressed = t.plastic(kind, state(0.0, true, false));
+            let disabled = t.plastic(kind, state(0.0, false, true));
+            assert_ne!(normal, hover, "{kind:?}");
+            assert_ne!(normal, pressed, "{kind:?}");
+            assert!(pressed.sunk && !normal.sunk);
+            assert!(pressed.top.g <= normal.bottom.g, "{kind:?}");
+            assert_eq!(disabled.text, t.palette.text_disabled);
+        }
+        assert_ne!(t.selection(true), t.selection(false));
     }
 }
