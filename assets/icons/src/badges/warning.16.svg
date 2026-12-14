@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Badge: exclamation mark, limited. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="9.5" y="9.5" width="6" height="6" rx="1" fill="#FFC21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="12" y="10" width="1" height="3" fill="#24242C"/><rect x="12" y="14" width="1" height="1" fill="#24242C"/>
+</svg>

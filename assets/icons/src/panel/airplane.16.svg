@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Airplane for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M7.5,0.5 H8.5 L9.5,1.5 V5.5 L15.5,9.5 V10.5 L9.5,8.5 V12.5 L11.5,14.5 V15.5 L8,14.5 L4.5,15.5 V14.5 L6.5,12.5 V8.5 L0.5,10.5 V9.5 L6.5,5.5 V1.5 Z" fill="#E4E4EC" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

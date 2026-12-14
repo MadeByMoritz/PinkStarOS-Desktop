@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Caps lock arrow. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M8,3 L11,7 H9.5 V9 H6.5 V7 H5 Z" fill="#24242C"/><rect x="6" y="10" width="4" height="1" fill="#FF3D81"/>
+</svg>

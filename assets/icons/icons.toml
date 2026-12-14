@@ -172,7 +172,7 @@ layers = ["devices/input-keyboard"]
 name = "input-mouse"
 context = "devices"
 layers = ["devices/input-mouse"]
-aliases = ["input-touchpad"]
+aliases = []
 
 [[icon]]
 name = "audio-card"
@@ -562,25 +562,25 @@ aliases = ["audio-volume-off"]
 name = "network-wireless-signal-excellent"
 context = "status"
 layers = ["status/wifi-0", "status/wifi-1", "status/wifi-2", "status/wifi-3"]
-aliases = ["network-wireless-connected", "network-wireless-signal-excellent-secure"]
+aliases = ["network-wireless-connected", "network-wireless-signal-excellent-symbolic"]
 
 [[icon]]
 name = "network-wireless-signal-good"
 context = "status"
 layers = ["status/wifi-0", "status/wifi-1", "status/wifi-2"]
-aliases = ["network-wireless-signal-good-secure"]
+aliases = ["network-wireless-signal-good-symbolic"]
 
 [[icon]]
 name = "network-wireless-signal-ok"
 context = "status"
 layers = ["status/wifi-0", "status/wifi-1"]
-aliases = ["network-wireless-signal-ok-secure"]
+aliases = ["network-wireless-signal-ok-symbolic"]
 
 [[icon]]
 name = "network-wireless-signal-weak"
 context = "status"
 layers = ["status/wifi-0"]
-aliases = ["network-wireless-signal-weak-secure"]
+aliases = ["network-wireless-signal-weak-symbolic"]
 
 [[icon]]
 name = "network-wireless-signal-none"
@@ -592,7 +592,7 @@ aliases = ["network-wireless-offline", "network-wireless-disconnected"]
 name = "network-wired"
 context = "status"
 layers = ["devices/network-wired"]
-aliases = ["network-transmit-receive", "network-idle"]
+aliases = ["network-idle", "network-wired-symbolic"]
 
 [[icon]]
 name = "network-offline"
@@ -615,7 +615,7 @@ aliases = ["bluetooth-offline"]
 name = "display-brightness"
 context = "status"
 layers = ["status/sun"]
-aliases = ["brightness", "display-brightness-high"]
+aliases = ["brightness", "display-brightness-symbolic"]
 
 [[icon]]
 name = "notification"
@@ -1064,3 +1064,376 @@ name = "battery-missing"
 context = "status"
 layers = ["status/battery-shell", "status/badge-off"]
 aliases = ["battery-missing-symbolic"]
+
+# Panel: networks
+
+[[icon]]
+name = "network-wireless-signal-excellent-secure"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1", "status/wifi-2", "status/wifi-3", "badges/lock"]
+aliases = ["network-wireless-encrypted", "network-wireless-signal-excellent-secure-symbolic"]
+
+[[icon]]
+name = "network-wireless-signal-good-secure"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1", "status/wifi-2", "badges/lock"]
+aliases = ["network-wireless-signal-good-secure-symbolic"]
+
+[[icon]]
+name = "network-wireless-signal-ok-secure"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1", "badges/lock"]
+aliases = ["network-wireless-signal-ok-secure-symbolic"]
+
+[[icon]]
+name = "network-wireless-signal-weak-secure"
+context = "status"
+layers = ["status/wifi-0", "badges/lock"]
+aliases = ["network-wireless-signal-weak-secure-symbolic"]
+
+[[icon]]
+name = "network-wireless-acquiring"
+context = "status"
+layers = ["status/wifi-0", "badges/busy"]
+aliases = ["network-wireless-acquiring-symbolic", "nm-stage01-connecting01"]
+
+[[icon]]
+name = "network-wireless-no-route"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1", "badges/warning"]
+aliases = ["network-wireless-no-route-symbolic"]
+
+[[icon]]
+name = "network-wireless-hotspot"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1", "status/wifi-2", "status/wifi-3", "badges/updown"]
+aliases = ["network-wireless-hotspot-symbolic"]
+
+[[icon]]
+name = "network-wired-acquiring"
+context = "status"
+layers = ["devices/network-wired", "badges/busy"]
+aliases = ["network-wired-acquiring-symbolic"]
+
+[[icon]]
+name = "network-wired-no-route"
+context = "status"
+layers = ["devices/network-wired", "badges/warning"]
+aliases = ["network-wired-no-route-symbolic"]
+
+[[icon]]
+name = "network-transmit"
+context = "status"
+layers = ["devices/network-wired", "badges/up"]
+aliases = ["network-transmit-symbolic"]
+
+[[icon]]
+name = "network-receive"
+context = "status"
+layers = ["devices/network-wired", "badges/down"]
+aliases = ["network-receive-symbolic"]
+
+[[icon]]
+name = "network-transmit-receive"
+context = "status"
+layers = ["devices/network-wired", "badges/updown"]
+aliases = ["network-transmit-receive-symbolic"]
+
+[[icon]]
+name = "network-vpn"
+context = "status"
+layers = ["panel/shield"]
+aliases = ["network-vpn-symbolic", "network-vpn-connected"]
+
+[[icon]]
+name = "network-vpn-acquiring"
+context = "status"
+layers = ["panel/shield", "badges/busy"]
+aliases = ["network-vpn-acquiring-symbolic"]
+
+[[icon]]
+name = "network-vpn-disconnected"
+context = "status"
+layers = ["panel/shield", "status/badge-off"]
+aliases = ["network-vpn-disconnected-symbolic", "network-vpn-disabled"]
+
+[[icon]]
+name = "network-vpn-no-route"
+context = "status"
+layers = ["panel/shield", "badges/warning"]
+aliases = ["network-vpn-no-route-symbolic"]
+
+[[icon]]
+name = "network-cellular-signal-none"
+context = "status"
+layers = ["panel/cell-0"]
+aliases = ["network-cellular-signal-none-symbolic"]
+
+[[icon]]
+name = "network-cellular-signal-weak"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1"]
+aliases = ["network-cellular-signal-weak-symbolic"]
+
+[[icon]]
+name = "network-cellular-signal-ok"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2"]
+aliases = ["network-cellular-signal-ok-symbolic"]
+
+[[icon]]
+name = "network-cellular-signal-good"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+aliases = ["network-cellular-signal-good-symbolic"]
+
+[[icon]]
+name = "network-cellular-signal-excellent"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3", "panel/cell-4"]
+aliases = ["network-cellular-signal-excellent-symbolic", "network-cellular-connected"]
+
+[[icon]]
+name = "network-cellular-acquiring"
+context = "status"
+layers = ["panel/cell-0", "badges/busy"]
+aliases = ["network-cellular-acquiring-symbolic"]
+
+[[icon]]
+name = "network-cellular-offline"
+context = "status"
+layers = ["panel/cell-0", "status/badge-off"]
+aliases = ["network-cellular-offline-symbolic", "network-cellular-disabled"]
+
+[[icon]]
+name = "network-cellular-no-route"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "badges/warning"]
+aliases = ["network-cellular-no-route-symbolic"]
+
+[[icon]]
+name = "network-cellular-2g"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "2G", color = "#2F7BE0" }
+aliases = ["network-cellular-2g-symbolic"]
+
+[[icon]]
+name = "network-cellular-3g"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "3G", color = "#2F7BE0" }
+aliases = ["network-cellular-3g-symbolic"]
+
+[[icon]]
+name = "network-cellular-4g"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "4G", color = "#2F7BE0" }
+aliases = ["network-cellular-4g-symbolic"]
+
+[[icon]]
+name = "network-cellular-5g"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "5G", color = "#2F7BE0" }
+aliases = ["network-cellular-5g-symbolic"]
+
+[[icon]]
+name = "network-cellular-lte"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "LTE", color = "#2F7BE0" }
+aliases = ["network-cellular-lte-symbolic"]
+
+[[icon]]
+name = "network-cellular-edge"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "EDGE", color = "#2F7BE0" }
+aliases = ["network-cellular-edge-symbolic"]
+
+[[icon]]
+name = "network-cellular-hspa"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "HSPA", color = "#2F7BE0" }
+aliases = ["network-cellular-hspa-symbolic"]
+
+[[icon]]
+name = "network-cellular-umts"
+context = "status"
+layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
+label = { text = "UMTS", color = "#2F7BE0" }
+aliases = ["network-cellular-umts-symbolic"]
+
+# Panel: Bluetooth, sound, light, input
+
+[[icon]]
+name = "bluetooth-acquiring"
+context = "status"
+layers = ["devices/bluetooth", "badges/busy"]
+aliases = ["bluetooth-acquiring-symbolic"]
+
+[[icon]]
+name = "bluetooth-paired"
+context = "status"
+layers = ["devices/bluetooth", "badges/check"]
+aliases = ["bluetooth-connected", "bluetooth-paired-symbolic", "bluetooth-connected-symbolic"]
+
+[[icon]]
+name = "audio-volume-overamplified"
+context = "status"
+layers = ["parts/speaker", "parts/waves-1", "parts/waves-2", "parts/waves-3", "badges/plus"]
+aliases = ["audio-volume-overamplified-symbolic"]
+
+[[icon]]
+name = "audio-input-microphone"
+context = "devices"
+layers = ["panel/microphone"]
+aliases = ["audio-input-microphone-symbolic", "microphone"]
+
+[[icon]]
+name = "microphone-sensitivity-high"
+context = "status"
+layers = ["panel/microphone", "panel/mic-led-1", "panel/mic-led-2", "panel/mic-led-3"]
+aliases = ["microphone-sensitivity-high-symbolic", "audio-input-microphone-high"]
+
+[[icon]]
+name = "microphone-sensitivity-medium"
+context = "status"
+layers = ["panel/microphone", "panel/mic-led-1", "panel/mic-led-2"]
+aliases = ["microphone-sensitivity-medium-symbolic", "audio-input-microphone-medium"]
+
+[[icon]]
+name = "microphone-sensitivity-low"
+context = "status"
+layers = ["panel/microphone", "panel/mic-led-1"]
+aliases = ["microphone-sensitivity-low-symbolic", "audio-input-microphone-low"]
+
+[[icon]]
+name = "microphone-sensitivity-muted"
+context = "status"
+layers = ["panel/microphone", "status/badge-off"]
+aliases = ["microphone-sensitivity-muted-symbolic", "audio-input-microphone-muted", "microphone-disabled"]
+
+[[icon]]
+name = "display-brightness-low"
+context = "status"
+layers = ["status/sun", "panel/mic-led-1"]
+aliases = ["display-brightness-low-symbolic"]
+
+[[icon]]
+name = "display-brightness-medium"
+context = "status"
+layers = ["status/sun", "panel/mic-led-1", "panel/mic-led-2"]
+aliases = ["display-brightness-medium-symbolic"]
+
+[[icon]]
+name = "display-brightness-high"
+context = "status"
+layers = ["status/sun", "panel/mic-led-1", "panel/mic-led-2", "panel/mic-led-3"]
+aliases = ["display-brightness-high-symbolic"]
+
+[[icon]]
+name = "display-brightness-off"
+context = "status"
+layers = ["status/sun", "status/badge-off"]
+aliases = ["display-brightness-off-symbolic"]
+
+[[icon]]
+name = "airplane-mode"
+context = "status"
+layers = ["panel/airplane"]
+aliases = ["airplane-mode-symbolic", "flightmode-on"]
+
+[[icon]]
+name = "airplane-mode-disabled"
+context = "status"
+layers = ["panel/airplane", "status/badge-off"]
+aliases = ["airplane-mode-disabled-symbolic", "flightmode-off"]
+
+[[icon]]
+name = "night-light"
+context = "status"
+layers = ["panel/moon"]
+aliases = ["night-light-symbolic", "redshift-status-on"]
+
+[[icon]]
+name = "night-light-disabled"
+context = "status"
+layers = ["panel/moon", "status/badge-off"]
+aliases = ["night-light-disabled-symbolic", "redshift-status-off"]
+
+[[icon]]
+name = "notifications-disabled"
+context = "status"
+layers = ["categories/bell", "status/badge-off"]
+aliases = ["do-not-disturb", "notifications-disabled-symbolic", "preferences-system-notifications-disabled"]
+
+[[icon]]
+name = "caps-lock"
+context = "status"
+layers = ["panel/keycap", "panel/caps"]
+aliases = ["caps-lock-symbolic", "capslock-enabled"]
+
+[[icon]]
+name = "num-lock"
+context = "status"
+layers = ["panel/keycap", "panel/num"]
+aliases = ["num-lock-symbolic", "numlock-enabled"]
+
+[[icon]]
+name = "keyboard-layout"
+context = "status"
+layers = ["panel/keycap"]
+label = { text = "EN", color = "#6E6E7E" }
+aliases = ["input-keyboard-symbolic", "keyboard-layout-symbolic"]
+
+[[icon]]
+name = "input-touchpad"
+context = "devices"
+layers = ["panel/touchpad"]
+aliases = ["input-touchpad-symbolic"]
+
+[[icon]]
+name = "touchpad-disabled"
+context = "status"
+layers = ["panel/touchpad", "status/badge-off"]
+aliases = ["touchpad-disabled-symbolic", "input-touchpad-off"]
+
+[[icon]]
+name = "ac-adapter"
+context = "status"
+layers = ["panel/plug"]
+aliases = ["ac-adapter-symbolic", "battery-ac-adapter"]
+
+[[icon]]
+name = "security-high"
+context = "status"
+layers = ["panel/shield", "badges/check"]
+aliases = ["security-high-symbolic"]
+
+[[icon]]
+name = "security-medium"
+context = "status"
+layers = ["panel/shield", "badges/warning"]
+aliases = ["security-medium-symbolic"]
+
+[[icon]]
+name = "security-low"
+context = "status"
+layers = ["panel/shield", "status/badge-off"]
+aliases = ["security-low-symbolic"]
+
+[[icon]]
+name = "changes-prevent"
+context = "status"
+layers = ["apps/padlock"]
+aliases = ["changes-prevent-symbolic"]
+
+[[icon]]
+name = "changes-allow"
+context = "status"
+layers = ["apps/padlock", "badges/check"]
+aliases = ["changes-allow-symbolic"]

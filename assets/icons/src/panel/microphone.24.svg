@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Microphone for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M7.5,11 A4.5,4.5 0 0 0 16.5,11 M12,15.5 V19.5 M9,19.5 H15" fill="none" stroke="#8C8C9C" stroke-width="1"/><rect x="9.5" y="2.5" width="5" height="10" rx="2.5" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="10" y="8" width="4" height="1" fill="#FF3D81"/><rect x="10" y="3" width="4" height="4" fill="#C4C4D2"/>
+</svg>

@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Key for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="#C4C4D2" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2.5" y="2" width="11" height="10" rx="1.5" fill="#FAFAFC"/>
+</svg>

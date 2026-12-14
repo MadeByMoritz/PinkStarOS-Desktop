@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Badge, lower right: check mark, connected or done. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="r" gradientUnits="userSpaceOnUse" cx="190" cy="186" r="62"><stop offset="0" stop-color="#B6F5A8"/><stop offset="0.55" stop-color="#3FBF4A"/><stop offset="1" stop-color="#16601E"/></radialGradient></defs>
+<circle cx="196" cy="196" r="46" transform="translate(3 6)" fill="#000000" fill-opacity="0.45" filter="url(#b4)"/><circle cx="196" cy="196" r="46" fill="url(#r)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M176,198 L190,212 L216,184" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="11"/>
+<path d="M162,184 C166,164 180,154 196,154 C212,154 226,164 230,184 C210,190 182,190 162,184 Z" fill="#FFFFFF" fill-opacity="0.5"/>
+</svg>

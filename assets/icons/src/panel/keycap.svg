@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Keyboard key in three-quarter view. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="ground" gradientUnits="userSpaceOnUse" cx="128" cy="228" r="104" gradientTransform="translate(128 228) scale(1 0.1) translate(-128 -228)"><stop offset="0" stop-color="#000000" stop-opacity="0.55"/><stop offset="0.6" stop-color="#000000" stop-opacity="0.22"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="40" y1="30" x2="216" y2="200"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.3" stop-color="#E4E4EC"/><stop offset="0.55" stop-color="#B8B8C6"/><stop offset="0.8" stop-color="#D8D8E2"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient><linearGradient id="side" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="230"><stop offset="0" stop-color="#9A9AAA"/><stop offset="1" stop-color="#5A5A68"/></linearGradient></defs>
+<ellipse cx="128" cy="226" rx="104" ry="8" fill="url(#ground)"/>
+<path d="M28,58 C28,44 38,36 52,36 H204 C218,36 228,44 228,58 V196 C228,210 218,222 204,222 H52 C38,222 28,210 28,196 Z" fill="url(#side)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="44" y="28" width="168" height="160" rx="20" fill="url(#t)" stroke="#6E6E7E" stroke-width="2"/><path d="M52,34 H204" stroke="#FFFFFF" stroke-width="3"/>
+</svg>

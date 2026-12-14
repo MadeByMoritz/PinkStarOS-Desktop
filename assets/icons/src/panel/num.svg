@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Number one on panel/keycap. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<path d="M116,72 L138,56 H150 V152 H170 V164 H108 V152 H128 V80 L116,88 Z" fill="#24242C"/>
+</svg>

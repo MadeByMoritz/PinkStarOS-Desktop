@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Touchpad for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="#C4C4D2" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="3" y="4" width="10" height="5" fill="#E4E4EC"/><path d="M3,11.5 H7.5 M8.5,11.5 H13" stroke="#8C8C9C"/>
+</svg>

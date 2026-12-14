@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Caps lock arrow on parts of panel/keycap. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<path d="M128,56 L178,112 H150 V142 H106 V112 H78 Z" fill="#24242C"/><rect x="106" y="152" width="44" height="12" fill="#FF3D81"/>
+</svg>

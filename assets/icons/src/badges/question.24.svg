@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Badge: question mark, unknown. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<circle cx="18" cy="18" r="5.5" fill="#2F7BE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M16.5,16.5 C16.5,15 17.5,14.5 18.3,14.5 C19.5,14.5 20,15.3 20,16 C20,17.3 18.3,17.3 18.3,19" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.3"/><rect x="17.5" y="20" width="1.6" height="1.6" fill="#FFFFFF"/>
+</svg>
