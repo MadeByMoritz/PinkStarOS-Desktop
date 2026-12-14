@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Closed box with pink tape. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="28"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<path d="M8.5,22.5 L18,10.5 H46 L55.5,22.5 Z" fill="url(#t)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="6.5" y="22.5" width="51" height="34" rx="1.5" fill="url(#f)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M28,10.5 H36 L37,22.5 H27 Z" fill="#FF3D81"/><rect x="27" y="22.5" width="10" height="12" fill="#FF3D81" stroke="#0B0B0F" stroke-width="0.8"/>
+<rect x="12" y="42" width="14" height="8" rx="1" fill="#E4E4EC"/><path d="M14,45 H24 M14,47.5 H21" stroke="#9A9AAA" stroke-width="1"/>
+</svg>

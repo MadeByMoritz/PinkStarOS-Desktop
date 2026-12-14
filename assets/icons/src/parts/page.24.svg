@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Sheet for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M5.5,2.5 H15 L19.5,7 V21.5 H5.5 Z" fill="#FAFAFC" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><path d="M15,2.5 V7 H19.5 Z" fill="#D6D6E0" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/>
+</svg>

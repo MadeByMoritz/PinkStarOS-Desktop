@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Red document label with a stylised page curve. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1.5" y="8.5" width="10" height="5" fill="#E03030" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M3,10 H5 V12 H3 Z M7,10 H8 V12 H7 Z M9,10 H10 V11 H9 Z" fill="#FFFFFF"/>
+</svg>

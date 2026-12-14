@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- White sheet with a folded corner. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="14" y1="4" x2="52" y2="60"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient><linearGradient id="c" gradientUnits="userSpaceOnUse" x1="40" y1="4" x2="52" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C4C4D2"/></linearGradient></defs>
+<path d="M14.5,4.5 H40 L51.5,16 V59.5 H14.5 Z" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/>
+<path d="M40,4.5 V16 H51.5 Z" fill="url(#c)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/>
+</svg>

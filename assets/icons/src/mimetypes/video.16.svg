@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Film strip with a play mark. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="4.5" y="6.5" width="7" height="6" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M7,8 V11 L9,9.5 Z" fill="#FF3D81"/>
+</svg>

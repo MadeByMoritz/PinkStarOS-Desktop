@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Terminal prompt. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="4.5" y="5.5" width="7" height="7" fill="#1A1A20" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M6,7 H7 V8 H8 V9 H7 V10 H6 V9 H7 V8 H6 Z" fill="#FF3D81"/><rect x="8" y="10" width="2" height="1" fill="#E4E4EC"/>
+</svg>

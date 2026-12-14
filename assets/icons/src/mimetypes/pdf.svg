@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Red document label with a stylised page curve. Drawn on parts/page. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="r" gradientUnits="userSpaceOnUse" x1="0" y1="38" x2="0" y2="54"><stop offset="0" stop-color="#FF8A80"/><stop offset="0.5" stop-color="#F03A3A"/><stop offset="1" stop-color="#A81C1C"/></linearGradient></defs><g fill="#9A9AAA"><rect x="20" y="20" width="26" height="2" rx="1"/><rect x="20" y="26" width="20" height="2" rx="1"/><rect x="20" y="32" width="24" height="2" rx="1"/></g><rect x="10.5" y="38.5" width="34" height="15" rx="2" fill="url(#r)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M15,50 C19,41 22,41 24,46 C26,51 29,51 33,42 M36,42 V50 M36,42 H40 M36,46 H39" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+</svg>

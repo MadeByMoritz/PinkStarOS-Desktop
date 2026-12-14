@@ -217,3 +217,82 @@ name = "bluetooth"
 context = "devices"
 layers = ["devices/bluetooth"]
 
+# MIME types
+
+[[icon]]
+name = "text-x-generic"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/text"]
+aliases = ["text-x-readme", "text-x-log", "application-rtf", "x-office-document"]
+
+[[icon]]
+name = "text-plain"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/text"]
+
+[[icon]]
+name = "image-x-generic"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/image"]
+aliases = ["image-png", "image-jpeg", "image-svg+xml", "image-gif", "x-office-drawing"]
+
+[[icon]]
+name = "audio-x-generic"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/audio"]
+aliases = ["audio-mpeg", "audio-x-vorbis+ogg", "audio-flac", "audio-x-wav"]
+
+[[icon]]
+name = "video-x-generic"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/video"]
+aliases = ["video-mp4", "video-webm", "video-x-matroska"]
+
+[[icon]]
+name = "application-x-executable"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/exec"]
+aliases = ["application-x-sharedlib", "application-x-desktop", "application-vnd.appimage", "application-x-deb"]
+
+[[icon]]
+name = "application-pdf"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/pdf"]
+aliases = ["application-x-pdf"]
+
+[[icon]]
+name = "package-x-generic"
+context = "mimetypes"
+layers = ["mimetypes/package"]
+aliases = ["application-x-archive", "application-zip", "application-x-tar", "application-x-compressed-tar", "application-x-7z-compressed"]
+
+[[icon]]
+name = "text-x-script"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/script"]
+aliases = ["application-x-shellscript", "text-x-python", "text-x-csrc", "text-rust", "text-x-makefile"]
+
+[[icon]]
+name = "font-x-generic"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/font"]
+aliases = ["font-ttf", "font-otf", "application-x-font-ttf"]
+
+[[icon]]
+name = "inode-directory"
+context = "mimetypes"
+layers = ["parts/folder-back", "parts/folder-front"]
+aliases = ["folder-mimetype"]
+
+[[icon]]
+name = "application-octet-stream"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/unknown"]
+aliases = ["unknown", "application-x-generic"]
+
+[[icon]]
+name = "text-html"
+context = "mimetypes"
+layers = ["parts/page", "mimetypes/html"]
+aliases = ["application-xhtml+xml", "text-xml", "application-json"]
+

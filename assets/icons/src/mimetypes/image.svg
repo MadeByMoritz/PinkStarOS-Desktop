@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Photo of hills under a dark sky. Drawn on parts/page. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="sk" gradientUnits="userSpaceOnUse" x1="0" y1="22" x2="0" y2="50"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient></defs><rect x="19.5" y="22.5" width="27" height="27" fill="url(#sk)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M20,49 L28,38 L33,43 L37,39 L46,49 Z" fill="#C4C4D2"/><path d="M20,49 L28,38 L30,40.7 L25,49 Z" fill="#FFFFFF" fill-opacity="0.5"/><circle cx="39.5" cy="29.5" r="3" fill="#FF3D81"/>
+</svg>

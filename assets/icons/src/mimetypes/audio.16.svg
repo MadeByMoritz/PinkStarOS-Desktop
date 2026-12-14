@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Two eighth notes. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M6,6 L11,5 V11 H10 V12 H9 V11 H10 V7 L7,7.6 V12 H6 V13 H4 V12 H6 Z" fill="#2E2E36"/>
+</svg>

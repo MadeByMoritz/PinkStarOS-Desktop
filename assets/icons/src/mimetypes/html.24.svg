@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Angle brackets. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M10,10 L7,14 L10,18 M15,10 L18,14 L15,18" fill="none" stroke="#2E2E36" stroke-width="1.6"/><path d="M13.5,9 L11.5,19" stroke="#FF3D81" stroke-width="1.2"/>
+</svg>

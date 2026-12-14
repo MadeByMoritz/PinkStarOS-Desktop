@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Gear. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<g fill="#2E2E36"><rect x="11.5" y="7.5" width="2" height="12"/><rect x="6.5" y="12.5" width="12" height="2"/><rect x="11.5" y="7.5" width="2" height="12" transform="rotate(45 12.5 13.5)"/><rect x="6.5" y="12.5" width="12" height="2" transform="rotate(45 12.5 13.5)"/><circle cx="12.5" cy="13.5" r="4"/></g><circle cx="12.5" cy="13.5" r="1.6" fill="#FF3D81"/>
+</svg>

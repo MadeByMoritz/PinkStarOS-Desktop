@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Photo of hills under a dark sky. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="4.5" y="5.5" width="7" height="7" fill="#24242C" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M5,12 H11 V11 H10 V10 H9 V11 H8 V9 H7 V10 H6 V11 H5 Z" fill="#C4C4D2"/><rect x="9" y="7" width="1" height="1" fill="#FF3D81"/>
+</svg>

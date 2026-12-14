@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Film strip with a play mark. Drawn on parts/page. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<rect x="18.5" y="24.5" width="29" height="24" rx="1" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><g fill="#E4E4EC"><rect x="20.5" y="26.5" width="3" height="3"/><rect x="20.5" y="35" width="3" height="3"/><rect x="20.5" y="43.5" width="3" height="3"/><rect x="42.5" y="26.5" width="3" height="3"/><rect x="42.5" y="35" width="3" height="3"/><rect x="42.5" y="43.5" width="3" height="3"/></g><path d="M29,30 V43 L38.5,36.5 Z" fill="#FF3D81" stroke="#0B0B0F" stroke-width="0.8" stroke-linejoin="round"/>
+</svg>

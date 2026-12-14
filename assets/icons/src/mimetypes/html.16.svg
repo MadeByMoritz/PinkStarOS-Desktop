@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Angle brackets. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M6.5,6 L4.5,9 L6.5,12 M9.5,6 L11.5,9 L9.5,12" fill="none" stroke="#2E2E36" stroke-width="1.2"/>
+</svg>

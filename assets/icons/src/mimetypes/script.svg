@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Terminal prompt. Drawn on parts/page. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<rect x="18.5" y="22.5" width="29" height="24" rx="2" fill="#1A1A20" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M23,29 L28,33 L23,37" fill="none" stroke="#FF3D81" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="30" y="36" width="9" height="2.2" rx="1" fill="#E4E4EC"/>
+</svg>

@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Angle brackets. Drawn on parts/page. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path d="M26,26 L19,36 L26,46 M40,26 L47,36 L40,46" fill="none" stroke="#2E2E36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M35.5,23 L30.5,49" stroke="#FF3D81" stroke-width="3" stroke-linecap="round"/>
+</svg>

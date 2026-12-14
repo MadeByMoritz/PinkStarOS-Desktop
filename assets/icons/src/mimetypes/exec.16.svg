@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Gear. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M7,4 H9 V5 H10 V6 H11 V7 H12 V9 H11 V10 H10 V11 H9 V12 H7 V11 H6 V10 H5 V9 H4 V7 H5 V6 H6 V5 H7 Z" fill="#2E2E36"/><rect x="7" y="7" width="2" height="2" fill="#FF3D81"/>
+</svg>
