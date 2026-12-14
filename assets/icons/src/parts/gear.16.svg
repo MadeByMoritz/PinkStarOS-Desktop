@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Gear for 16 px. -->
+<!-- Silver gear for 16 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-<path d="M6.5,0.5 H9.5 V2.5 H10.5 L12,1 L15,4 L13.5,5.5 V6.5 H15.5 V9.5 H13.5 V10.5 L15,12 L12,15 L10.5,13.5 H9.5 V15.5 H6.5 V13.5 H5.5 L4,15 L1,12 L2.5,10.5 V9.5 H0.5 V6.5 H2.5 V5.5 L1,4 L4,1 L5.5,2.5 H6.5 Z" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="5" y="5" width="6" height="6" rx="2" fill="#D6D6E0"/><rect x="7" y="7" width="2" height="2" fill="#FF3D81"/>
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.6" stop-color="#C4C4D2"/><stop offset="1" stop-color="#8C8C9C"/></linearGradient></defs>
+<path d="M6.5,0.5 H9.5 V2.5 H10.5 L12,1 L15,4 L13.5,5.5 V6.5 H15.5 V9.5 H13.5 V10.5 L15,12 L12,15 L10.5,13.5 H9.5 V15.5 H6.5 V13.5 H5.5 L4,15 L1,12 L2.5,10.5 V9.5 H0.5 V6.5 H2.5 V5.5 L1,4 L4,1 L5.5,2.5 H6.5 Z" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.6" fill="#FF3D81" stroke="#7A1535" stroke-width="1"/>
 </svg>

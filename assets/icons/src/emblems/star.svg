@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- PinkStar pressed into the folder front. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<path d="M128,140 L135.06,160.29 L156.53,160.73 L139.41,173.71 L145.63,194.27 L128,182 L110.37,194.27 L116.59,173.71 L99.47,160.73 L120.94,160.29 Z" transform="translate(1.5 2)" fill="#FFFFFF" fill-opacity="0.2" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="3" stroke-linejoin="round"/>
+<path d="M128,140 L135.06,160.29 L156.53,160.73 L139.41,173.71 L145.63,194.27 L128,182 L110.37,194.27 L116.59,173.71 L99.47,160.73 L120.94,160.29 Z" fill="#1C1C24" fill-opacity="0.9" stroke="#0B0B0F" stroke-opacity="0.6" stroke-width="3" stroke-linejoin="round"/>
+
+</svg>

@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Crumpled paper heaped over the rim. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="22"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient></defs>
-<path d="M16,20 C14,14 19,10 23,12 C24,6 31,5 33,10 C36,5 44,7 43,12 C48,11 51,16 48,20 Z" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/>
-<path d="M23,12 C25,15 24,17 22,19 M33,10 C32,14 34,16 37,18 M43,12 C42,15 43,17 45,19" fill="none" stroke="#B4B4C2" stroke-width="1"/>
-<path d="M14.5,18.5 H49.5 L49.2,21.5 H14.8 Z" fill="#8C8C9C" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<!-- Crumpled paper heaped in the open bin. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="70"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient></defs>
+<path d="M66,64 C58,44 72,28 88,36 C90,16 116,10 124,26 C134,8 164,12 166,32 C182,26 198,40 190,62 C160,74 96,74 66,64 Z" fill="url(#p)" stroke="#6E6E7E" stroke-width="2" stroke-linejoin="round"/>
+<path d="M88,36 C94,44 92,54 84,62 M124,26 C120,38 128,46 140,52 M166,32 C160,42 164,52 174,58 M104,48 L114,58" fill="none" stroke="#A8A8B6" stroke-width="2" stroke-linecap="round"/>
+<path d="M52,62 C90,84 166,84 204,62" fill="none" stroke="#C4C4D2" stroke-width="9"/><path d="M45.5,62 C80,90 176,90 210.5,62" fill="none" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
 </svg>

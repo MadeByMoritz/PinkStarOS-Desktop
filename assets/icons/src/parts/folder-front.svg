@@ -1,7 +1,11 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Folder front, slightly narrower at the bottom. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="56"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="36"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient></defs>
-<path d="M2.5,27.5 a1.5,1.5 0 0 1 1.5,-1.5 h56 a1.5,1.5 0 0 1 1.5,1.5 l-2.6,25.6 a2,2 0 0 1 -2,1.9 h-50.8 a2,2 0 0 1 -2,-1.9 z" fill="url(#f)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
-<path d="M3.6,27.2 h56.8 l-0.7,7 c-17,3.2 -38.4,3.2 -55.4,0 z" fill="url(#g)"/>
+<!-- Folder front panel leaning towards the viewer, glossy graphite with a rim light. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="108" x2="0" y2="224"><stop offset="0" stop-color="#62626F"/><stop offset="0.42" stop-color="#30303A"/><stop offset="1" stop-color="#141419"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="158"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/></linearGradient><linearGradient id="e" gradientUnits="userSpaceOnUse" x1="0" y1="104" x2="0" y2="116"><stop offset="0" stop-color="#C8C8D4"/><stop offset="1" stop-color="#6E6E7E"/></linearGradient></defs>
+<path d="M20,104 H236 V112 H20 Z" fill="#000000" fill-opacity="0.35" filter="url(#b4)"/>
+<path d="M14,118 C14,112 18,108 24,108 H232 C238,108 242,112 242,118 L230,214 C229,220 224,224 218,224 H38 C32,224 27,220 26,214 Z" fill="url(#f)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M15.5,115 C16.5,110.5 19.5,109.5 24,109.5 H232 C236.5,109.5 239.5,110.5 240.5,115 Z" fill="url(#e)"/>
+<path d="M15.5,116 H240.5 L236.5,150 C170,161 86,161 19.5,150 Z" fill="url(#g)"/>
+<path d="M30,204 C90,212 166,212 226,204 L225,213 C224,218 220,221 215,221 H41 C36,221 32,218 31,213 Z" fill="#FFFFFF" fill-opacity="0.09"/>
+<path d="M18,118 L28.5,213" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.6"/><path d="M29.5,216 C31,220 34,222 38,222 H218 C222,222 225,220 226.5,216" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.6"/><path d="M238,118 L227.5,213" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.6"/>
 </svg>

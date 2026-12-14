@@ -1,7 +1,13 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Computer case behind the monitor. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="44"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="30"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient><linearGradient id="side" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="0"><stop offset="0" stop-color="#4E4E5A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient></defs>
-<rect x="40.5" y="14.5" width="20" height="44" rx="2" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
-<rect x="44" y="18" width="13" height="3" rx="0.8" fill="#C4C4D2"/><rect x="44" y="23" width="13" height="3" rx="0.8" fill="#6E6E7E"/><circle cx="50.5" cy="52" r="2" fill="#FF3D81" stroke="#0B0B0F" stroke-width="0.8"/>
+<!-- Silver tower in three-quarter view. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="fr" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="214" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.3" stop-color="#E4E4EC"/><stop offset="0.55" stop-color="#B8B8C6"/><stop offset="0.8" stop-color="#D8D8E2"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient><linearGradient id="sd" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="210"><stop offset="0" stop-color="#9A9AAA"/><stop offset="1" stop-color="#4E4E5A"/></linearGradient><linearGradient id="tp" gradientUnits="userSpaceOnUse" x1="0" y1="28" x2="0" y2="42"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C4C4D2"/></linearGradient><radialGradient id="btn" gradientUnits="userSpaceOnUse" cx="182" cy="60" r="9"><stop offset="0" stop-color="#FFC4D3"/><stop offset="1" stop-color="#C13A5C"/></radialGradient></defs>
+<path d="M214,40 L236,28 V194 L214,210 Z" fill="url(#sd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M148,40 L170,28 H236 L214,40 Z" fill="url(#tp)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="148" y="40" width="66" height="170" rx="3" fill="url(#fr)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M150.5,42 H212" stroke="#FFFFFF" stroke-width="2"/>
+<rect x="158" y="82" width="46" height="10" rx="2" fill="#24242C" stroke="#0B0B0F" stroke-width="1"/><path d="M160,90.5 H202" stroke="#6E6E7E" stroke-width="1"/>
+<rect x="158" y="98" width="46" height="10" rx="2" fill="#C4C4D2" stroke="#6E6E7E" stroke-width="1"/>
+<circle cx="181" cy="62" r="8" fill="url(#btn)" stroke="#7A1535" stroke-width="1.5"/><circle cx="179" cy="59.5" r="2.6" fill="#FFFFFF" fill-opacity="0.7"/>
+<path d=" M162,168 H204 M162,174 H204 M162,180 H204 M162,186 H204 M162,192 H204 M162,198 H204" stroke="#4E4E5A" stroke-width="2.4" stroke-linecap="round"/><path d=" M162,168 H204 M162,174 H204 M162,180 H204 M162,186 H204 M162,192 H204 M162,198 H204" transform="translate(0 1.6)" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round"/>
 </svg>
