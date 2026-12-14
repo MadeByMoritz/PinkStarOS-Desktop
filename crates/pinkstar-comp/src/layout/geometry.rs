@@ -67,6 +67,11 @@ impl Rect {
         Rect::new(x, y, w, h)
     }
 
+    /// A rectangle of `w`×`h` with the same centre as `self`, not clamped.
+    pub fn centered_on(&self, w: i32, h: i32) -> Rect {
+        Rect::new(self.x + (self.w - w) / 2, self.y + (self.h - h) / 2, w, h)
+    }
+
     /// A rectangle of `w`×`h` centred in `self`.
     pub fn centered(&self, w: i32, h: i32) -> Rect {
         let w = w.min(self.w);

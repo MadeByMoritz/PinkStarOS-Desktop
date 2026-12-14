@@ -81,6 +81,18 @@ impl Default for LayoutConfig {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AnimationConfig {
+    pub enabled: bool,
+}
+
+impl Default for AnimationConfig {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BackgroundConfig {
@@ -164,6 +176,7 @@ pub struct Config {
     pub input: InputConfig,
     pub cursor: CursorConfig,
     pub layout: LayoutConfig,
+    pub animations: AnimationConfig,
     pub background: BackgroundConfig,
     pub terminal: TerminalConfig,
     pub outputs: Vec<OutputConfig>,
@@ -176,6 +189,7 @@ impl Default for Config {
             input: InputConfig::default(),
             cursor: CursorConfig::default(),
             layout: LayoutConfig::default(),
+            animations: AnimationConfig::default(),
             background: BackgroundConfig::default(),
             terminal: TerminalConfig::default(),
             outputs: Vec::new(),
@@ -206,7 +220,9 @@ pub fn default_binding_text() -> Vec<(String, String)> {
         ("Super+f", "fullscreen"),
         ("Super+m", "maximize"),
         ("Super+n", "minimize"),
-        ("Super+Shift+n", "unminimize"),
+        ("Super+Shift+m", "unminimize"),
+        ("Super+t", "toggle-tiling"),
+        ("Super", "emit start-menu-toggle"),
         ("Super+Shift+space", "toggle-floating"),
         ("Print", "screenshot"),
     ]
@@ -407,6 +423,7 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         input: section(&mut doc, "input", &mut warnings),
         cursor: section(&mut doc, "cursor", &mut warnings),
         layout: section(&mut doc, "layout", &mut warnings),
+        animations: section(&mut doc, "animations", &mut warnings),
         background: section(&mut doc, "background", &mut warnings),
         terminal: section(&mut doc, "terminal", &mut warnings),
         outputs: Vec::new(),
@@ -563,6 +580,7 @@ mod tests {
         assert_eq!(config.input, defaults.input);
         assert_eq!(config.cursor, defaults.cursor);
         assert_eq!(config.layout, defaults.layout);
+        assert_eq!(config.animations, defaults.animations);
         assert_eq!(config.background, defaults.background);
         assert_eq!(config.terminal, defaults.terminal);
         assert_eq!(config.outputs, defaults.outputs);

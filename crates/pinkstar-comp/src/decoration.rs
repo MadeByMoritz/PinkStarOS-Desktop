@@ -150,6 +150,7 @@ impl Decoration {
         renderer: &mut R,
         origin: Point<i32, Logical>,
         scale: f64,
+        alpha: f32,
     ) -> Vec<MemoryRenderBufferRenderElement<R>>
     where
         R: ImportMem,
@@ -168,6 +169,7 @@ impl Decoration {
                     &piece.buffer,
                     piece.pixels,
                     Size::from((piece.area.w, piece.area.h)),
+                    alpha,
                 )
             })
             .collect()
@@ -183,6 +185,7 @@ pub fn stretched<R>(
     buffer: &MemoryRenderBuffer,
     pixels: (i32, i32),
     size: Size<i32, Logical>,
+    alpha: f32,
 ) -> Option<MemoryRenderBufferRenderElement<R>>
 where
     R: ImportMem,
@@ -196,7 +199,7 @@ where
         renderer,
         location,
         buffer,
-        None,
+        Some(alpha),
         Some(src),
         Some(size),
         Kind::Unspecified,

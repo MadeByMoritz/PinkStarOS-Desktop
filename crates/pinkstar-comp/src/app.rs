@@ -22,7 +22,9 @@ Usage: pinkstar-comp [options]
   --size WxH              Size of the headless output (default 1920x1080)
   --scale S               Scale of the headless output (default 1)
   --software              Use the Pixman software renderer
-  --screenshot FILE       Headless: write a PNG after the delay and exit
+  --outputs N             Number of headless outputs side by side (default 1)
+  --screenshot FILE       Headless: write a PNG after the delay and exit;
+                          further outputs go to FILE-<output>.png
   --screenshot-delay MS   Delay before the screenshot (default 1500)
   --spawn COMMAND         Start a program once the compositor runs (repeatable)
   --config FILE           Use this file instead of compositor.toml
@@ -37,6 +39,7 @@ struct Args {
     delay: Duration,
     spawn: Vec<String>,
     config: Option<PathBuf>,
+    outputs: u8,
 }
 
 fn parse_args() -> Result<Option<Args>, String> {
@@ -49,6 +52,7 @@ fn parse_args() -> Result<Option<Args>, String> {
         delay: Duration::from_millis(1500),
         spawn: Vec::new(),
         config: None,
+        outputs: 1,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -81,6 +85,15 @@ fn parse_args() -> Result<Option<Args>, String> {
                 args.delay = Duration::from_millis(ms);
             }
             "--spawn" => args.spawn.push(value("--spawn")?),
+            "--outputs" => {
+                let n: u8 = value("--outputs")?
+                    .parse()
+                    .map_err(|_| "bad output count")?;
+                if !(1..=4).contains(&n) {
+                    return Err("--outputs must be between 1 and 4".into());
+                }
+                args.outputs = n;
+            }
             "--config" => args.config = Some(PathBuf::from(value("--config")?)),
             "-h" | "--help" => {
                 println!("{USAGE}");
@@ -183,8 +196,14 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
 
     match finish_udev {
         Some(finish) => finish(&mut comp)?,
-        None => backend::headless::init(&mut comp, args.size, args.scale),
+        None => {
+            for n in 1..=args.outputs {
+                backend::headless::init(&mut comp, n, args.size, args.scale);
+            }
+        }
     }
+
+    comp.start_xwayland();
 
     for command in &args.spawn {
         let action = format!("spawn {command}")
@@ -197,14 +216,16 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
 
     if let Some(path) = args.screenshot.clone() {
         backend::headless::after(&mut comp, args.delay, move |comp| {
-            let output = comp.current_output();
-            match output {
-                Some(o) => {
-                    if let Err(e) = backend::screenshot(comp, &o, &path) {
-                        error!("screenshot failed: {e}");
-                    }
+            for (i, o) in comp.outputs().into_iter().enumerate() {
+                let file = if i == 0 {
+                    path.clone()
+                } else {
+                    let stem = path.with_extension("");
+                    PathBuf::from(format!("{}-{}.png", stem.display(), o.name()))
+                };
+                if let Err(e) = backend::screenshot(comp, &o, &file) {
+                    error!("screenshot failed: {e}");
                 }
-                None => error!("screenshot: no output"),
             }
             comp.signal.stop();
         });

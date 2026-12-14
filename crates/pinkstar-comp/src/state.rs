@@ -62,6 +62,7 @@ pub struct WinInfo {
     /// logical coordinates. `None` while hidden.
     pub frame: Option<(Rect, Rect, LayoutMode)>,
     pub decoration: Decoration,
+    pub anim: Option<crate::anim::WindowAnim>,
 }
 
 /// A mouse button pressed on a decoration button.
@@ -105,6 +106,12 @@ pub struct Comp {
     pub presentation_state: PresentationState,
     pub cursor_shape_state: CursorShapeManagerState,
     pub dmabuf: Option<(DmabufState, DmabufGlobal)>,
+    pub xwayland_shell_state: smithay::wayland::xwayland_shell::XWaylandShellState,
+    pub xwm: Option<smithay::xwayland::X11Wm>,
+    /// X display number once XWayland runs (for `DISPLAY`).
+    pub x_display: Option<u32>,
+    /// Unmanaged X11 windows (menus, tooltips) in stacking order.
+    pub x11_overrides: Vec<Window>,
     /// Placeholder handed to Smithay if it ever asks without a global.
     pub dmabuf_fallback: Option<DmabufState>,
 
@@ -136,6 +143,17 @@ pub struct Comp {
     /// holds the pointer lock and must not ask the pointer for it.
     pub pointer_pos: Point<f64, Logical>,
     pub deco_press: Option<DecoPress>,
+    /// Running mouse move or resize.
+    pub drag: Option<crate::drag::Drag>,
+    /// Where a dragged tile would land, per output.
+    pub drop_preview: Option<(String, Rect)>,
+    pub preview_buffer: smithay::backend::renderer::element::solid::SolidColorBuffer,
+    /// Last left click on a title bar, for double clicks.
+    pub last_title_click: Option<(WinId, std::time::Instant)>,
+    /// Window info as last sent to IPC subscribers.
+    pub last_info: HashMap<WinId, pinkstar_ipc::WindowInfo>,
+    pub slides: HashMap<String, crate::anim::DesktopSlide>,
+    pub closing: Vec<crate::anim::Closing>,
     /// Keys whose press was used by a binding; their release is swallowed.
     pub suppressed_keys: Vec<Keycode>,
     /// Super was pressed and nothing else happened since.
@@ -196,6 +214,8 @@ impl Comp {
         let fractional_scale_state = FractionalScaleManagerState::new::<Comp>(&dh);
         let presentation_state = PresentationState::new::<Comp>(&dh, clock.id() as u32);
         let cursor_shape_state = CursorShapeManagerState::new::<Comp>(&dh);
+        let xwayland_shell_state =
+            smithay::wayland::xwayland_shell::XWaylandShellState::new::<Comp>(&dh);
 
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(&dh, backend.seat_name());
@@ -247,6 +267,10 @@ impl Comp {
             presentation_state,
             cursor_shape_state,
             dmabuf: None,
+            xwayland_shell_state,
+            xwm: None,
+            x_display: None,
+            x11_overrides: Vec::new(),
             dmabuf_fallback: None,
             seat,
             space: Space::default(),
@@ -267,6 +291,13 @@ impl Comp {
             ipc,
             pointer_pos: Point::from((0.0, 0.0)),
             deco_press: None,
+            drag: None,
+            drop_preview: None,
+            preview_buffer: Default::default(),
+            last_title_click: None,
+            last_info: HashMap::new(),
+            slides: HashMap::new(),
+            closing: Vec::new(),
             suppressed_keys: Vec::new(),
             logo_tap: false,
             first_frame_logged: false,

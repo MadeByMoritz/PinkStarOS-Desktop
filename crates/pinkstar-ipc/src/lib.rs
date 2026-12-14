@@ -89,14 +89,24 @@ pub enum Event {
         output: String,
         desktop: u8,
     },
+    /// A new window; `info` is its full state.
     WindowOpened {
         window: u64,
+        info: WindowInfo,
     },
     WindowClosed {
         window: u64,
     },
+    /// Any change of title, state, geometry, desktop or focus.
     WindowChanged {
         window: u64,
+        info: WindowInfo,
+    },
+    /// A desktop switched between the free layout and tiling.
+    Tiling {
+        output: String,
+        desktop: u8,
+        tiling: bool,
     },
     OutputAdded {
         output: String,
@@ -138,6 +148,8 @@ pub struct OutputInfo {
 pub struct DesktopInfo {
     pub index: u8,
     pub windows: Vec<u64>,
+    /// Tiling is on; otherwise windows float freely.
+    pub tiling: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -156,7 +168,12 @@ pub struct WindowInfo {
     pub maximized: bool,
     pub minimized: bool,
     pub focused: bool,
+    pub keep_above: bool,
+    /// The window asked for attention.
+    pub urgent: bool,
     pub server_decorations: bool,
+    /// X11 window running through XWayland.
+    pub xwayland: bool,
 }
 
 #[cfg(test)]

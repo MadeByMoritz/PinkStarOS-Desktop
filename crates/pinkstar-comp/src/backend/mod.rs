@@ -213,6 +213,28 @@ pub fn reset_redraw(comp: &mut Comp, output: &Output) {
     }
 }
 
+/// Keep a picture of a closing window for its fade-out (GLES only).
+pub fn snapshot_closing(comp: &mut Comp, id: crate::state::WinId) {
+    if !comp.animations_enabled() {
+        return;
+    }
+    let snapshot = match &comp.backend {
+        Backend::Udev(_) => udev::snapshot(comp, id),
+        Backend::Headless(_) => headless::snapshot(comp, id),
+    };
+    if let Some((output, frame, snapshot)) = snapshot {
+        comp.closing.push(crate::anim::Closing {
+            output: output.clone(),
+            frame,
+            snapshot,
+            anim: crate::anim::Animation::new(crate::anim::OPEN_CLOSE_MS),
+        });
+        if let Some(o) = comp.output_by_name(&output) {
+            queue_redraw(comp, &o);
+        }
+    }
+}
+
 pub fn screenshot(comp: &mut Comp, output: &Output, path: &Path) -> Result<(), String> {
     let (w, h, pixels) = match &comp.backend {
         Backend::Udev(_) => udev::capture(comp, output)?,

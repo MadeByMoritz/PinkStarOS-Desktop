@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Window management: connecting the layout model to Wayland windows,
-//! focus, outputs and actions.
+//! Window management: connecting the layout model to Wayland and X11
+//! windows, focus, outputs and actions.
 
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -9,65 +9,58 @@ use pinkstar_ipc::{Action, DesktopInfo, Event, OutputInfo, StateData, WindowInfo
 use smithay::desktop::{layer_map_for_output, Window, WindowSurfaceType};
 use smithay::input::keyboard::XkbConfig;
 use smithay::output::{Output, Scale};
-use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as XdgState;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::SERIAL_COUNTER;
-use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
-use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
 use tracing::{info, warn};
 
+use crate::anim::{self, Animation, WindowAnim};
 use crate::decoration::{client_rect, frame_size_for_client, Decoration};
 use crate::layout::{Mode, Rect, Workspace};
-use crate::render::comp_window_has_ssd;
 use crate::state::{Comp, WinId, WinInfo};
-
-fn title_of(toplevel: &ToplevelSurface) -> (String, String) {
-    with_states(toplevel.wl_surface(), |states| {
-        states
-            .data_map
-            .get::<XdgToplevelSurfaceData>()
-            .and_then(|d| d.lock().ok())
-            .map(|a| {
-                (
-                    a.title.clone().unwrap_or_default(),
-                    a.app_id.clone().unwrap_or_default(),
-                )
-            })
-            .unwrap_or_default()
-    })
-}
+use crate::window::{Configure, WindowExt};
 
 impl Comp {
     pub fn window_for_surface(&self, surface: &WlSurface) -> Option<WinId> {
-        self.windows.iter().find_map(|(id, info)| {
-            info.window
-                .toplevel()
-                .is_some_and(|t| t.wl_surface() == surface)
-                .then_some(*id)
-        })
+        self.windows
+            .iter()
+            .find_map(|(id, info)| (info.window.surface().as_ref() == Some(surface)).then_some(*id))
     }
 
-    fn workspace(&mut self, output: &str) -> &mut Workspace<WinId> {
+    pub(crate) fn workspace(&mut self, output: &str) -> &mut Workspace<WinId> {
         self.workspaces.entry(output.to_owned()).or_default()
     }
 
     /// Windows shown on an output with their mode, bottom first.
     pub fn visible_placements(&self, output: &str) -> Vec<(WinId, Mode)> {
-        let mut list: Vec<(WinId, Mode)> = Vec::new();
+        self.placements_of(output, None)
+            .into_iter()
+            .map(|(id, _, mode)| (id, mode))
+            .collect()
+    }
+
+    /// Placements of a desktop (the active one for `None`), bottom first.
+    pub fn placements_of(&self, output: &str, desktop: Option<usize>) -> Vec<(WinId, Rect, Mode)> {
         let Some(ws) = self.workspaces.get(output) else {
-            return list;
+            return Vec::new();
         };
         let Some(o) = self.output_by_name(output) else {
-            return list;
+            return Vec::new();
         };
         let (Some(work), Some(out)) = (self.work_area(&o), self.output_rect(&o)) else {
-            return list;
+            return Vec::new();
         };
-        for p in ws.active().arrange(work, out, self.gap()) {
-            list.push((p.window, p.mode));
-        }
-        list
+        let Some(d) = ws.desktop(desktop.unwrap_or(ws.active_index())) else {
+            return Vec::new();
+        };
+        d.arrange(work, out, self.gap())
+            .into_iter()
+            .map(|p| (p.window, p.rect, p.mode))
+            .collect()
+    }
+
+    pub fn animations_enabled(&self) -> bool {
+        self.config.animations.enabled
     }
 
     /// Apply the layout of an output: configure sizes and states, map the
@@ -83,6 +76,7 @@ impl Comp {
         let scale = output.current_scale().fractional_scale();
         let placements = self.workspace(output_name).active().arrange(work, out, gap);
         let focused = self.focused;
+        let animate = self.animations_enabled() && self.drag.is_none();
 
         let hidden: Vec<WinId> = self
             .windows
@@ -95,6 +89,7 @@ impl Comp {
         for id in hidden {
             if let Some(info) = self.windows.get_mut(&id) {
                 info.frame = None;
+                info.anim = None;
                 self.space.unmap_elem(&info.window);
             }
         }
@@ -103,39 +98,34 @@ impl Comp {
             let Some(info) = self.windows.get_mut(&p.window) else {
                 continue;
             };
-            let Some(toplevel) = info.window.toplevel().cloned() else {
-                continue;
-            };
-            let ssd = comp_window_has_ssd(&info.window) && p.mode != Mode::Fullscreen;
+            let ssd = info.window.wants_ssd() && p.mode != Mode::Fullscreen;
             let client = if ssd { client_rect(p.rect) } else { p.rect };
             let let_client_choose = info.float_from_client && p.mode == Mode::Floating;
             let active = focused == Some(p.window);
-            toplevel.with_pending_state(|state| {
-                state.size = if let_client_choose {
-                    None
-                } else {
-                    Some((client.w.max(1), client.h.max(1)).into())
-                };
-                state.bounds = Some((work.w, work.h).into());
-                let tiled = matches!(p.mode, Mode::Tiled | Mode::Maximized);
-                for (flag, on) in [
-                    (XdgState::Activated, active),
-                    (XdgState::Fullscreen, p.mode == Mode::Fullscreen),
-                    (XdgState::Maximized, p.mode == Mode::Maximized),
-                    (XdgState::TiledLeft, tiled),
-                    (XdgState::TiledRight, tiled),
-                    (XdgState::TiledTop, tiled),
-                    (XdgState::TiledBottom, tiled),
-                ] {
-                    if on {
-                        state.states.set(flag);
-                    } else {
-                        state.states.unset(flag);
-                    }
+            info.window.configure(
+                client,
+                !let_client_choose,
+                (work.w, work.h),
+                Configure {
+                    activated: active,
+                    fullscreen: p.mode == Mode::Fullscreen,
+                    maximized: p.mode == Mode::Maximized,
+                    tiled: matches!(p.mode, Mode::Tiled | Mode::Maximized),
+                },
+            );
+            // Animate moves of windows that were already on screen; while
+            // the pointer drags, geometry follows it directly.
+            if let Some((old, _, _)) = info.frame {
+                if animate && old != p.rect && info.mapped && !let_client_choose {
+                    let shown = match info.anim {
+                        Some(a) if !a.finished() => a.apply(old).0,
+                        _ => old,
+                    };
+                    info.anim = Some(WindowAnim::Move {
+                        from: shown,
+                        anim: Animation::new(anim::LAYOUT_MS),
+                    });
                 }
-            });
-            if toplevel.is_initial_configure_sent() {
-                toplevel.send_pending_configure();
             }
             info.frame = Some((p.rect, client, p.mode));
             if ssd {
@@ -157,7 +147,28 @@ impl Comp {
             self.space
                 .map_element(info.window.clone(), (client.x, client.y), false);
         }
+        self.notify_changes(output_name);
         crate::backend::queue_redraw(self, &output);
+    }
+
+    /// Send `window-changed` for every window of an output whose public
+    /// state differs from what subscribers saw last.
+    fn notify_changes(&mut self, output: &str) {
+        let ids: Vec<WinId> = self
+            .windows
+            .iter()
+            .filter(|(_, i)| i.output == output)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            let Some(info) = self.window_info(id) else {
+                continue;
+            };
+            if self.last_info.get(&id) != Some(&info) {
+                self.last_info.insert(id, info.clone());
+                self.ipc_broadcast(Event::WindowChanged { window: id, info });
+            }
+        }
     }
 
     pub fn relayout_all(&mut self) {
@@ -166,15 +177,21 @@ impl Comp {
         }
     }
 
-    pub fn add_window(&mut self, toplevel: ToplevelSurface) {
+    /// Manage a new window (xdg toplevel or X11 window).
+    pub fn add_window(&mut self, window: Window) {
         let id = self.next_window_id;
         self.next_window_id += 1;
-        let (title, app_id) = title_of(&toplevel);
-        let floating = toplevel.parent().is_some();
-        let window = Window::new_wayland_window(toplevel);
+        let (title, app_id) = window.title_and_app();
         let output = self.current_output();
         let output_name = output.as_ref().map(|o| o.name()).unwrap_or_default();
-        info!(id, app_id = %app_id, "new window");
+        let tiling = output
+            .as_ref()
+            .and_then(|o| self.workspaces.get(&o.name()))
+            .is_some_and(|ws| ws.active().is_tiling());
+        // In the free layout every window floats; while tiling only dialogs
+        // do. Floating windows open at the size they ask for.
+        let floating = !tiling || window.is_transient();
+        info!(id, app_id = %app_id, x11 = window.is_x11(), "new window");
         self.windows.insert(
             id,
             WinInfo {
@@ -186,18 +203,22 @@ impl Comp {
                 mapped: false,
                 frame: None,
                 decoration: Decoration::default(),
+                anim: None,
             },
         );
         if let Some(output) = output {
             let work = self.work_area(&output).unwrap_or_default();
             let gap = self.gap();
-            let float_rect = floating.then(|| work.centered(work.w / 2, work.h / 2));
-            self.workspace(&output_name)
-                .active_mut()
-                .add(id, float_rect, work, gap);
+            let ws = self.workspace(&output_name);
+            let float_rect =
+                floating.then(|| ws.active().cascade((work.w * 2 / 3, work.h * 2 / 3), work));
+            ws.active_mut().add(id, float_rect, work, gap);
         }
-        self.ipc_broadcast(Event::WindowOpened { window: id });
         self.focus_window(Some(id));
+        if let Some(info) = self.window_info(id) {
+            self.last_info.insert(id, info.clone());
+            self.ipc_broadcast(Event::WindowOpened { window: id, info });
+        }
     }
 
     pub fn remove_window(&mut self, id: WinId) {
@@ -208,6 +229,10 @@ impl Comp {
         if let Some(ws) = self.workspaces.get_mut(&info.output) {
             ws.remove(id);
         }
+        self.last_info.remove(&id);
+        if self.drag.as_ref().is_some_and(|d| d.window() == id) {
+            self.drag = None;
+        }
         info!(id, "window closed");
         self.ipc_broadcast(Event::WindowClosed { window: id });
         if self.focused == Some(id) {
@@ -217,25 +242,29 @@ impl Comp {
         self.relayout(&info.output);
     }
 
-    /// Called on every commit of a toplevel's main surface.
-    pub fn toplevel_committed(&mut self, id: WinId) {
+    /// Called on every commit of a window's main surface.
+    pub fn window_committed(&mut self, id: WinId) {
+        let animate_enabled = self.config.animations.enabled;
         let Some(info) = self.windows.get_mut(&id) else {
             return;
         };
-        let Some(toplevel) = info.window.toplevel().cloned() else {
-            return;
-        };
-        if !toplevel.is_initial_configure_sent() {
-            toplevel.send_configure();
+        if !info.window.initial_configure_sent() {
+            info.window.send_initial_configure();
             return;
         }
-        let has_buffer = smithay::backend::renderer::utils::with_renderer_surface_state(
-            toplevel.wl_surface(),
-            |s| s.buffer().is_some(),
-        )
-        .unwrap_or(false);
-        if !info.mapped && has_buffer {
+        let has_buffer = info.window.surface().is_some_and(|s| {
+            smithay::backend::renderer::utils::with_renderer_surface_state(&s, |st| {
+                st.buffer().is_some()
+            })
+            .unwrap_or(false)
+        });
+        let first_map = !info.mapped && has_buffer;
+        let animate = animate_enabled;
+        if first_map {
             info.mapped = true;
+            if animate {
+                info.anim = Some(WindowAnim::Open(Animation::new(anim::OPEN_CLOSE_MS)));
+            }
             if self.focused == Some(id) {
                 self.apply_keyboard_focus();
             }
@@ -247,8 +276,7 @@ impl Comp {
             let geo = info.window.geometry();
             if geo.size.w > 0 && geo.size.h > 0 {
                 info.float_from_client = false;
-                let ssd = comp_window_has_ssd(&info.window);
-                let (w, h) = if ssd {
+                let (w, h) = if info.window.wants_ssd() {
                     frame_size_for_client(geo.size.w, geo.size.h)
                 } else {
                     (geo.size.w, geo.size.h)
@@ -256,15 +284,29 @@ impl Comp {
                 let output = info.output.clone();
                 if let Some(o) = self.output_by_name(&output) {
                     let work = self.work_area(&o).unwrap_or_default();
-                    let rect = work.centered(w, h);
                     if let Some(ws) = self.workspaces.get_mut(&output) {
-                        if let Some(d) = ws.desktop_mut(ws.find(id).unwrap_or(ws.active_index())) {
-                            d.set_floating_rect(id, rect);
+                        if let Some(index) = ws.find(id) {
+                            if let Some(d) = ws.desktop_mut(index) {
+                                // Drop the placeholder before looking for a
+                                // free spot, so it does not block itself.
+                                d.set_floating_rect(
+                                    id,
+                                    Rect::new(i32::MIN / 2, i32::MIN / 2, 0, 0),
+                                );
+                                let rect = d.cascade((w, h), work);
+                                d.set_floating_rect(id, rect);
+                            }
                         }
+                    }
+                    if let Some(info) = self.windows.get_mut(&id) {
+                        info.frame = None;
                     }
                     self.relayout(&output);
                 }
             }
+        }
+        if first_map {
+            self.redraw_window(id);
         }
     }
 
@@ -272,15 +314,11 @@ impl Comp {
         let Some(info) = self.windows.get_mut(&id) else {
             return;
         };
-        let Some(toplevel) = info.window.toplevel() else {
-            return;
-        };
-        let (title, app_id) = title_of(toplevel);
+        let (title, app_id) = info.window.title_and_app();
         if title != info.title || app_id != info.app_id {
             info.title = title;
             info.app_id = app_id;
             let output = info.output.clone();
-            self.ipc_broadcast(Event::WindowChanged { window: id });
             self.relayout(&output);
         }
     }
@@ -302,6 +340,48 @@ impl Comp {
         for output in outputs {
             crate::backend::queue_redraw(self, &output);
         }
+    }
+
+    /// Start the slide between two desktops of an output.
+    pub fn start_desktop_animation(&mut self, output: &str, from: usize) {
+        if !self.animations_enabled() {
+            return;
+        }
+        let to = self
+            .workspaces
+            .get(output)
+            .map(|ws| ws.active_index())
+            .unwrap_or(from);
+        if to != from {
+            self.slides.insert(
+                output.to_owned(),
+                anim::DesktopSlide {
+                    from,
+                    to,
+                    anim: Animation::new(anim::LAYOUT_MS),
+                },
+            );
+        }
+    }
+
+    /// Whether an output still has running animations; finished ones are
+    /// dropped on the way.
+    pub fn animating(&mut self, output: &str) -> bool {
+        let mut any = false;
+        for info in self.windows.values_mut().filter(|i| i.output == output) {
+            match info.anim {
+                Some(a) if a.finished() => info.anim = None,
+                Some(_) => any = true,
+                None => {}
+            }
+        }
+        if self.slides.get(output).is_some_and(|s| s.anim.finished()) {
+            self.slides.remove(output);
+        }
+        any |= self.slides.contains_key(output);
+        self.closing.retain(|c| !c.anim.finished());
+        any |= self.closing.iter().any(|c| c.output == output);
+        any
     }
 
     /// The layer surface that demands the keyboard, if any.
@@ -394,12 +474,10 @@ impl Comp {
         self.focus_window(next);
     }
 
-    fn focused_context(&self) -> Option<(WinId, String, Rect, Rect)> {
-        let id = self.focused?;
+    fn window_context(&self, id: WinId) -> Option<(String, Rect, Rect)> {
         let output_name = self.windows.get(&id)?.output.clone();
         let output = self.output_by_name(&output_name)?;
         Some((
-            id,
             output_name,
             self.work_area(&output)?,
             self.output_rect(&output)?,
@@ -415,39 +493,40 @@ impl Comp {
         ))
     }
 
+    /// The desktop holding a window, with the output name.
+    fn desktop_of(&mut self, id: WinId) -> Option<(String, &mut crate::layout::Desktop<WinId>)> {
+        let output = self.windows.get(&id)?.output.clone();
+        let ws = self.workspaces.get_mut(&output)?;
+        let index = ws.find(id)?;
+        ws.desktop_mut(index).map(|d| (output, d))
+    }
+
     pub fn set_maximized(&mut self, id: WinId, on: bool) {
-        let Some(output) = self.windows.get(&id).map(|i| i.output.clone()) else {
-            return;
-        };
-        if let Some(ws) = self.workspaces.get_mut(&output) {
-            if let Some(d) = ws.find(id).and_then(|i| ws.desktop_mut(i)) {
-                d.set_maximized(id, on);
-            }
+        if let Some((output, d)) = self.desktop_of(id) {
+            d.set_maximized(id, on);
+            self.relayout(&output);
         }
-        self.relayout(&output);
+    }
+
+    pub fn toggle_maximized(&mut self, id: WinId) {
+        if let Some((output, d)) = self.desktop_of(id) {
+            d.toggle_maximized(id);
+            self.relayout(&output);
+        }
     }
 
     pub fn set_fullscreen(&mut self, id: WinId, on: bool) {
-        let Some(output) = self.windows.get(&id).map(|i| i.output.clone()) else {
-            return;
-        };
-        if let Some(ws) = self.workspaces.get_mut(&output) {
-            if let Some(d) = ws.find(id).and_then(|i| ws.desktop_mut(i)) {
-                d.set_fullscreen(id, on);
-            }
+        if let Some((output, d)) = self.desktop_of(id) {
+            d.set_fullscreen(id, on);
+            self.relayout(&output);
         }
-        self.relayout(&output);
     }
 
     pub fn minimize(&mut self, id: WinId) {
-        let Some(output) = self.windows.get(&id).map(|i| i.output.clone()) else {
+        let Some((output, d)) = self.desktop_of(id) else {
             return;
         };
-        if let Some(ws) = self.workspaces.get_mut(&output) {
-            if let Some(d) = ws.find(id).and_then(|i| ws.desktop_mut(i)) {
-                d.minimize(id);
-            }
-        }
+        d.minimize(id);
         if self.focused == Some(id) {
             self.refocus(&output);
         }
@@ -455,51 +534,192 @@ impl Comp {
     }
 
     pub fn close_window(&mut self, id: WinId) {
-        if let Some(t) = self.windows.get(&id).and_then(|i| i.window.toplevel()) {
-            t.send_close();
+        if let Some(info) = self.windows.get(&id) {
+            info.window.close();
         }
+    }
+
+    pub fn toggle_floating(&mut self, id: WinId) {
+        let gap = self.gap();
+        let Some((_, work, _)) = self.window_context(id) else {
+            return;
+        };
+        if let Some((output, d)) = self.desktop_of(id) {
+            d.toggle_floating(id, work, gap);
+            self.relayout(&output);
+        }
+    }
+
+    pub fn toggle_keep_above(&mut self, id: WinId) {
+        if let Some((output, d)) = self.desktop_of(id) {
+            let on = !d.is_keep_above(id);
+            d.set_keep_above(id, on);
+            self.relayout(&output);
+        }
+    }
+
+    /// Bring a window to view: switch to its desktop, restore it if it is
+    /// minimised and focus it.
+    pub fn activate(&mut self, id: WinId) {
+        let gap = self.gap();
+        let Some((output, work, _)) = self.window_context(id) else {
+            return;
+        };
+        let Some(ws) = self.workspaces.get_mut(&output) else {
+            return;
+        };
+        let Some(index) = ws.find(id) else {
+            return;
+        };
+        let switched = ws.switch_to(index);
+        if let Some(d) = ws.desktop_mut(index) {
+            if d.is_minimized(id) {
+                d.unminimize(id, work, gap);
+            }
+        }
+        self.focus_window(Some(id));
+        self.relayout(&output);
+        if switched {
+            self.ipc_broadcast(Event::Desktop {
+                output,
+                desktop: index as u8 + 1,
+            });
+        }
+    }
+
+    pub fn move_to_desktop(&mut self, id: WinId, desktop: u8) {
+        let gap = self.gap();
+        let Some((output, work, _)) = self.window_context(id) else {
+            return;
+        };
+        if self
+            .workspace(&output)
+            .move_to(id, usize::from(desktop) - 1, work, gap)
+        {
+            if self.focused == Some(id) {
+                self.refocus(&output);
+            }
+            self.relayout(&output);
+        }
+    }
+
+    pub fn toggle_tiling(&mut self) {
+        let gap = self.gap();
+        let Some((output, work, _)) = self.active_context() else {
+            return;
+        };
+        let ws = self.workspace(&output);
+        let desktop = ws.active_index() as u8 + 1;
+        ws.active_mut().toggle_tiling(work, gap);
+        let tiling = ws.active().is_tiling();
+        self.refocus(&output);
+        self.relayout(&output);
+        self.ipc_broadcast(Event::Tiling {
+            output,
+            desktop,
+            tiling,
+        });
+    }
+
+    /// Name of the output next to the current one in `dir`.
+    fn output_in(&self, dir: pinkstar_ipc::Direction) -> Option<String> {
+        let current = self.current_output()?;
+        let from = self.output_rect(&current)?;
+        let rects: Vec<(usize, Rect)> = self
+            .space
+            .outputs()
+            .enumerate()
+            .filter_map(|(i, o)| self.output_rect(o).map(|r| (i, r)))
+            .collect();
+        let index = crate::layout::neighbor(from, dir, &rects)?;
+        self.space.outputs().nth(index).map(|o| o.name())
+    }
+
+    /// Move a window to the active desktop of another output.
+    pub fn move_to_output(&mut self, id: WinId, target: &str) {
+        let gap = self.gap();
+        let Some(from) = self.windows.get(&id).map(|i| i.output.clone()) else {
+            return;
+        };
+        let Some(out) = self.output_by_name(target) else {
+            return;
+        };
+        let Some(work) = self.work_area(&out) else {
+            return;
+        };
+        if from == target {
+            return;
+        }
+        let floating = self
+            .workspaces
+            .get(&from)
+            .and_then(|ws| ws.find(id).and_then(|i| ws.desktop(i)))
+            .is_some_and(|d| d.is_floating(id));
+        if let Some(ws) = self.workspaces.get_mut(&from) {
+            ws.remove(id);
+        }
+        let ws = self.workspace(target);
+        let desktop = ws.active_mut();
+        let rect = (floating || !desktop.is_tiling())
+            .then(|| desktop.cascade((work.w * 2 / 3, work.h * 2 / 3), work));
+        desktop.add(id, rect, work, gap);
+        if let Some(info) = self.windows.get_mut(&id) {
+            info.output = target.to_owned();
+            info.frame = None;
+        }
+        self.active_output = Some(target.to_owned());
+        self.relayout(&from);
+        self.focus_window(Some(id));
+    }
+
+    /// Run an action for one window. Returns `false` for actions that do not
+    /// target a single window.
+    fn run_window_action(&mut self, id: WinId, action: &Action) -> Result<bool, String> {
+        if !self.windows.contains_key(&id) {
+            return Err(format!("no window {id}"));
+        }
+        match action {
+            Action::Close => self.close_window(id),
+            Action::Fullscreen => {
+                let on = !self
+                    .desktop_of(id)
+                    .is_some_and(|(_, d)| d.is_fullscreen(id));
+                self.set_fullscreen(id, on);
+            }
+            Action::Maximize => self.toggle_maximized(id),
+            Action::Minimize => self.minimize(id),
+            Action::Unminimize | Action::Activate => self.activate(id),
+            Action::ToggleFloating => self.toggle_floating(id),
+            Action::KeepAbove => self.toggle_keep_above(id),
+            Action::MoveToDesktop(n) => self.move_to_desktop(id, *n),
+            _ => return Ok(false),
+        }
+        Ok(true)
     }
 
     /// Run an action from a key binding or IPC.
     pub fn run_action(&mut self, action: &Action) -> Result<(), String> {
         let gap = self.gap();
+        if let Action::Window(id, inner) = action {
+            if self.run_window_action(*id, inner)? {
+                return Ok(());
+            }
+            self.activate(*id);
+            return self.run_action(inner);
+        }
+        if let (Some(id), false) = (
+            self.focused,
+            matches!(action, Action::Unminimize | Action::Activate),
+        ) {
+            if self.run_window_action(id, action)? {
+                return Ok(());
+            }
+        }
         match action {
             Action::Spawn(args) => self.spawn(args),
             Action::Terminal => {
                 let cmd = self.config.terminal.command.clone();
                 self.spawn(&cmd)
-            }
-            Action::Close => {
-                if let Some(id) = self.focused {
-                    self.close_window(id);
-                }
-                Ok(())
-            }
-            Action::Fullscreen => {
-                if let Some((id, output, ..)) = self.focused_context() {
-                    let on = !self
-                        .workspaces
-                        .get(&output)
-                        .is_some_and(|ws| ws.active().is_fullscreen(id));
-                    self.set_fullscreen(id, on);
-                }
-                Ok(())
-            }
-            Action::Maximize => {
-                if let Some((id, output, ..)) = self.focused_context() {
-                    let on = !self
-                        .workspaces
-                        .get(&output)
-                        .is_some_and(|ws| ws.active().is_maximized(id));
-                    self.set_maximized(id, on);
-                }
-                Ok(())
-            }
-            Action::Minimize => {
-                if let Some(id) = self.focused {
-                    self.minimize(id);
-                }
-                Ok(())
             }
             Action::Unminimize => {
                 if let Some((output, work, _)) = self.active_context() {
@@ -510,15 +730,6 @@ impl Comp {
                     if let Some(id) = restored {
                         self.focus_window(Some(id));
                     }
-                    self.relayout(&output);
-                }
-                Ok(())
-            }
-            Action::ToggleFloating => {
-                if let Some((id, output, work, _)) = self.focused_context() {
-                    self.workspace(&output)
-                        .active_mut()
-                        .toggle_floating(id, work, gap);
                     self.relayout(&output);
                 }
                 Ok(())
@@ -536,7 +747,8 @@ impl Comp {
                 Ok(())
             }
             Action::Move(dir) => {
-                if let Some((_, output, work, _)) = self.focused_context() {
+                if let Some((output, work, _)) = self.focused.and_then(|id| self.window_context(id))
+                {
                     self.workspace(&output)
                         .active_mut()
                         .move_dir(*dir, work, gap);
@@ -545,7 +757,8 @@ impl Comp {
                 Ok(())
             }
             Action::Swap(dir) => {
-                if let Some((_, output, work, _)) = self.focused_context() {
+                if let Some((output, work, _)) = self.focused.and_then(|id| self.window_context(id))
+                {
                     self.workspace(&output)
                         .active_mut()
                         .swap_dir(*dir, work, gap);
@@ -554,7 +767,7 @@ impl Comp {
                 Ok(())
             }
             Action::Resize(dir) => {
-                if let Some((_, output, ..)) = self.focused_context() {
+                if let Some((output, ..)) = self.focused.and_then(|id| self.window_context(id)) {
                     self.workspace(&output).active_mut().resize_dir(*dir);
                     self.relayout(&output);
                 }
@@ -562,7 +775,9 @@ impl Comp {
             }
             Action::Desktop(n) => {
                 if let Some((output, ..)) = self.active_context() {
+                    let from = self.workspace(&output).active_index();
                     if self.workspace(&output).switch_to(usize::from(*n) - 1) {
+                        self.start_desktop_animation(&output, from);
                         self.refocus(&output);
                         self.relayout(&output);
                         self.ipc_broadcast(Event::Desktop {
@@ -573,15 +788,20 @@ impl Comp {
                 }
                 Ok(())
             }
-            Action::MoveToDesktop(n) => {
-                if let Some((id, output, work, _)) = self.focused_context() {
-                    if self
-                        .workspace(&output)
-                        .move_to(id, usize::from(*n) - 1, work, gap)
-                    {
-                        self.refocus(&output);
-                        self.relayout(&output);
-                    }
+            Action::ToggleTiling => {
+                self.toggle_tiling();
+                Ok(())
+            }
+            Action::FocusOutput(dir) => {
+                if let Some(target) = self.output_in(*dir) {
+                    self.active_output = Some(target.clone());
+                    self.refocus(&target);
+                }
+                Ok(())
+            }
+            Action::MoveToOutput(dir) => {
+                if let (Some(id), Some(target)) = (self.focused, self.output_in(*dir)) {
+                    self.move_to_output(id, &target);
                 }
                 Ok(())
             }
@@ -600,6 +820,16 @@ impl Comp {
                 self.signal.stop();
                 Ok(())
             }
+            // Window actions without a window to act on do nothing.
+            Action::Close
+            | Action::Fullscreen
+            | Action::Maximize
+            | Action::Minimize
+            | Action::Activate
+            | Action::ToggleFloating
+            | Action::KeepAbove
+            | Action::MoveToDesktop(_)
+            | Action::Window(..) => Ok(()),
         }
     }
 
@@ -620,6 +850,9 @@ impl Comp {
             // A separate process group keeps signals aimed at the compositor
             // away from the programs it started.
             .process_group(0);
+        if let Some(display) = self.x_display {
+            command.env("DISPLAY", format!(":{display}"));
+        }
         if let Some(path) = crate::ipc::socket_path_string() {
             command.env(pinkstar_ipc::SOCKET_ENV, path);
         }
@@ -809,6 +1042,38 @@ impl Comp {
         self.ipc.broadcast(&event);
     }
 
+    /// Public state of one window.
+    pub fn window_info(&self, id: WinId) -> Option<WindowInfo> {
+        let info = self.windows.get(&id)?;
+        let ws = self.workspaces.get(&info.output);
+        let index = ws.and_then(|w| w.find(id));
+        let desktop = index.and_then(|i| ws.and_then(|w| w.desktop(i)));
+        let (rect, mode) = info
+            .frame
+            .map(|(f, _, m)| (f, Some(m)))
+            .unwrap_or((Rect::default(), None));
+        Some(WindowInfo {
+            id,
+            title: info.title.clone(),
+            app_id: info.app_id.clone(),
+            output: info.output.clone(),
+            desktop: index.map(|i| i as u8 + 1).unwrap_or(0),
+            x: rect.x,
+            y: rect.y,
+            width: rect.w,
+            height: rect.h,
+            floating: desktop.is_some_and(|d| d.is_floating(id)),
+            fullscreen: mode == Some(Mode::Fullscreen),
+            maximized: mode == Some(Mode::Maximized),
+            minimized: desktop.is_some_and(|d| d.is_minimized(id)),
+            focused: self.focused == Some(id),
+            keep_above: desktop.is_some_and(|d| d.is_keep_above(id)),
+            urgent: info.window.urgent(),
+            server_decorations: info.window.wants_ssd(),
+            xwayland: info.window.is_x11(),
+        })
+    }
+
     /// Snapshot for `pinkstarctl state`.
     pub fn state_data(&self) -> StateData {
         let mut outputs = Vec::new();
@@ -832,46 +1097,21 @@ impl Comp {
                             .map(|(i, d)| DesktopInfo {
                                 index: i as u8 + 1,
                                 windows: d.windows(),
+                                tiling: d.is_tiling(),
                             })
                             .collect()
                     })
                     .unwrap_or_default(),
             });
         }
-        let mut windows: Vec<WindowInfo> = self
-            .windows
-            .iter()
-            .map(|(id, info)| {
-                let ws = self.workspaces.get(&info.output);
-                let index = ws.and_then(|w| w.find(*id));
-                let desktop = index.and_then(|i| ws.and_then(|w| w.desktop(i)));
-                let (rect, mode) = info
-                    .frame
-                    .map(|(f, _, m)| (f, Some(m)))
-                    .unwrap_or((Rect::default(), None));
-                WindowInfo {
-                    id: *id,
-                    title: info.title.clone(),
-                    app_id: info.app_id.clone(),
-                    output: info.output.clone(),
-                    desktop: index.map(|i| i as u8 + 1).unwrap_or(0),
-                    x: rect.x,
-                    y: rect.y,
-                    width: rect.w,
-                    height: rect.h,
-                    floating: desktop.is_some_and(|d| d.is_floating(*id)),
-                    fullscreen: mode == Some(Mode::Fullscreen),
-                    maximized: mode == Some(Mode::Maximized),
-                    minimized: desktop.is_some_and(|d| d.is_minimized(*id)),
-                    focused: self.focused == Some(*id),
-                    server_decorations: comp_window_has_ssd(&info.window),
-                }
-            })
-            .collect();
-        windows.sort_by_key(|w| w.id);
+        let mut ids: Vec<WinId> = self.windows.keys().copied().collect();
+        ids.sort_unstable();
         StateData {
             outputs,
-            windows,
+            windows: ids
+                .into_iter()
+                .filter_map(|id| self.window_info(id))
+                .collect(),
             focused: self.focused,
         }
     }

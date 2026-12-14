@@ -55,6 +55,9 @@ impl CompositorHandler for Comp {
         // Every client is inserted with `ClientState`; the fallback only
         // guards against a future code path forgetting that.
         static FALLBACK: std::sync::OnceLock<CompositorClientState> = std::sync::OnceLock::new();
+        if let Some(d) = client.get_data::<smithay::xwayland::XWaylandClientData>() {
+            return &d.compositor_state;
+        }
         client
             .get_data::<ClientState>()
             .map(|d| &d.compositor_state)
@@ -74,7 +77,7 @@ impl CompositorHandler for Comp {
                     info.window.on_commit();
                 }
                 if &root == surface {
-                    self.toplevel_committed(id);
+                    self.window_committed(id);
                 }
                 self.redraw_window(id);
             }
@@ -157,11 +160,12 @@ impl XdgShellHandler for Comp {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
-        self.add_window(surface);
+        self.add_window(smithay::desktop::Window::new_wayland_window(surface));
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         if let Some(id) = self.window_for_surface(surface.wl_surface()) {
+            crate::backend::snapshot_closing(self, id);
             self.remove_window(id);
         }
     }

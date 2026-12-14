@@ -648,3 +648,20 @@ pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), 
     }
     result.map(|px| (size.w as u32, size.h as u32, px))
 }
+
+/// Snapshot of a closing window, see [`super::snapshot_closing`].
+pub fn snapshot(
+    comp: &mut Comp,
+    id: crate::state::WinId,
+) -> Option<(String, crate::layout::Rect, Box<dyn std::any::Any>)> {
+    let mut renderer = data(comp)?.renderer.take()?;
+    let result = match &mut renderer {
+        Renderers::Gles(r) => render::snapshot_window(comp, r, id)
+            .map(|(o, f, t)| (o, f, Box::new(t) as Box<dyn std::any::Any>)),
+        Renderers::Pixman(_) => None,
+    };
+    if let Some(d) = data(comp) {
+        d.renderer = Some(renderer);
+    }
+    result
+}

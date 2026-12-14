@@ -120,7 +120,8 @@ fn print_state(state: &StateData) {
         );
         for desktop in output.desktops.iter().filter(|d| !d.windows.is_empty()) {
             let ids: Vec<String> = desktop.windows.iter().map(u64::to_string).collect();
-            println!("  Desktop {}: {}", desktop.index, ids.join(", "));
+            let mode = if desktop.tiling { "gekachelt" } else { "frei" };
+            println!("  Desktop {} ({mode}): {}", desktop.index, ids.join(", "));
         }
     }
     for w in &state.windows {
@@ -131,6 +132,9 @@ fn print_state(state: &StateData) {
             (w.fullscreen, "vollbild"),
             (w.maximized, "maximiert"),
             (w.minimized, "minimiert"),
+            (w.keep_above, "vorn"),
+            (w.urgent, "dringend"),
+            (w.xwayland, "x11"),
         ] {
             if set {
                 flags.push(name);

@@ -4,6 +4,7 @@
 //! The crate is a library plus a thin binary so that the window layout and
 //! other backend independent parts can be tested and reused on their own.
 
+pub mod anim;
 pub mod app;
 pub mod backend;
 pub mod background;
@@ -11,6 +12,7 @@ pub mod config;
 pub mod cursor;
 pub mod deco;
 pub mod decoration;
+pub mod drag;
 pub mod handlers;
 pub mod icons;
 pub mod input;
@@ -19,4 +21,6 @@ pub mod layout;
 pub mod render;
 pub mod state;
 pub mod watch;
+pub mod window;
 pub mod wm;
+pub mod xwayland;

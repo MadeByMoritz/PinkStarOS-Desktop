@@ -11,11 +11,15 @@ use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::{
     render_elements_from_surface_tree, WaylandSurfaceRenderElement,
 };
+use smithay::backend::renderer::element::texture::{TextureBuffer, TextureRenderElement};
+use smithay::backend::renderer::element::utils::{
+    Relocate, RelocateRenderElement, RescaleRenderElement,
+};
 use smithay::backend::renderer::element::{
     default_primary_scanout_output_compare, AsRenderElements, Kind, RenderElementStates,
 };
 use smithay::backend::renderer::{
-    Bind, Color32F, ExportMem, ImportAll, ImportMem, Offscreen, Renderer, Texture,
+    Bind, Color32F, ExportMem, ImportAll, ImportMem, Offscreen, Renderer, RendererSuper, Texture,
 };
 use smithay::desktop::layer_map_for_output;
 use smithay::desktop::utils::{
@@ -31,14 +35,24 @@ use smithay::wayland::compositor::with_states;
 use smithay::wayland::fractional_scale::with_fractional_scale;
 use smithay::wayland::shell::wlr_layer::Layer;
 
-use crate::layout::Mode;
+use crate::layout::{Mode, Rect};
 use crate::state::Comp;
+use crate::window::WindowExt;
+
+smithay::backend::renderer::element::render_elements! {
+    /// The pieces a window is drawn from.
+    pub WindowPart<R> where R: ImportAll + ImportMem;
+    Surface = WaylandSurfaceRenderElement<R>,
+    Memory = MemoryRenderBufferRenderElement<R>,
+}
 
 smithay::backend::renderer::element::render_elements! {
     pub OutputElement<R> where R: ImportAll + ImportMem;
     Surface = WaylandSurfaceRenderElement<R>,
     Memory = MemoryRenderBufferRenderElement<R>,
     Solid = SolidColorRenderElement,
+    Transformed = RelocateRenderElement<RescaleRenderElement<WindowPart<R>>>,
+    Texture = TextureRenderElement<<R as RendererSuper>::TextureId>,
 }
 
 /// Colour behind everything, visible only before the background loads.
@@ -108,32 +122,94 @@ where
         }
     }
 
-    // Windows, topmost first.
-    let placements = comp.visible_placements(&name);
-    for (id, mode) in placements.into_iter().rev() {
-        let Some(info) = comp.windows.get_mut(&id) else {
+    // Unmanaged X11 windows (menus, tooltips) sit above all windows.
+    for w in comp.x11_overrides.iter().rev() {
+        let Some(loc) = comp.space.element_location(w) else {
             continue;
         };
-        let Some((frame, client, _)) = info.frame else {
-            continue;
-        };
-        let geo = info.window.geometry();
-        let loc: Point<i32, Logical> =
-            Point::from((client.x - out_geo.loc.x, client.y - out_geo.loc.y)) - geo.loc;
+        let loc = (loc - w.geometry().loc - out_geo.loc).to_physical_precise_round(scale);
         elements.extend(AsRenderElements::<R>::render_elements::<OutputElement<R>>(
-            &info.window,
-            renderer,
-            loc.to_physical_precise_round(scale),
-            s,
-            1.0,
+            w, renderer, loc, s, 1.0,
         ));
-        if comp_window_has_ssd(&info.window) && mode != Mode::Fullscreen {
-            let origin = Point::from((frame.x - out_geo.loc.x, frame.y - out_geo.loc.y));
-            elements.extend(
-                info.decoration
-                    .elements(renderer, origin, scale)
-                    .into_iter()
-                    .map(OutputElement::Memory),
+    }
+
+    // Closing windows fade out above everything else.
+    let closing: Vec<(Rect, f64, usize)> = comp
+        .closing
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.output == name)
+        .map(|(i, c)| (c.frame, c.anim.progress(), i))
+        .collect();
+    for (frame, t, index) in closing {
+        let Some(buffer) = comp
+            .closing
+            .get(index)
+            .and_then(|c| c.snapshot.downcast_ref::<TextureBuffer<R::TextureId>>())
+        else {
+            continue;
+        };
+        let k = 1.0 - 0.06 * t;
+        let w = (f64::from(frame.w) * k).round() as i32;
+        let h = (f64::from(frame.h) * k).round() as i32;
+        let r = frame.centered_on(w, h);
+        let loc = Point::<i32, Logical>::from((r.x - out_geo.loc.x, r.y - out_geo.loc.y))
+            .to_f64()
+            .to_physical(scale);
+        elements.push(OutputElement::Texture(
+            TextureRenderElement::from_texture_buffer(
+                loc,
+                buffer,
+                Some((1.0 - t) as f32),
+                None,
+                Some(Size::from((r.w, r.h))),
+                Kind::Unspecified,
+            ),
+        ));
+    }
+
+    // Where a dragged window would land.
+    if let Some((preview_output, rect)) = comp.drop_preview.clone() {
+        if preview_output == name {
+            let [r, g, b, a] = colors::PINK.with_alpha(70).to_premultiplied_f32();
+            comp.preview_buffer
+                .update((rect.w, rect.h), Color32F::new(r, g, b, a));
+            let loc = Point::<i32, Logical>::from((rect.x - out_geo.loc.x, rect.y - out_geo.loc.y))
+                .to_physical_precise_round(scale);
+            elements.push(OutputElement::Solid(SolidColorRenderElement::from_buffer(
+                &comp.preview_buffer,
+                loc,
+                s,
+                1.0,
+                Kind::Unspecified,
+            )));
+        }
+    }
+
+    // Windows, topmost first. During a desktop switch the old desktop
+    // slides out while the new one slides in.
+    let slide = comp
+        .slides
+        .get(&name)
+        .copied()
+        .filter(|sl| !sl.anim.finished());
+    let (old_dx, new_dx) = slide.map(|sl| sl.offsets(out_geo.size.w)).unwrap_or((0, 0));
+    let mut desktops: Vec<(Option<usize>, i32)> = vec![(None, new_dx)];
+    if let Some(sl) = slide {
+        desktops.push((Some(sl.from), old_dx));
+    }
+    for (desktop, dx) in desktops {
+        for (id, rect, mode) in comp.placements_of(&name, desktop).into_iter().rev() {
+            window_elements(
+                comp,
+                renderer,
+                id,
+                rect,
+                mode,
+                out_geo.loc,
+                dx,
+                scale,
+                &mut elements,
             );
         }
     }
@@ -180,21 +256,96 @@ where
         .background
         .buffer(&name, (phys.w.max(0) as u32, phys.h.max(0) as u32))
     {
-        if let Some(el) =
-            crate::decoration::stretched(renderer, (0.0, 0.0).into(), &buffer, pixels, out_geo.size)
-        {
+        if let Some(el) = crate::decoration::stretched(
+            renderer,
+            (0.0, 0.0).into(),
+            &buffer,
+            pixels,
+            out_geo.size,
+            1.0,
+        ) {
             elements.push(OutputElement::Memory(el));
         }
     }
     elements
 }
 
-/// Whether the window currently uses server side decorations.
-pub fn comp_window_has_ssd(window: &smithay::desktop::Window) -> bool {
-    use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecoMode;
-    window
-        .toplevel()
-        .is_some_and(|t| t.with_pending_state(|s| s.decoration_mode) == Some(DecoMode::ServerSide))
+/// Elements of one window at its frame `rect`, moved by `dx` and shaped by
+/// a running open or move animation.
+#[allow(clippy::too_many_arguments)]
+fn window_elements<R>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    id: crate::state::WinId,
+    rect: Rect,
+    mode: Mode,
+    out_loc: Point<i32, Logical>,
+    dx: i32,
+    scale: f64,
+    out: &mut Vec<OutputElement<R>>,
+) where
+    R: Renderer + ImportAll + ImportMem,
+    R::TextureId: Send + Clone + 'static,
+{
+    let Some(info) = comp.windows.get(&id) else {
+        return;
+    };
+    let ssd = info.window.wants_ssd() && mode != Mode::Fullscreen;
+    let client = if ssd {
+        crate::decoration::client_rect(rect)
+    } else {
+        rect
+    };
+    let (mut shown, alpha) = match info.anim {
+        Some(a) if !a.finished() => a.apply(rect),
+        _ => (rect, 1.0),
+    };
+    shown.x += dx;
+
+    let mut parts: Vec<WindowPart<R>> = Vec::new();
+    let geo = info.window.geometry();
+    let loc: Point<i32, Logical> =
+        Point::from((client.x - out_loc.x, client.y - out_loc.y)) - geo.loc;
+    parts.extend(AsRenderElements::<R>::render_elements::<WindowPart<R>>(
+        &info.window,
+        renderer,
+        loc.to_physical_precise_round(scale),
+        Scale::from(scale),
+        alpha,
+    ));
+    if ssd {
+        let origin = Point::from((rect.x - out_loc.x, rect.y - out_loc.y));
+        parts.extend(
+            info.decoration
+                .elements(renderer, origin, scale, alpha)
+                .into_iter()
+                .map(WindowPart::Memory),
+        );
+    }
+
+    if shown == rect {
+        out.extend(parts.into_iter().map(|p| match p {
+            WindowPart::Surface(e) => OutputElement::Surface(e),
+            WindowPart::Memory(e) => OutputElement::Memory(e),
+            WindowPart::_GenericCatcher(never) => match never {},
+        }));
+        return;
+    }
+    let factor = Scale::from((
+        f64::from(shown.w.max(1)) / f64::from(rect.w.max(1)),
+        f64::from(shown.h.max(1)) / f64::from(rect.h.max(1)),
+    ));
+    let origin = Point::<i32, Logical>::from((rect.x - out_loc.x, rect.y - out_loc.y))
+        .to_physical_precise_round(scale);
+    let offset = Point::<i32, Logical>::from((shown.x - rect.x, shown.y - rect.y))
+        .to_physical_precise_round(scale);
+    out.extend(parts.into_iter().map(|p| {
+        OutputElement::Transformed(RelocateRenderElement::from_element(
+            RescaleRenderElement::from_element(p, origin, factor),
+            offset,
+            Relocate::Relative,
+        ))
+    }));
 }
 
 fn cursor_elements<R>(
@@ -371,6 +522,63 @@ where
         .map_texture(&mapping)
         .map_err(|e| format!("cannot map pixels: {e}"))?;
     Ok(data.to_vec())
+}
+
+/// Render a window (frame and content) into a texture, for the fade-out
+/// after it closed.
+pub fn snapshot_window<R, T>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    id: crate::state::WinId,
+) -> Option<(String, Rect, TextureBuffer<T>)>
+where
+    R: Renderer<TextureId = T> + ImportAll + ImportMem + Offscreen<T> + Bind<T>,
+    T: Texture + Send + Clone + 'static,
+{
+    let info = comp.windows.get_mut(&id)?;
+    let (frame, _, mode) = info.frame?;
+    info.anim = None;
+    let output_name = info.output.clone();
+    let scale = comp
+        .output_by_name(&output_name)
+        .map(|o| o.current_scale().fractional_scale())
+        .unwrap_or(1.0);
+    let size = Size::<i32, Logical>::from((frame.w, frame.h)).to_physical_precise_ceil(scale);
+    if size.w <= 0 || size.h <= 0 {
+        return None;
+    }
+    let mut elements: Vec<OutputElement<R>> = Vec::new();
+    window_elements(
+        comp,
+        renderer,
+        id,
+        frame,
+        mode,
+        Point::from((frame.x, frame.y)),
+        0,
+        scale,
+        &mut elements,
+    );
+    let buffer_size = size.to_logical(1).to_buffer(1, Transform::Normal);
+    let mut texture: T = renderer.create_buffer(Fourcc::Abgr8888, buffer_size).ok()?;
+    {
+        let mut fb = renderer.bind(&mut texture).ok()?;
+        let mut tracker = OutputDamageTracker::new(size, scale, Transform::Normal);
+        tracker
+            .render_output(
+                renderer,
+                &mut fb,
+                0,
+                &elements,
+                Color32F::new(0.0, 0.0, 0.0, 0.0),
+            )
+            .ok()?;
+    }
+    Some((
+        output_name,
+        frame,
+        TextureBuffer::from_texture(renderer, texture, 1, Transform::Normal, None),
+    ))
 }
 
 /// Write RGBA8 pixels as PNG.

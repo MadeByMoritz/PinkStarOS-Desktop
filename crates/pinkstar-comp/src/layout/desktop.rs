@@ -37,7 +37,23 @@ struct Minimized<W> {
     floating: bool,
 }
 
+/// Free layout saved when tiling is switched on, restored when it is
+/// switched off again.
+#[derive(Debug, Clone)]
+struct Saved<W> {
+    floating: Vec<(W, Rect)>,
+    minimized: Vec<Minimized<W>>,
+    maximized: Option<W>,
+}
+
+/// Offset between cascaded windows, in logical pixels.
+const CASCADE_STEP: i32 = 32;
+
 /// One desktop of one output.
+///
+/// A desktop is free by default: windows float, overlap and keep their
+/// geometry. Switching tiling on arranges all of them in the tree; switching
+/// it off restores exactly the free layout from before.
 #[derive(Debug, Clone)]
 pub struct Desktop<W> {
     tree: Tree<W>,
@@ -50,6 +66,10 @@ pub struct Desktop<W> {
     maximized: Option<W>,
     /// Focus history, most recent last. The last entry is the focus.
     history: Vec<W>,
+    tiling: bool,
+    saved: Option<Saved<W>>,
+    /// Floating windows that stay above the others.
+    above: Vec<W>,
 }
 
 impl<W> Default for Desktop<W> {
@@ -62,6 +82,9 @@ impl<W> Default for Desktop<W> {
             fullscreen: None,
             maximized: None,
             history: Vec::new(),
+            tiling: false,
+            saved: None,
+            above: Vec::new(),
         }
     }
 }
@@ -149,6 +172,14 @@ impl<W: WindowHandle> Desktop<W> {
         self.minimized.retain(|m| m.window != w);
         self.float_memory.remove(&w);
         self.history.retain(|x| *x != w);
+        self.above.retain(|x| *x != w);
+        if let Some(saved) = self.saved.as_mut() {
+            saved.floating.retain(|(x, _)| *x != w);
+            saved.minimized.retain(|m| m.window != w);
+            if saved.maximized == Some(w) {
+                saved.maximized = None;
+            }
+        }
         if self.fullscreen == Some(w) {
             self.fullscreen = None;
         }
@@ -188,7 +219,13 @@ impl<W: WindowHandle> Desktop<W> {
                 mode: Mode::Tiled,
             })
             .collect();
-        out.extend(self.floating.iter().map(|&(window, rect)| Placement {
+        // Floating windows keep their order; those kept above go last.
+        let floating = self
+            .floating
+            .iter()
+            .filter(|(w, _)| !self.above.contains(w))
+            .chain(self.floating.iter().filter(|(w, _)| self.above.contains(w)));
+        out.extend(floating.map(|&(window, rect)| Placement {
             window,
             rect,
             mode: Mode::Floating,
@@ -428,6 +465,198 @@ impl<W: WindowHandle> Desktop<W> {
         true
     }
 
+    pub fn is_tiling(&self) -> bool {
+        self.tiling
+    }
+
+    pub fn is_keep_above(&self, w: W) -> bool {
+        self.above.contains(&w)
+    }
+
+    /// Keep a window above the others (only effective while it floats).
+    pub fn set_keep_above(&mut self, w: W, on: bool) -> bool {
+        if !self.contains(w) || self.is_keep_above(w) == on {
+            return false;
+        }
+        if on {
+            self.above.push(w);
+        } else {
+            self.above.retain(|x| *x != w);
+        }
+        true
+    }
+
+    /// A free spot for a new floating window of `size`: centred for the
+    /// first window, then stepped down and right from the topmost one, always
+    /// inside `work_area`.
+    pub fn cascade(&self, size: (i32, i32), work_area: Rect) -> Rect {
+        let base = work_area.centered(size.0, size.1);
+        let taken = |r: &Rect| self.floating.iter().any(|(_, f)| f.x == r.x && f.y == r.y);
+        let mut rect = base;
+        for step in 1..=16 {
+            if !taken(&rect) {
+                break;
+            }
+            rect = Rect::new(
+                base.x + step * CASCADE_STEP,
+                base.y + step * CASCADE_STEP,
+                base.w,
+                base.h,
+            );
+            if rect.clamp_into(work_area) != rect {
+                // Wrap around to the top left of the area.
+                rect = Rect::new(
+                    work_area.x + (step % 8) * CASCADE_STEP,
+                    work_area.y + (step % 8) * CASCADE_STEP,
+                    base.w,
+                    base.h,
+                );
+            }
+        }
+        rect.clamp_into(work_area)
+    }
+
+    /// Switch between the free layout and tiling. Tiling takes every window
+    /// of the desktop, including minimised ones; switching back restores
+    /// positions, sizes, stacking and minimised state exactly. Windows that
+    /// appeared in between are cascaded.
+    pub fn toggle_tiling(&mut self, work_area: Rect, gap: i32) {
+        if self.tiling {
+            self.untile(work_area, gap);
+        } else {
+            self.tile(work_area, gap);
+        }
+    }
+
+    fn tile(&mut self, work_area: Rect, gap: i32) {
+        let saved = Saved {
+            floating: self.floating.clone(),
+            minimized: self.minimized.clone(),
+            maximized: self.maximized,
+        };
+        let inner = work_area.inset(gap);
+        let mut order: Vec<W> = self.floating.iter().map(|(w, _)| *w).collect();
+        order.extend(self.minimized.iter().map(|m| m.window));
+        for (w, rect) in &self.floating {
+            self.float_memory.insert(*w, *rect);
+        }
+        self.floating.clear();
+        self.minimized.clear();
+        self.maximized = None;
+        for w in order {
+            let target = self.tree.windows().last().copied();
+            self.tree.insert(w, target, inner, gap);
+        }
+        // Keep the focused window focused; others follow the stacking order.
+        if let Some(focus) = self.focus() {
+            self.history.retain(|x| *x != focus);
+            self.history.push(focus);
+        } else if let Some(last) = self.tree.windows().last().copied() {
+            self.history.push(last);
+        }
+        self.saved = Some(saved);
+        self.tiling = true;
+    }
+
+    fn untile(&mut self, work_area: Rect, gap: i32) {
+        let saved = self.saved.take().unwrap_or(Saved {
+            floating: Vec::new(),
+            minimized: Vec::new(),
+            maximized: None,
+        });
+        let mut present: Vec<W> = self.tree.windows();
+        present.extend(self.floating.iter().map(|(w, _)| *w));
+        let currently_minimized: Vec<Minimized<W>> = self.minimized.clone();
+        present.extend(currently_minimized.iter().map(|m| m.window));
+        let tiled_rects: HashMap<W, Rect> = self
+            .tree
+            .arrange(work_area.inset(gap), gap)
+            .into_iter()
+            .collect();
+
+        self.tree = Tree::default();
+        self.floating.clear();
+        self.minimized.clear();
+        for (w, rect) in &saved.floating {
+            if present.contains(w) {
+                self.floating.push((*w, *rect));
+            }
+        }
+        for m in &saved.minimized {
+            if present.contains(&m.window) {
+                self.minimized.push(*m);
+            }
+        }
+        // Windows that opened while tiling: cascade them in their tile size,
+        // keeping a minimised state they got in between.
+        for w in present {
+            if self.floating.iter().any(|(x, _)| *x == w)
+                || self.minimized.iter().any(|m| m.window == w)
+            {
+                continue;
+            }
+            if currently_minimized.iter().any(|m| m.window == w) {
+                self.minimized.push(Minimized {
+                    window: w,
+                    floating: true,
+                });
+                continue;
+            }
+            let size = tiled_rects
+                .get(&w)
+                .map(|r| (r.w, r.h))
+                .unwrap_or((work_area.w * 2 / 3, work_area.h * 2 / 3));
+            let rect = self.cascade(size, work_area);
+            self.floating.push((w, rect));
+        }
+        for m in &mut self.minimized {
+            m.floating = true;
+        }
+        self.maximized = saved
+            .maximized
+            .filter(|w| self.floating.iter().any(|(x, _)| x == w));
+        let visible: Vec<W> = self
+            .history
+            .iter()
+            .copied()
+            .filter(|w| !self.is_minimized(*w))
+            .collect();
+        self.history = visible;
+        self.tiling = false;
+    }
+
+    /// Put `w` into the tiling tree next to `target` (drag and drop). A
+    /// floating `w` becomes tiled; dropping on itself does nothing.
+    pub fn move_next_to(&mut self, w: W, target: W, side: Direction) -> bool {
+        if w == target || !self.tree.contains(target) || self.is_minimized(w) || !self.contains(w) {
+            return false;
+        }
+        if let Some(pos) = self.floating.iter().position(|(x, _)| *x == w) {
+            let (_, rect) = self.floating.remove(pos);
+            self.float_memory.insert(w, rect);
+        } else {
+            self.tree.remove(w);
+        }
+        if self.maximized == Some(w) {
+            self.maximized = None;
+        }
+        self.tree.insert_beside(w, target, side)
+    }
+
+    /// Take `w` out of the tree and let it float at `rect` (dragged out).
+    pub fn float_at(&mut self, w: W, rect: Rect) -> bool {
+        if !self.tree.contains(w) {
+            return self.set_floating_rect(w, rect);
+        }
+        self.tree.remove(w);
+        if self.maximized == Some(w) {
+            self.maximized = None;
+        }
+        self.floating.push((w, rect));
+        self.set_focus(w);
+        true
+    }
+
     /// Restore the most recently minimised window.
     pub fn unminimize_last(&mut self, work_area: Rect, gap: i32) -> Option<W> {
         let w = self.minimized.last()?.window;
@@ -511,7 +740,14 @@ impl<W: WindowHandle> Workspace<W> {
             .find(|(x, _)| *x == w)
             .map(|(_, r)| *r);
         self.desktops[from].remove(w);
-        self.desktops[index].add(w, floating, work_area, gap);
+        let target = &mut self.desktops[index];
+        let floating = match floating {
+            None if !target.tiling => {
+                Some(target.cascade((work_area.w * 2 / 3, work_area.h * 2 / 3), work_area))
+            }
+            other => other,
+        };
+        target.add(w, floating, work_area, gap);
         true
     }
 
@@ -743,6 +979,105 @@ mod tests {
         d.remove(2);
         assert!(d.is_empty());
         assert_eq!(d.focus(), None);
+    }
+
+    #[test]
+    fn tiling_toggle_restores_free_layout() {
+        let mut d = Desktop::default();
+        let a = Rect::new(10, 10, 300, 200);
+        let b = Rect::new(400, 50, 320, 240);
+        let c = Rect::new(60, 300, 200, 100);
+        d.add(1, Some(a), OUT, GAP);
+        d.add(2, Some(b), OUT, GAP);
+        d.add(3, Some(c), OUT, GAP);
+        d.minimize(3);
+        d.set_focus(1);
+        let before: Vec<(u32, Rect)> = d
+            .arrange(OUT, OUT, GAP)
+            .iter()
+            .map(|p| (p.window, p.rect))
+            .collect();
+        assert!(!d.is_tiling());
+
+        d.toggle_tiling(OUT, GAP);
+        assert!(d.is_tiling());
+        let tiled = d.arrange(OUT, OUT, GAP);
+        assert_eq!(tiled.len(), 3, "minimised window is tiled too");
+        assert!(tiled.iter().all(|p| p.mode == Mode::Tiled));
+        assert_eq!(d.focus(), Some(1));
+
+        d.toggle_tiling(OUT, GAP);
+        assert!(!d.is_tiling());
+        let after: Vec<(u32, Rect)> = d
+            .arrange(OUT, OUT, GAP)
+            .iter()
+            .map(|p| (p.window, p.rect))
+            .collect();
+        assert_eq!(after, before);
+        assert!(d.is_minimized(3));
+        assert!(d.tree().is_empty());
+    }
+
+    #[test]
+    fn windows_opened_while_tiling_are_cascaded() {
+        let mut d = Desktop::default();
+        d.add(1, Some(Rect::new(10, 10, 300, 200)), OUT, GAP);
+        d.toggle_tiling(OUT, GAP);
+        d.add(2, None, OUT, GAP);
+        d.add(3, None, OUT, GAP);
+        d.remove(1);
+        d.toggle_tiling(OUT, GAP);
+        let p = d.arrange(OUT, OUT, GAP);
+        assert_eq!(p.len(), 2);
+        assert!(p.iter().all(|p| p.mode == Mode::Floating));
+        assert_ne!(p[0].rect, p[1].rect);
+        for p in p {
+            assert_eq!(p.rect.clamp_into(OUT), p.rect);
+        }
+    }
+
+    #[test]
+    fn cascade_steps_and_stays_inside() {
+        let mut d = Desktop::default();
+        let first = d.cascade((400, 300), OUT);
+        assert_eq!(first, OUT.centered(400, 300));
+        d.add(1, Some(first), OUT, GAP);
+        let second = d.cascade((400, 300), OUT);
+        assert_eq!((second.x, second.y), (first.x + 32, first.y + 32));
+        let big = d.cascade((5000, 5000), OUT);
+        assert_eq!(big, OUT);
+    }
+
+    #[test]
+    fn drag_and_drop_in_tree() {
+        let mut d = desk(3);
+        // 1 | (2 / 3): drop 1 below 3.
+        assert!(d.move_next_to(1, 3, Direction::Down));
+        assert_eq!(d.tree().windows(), vec![2, 3, 1]);
+        assert!(!d.move_next_to(1, 1, Direction::Left));
+        // Dragging out makes it float where it was dropped.
+        let r = Rect::new(100, 100, 300, 200);
+        assert!(d.float_at(3, r));
+        assert_eq!(
+            placement(&d, 3).map(|p| (p.rect, p.mode)),
+            Some((r, Mode::Floating))
+        );
+        // And dropping a floating window onto a tile tiles it again.
+        assert!(d.move_next_to(3, 2, Direction::Left));
+        assert_eq!(placement(&d, 3).map(|p| p.mode), Some(Mode::Tiled));
+        assert!(!d.is_floating(3));
+    }
+
+    #[test]
+    fn keep_above_floats_on_top() {
+        let mut d = Desktop::default();
+        d.add(1, Some(Rect::new(0, 0, 100, 100)), OUT, GAP);
+        d.add(2, Some(Rect::new(10, 10, 100, 100)), OUT, GAP);
+        assert!(d.set_keep_above(1, true));
+        d.set_focus(2);
+        let order: Vec<u32> = d.arrange(OUT, OUT, GAP).iter().map(|p| p.window).collect();
+        assert_eq!(order, vec![2, 1]);
+        assert!(!d.set_keep_above(1, true));
     }
 
     #[test]

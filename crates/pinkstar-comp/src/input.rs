@@ -19,12 +19,16 @@ use pinkstar_ipc::Action;
 use crate::config::{Mods, Trigger};
 use crate::deco::titlebar::Button;
 use crate::decoration::{hit_test, FrameHit};
+use crate::drag::Edges;
 use crate::layout::Mode;
-use crate::render::comp_window_has_ssd;
 use crate::state::{Comp, DecoPress, WinId};
+use crate::window::WindowExt;
 
-/// Linux evdev code of the left mouse button.
+/// Linux evdev codes of the mouse buttons.
 const BTN_LEFT: u32 = 0x110;
+const BTN_RIGHT: u32 = 0x111;
+/// Two clicks on a title bar within this time maximise the window.
+const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(400);
 
 /// What lies under the pointer.
 pub enum Under {
@@ -158,13 +162,20 @@ impl Comp {
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
-        let under = self.under(pos);
-        let focus = match &under {
-            Under::Surface(s, loc) => Some((s.clone(), *loc)),
-            _ => None,
-        };
-        self.update_deco_hover(&under);
         self.pointer_pos = pos;
+        let under = self.under(pos);
+        let focus = if self.drag.is_some() {
+            // The window under the pointer does not get motion during a drag.
+            self.drag_motion(pos);
+            None
+        } else {
+            self.update_deco_hover(&under);
+            self.update_edge_cursor(&under, pos);
+            match &under {
+                Under::Surface(s, loc) => Some((s.clone(), *loc)),
+                _ => None,
+            }
+        };
         pointer.motion(
             self,
             focus,
@@ -222,6 +233,15 @@ impl Comp {
         if let Some(hit) = layer_hit(upper) {
             return hit;
         }
+        for w in self.x11_overrides.iter().rev() {
+            let Some(loc) = self.space.element_location(w) else {
+                continue;
+            };
+            let origin = loc - w.geometry().loc;
+            if let Some((s, l)) = w.surface_under(pos - origin.to_f64(), WindowSurfaceType::ALL) {
+                return Under::Surface(s, (l + origin).to_f64());
+            }
+        }
         for (id, mode) in self.visible_placements(&name).into_iter().rev() {
             let Some(info) = self.windows.get(&id) else {
                 continue;
@@ -237,7 +257,7 @@ impl Comp {
             {
                 return Under::Surface(s, (loc + origin).to_f64());
             }
-            if mode != Mode::Fullscreen && comp_window_has_ssd(&info.window) {
+            if mode != Mode::Fullscreen && info.window.wants_ssd() {
                 if let Some(hit) = hit_test(frame, client, pos.x, pos.y) {
                     return Under::Frame(id, hit);
                 }
@@ -246,8 +266,31 @@ impl Comp {
                 // Inside the frame but outside the client's input region.
                 return Under::Nothing;
             }
+            // Floating windows can be grabbed a little outside their frame.
+            if mode == Mode::Floating && frame.inset(-crate::drag::EDGE_GRIP).contains(pos.x, pos.y)
+            {
+                return Under::Frame(id, FrameHit::Border);
+            }
         }
         layer_hit(&[Layer::Bottom, Layer::Background]).unwrap_or(Under::Nothing)
+    }
+
+    fn update_edge_cursor(&mut self, under: &Under, pos: Point<f64, Logical>) {
+        let icon = match under {
+            Under::Frame(id, FrameHit::Border | FrameHit::Titlebar) => self
+                .windows
+                .get(id)
+                .and_then(|i| i.frame)
+                .map(|(f, _, _)| Edges::at(f, pos.x, pos.y))
+                .filter(Edges::any)
+                .map(|e| e.cursor()),
+            _ => None,
+        };
+        match (icon, &under) {
+            (Some(icon), _) => self.set_cursor_icon(Some(icon)),
+            (None, Under::Frame(..) | Under::Nothing) => self.set_cursor_icon(None),
+            (None, Under::Surface(..)) => {}
+        }
     }
 
     fn set_deco_state(&mut self, id: WinId, hovered: Option<Button>, pressed: Option<Button>) {
@@ -292,34 +335,103 @@ impl Comp {
         let serial = SERIAL_COUNTER.next_serial();
         let under = self.under(pos);
         match state {
-            ButtonState::Pressed => match &under {
-                Under::Frame(id, hit) => {
-                    self.focus_window(Some(*id));
-                    if let (FrameHit::Button(b), BTN_LEFT) = (hit, button) {
-                        self.deco_press = Some(DecoPress {
-                            window: *id,
-                            button: *b,
-                        });
-                        self.set_deco_state(*id, Some(*b), Some(*b));
+            ButtonState::Pressed => {
+                let logo = self
+                    .seat
+                    .get_keyboard()
+                    .is_some_and(|k| k.modifier_state().logo);
+                let window_under = match &under {
+                    Under::Frame(id, _) => Some(*id),
+                    Under::Surface(surface, _) => {
+                        let mut root = surface.clone();
+                        while let Some(parent) = smithay::wayland::compositor::get_parent(&root) {
+                            root = parent;
+                        }
+                        self.window_for_surface(&root)
                     }
+                    Under::Nothing => None,
+                };
+                // Super + left drag moves, Super + right drag resizes.
+                if let (true, Some(id)) = (logo, window_under) {
+                    if button == BTN_LEFT || button == BTN_RIGHT {
+                        self.focus_window(Some(id));
+                        if button == BTN_LEFT {
+                            self.start_move(id, pos, true);
+                        } else if let Some((frame, _, _)) =
+                            self.windows.get(&id).and_then(|i| i.frame)
+                        {
+                            self.start_resize(id, Edges::nearest_corner(frame, pos.x, pos.y), pos);
+                        }
+                        return;
+                    }
+                }
+                match &under {
+                    Under::Frame(id, hit) => {
+                        let id = *id;
+                        self.focus_window(Some(id));
+                        if button != BTN_LEFT {
+                            return;
+                        }
+                        let frame = self
+                            .windows
+                            .get(&id)
+                            .and_then(|i| i.frame)
+                            .map(|(f, _, _)| f);
+                        let edges = frame
+                            .map(|f| Edges::at(f, pos.x, pos.y))
+                            .unwrap_or_default();
+                        match hit {
+                            FrameHit::Button(b) => {
+                                self.deco_press = Some(DecoPress {
+                                    window: id,
+                                    button: *b,
+                                });
+                                self.set_deco_state(id, Some(*b), Some(*b));
+                            }
+                            FrameHit::Border => self.start_resize(id, edges, pos),
+                            FrameHit::Titlebar if edges.top => self.start_resize(id, edges, pos),
+                            FrameHit::Titlebar => {
+                                let now = std::time::Instant::now();
+                                let double = self.last_title_click.is_some_and(|(w, t)| {
+                                    w == id && now.duration_since(t) < DOUBLE_CLICK
+                                });
+                                if double {
+                                    self.last_title_click = None;
+                                    self.toggle_maximized(id);
+                                } else {
+                                    self.last_title_click = Some((id, now));
+                                    self.start_move(id, pos, false);
+                                }
+                            }
+                        }
+                        return;
+                    }
+                    Under::Surface(_, _) => match window_under {
+                        Some(id) => {
+                            if self.focused != Some(id) {
+                                self.focus_window(Some(id));
+                            }
+                        }
+                        None => {
+                            if let Under::Surface(surface, _) = &under {
+                                let mut root = surface.clone();
+                                while let Some(parent) =
+                                    smithay::wayland::compositor::get_parent(&root)
+                                {
+                                    root = parent;
+                                }
+                                self.focus_layer_surface(&root);
+                            }
+                        }
+                    },
+                    Under::Nothing => {}
+                }
+            }
+            ButtonState::Released => {
+                if self.drag.is_some() {
+                    self.drag_finish();
                     return;
                 }
-                Under::Surface(surface, _) => {
-                    let mut root = surface.clone();
-                    while let Some(parent) = smithay::wayland::compositor::get_parent(&root) {
-                        root = parent;
-                    }
-                    if let Some(id) = self.window_for_surface(&root) {
-                        if self.focused != Some(id) {
-                            self.focus_window(Some(id));
-                        }
-                    } else {
-                        self.focus_layer_surface(&root);
-                    }
-                }
-                Under::Nothing => {}
-            },
-            ButtonState::Released => {
                 if let Some(press) = self.deco_press.take() {
                     if button == BTN_LEFT {
                         let released_on = match under {
@@ -352,18 +464,7 @@ impl Comp {
         match button {
             Button::Close => self.close_window(id),
             Button::Minimize => self.minimize(id),
-            Button::Maximize => {
-                let output = self
-                    .windows
-                    .get(&id)
-                    .map(|i| i.output.clone())
-                    .unwrap_or_default();
-                let on = !self
-                    .workspaces
-                    .get(&output)
-                    .is_some_and(|ws| ws.active().is_maximized(id));
-                self.set_maximized(id, on);
-            }
+            Button::Maximize => self.toggle_maximized(id),
         }
     }
 

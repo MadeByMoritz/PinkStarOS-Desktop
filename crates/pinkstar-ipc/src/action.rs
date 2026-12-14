@@ -71,6 +71,18 @@ pub enum Action {
     Desktop(u8),
     /// Send the focused window to desktop 1..=9.
     MoveToDesktop(u8),
+    /// Switch the current desktop between the free layout and tiling.
+    ToggleTiling,
+    /// Keep the focused window above other floating windows (toggle).
+    KeepAbove,
+    /// Show the focused window: switch to its desktop and restore it.
+    Activate,
+    /// Run an action on a specific window instead of the focused one.
+    Window(u64, Box<Action>),
+    /// Make the neighbouring output the active one.
+    FocusOutput(Direction),
+    /// Send the focused window to the neighbouring output.
+    MoveToOutput(Direction),
     /// Switch to virtual terminal 1..=12.
     Vt(u8),
     /// Save a screenshot of all outputs into the screenshot directory.
@@ -218,6 +230,24 @@ impl FromStr for Action {
             )?)),
             "vt" => Ok(Action::Vt(parse_index(arg, 12, "vt")?)),
             "screenshot" => no_arg(Action::Screenshot),
+            "toggle-tiling" => no_arg(Action::ToggleTiling),
+            "focus-output" => Ok(Action::FocusOutput(rest.parse()?)),
+            "move-to-output" => Ok(Action::MoveToOutput(rest.parse()?)),
+            "keep-above" => no_arg(Action::KeepAbove),
+            "activate" => no_arg(Action::Activate),
+            "window" => {
+                let (id, inner) = rest
+                    .split_once(char::is_whitespace)
+                    .ok_or_else(|| ParseActionError("window needs an id and an action".into()))?;
+                let id: u64 = id
+                    .parse()
+                    .map_err(|_| ParseActionError(format!("bad window id '{id}'")))?;
+                let inner: Action = inner.parse()?;
+                if matches!(inner, Action::Window(..)) {
+                    return Err(ParseActionError("window actions cannot be nested".into()));
+                }
+                Ok(Action::Window(id, Box::new(inner)))
+            }
             "emit" => {
                 let name = rest;
                 if name.is_empty()
@@ -261,6 +291,12 @@ impl fmt::Display for Action {
             Action::MoveToDesktop(n) => write!(f, "move-to-desktop {n}"),
             Action::Vt(n) => write!(f, "vt {n}"),
             Action::Screenshot => f.write_str("screenshot"),
+            Action::ToggleTiling => f.write_str("toggle-tiling"),
+            Action::FocusOutput(d) => write!(f, "focus-output {}", d.name()),
+            Action::MoveToOutput(d) => write!(f, "move-to-output {}", d.name()),
+            Action::KeepAbove => f.write_str("keep-above"),
+            Action::Activate => f.write_str("activate"),
+            Action::Window(id, inner) => write!(f, "window {id} {inner}"),
             Action::Emit(name) => write!(f, "emit {name}"),
             Action::ReloadConfig => f.write_str("reload-config"),
             Action::Quit => f.write_str("quit"),
@@ -306,6 +342,10 @@ mod tests {
             "emit",
             "emit a b",
             "spawn 'oops",
+            "window",
+            "window x close",
+            "window 3",
+            "window 3 window 4 close",
         ] {
             assert!(bad.parse::<Action>().is_err(), "accepted '{bad}'");
         }
@@ -345,6 +385,12 @@ mod tests {
             Action::ReloadConfig,
             Action::Quit,
             Action::Unminimize,
+            Action::ToggleTiling,
+            Action::FocusOutput(Direction::Left),
+            Action::MoveToOutput(Direction::Right),
+            Action::KeepAbove,
+            Action::Activate,
+            Action::Window(42, Box::new(Action::Close)),
         ];
         for action in actions {
             let text = action.to_string();

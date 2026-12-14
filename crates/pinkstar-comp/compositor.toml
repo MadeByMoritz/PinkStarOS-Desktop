@@ -31,6 +31,10 @@ size = 24
 # Abstand zwischen Kacheln und zum Bildschirmrand in Pixeln.
 gaps = 8
 
+[animations]
+# Kurze Übergänge beim Öffnen, Schließen, Umsortieren und Desktop-Wechsel.
+enabled = true
+
 [background]
 # Festes Bild (Pfad). Leer: zufälliges Bild aus "directory".
 image = ""
@@ -54,23 +58,29 @@ command = ["foot"]
 # gedrückt wurde.
 #
 # Aktionen: terminal, spawn <befehl>, close, fullscreen, maximize, minimize,
-# unminimize, toggle-floating, focus|move|swap|resize <left|right|up|down>,
+# unminimize, toggle-floating, toggle-tiling, keep-above, activate,
+# focus|move|swap|resize <left|right|up|down>,
 # desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot,
 # emit <name> (Ereignis für Shell-Programme über IPC), reload-config, quit.
 #
 # Strg+Alt+F1 bis F12 wechseln immer die Konsole und sind nicht belegbar.
 #
+# Desktops sind frei (Fenster schweben und überlappen). Super+T schaltet den
+# aktuellen Desktop auf Kacheln und wieder zurück; der freie Zustand davor
+# kommt dabei exakt wieder.
+#
 # Vorbereitet, aber erst mit der Shell sinnvoll:
 # "Super+e" = "emit files"
 # "Super+l" = "emit lock"
 # "Super+F1" = "emit help"
-# "Super" = "emit launcher"
 "Super+Return"      = "terminal"
 "Super+q"           = "close"
 "Super+f"           = "fullscreen"
 "Super+m"           = "maximize"
 "Super+n"           = "minimize"
-"Super+Shift+n"     = "unminimize"
+"Super+Shift+m"     = "unminimize"
+"Super+t"           = "toggle-tiling"
+"Super"             = "emit start-menu-toggle"
 "Super+Shift+space" = "toggle-floating"
 "Print"             = "screenshot"
 "Super+Left"        = "focus left"

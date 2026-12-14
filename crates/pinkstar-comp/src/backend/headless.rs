@@ -105,9 +105,9 @@ impl HeadlessData {
 }
 
 /// Create the virtual output and the dmabuf global, if supported.
-pub fn init(comp: &mut Comp, size: (i32, i32), scale: f64) {
+pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
     let output = Output::new(
-        "HEADLESS-1".into(),
+        format!("HEADLESS-{number}"),
         PhysicalProperties {
             size: (0, 0).into(),
             subpixel: Subpixel::Unknown,
@@ -126,11 +126,11 @@ pub fn init(comp: &mut Comp, size: (i32, i32), scale: f64) {
         Some(mode),
         Some(Transform::Normal),
         Some(Scale::Fractional(scale)),
-        Some((0, 0).into()),
+        None,
     );
 
     if let Backend::Headless(data) = &mut comp.backend {
-        if let Some(Renderers::Gles(r)) = data.renderer.as_ref() {
+        if let (Some(Renderers::Gles(r)), true) = (data.renderer.as_ref(), comp.dmabuf.is_none()) {
             let formats = r.dmabuf_formats();
             if let Ok(feedback) = DmabufFeedbackBuilder::new(0, formats).build() {
                 let mut state = DmabufState::new();
@@ -302,4 +302,19 @@ pub fn after(comp: &mut Comp, delay: Duration, f: impl FnOnce(&mut Comp) + 'stat
             }
             TimeoutAction::Drop
         });
+}
+
+/// Snapshot of a closing window, see [`super::snapshot_closing`].
+pub fn snapshot(
+    comp: &mut Comp,
+    id: crate::state::WinId,
+) -> Option<(String, crate::layout::Rect, Box<dyn std::any::Any>)> {
+    let (mut renderer, _) = take(comp)?;
+    let result = match &mut renderer {
+        Renderers::Gles(r) => render::snapshot_window(comp, r, id)
+            .map(|(o, f, t)| (o, f, Box::new(t) as Box<dyn std::any::Any>)),
+        Renderers::Pixman(_) => None,
+    };
+    put_back(comp, renderer);
+    result
 }
