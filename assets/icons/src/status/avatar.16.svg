@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Avatar for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7.5" fill="#D6D6E0"/><circle cx="8" cy="6" r="2.5" fill="#34343E"/><path d="M3,14 C3,10.5 5,9.5 8,9.5 C11,9.5 13,10.5 13,14 Z" fill="#34343E"/><circle cx="8" cy="8" r="7.5" fill="none" stroke="#0B0B0F" stroke-width="1"/>
+</svg>

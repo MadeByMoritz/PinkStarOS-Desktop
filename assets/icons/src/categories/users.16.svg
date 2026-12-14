@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- People for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="11" cy="4" r="2.5" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M7.5,11.5 C7.5,8 9,7.5 11,7.5 C13,7.5 15.5,8 15.5,11.5 Z" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="5.5" cy="6" r="2.5" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M0.5,14.5 C0.5,10.5 2.5,9.5 5.5,9.5 C8.5,9.5 10.5,10.5 10.5,14.5 Z" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

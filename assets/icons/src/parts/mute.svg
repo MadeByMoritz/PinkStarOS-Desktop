@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Muted: a small cross where the waves would be. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path d="M40,24 L56,40 M56,24 L40,40" stroke="#0B0B0F" stroke-width="7" stroke-linecap="round"/><path d="M40,24 L56,40 M56,24 L40,40" stroke="#FF3D81" stroke-width="3.6" stroke-linecap="round"/>
+</svg>

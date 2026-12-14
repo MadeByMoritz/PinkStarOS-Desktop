@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Three sliders on the monitor screen. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="54"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="30"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient></defs>
+<path d="M14,19 H50 M14,26 H50 M14,33 H50" stroke="#6E6E7E" stroke-width="2" stroke-linecap="round"/>
+<rect x="20.5" y="16.5" width="5" height="5" rx="1" fill="url(#s)" stroke="#0B0B0F" stroke-width="0.8"/><rect x="38.5" y="23.5" width="5" height="5" rx="1" fill="#FF3D81" stroke="#0B0B0F" stroke-width="0.8"/><rect x="28.5" y="30.5" width="5" height="5" rx="1" fill="url(#s)" stroke="#0B0B0F" stroke-width="0.8"/>
+</svg>

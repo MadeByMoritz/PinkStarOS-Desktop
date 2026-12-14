@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Lightning bolt badge, lower right. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="y" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="62"><stop offset="0" stop-color="#FFE38A"/><stop offset="0.5" stop-color="#FFC21A"/><stop offset="1" stop-color="#D98E00"/></linearGradient></defs>
+<path d="M46,28.5 L33.5,46.5 H42 L38,61.5 L55.5,40 H46.5 L52,28.5 Z" fill="url(#y)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

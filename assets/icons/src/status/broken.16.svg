@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Torn picture for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M1.5,1.5 H14.5 V6.5 L11,8 L8,6 L5,9 L1.5,8 Z" fill="#34343E" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><path d="M1.5,11 L5,12 L8,9 L11,11 L14.5,9.5 V14.5 H1.5 Z" fill="#34343E" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><rect x="11" y="3" width="2" height="2" fill="#FF3D81"/>
+</svg>

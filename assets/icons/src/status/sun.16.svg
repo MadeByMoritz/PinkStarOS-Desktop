@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Sun for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M7,0 H9 V2 H7 Z M7,14 H9 V16 H7 Z M0,7 H2 V9 H0 Z M14,7 H16 V9 H14 Z M2,2 H4 V4 H2 Z M12,2 H14 V4 H12 Z M2,12 H4 V14 H2 Z M12,12 H14 V14 H12 Z" fill="#9A9AAA"/><circle cx="8" cy="8" r="4" fill="#ECECF2" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

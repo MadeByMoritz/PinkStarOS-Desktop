@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Landscape for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="2" y="4" width="12" height="6" fill="#4E4E5A"/><path d="M2,10 H14 V9 H13 V8 H12 V7 H11 V6 H10 V7 H9 V8 H7 V7 H6 V6 H5 V7 H4 V8 H3 V9 H2 Z" fill="#C4C4D2"/><rect x="12" y="4" width="1" height="1" fill="#FF3D81"/>
+</svg>

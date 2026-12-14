@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Red badge with a cross. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="c" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FF8A80"/><stop offset="0.5" stop-color="#F03A3A"/><stop offset="1" stop-color="#A81C1C"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="32"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.7"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.05"/></linearGradient></defs>
+<circle cx="32" cy="32" r="26.5" fill="url(#c)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M10,28 C12,14 22,8 32,8 C42,8 52,14 54,28 C40,33 24,33 10,28 Z" fill="url(#g)"/>
+<path d="M21,21 L43,43 M43,21 L21,43" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+</svg>

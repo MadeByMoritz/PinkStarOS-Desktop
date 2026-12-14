@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Film clapperboard with a note. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="54"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="30"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient></defs>
+<g transform="rotate(-14 8 22)"><rect x="6.5" y="13.5" width="51" height="9" fill="#F4F4F8" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M10,13.5 L16,22.5 H23 L17,13.5 Z M24,13.5 L30,22.5 H37 L31,13.5 Z M38,13.5 L44,22.5 H51 L45,13.5 Z" fill="#24242C"/></g>
+<rect x="6.5" y="24.5" width="51" height="9" fill="#F4F4F8" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M10,24.5 L16,33.5 H23 L17,24.5 Z M24,24.5 L30,33.5 H37 L31,24.5 Z M38,24.5 L44,33.5 H51 L45,24.5 Z" fill="#24242C"/>
+<rect x="6.5" y="33.5" width="51" height="24" rx="1.5" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M7,34 H57 V40 C40,42 24,42 7,40 Z" fill="url(#g)"/>
+<path d="M30,41 L40,39 V50 A3,2.4 0 1 1 37.6,47.8 V43 L32.4,44 V52 A3,2.4 0 1 1 30,49.8 Z" fill="#FF3D81" stroke="#0B0B0F" stroke-width="0.8"/>
+</svg>

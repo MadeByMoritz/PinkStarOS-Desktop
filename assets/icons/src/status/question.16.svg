@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Blue badge with a question mark. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#2F7BE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M5,4 H11 V8 H9 V10 H7 V7 H9 V6 H7 V7 H5 Z M7,11 H9 V13 H7 Z" fill="#FFFFFF"/>
+</svg>

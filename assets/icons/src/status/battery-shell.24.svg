@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Battery for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<rect x="21" y="9" width="2" height="6" fill="#9A9AAA"/><rect x="1.5" y="6.5" width="19" height="11" rx="1" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="3" y="8" width="16" height="8" fill="#0B0B0F"/>
+</svg>

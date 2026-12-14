@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Bolt for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M11.5,6.5 L8.5,11.5 H10.5 L9.5,15.5 L14.5,9.5 H12.5 L13.5,6.5 Z" fill="#FFC21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

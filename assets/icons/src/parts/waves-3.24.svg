@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Third sound wave. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M20,3.5 A12,12 0 0 1 20,20.5" fill="none" stroke-linecap="round" stroke="#0B0B0F" stroke-width="3"/><path d="M20,3.5 A12,12 0 0 1 20,20.5" fill="none" stroke-linecap="round" stroke="#ECECF2" stroke-width="1.2"/>
+</svg>

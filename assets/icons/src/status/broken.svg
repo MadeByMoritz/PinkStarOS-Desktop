@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Picture frame torn diagonally. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="56"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient><linearGradient id="sk" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="52"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient></defs>
+<path d="M6.5,8.5 H57.5 V30 L46,36 L36,28 L26,40 L16,34 L6.5,42 Z" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><path d="M11,13 H53 V27.5 L46,31 L36,23 L26,35 L16,29 L11,33 Z" fill="url(#sk)"/>
+<path d="M6.5,49 L16,41 L26,47 L36,35 L46,43 L57.5,37 V57.5 H6.5 Z" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><path d="M11,47 L16,45.5 L26,51.5 L36,40 L46,48 L53,44.5 V53 H11 Z" fill="url(#sk)"/><circle cx="44" cy="20" r="3" fill="#FF3D81"/>
+</svg>

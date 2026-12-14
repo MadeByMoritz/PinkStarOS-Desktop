@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Dotted ring around the PinkStar. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<circle cx="32" cy="32" r="29" fill="none" stroke="#9A9AAA" stroke-width="2.4" stroke-dasharray="3 6" stroke-linecap="round"/>
+</svg>

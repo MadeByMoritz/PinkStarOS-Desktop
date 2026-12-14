@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Warning for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M12,1.5 L22.5,21.5 H1.5 Z" fill="#FFC21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="11" y="8" width="2" height="7" fill="#24242C"/><rect x="11" y="17" width="2" height="2" fill="#24242C"/>
+</svg>

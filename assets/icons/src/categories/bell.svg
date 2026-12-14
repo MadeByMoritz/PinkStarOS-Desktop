@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Bell with a pink dot. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="50" y2="0"><stop offset="0" stop-color="#9A9AAA"/><stop offset="0.35" stop-color="#FAFAFC"/><stop offset="1" stop-color="#6E6E7E"/></linearGradient></defs>
+<circle cx="32" cy="52" r="5" fill="#3A3A44" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M32,8.5 C42,8.5 46.5,16 46.5,26 V36 L53.5,45.5 V49.5 H10.5 V45.5 L17.5,36 V26 C17.5,16 22,8.5 32,8.5 Z" fill="url(#b)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<circle cx="32" cy="7" r="2.5" fill="#9A9AAA" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="47" cy="14" r="6.5" fill="#FF3D81" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

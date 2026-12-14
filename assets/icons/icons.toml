@@ -370,3 +370,327 @@ context = "apps"
 layers = ["apps/lifebuoy"]
 aliases = ["help-contents", "org.gnome.Yelp", "yelp", "help-faq"]
 
+# Categories
+
+[[icon]]
+name = "applications-accessories"
+context = "categories"
+layers = ["categories/ruler", "apps/pencil"]
+
+[[icon]]
+name = "applications-development"
+context = "categories"
+layers = ["parts/window", "categories/code"]
+aliases = ["applications-engineering", "applications-science"]
+
+[[icon]]
+name = "applications-games"
+context = "categories"
+layers = ["categories/gamepad"]
+
+[[icon]]
+name = "applications-graphics"
+context = "categories"
+layers = ["categories/palette"]
+
+[[icon]]
+name = "applications-internet"
+context = "categories"
+layers = ["parts/globe", "categories/envelope"]
+
+[[icon]]
+name = "applications-multimedia"
+context = "categories"
+layers = ["categories/clapper"]
+
+[[icon]]
+name = "applications-office"
+context = "categories"
+layers = ["categories/briefcase"]
+
+[[icon]]
+name = "applications-system"
+context = "categories"
+layers = ["categories/chip"]
+
+[[icon]]
+name = "applications-utilities"
+context = "categories"
+layers = ["categories/tools"]
+
+[[icon]]
+name = "preferences-desktop"
+context = "categories"
+layers = ["devices/monitor", "categories/sliders"]
+aliases = ["preferences-desktop-personal", "preferences-desktop-appearance", "preferences-desktop-theme"]
+
+[[icon]]
+name = "preferences-desktop-wallpaper"
+context = "categories"
+layers = ["devices/monitor", "categories/wallpaper"]
+aliases = ["preferences-desktop-background"]
+
+[[icon]]
+name = "preferences-desktop-display"
+context = "categories"
+layers = ["devices/monitor"]
+aliases = ["preferences-desktop-screensaver"]
+
+[[icon]]
+name = "preferences-desktop-sound"
+context = "categories"
+layers = ["parts/speaker", "parts/waves-1", "parts/waves-2", "parts/waves-3"]
+aliases = ["multimedia-volume-control", "preferences-sound"]
+
+[[icon]]
+name = "preferences-desktop-network"
+context = "categories"
+layers = ["places/network-workgroup"]
+aliases = ["preferences-system-network", "network-workgroup-settings"]
+
+[[icon]]
+name = "preferences-desktop-bluetooth"
+context = "categories"
+layers = ["devices/bluetooth"]
+aliases = ["preferences-bluetooth"]
+
+[[icon]]
+name = "preferences-desktop-keyboard"
+context = "categories"
+layers = ["devices/input-keyboard"]
+aliases = ["preferences-desktop-keyboard-shortcuts"]
+
+[[icon]]
+name = "preferences-desktop-peripherals"
+context = "categories"
+layers = ["devices/input-mouse"]
+aliases = ["preferences-desktop-mouse"]
+
+[[icon]]
+name = "system-users"
+context = "categories"
+layers = ["categories/users"]
+aliases = ["preferences-system-users", "config-users"]
+
+[[icon]]
+name = "preferences-system-time"
+context = "categories"
+layers = ["categories/clock"]
+aliases = ["preferences-system-date-time", "preferences-date-time"]
+
+[[icon]]
+name = "preferences-system-power"
+context = "categories"
+layers = ["devices/battery", "parts/bolt"]
+aliases = ["preferences-power"]
+
+[[icon]]
+name = "preferences-system-notifications"
+context = "categories"
+layers = ["categories/bell"]
+aliases = ["preferences-desktop-notification"]
+
+[[icon]]
+name = "preferences-desktop-default-applications"
+context = "categories"
+layers = ["categories/grid-mono", "parts/badge-star"]
+aliases = ["preferences-desktop-default-apps"]
+
+[[icon]]
+name = "help-about"
+context = "categories"
+layers = ["status/info"]
+aliases = ["about"]
+
+# Status
+
+[[icon]]
+name = "dialog-information"
+context = "status"
+layers = ["status/info"]
+aliases = ["gtk-dialog-info", "dialog-info"]
+
+[[icon]]
+name = "dialog-warning"
+context = "status"
+layers = ["status/warning"]
+aliases = ["gtk-dialog-warning", "important"]
+
+[[icon]]
+name = "dialog-error"
+context = "status"
+layers = ["status/error"]
+aliases = ["gtk-dialog-error", "error"]
+
+[[icon]]
+name = "dialog-question"
+context = "status"
+layers = ["status/question"]
+aliases = ["gtk-dialog-question"]
+
+[[icon]]
+name = "dialog-password"
+context = "status"
+layers = ["status/password"]
+aliases = ["gtk-dialog-authentication", "dialog-password-symbolic"]
+
+[[icon]]
+name = "audio-volume-high"
+context = "status"
+layers = ["parts/speaker", "parts/waves-1", "parts/waves-2", "parts/waves-3"]
+
+[[icon]]
+name = "audio-volume-medium"
+context = "status"
+layers = ["parts/speaker", "parts/waves-1", "parts/waves-2"]
+
+[[icon]]
+name = "audio-volume-low"
+context = "status"
+layers = ["parts/speaker", "parts/waves-1"]
+
+[[icon]]
+name = "audio-volume-muted"
+context = "status"
+layers = ["parts/speaker", "parts/mute"]
+aliases = ["audio-volume-off"]
+
+[[icon]]
+name = "network-wireless-signal-excellent"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1", "status/wifi-2", "status/wifi-3"]
+aliases = ["network-wireless-connected", "network-wireless-signal-excellent-secure"]
+
+[[icon]]
+name = "network-wireless-signal-good"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1", "status/wifi-2"]
+aliases = ["network-wireless-signal-good-secure"]
+
+[[icon]]
+name = "network-wireless-signal-ok"
+context = "status"
+layers = ["status/wifi-0", "status/wifi-1"]
+aliases = ["network-wireless-signal-ok-secure"]
+
+[[icon]]
+name = "network-wireless-signal-weak"
+context = "status"
+layers = ["status/wifi-0"]
+aliases = ["network-wireless-signal-weak-secure"]
+
+[[icon]]
+name = "network-wireless-signal-none"
+context = "status"
+layers = ["status/wifi-0", "status/badge-off"]
+aliases = ["network-wireless-offline", "network-wireless-disconnected"]
+
+[[icon]]
+name = "network-wired"
+context = "status"
+layers = ["devices/network-wired"]
+aliases = ["network-transmit-receive", "network-idle"]
+
+[[icon]]
+name = "network-offline"
+context = "status"
+layers = ["devices/network-wired", "status/badge-off"]
+aliases = ["network-wired-disconnected", "network-error"]
+
+[[icon]]
+name = "bluetooth-active"
+context = "status"
+layers = ["devices/bluetooth"]
+
+[[icon]]
+name = "bluetooth-disabled"
+context = "status"
+layers = ["devices/bluetooth", "status/badge-off"]
+aliases = ["bluetooth-offline"]
+
+[[icon]]
+name = "battery-full"
+context = "status"
+layers = ["status/battery-shell", "status/level-full"]
+
+[[icon]]
+name = "battery-full-charging"
+context = "status"
+layers = ["status/battery-shell", "status/level-full", "parts/bolt"]
+
+[[icon]]
+name = "battery-good"
+context = "status"
+layers = ["status/battery-shell", "status/level-good"]
+
+[[icon]]
+name = "battery-good-charging"
+context = "status"
+layers = ["status/battery-shell", "status/level-good", "parts/bolt"]
+
+[[icon]]
+name = "battery-low"
+context = "status"
+layers = ["status/battery-shell", "status/level-low"]
+
+[[icon]]
+name = "battery-low-charging"
+context = "status"
+layers = ["status/battery-shell", "status/level-low", "parts/bolt"]
+
+[[icon]]
+name = "battery-caution"
+context = "status"
+layers = ["status/battery-shell", "status/level-caution"]
+
+[[icon]]
+name = "battery-caution-charging"
+context = "status"
+layers = ["status/battery-shell", "status/level-caution", "parts/bolt"]
+
+[[icon]]
+name = "battery-empty"
+context = "status"
+layers = ["status/battery-shell", "status/badge-off"]
+aliases = ["battery-missing"]
+
+[[icon]]
+name = "battery-empty-charging"
+context = "status"
+layers = ["status/battery-shell", "parts/bolt"]
+
+[[icon]]
+name = "display-brightness"
+context = "status"
+layers = ["status/sun"]
+aliases = ["brightness", "display-brightness-high"]
+
+[[icon]]
+name = "notification"
+context = "status"
+layers = ["categories/bell"]
+aliases = ["notification-new", "preferences-system-notifications"]
+
+[[icon]]
+name = "image-missing"
+context = "status"
+layers = ["status/broken"]
+
+[[icon]]
+name = "image-loading"
+context = "status"
+layers = ["status/loading-ring", "places/start-here"]
+aliases = ["process-working"]
+
+[[icon]]
+name = "user-available"
+context = "status"
+layers = ["status/presence"]
+aliases = ["user-online"]
+
+[[icon]]
+name = "avatar-default"
+context = "status"
+layers = ["status/avatar"]
+aliases = ["user-info", "stock_person"]
+

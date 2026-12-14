@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Green presence dot. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="c" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="50"><stop offset="0" stop-color="#9BEA8C"/><stop offset="0.5" stop-color="#3FBF4A"/><stop offset="1" stop-color="#1E7F2A"/></linearGradient></defs><circle cx="32" cy="32" r="17.5" fill="url(#c)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M19,28 C21,19 43,19 45,28 C37,31 27,31 19,28 Z" fill="#FFFFFF" fill-opacity="0.5"/>
+</svg>

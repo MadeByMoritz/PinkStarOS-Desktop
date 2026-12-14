@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Lit bar 4 for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<rect x="17.5" y="4.5" width="3" height="16.0" fill="#ECECF2" stroke="#0B0B0F" stroke-width="1"/>
+</svg>

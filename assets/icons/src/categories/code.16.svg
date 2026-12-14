@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Brackets for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1" y="4" width="14" height="10" fill="#F4F4F8"/><path d="M5,6 H6 V7 H5 V8 H4 V10 H5 V11 H6 V12 H5 V11 H4 V10 H3 V8 H4 V7 H5 Z M10,6 H11 V7 H12 V8 H13 V10 H12 V11 H11 V12 H10 V11 H11 V10 H12 V8 H11 V7 H10 Z" fill="#2E2E36"/><rect x="7" y="6" width="2" height="6" fill="#FF3D81" transform="skewX(-12) translate(1.5 0)"/>
+</svg>

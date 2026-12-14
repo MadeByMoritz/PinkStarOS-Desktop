@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- PinkStar badge, lower right. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="34" x2="0" y2="62"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
+<path d="M48,34 L51.3,43.5 L61.3,43.7 L53.3,49.8 L56.2,59.4 L48,53.7 L39.8,59.4 L42.7,49.8 L34.7,43.7 L44.7,43.5 Z" fill="url(#f)" stroke="#7A1535" stroke-width="2" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Game pad for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M3.5,4.5 H12.5 L15.5,10.5 V12.5 H13.5 L11.5,10.5 H4.5 L2.5,12.5 H0.5 V10.5 Z" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M4,6 H5 V7 H6 V8 H5 V9 H4 V8 H3 V7 H4 Z" fill="#D6D6E0"/><rect x="11" y="6" width="1" height="1" fill="#FF3D81"/><rect x="10" y="8" width="1" height="1" fill="#D6D6E0"/><rect x="12" y="8" width="1" height="1" fill="#D6D6E0"/>
+</svg>

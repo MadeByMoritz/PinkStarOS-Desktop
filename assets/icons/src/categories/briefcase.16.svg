@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Briefcase for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="5.5" y="2.5" width="5" height="2" fill="none" stroke="#0B0B0F"/><rect x="0.5" y="4.5" width="15" height="10" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="1" y="8" width="14" height="1" fill="#0B0B0F"/><rect x="7" y="8" width="2" height="2" fill="#FF3D81"/>
+</svg>

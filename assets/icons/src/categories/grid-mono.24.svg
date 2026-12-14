@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Tiles for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<rect x="2.5" y="2.5" width="8" height="8" rx="1.5" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="13.5" y="2.5" width="8" height="8" rx="1.5" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2.5" y="13.5" width="8" height="8" rx="1.5" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="13.5" y="13.5" width="8" height="8" rx="1.5" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

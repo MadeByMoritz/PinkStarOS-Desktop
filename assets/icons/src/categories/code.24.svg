@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Brackets for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<rect x="2" y="7" width="20" height="13" fill="#F4F4F8"/><path d="M8.5,10 L5.5,13.5 L8.5,17 M15.5,10 L18.5,13.5 L15.5,17" fill="none" stroke="#2E2E36" stroke-width="1.5"/><path d="M13,9.5 L11,17.5" stroke="#FF3D81" stroke-width="1.2"/>
+</svg>

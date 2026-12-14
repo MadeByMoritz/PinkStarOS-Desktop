@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Star badge for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M11.5,7.5 L12.5,10 H15 L13,11.6 L13.8,14.2 L11.5,12.7 L9.2,14.2 L10,11.6 L8,10 H10.5 Z" fill="#FF3D81" stroke="#7A1535" stroke-width="1" stroke-linejoin="round"/>
+</svg>

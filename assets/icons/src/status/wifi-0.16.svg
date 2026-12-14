@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Signal bars for 16 px: all dim but the first. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1.5" y="10.5" width="2" height="4.0" fill="#ECECF2" stroke="#0B0B0F" stroke-width="1"/><rect x="4.5" y="7.5" width="2" height="7.0" fill="#4E4E5A" stroke="#0B0B0F" stroke-width="1"/><rect x="7.5" y="4.5" width="2" height="10.0" fill="#4E4E5A" stroke="#0B0B0F" stroke-width="1"/><rect x="10.5" y="1.5" width="2" height="13.0" fill="#4E4E5A" stroke="#0B0B0F" stroke-width="1"/>
+</svg>

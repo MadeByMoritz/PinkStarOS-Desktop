@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- One sound wave right of parts/speaker. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M14,9.5 A3.5,3.5 0 0 1 14,14.5" fill="none" stroke-linecap="round" stroke="#0B0B0F" stroke-width="3"/><path d="M14,9.5 A3.5,3.5 0 0 1 14,14.5" fill="none" stroke-linecap="round" stroke="#ECECF2" stroke-width="1.2"/>
+</svg>

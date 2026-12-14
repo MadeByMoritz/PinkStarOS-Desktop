@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Bolt for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M17.5,10.5 L12.5,17.5 H15.5 L14.5,22.5 L20.5,15.5 H17.5 L19.5,10.5 Z" fill="#FFC21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

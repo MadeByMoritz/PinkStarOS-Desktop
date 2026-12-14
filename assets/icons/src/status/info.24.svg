@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Blue badge with i. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="10.5" fill="#2F7BE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M3.5,10 C4.5,5 8,2.5 12,2.5 C16,2.5 19.5,5 20.5,10 C15,12 9,12 3.5,10 Z" fill="#FFFFFF" fill-opacity="0.3"/>
+<rect x="11" y="6" width="2" height="2" fill="#FFFFFF"/><path d="M10,10 H13 V16 H14 V18 H10 V16 H11 V12 H10 Z" fill="#FFFFFF"/>
+</svg>
