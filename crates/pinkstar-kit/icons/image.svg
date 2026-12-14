@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="10" x2="0" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3A0818"/>
+      <stop offset="1" stop-color="#C13A5C"/>
+    </linearGradient>
+  </defs>
+  <rect x="4.5" y="8.5" width="39" height="31" rx="2" fill="#FFFFFF" stroke="#7A6470"/>
+  <rect x="8" y="12" width="32" height="24" fill="url(#sky)"/>
+  <circle cx="31" cy="19" r="4" fill="#FFC4D3"/>
+  <path d="M8,36 L18,23 L25,31 L29,27 L40,36 Z" fill="#FF3D81"/>
+  <path d="M8,36 L18,23 L25,31 L29,27 L40,36" fill="none" stroke="#FFC4D3" stroke-opacity="0.6"/>
+</svg>

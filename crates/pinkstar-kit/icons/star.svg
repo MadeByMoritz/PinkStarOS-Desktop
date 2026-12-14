@@ -1,0 +1,21 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="body" x1="0" y1="4" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC4D3"/>
+      <stop offset="0.45" stop-color="#FF3D81"/>
+      <stop offset="1" stop-color="#C13A5C"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="4" x2="0" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+    <clipPath id="shape">
+      <path d="M24,4.5 L29.05,18.54 L43.97,19.01 L32.18,28.16 L36.34,42.49 L24,34.1 L11.66,42.49 L15.82,28.16 L4.03,19.01 L18.95,18.54Z"/>
+    </clipPath>
+  </defs>
+  <path d="M24,4.5 L29.05,18.54 L43.97,19.01 L32.18,28.16 L36.34,42.49 L24,34.1 L11.66,42.49 L15.82,28.16 L4.03,19.01 L18.95,18.54Z" fill="#7A1535" stroke="#7A1535" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M24,4.5 L29.05,18.54 L43.97,19.01 L32.18,28.16 L36.34,42.49 L24,34.1 L11.66,42.49 L15.82,28.16 L4.03,19.01 L18.95,18.54Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M24,4.5 L29.05,18.54 L43.97,19.01 L32.18,28.16 L36.34,42.49 L24,34.1 L11.66,42.49 L15.82,28.16 L4.03,19.01 L18.95,18.54Z" fill="url(#body)"/>
+  <path d="M0,4 H48 V22 Q24,31 0,22 Z" fill="url(#gloss)" clip-path="url(#shape)"/>
+</svg>

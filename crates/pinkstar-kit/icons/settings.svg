@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="6" x2="0" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC4D3"/>
+      <stop offset="0.5" stop-color="#FF3D81"/>
+      <stop offset="1" stop-color="#C13A5C"/>
+    </linearGradient>
+  </defs>
+  <circle cx="24" cy="24" r="16" fill="none" stroke="#7A1535" stroke-width="10" stroke-dasharray="6.57 6"/>
+  <circle cx="24" cy="24" r="16" fill="none" stroke="url(#metal)" stroke-width="8" stroke-dasharray="5.57 7"/>
+  <circle cx="24" cy="24" r="13.5" fill="url(#metal)" stroke="#7A1535"/>
+  <circle cx="24" cy="24" r="5.5" fill="#FFFFFF" stroke="#7A1535"/>
+  <path d="M14,20 Q24,12 34,20" fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round"/>
+</svg>

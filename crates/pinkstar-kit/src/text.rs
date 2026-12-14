@@ -1,0 +1,567 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Text layout and rasterisation with the embedded Moritz fonts.
+//!
+//! One [`TextRenderer`] owns the shared `FontSystem`, the glyph image cache and
+//! a cache of shaped lines, so repainting unchanged text never shapes again.
+
+use std::collections::HashMap;
+
+use cosmic_text::{
+    fontdb, Attrs, Buffer, Ellipsize, EllipsizeHeightLimit, Family, FontSystem, Metrics, Shaping,
+    SwashCache, SwashContent, Weight, Wrap,
+};
+use tiny_skia::Pixmap;
+
+use crate::geom::IRect;
+use crate::theme::Rgba;
+
+const BEAT_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-Regular.ttf");
+const BEAT_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-SemiBold.ttf");
+const BEAT_BOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-Bold.ttf");
+const CODE_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzCode-Regular.ttf");
+
+/// Family name of the UI font.
+pub const UI_FAMILY: &str = "Moritz Beat";
+/// Family name of the monospace font.
+pub const MONO_FAMILY: &str = "Moritz Code";
+
+/// Line box height relative to the font size.
+const LINE_HEIGHT_FACTOR: f32 = 1.25;
+/// Shaped lines kept around before unused ones are dropped.
+const LINE_CACHE_LIMIT: usize = 2048;
+
+/// Which face to use for a piece of text.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FontSpec {
+    pub mono: bool,
+    pub weight: u16,
+    /// Size in logical pixels.
+    pub size: f32,
+}
+
+impl FontSpec {
+    pub const fn ui(size: f32) -> Self {
+        Self {
+            mono: false,
+            weight: 400,
+            size,
+        }
+    }
+
+    pub const fn ui_semibold(size: f32) -> Self {
+        Self {
+            mono: false,
+            weight: 600,
+            size,
+        }
+    }
+
+    /// Height of one line box in logical pixels.
+    pub fn line_height(&self) -> f32 {
+        (self.size * LINE_HEIGHT_FACTOR).ceil()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct LineKey {
+    text: String,
+    mono: bool,
+    weight: u16,
+    size_bits: u32,
+    scale_bits: u32,
+    /// Ellipsis width in device pixels, `u32::MAX` for none.
+    max_width: u32,
+}
+
+struct CachedLine {
+    buffer: Buffer,
+    /// Width in device pixels.
+    width: f32,
+    used: u64,
+}
+
+/// Where a line of text goes, in device pixels of the target pixmap.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextTarget {
+    /// Top-left corner of the line box.
+    pub x: i32,
+    pub y: i32,
+    /// Only pixels inside this rectangle are touched.
+    pub clip: IRect,
+}
+
+/// Owns the font database, the glyph cache and the shaped line cache.
+///
+/// The fonts are compiled into the binary, so text renders identically no
+/// matter which fonts are installed on the system.
+pub struct TextRenderer {
+    fonts: FontSystem,
+    cache: SwashCache,
+    lines: HashMap<LineKey, CachedLine>,
+    generation: u64,
+}
+
+impl Default for TextRenderer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TextRenderer {
+    pub fn new() -> Self {
+        let mut db = fontdb::Database::new();
+        for data in [BEAT_REGULAR, BEAT_SEMIBOLD, BEAT_BOLD, CODE_REGULAR] {
+            db.load_font_data(data.to_vec());
+        }
+        db.set_sans_serif_family(UI_FAMILY);
+        db.set_monospace_family(MONO_FAMILY);
+        Self {
+            fonts: FontSystem::new_with_locale_and_db("de-DE".to_owned(), db),
+            cache: SwashCache::new(),
+            lines: HashMap::new(),
+            generation: 0,
+        }
+    }
+
+    /// Whether a family with this name is available.
+    pub fn has_family(&self, name: &str) -> bool {
+        self.fonts
+            .db()
+            .faces()
+            .any(|face| face.families.iter().any(|(family, _)| family == name))
+    }
+
+    /// Mark the start of a new frame; lines not used for a while are dropped
+    /// once the cache grows beyond its limit.
+    pub fn next_frame(&mut self) {
+        self.generation += 1;
+        if self.lines.len() > LINE_CACHE_LIMIT {
+            let keep_from = self.generation.saturating_sub(2);
+            self.lines.retain(|_, line| line.used >= keep_from);
+        }
+    }
+
+    fn line(
+        &mut self,
+        text: &str,
+        font: FontSpec,
+        max_width: Option<f32>,
+        scale: f32,
+    ) -> &mut CachedLine {
+        let max_px = max_width.map(|w| (w * scale).max(1.0).round());
+        let key = LineKey {
+            text: text.to_owned(),
+            mono: font.mono,
+            weight: font.weight,
+            size_bits: font.size.to_bits(),
+            scale_bits: scale.to_bits(),
+            max_width: max_px.map_or(u32::MAX, |w| w as u32),
+        };
+        let generation = self.generation;
+        let fonts = &mut self.fonts;
+        let line = self.lines.entry(key).or_insert_with(|| {
+            let size = font.size * scale;
+            let metrics = Metrics::new(size, (size * LINE_HEIGHT_FACTOR).ceil());
+            let mut buffer = Buffer::new(fonts, metrics);
+            let family = if font.mono {
+                Family::Name(MONO_FAMILY)
+            } else {
+                Family::Name(UI_FAMILY)
+            };
+            let attrs = Attrs::new().family(family).weight(Weight(font.weight));
+            let mut b = buffer.borrow_with(fonts);
+            b.set_wrap(Wrap::None);
+            if max_px.is_some() {
+                b.set_ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)));
+            }
+            b.set_size(max_px, None);
+            b.set_text(text, &attrs, Shaping::Advanced, None);
+            b.shape_until_scroll(false);
+            let width = buffer
+                .layout_runs()
+                .map(|run| run.line_w)
+                .fold(0.0, f32::max);
+            CachedLine {
+                buffer,
+                width,
+                used: generation,
+            }
+        });
+        line.used = generation;
+        line
+    }
+
+    /// Width of a single line of text in logical pixels.
+    pub fn measure(&mut self, text: &str, font: FontSpec) -> f32 {
+        if text.is_empty() {
+            return 0.0;
+        }
+        self.line(text, font, None, 1.0).width
+    }
+
+    /// Caret stops of a line: pairs of byte offset and x position in logical
+    /// pixels, sorted by offset, including the start and the end of the text.
+    pub fn caret_stops(&mut self, text: &str, font: FontSpec, scale: f32) -> Vec<(usize, f32)> {
+        let mut stops = vec![(0usize, 0.0f32)];
+        if text.is_empty() {
+            return stops;
+        }
+        let line = self.line(text, font, None, scale);
+        for run in line.buffer.layout_runs() {
+            for g in run.glyphs {
+                stops.push((g.start, g.x / scale));
+                stops.push((g.end, (g.x + g.w) / scale));
+            }
+        }
+        stops.push((text.len(), line.width / scale));
+        stops.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        stops.dedup_by_key(|s| s.0);
+        stops
+    }
+
+    /// X position (logical) of the caret before byte `index`.
+    pub fn caret_x(&mut self, text: &str, font: FontSpec, index: usize, scale: f32) -> f32 {
+        caret_x_in(&self.caret_stops(text, font, scale), index)
+    }
+
+    /// Byte offset of the caret stop closest to `x` (logical).
+    pub fn hit(&mut self, text: &str, font: FontSpec, x: f32, scale: f32) -> usize {
+        hit_in(&self.caret_stops(text, font, scale), x)
+    }
+
+    /// Draw one line of text. The line box is `font.line_height()` high.
+    /// Text wider than `max_width` (logical) is shortened with an ellipsis.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw(
+        &mut self,
+        pixmap: &mut Pixmap,
+        target: TextTarget,
+        text: &str,
+        max_width: Option<f32>,
+        font: FontSpec,
+        color: Rgba,
+        scale: f32,
+    ) {
+        if text.is_empty() || color.a == 0 {
+            return;
+        }
+        let clip = target.clip.intersect(&IRect::new(
+            0,
+            0,
+            pixmap.width() as i32,
+            pixmap.height() as i32,
+        ));
+        if clip.is_empty() {
+            return;
+        }
+        let generation = self.generation;
+        self.line(text, font, max_width, scale);
+        // Borrow the cached buffer and the glyph cache side by side.
+        let Self {
+            fonts,
+            cache,
+            lines,
+            ..
+        } = self;
+        let key = LineKey {
+            text: text.to_owned(),
+            mono: font.mono,
+            weight: font.weight,
+            size_bits: font.size.to_bits(),
+            scale_bits: scale.to_bits(),
+            max_width: max_width.map_or(u32::MAX, |w| (w * scale).max(1.0).round() as u32),
+        };
+        let Some(line) = lines.get(&key) else {
+            return;
+        };
+        debug_assert_eq!(line.used, generation);
+        let stride = pixmap.width() as usize;
+        let data = pixmap.data_mut();
+        for run in line.buffer.layout_runs() {
+            for glyph in run.glyphs {
+                let physical = glyph.physical((target.x as f32, target.y as f32 + run.line_y), 1.0);
+                let Some(image) = cache.get_image(fonts, physical.cache_key) else {
+                    continue;
+                };
+                let gx = physical.x + image.placement.left;
+                let gy = physical.y - image.placement.top;
+                let gw = image.placement.width as i32;
+                let gh = image.placement.height as i32;
+                let area = IRect::new(gx, gy, gw, gh).intersect(&clip);
+                if area.is_empty() {
+                    continue;
+                }
+                for py in area.y..area.bottom() {
+                    for px in area.x..area.right() {
+                        let src = ((py - gy) * gw + (px - gx)) as usize;
+                        let dst = (py as usize * stride + px as usize) * 4;
+                        let (rgba, coverage) = match image.content {
+                            SwashContent::Mask => {
+                                (color, image.data.get(src).copied().unwrap_or(0))
+                            }
+                            SwashContent::Color => {
+                                let Some(p) = image.data.get(src * 4..src * 4 + 4) else {
+                                    continue;
+                                };
+                                (
+                                    Rgba {
+                                        r: p[0],
+                                        g: p[1],
+                                        b: p[2],
+                                        a: 255,
+                                    },
+                                    p[3],
+                                )
+                            }
+                            SwashContent::SubpixelMask => {
+                                let Some(p) = image.data.get(src * 4..src * 4 + 4) else {
+                                    continue;
+                                };
+                                let avg = (u16::from(p[0]) + u16::from(p[1]) + u16::from(p[2])) / 3;
+                                (color, avg as u8)
+                            }
+                        };
+                        if let Some(px) = data.get_mut(dst..dst + 4) {
+                            blend(px, rgba, coverage);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Draw one line of text into a pixmap that covers the whole surface.
+    /// `x` and `y` are the top-left corner of the line box in logical pixels.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_line(
+        &mut self,
+        pixmap: &mut Pixmap,
+        text: &str,
+        x: f32,
+        y: f32,
+        max_width: f32,
+        font: FontSpec,
+        color: Rgba,
+        scale: f32,
+    ) {
+        let ox = (x * scale).round() as i32;
+        let oy = (y * scale).round() as i32;
+        let right = ((x + max_width) * scale).round() as i32;
+        let clip = IRect::new(ox.min(0), 0, right - ox.min(0), pixmap.height() as i32);
+        let target = TextTarget { x: ox, y: oy, clip };
+        self.draw(
+            pixmap,
+            target,
+            text,
+            Some(max_width.max(1.0)),
+            font,
+            color,
+            scale,
+        );
+    }
+}
+
+/// Source-over blend of `color` with extra `coverage` onto premultiplied RGBA8.
+fn blend(dst: &mut [u8], color: Rgba, coverage: u8) {
+    let sa = u32::from(color.a) * u32::from(coverage) / 255;
+    if sa == 0 {
+        return;
+    }
+    let inv = 255 - sa;
+    let channel = |s: u8, d: u8| ((u32::from(s) * sa + u32::from(d) * inv + 127) / 255) as u8;
+    dst[0] = channel(color.r, dst[0]);
+    dst[1] = channel(color.g, dst[1]);
+    dst[2] = channel(color.b, dst[2]);
+    dst[3] = ((sa * 255 + u32::from(dst[3]) * inv + 127) / 255) as u8;
+}
+
+/// X of the caret before byte `index` given sorted caret stops.
+pub fn caret_x_in(stops: &[(usize, f32)], index: usize) -> f32 {
+    match stops.binary_search_by_key(&index, |s| s.0) {
+        Ok(i) => stops[i].1,
+        Err(i) => stops.get(i.saturating_sub(1)).map_or(0.0, |s| s.1),
+    }
+}
+
+/// Byte offset of the stop closest to `x`.
+pub fn hit_in(stops: &[(usize, f32)], x: f32) -> usize {
+    stops
+        .iter()
+        .min_by(|a, b| (a.1 - x).abs().total_cmp(&(b.1 - x).abs()))
+        .map_or(0, |s| s.0)
+}
+
+/// A label with an optional mnemonic, written as `"&Datei"`; `"&&"` is a
+/// literal ampersand.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Mnemonic {
+    pub text: String,
+    /// Lowercase mnemonic character and its byte range in `text`.
+    pub key: Option<(char, usize, usize)>,
+}
+
+impl Mnemonic {
+    pub fn parse(source: &str) -> Self {
+        let mut text = String::with_capacity(source.len());
+        let mut key = None;
+        let mut chars = source.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '&' {
+                match chars.next() {
+                    Some('&') => text.push('&'),
+                    Some(next) => {
+                        if key.is_none() {
+                            let start = text.len();
+                            text.push(next);
+                            let lower = next.to_lowercase().next().unwrap_or(next);
+                            key = Some((lower, start, text.len()));
+                        } else {
+                            text.push(next);
+                        }
+                    }
+                    None => {}
+                }
+            } else {
+                text.push(c);
+            }
+        }
+        Self { text, key }
+    }
+
+    pub fn char(&self) -> Option<char> {
+        self.key.map(|k| k.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::colors;
+
+    #[test]
+    fn embedded_families_are_present() {
+        let text = TextRenderer::new();
+        assert!(text.has_family(UI_FAMILY));
+        assert!(text.has_family(MONO_FAMILY));
+    }
+
+    #[test]
+    fn longer_text_is_wider() {
+        let mut text = TextRenderer::new();
+        let short = text.measure("foot", FontSpec::ui(13.0));
+        let long = text.measure("foot ~/claude-work", FontSpec::ui(13.0));
+        assert!(short > 10.0);
+        assert!(long > short);
+        assert_eq!(text.measure("", FontSpec::ui(13.0)), 0.0);
+    }
+
+    #[test]
+    fn drawing_touches_pixels_inside_the_box_only() {
+        let mut text = TextRenderer::new();
+        let Some(mut pixmap) = Pixmap::new(200, 30) else {
+            panic!("pixmap");
+        };
+        text.draw_line(
+            &mut pixmap,
+            "Ein sehr langer Fenstertitel, der nicht passt",
+            10.0,
+            5.0,
+            80.0,
+            FontSpec::ui_semibold(13.0),
+            colors::INK,
+            1.0,
+        );
+        let mut inked = 0;
+        for y in 0..30 {
+            for x in 0..200 {
+                let a = pixmap.pixel(x, y).map(|p| p.alpha()).unwrap_or(0);
+                if a > 0 {
+                    inked += 1;
+                    assert!((10..90).contains(&x), "pixel outside box at {x}");
+                }
+            }
+        }
+        assert!(inked > 50);
+    }
+
+    #[test]
+    fn clip_rect_is_respected() {
+        let mut text = TextRenderer::new();
+        let Some(mut pixmap) = Pixmap::new(100, 20) else {
+            panic!("pixmap");
+        };
+        let target = TextTarget {
+            x: 0,
+            y: 0,
+            clip: IRect::new(0, 0, 20, 20),
+        };
+        text.draw(
+            &mut pixmap,
+            target,
+            "Hallo Welt",
+            None,
+            FontSpec::ui(13.0),
+            colors::INK,
+            1.0,
+        );
+        for y in 0..20 {
+            for x in 20..100 {
+                assert_eq!(pixmap.pixel(x, y).map(|p| p.alpha()), Some(0));
+            }
+        }
+    }
+
+    #[test]
+    fn caret_stops_are_monotonic_and_hit_back() {
+        let mut text = TextRenderer::new();
+        let s = "Grüße";
+        let stops = text.caret_stops(s, FontSpec::ui(13.0), 1.0);
+        assert_eq!(stops.first(), Some(&(0, 0.0)));
+        assert_eq!(stops.last().map(|s| s.0), Some(s.len()));
+        for pair in stops.windows(2) {
+            assert!(pair[0].0 < pair[1].0);
+            assert!(pair[0].1 <= pair[1].1);
+        }
+        for (index, x) in &stops {
+            assert!(s.is_char_boundary(*index));
+            assert_eq!(text.hit(s, FontSpec::ui(13.0), *x + 0.1, 1.0), *index);
+        }
+        assert_eq!(text.hit(s, FontSpec::ui(13.0), -50.0, 1.0), 0);
+        assert_eq!(text.hit(s, FontSpec::ui(13.0), 5000.0, 1.0), s.len());
+    }
+
+    #[test]
+    fn caret_x_between_stops_uses_previous() {
+        let stops = [(0, 0.0), (2, 10.0), (3, 15.0)];
+        assert_eq!(caret_x_in(&stops, 1), 0.0);
+        assert_eq!(caret_x_in(&stops, 2), 10.0);
+        assert_eq!(caret_x_in(&stops, 9), 15.0);
+    }
+
+    #[test]
+    fn mnemonics_parse() {
+        let m = Mnemonic::parse("&Datei");
+        assert_eq!(m.text, "Datei");
+        assert_eq!(m.key, Some(('d', 0, 1)));
+        let m = Mnemonic::parse("Ö&ffnen && Speichern");
+        assert_eq!(m.text, "Öffnen & Speichern");
+        assert_eq!(m.key, Some(('f', 2, 3)));
+        let m = Mnemonic::parse("Kein Kürzel&");
+        assert_eq!(m.text, "Kein Kürzel");
+        assert_eq!(m.key, None);
+        let m = Mnemonic::parse("&Über");
+        assert_eq!(m.key, Some(('ü', 0, 2)));
+    }
+
+    #[test]
+    fn line_cache_is_bounded() {
+        let mut text = TextRenderer::new();
+        for i in 0..(LINE_CACHE_LIMIT + 100) {
+            text.measure(&format!("Zeile {i}"), FontSpec::ui(13.0));
+        }
+        for _ in 0..4 {
+            text.next_frame();
+        }
+        assert!(text.lines.is_empty());
+    }
+}

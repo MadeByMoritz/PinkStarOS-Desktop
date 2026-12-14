@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="can" x1="10" y1="0" x2="38" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C4C4D2"/>
+      <stop offset="0.35" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#A8949C"/>
+    </linearGradient>
+  </defs>
+  <path d="M11.5,14.5 H36.5 L34.5,42.5 H13.5 Z" fill="url(#can)" stroke="#6E6E7E" stroke-linejoin="round"/>
+  <path d="M18,19 L18.8,38 M24,19 V38 M30,19 L29.2,38" stroke="#6E6E7E" stroke-width="1.5" stroke-linecap="round"/>
+  <rect x="8.5" y="9.5" width="31" height="5" rx="1.5" fill="url(#can)" stroke="#6E6E7E"/>
+  <path d="M19.5,9.5 V6.5 H28.5 V9.5" fill="none" stroke="#6E6E7E"/>
+</svg>

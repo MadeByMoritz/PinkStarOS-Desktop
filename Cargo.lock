@@ -759,9 +759,9 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 name = "pinkstar-comp"
 version = "0.1.0"
 dependencies = [
+ "cosmic-text",
  "image",
  "pinkstar-ipc",
- "pinkstar-kit",
  "png",
  "rustix 1.1.6",
  "serde",
@@ -789,7 +789,10 @@ name = "pinkstar-kit"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
+ "png",
+ "resvg",
  "tiny-skia",
+ "toml",
 ]
 
 [[package]]

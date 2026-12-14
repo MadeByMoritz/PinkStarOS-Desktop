@@ -1,0 +1,886 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! The painter widgets draw with.
+//!
+//! Widgets think in logical pixels. The painter maps every rectangle to device
+//! pixels by rounding each edge on its own and fills straight edges without
+//! anti-aliasing, so outlines stay one crisp device pixel line at any scale.
+//! Hairlines are `round(scale)` device pixels wide. Only curves (rounded
+//! corners, check marks, stars) are anti-aliased.
+//!
+//! The painter draws into a layer pixmap that covers one damage rectangle of
+//! the window; `origin` is the position of that layer in window device
+//! pixels.
+
+use tiny_skia::{
+    FillRule, FilterQuality, GradientStop, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap,
+    PixmapPaint, Point as SkPoint, Rect as SkRect, Shader, SpreadMode, Stroke, Transform,
+};
+
+use crate::geom::{IRect, Point, Rect};
+use crate::icons::IconCache;
+use crate::paint::rounded_rect;
+use crate::text::{FontSpec, TextRenderer, TextTarget};
+use crate::theme::{Plastic, Rgba, Theme};
+
+/// Shared resources every window needs: fonts, shaped text and icons.
+#[derive(Default)]
+pub struct Resources {
+    pub text: TextRenderer,
+    pub icons: IconCache,
+}
+
+impl Resources {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// How to fill a shape.
+#[derive(Debug, Clone, Copy)]
+pub enum Fill<'f> {
+    Solid(Rgba),
+    /// Vertical gradient over the shape's own height; stops at 0.0..=1.0.
+    Vertical(&'f [(f32, Rgba)]),
+}
+
+/// Horizontal alignment of text in a box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Align {
+    #[default]
+    Start,
+    Center,
+    End,
+}
+
+/// Direction of arrow glyphs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+pub struct Painter<'a> {
+    pixmap: &'a mut Pixmap,
+    origin: (i32, i32),
+    scale: f32,
+    clip: IRect,
+    clips: Vec<IRect>,
+    offset: Point,
+    offsets: Vec<Point>,
+    mask: Option<(IRect, Mask)>,
+    theme: &'a Theme,
+    res: &'a mut Resources,
+}
+
+impl<'a> Painter<'a> {
+    /// A painter for a layer pixmap placed at `origin` in window device
+    /// pixels.
+    pub fn new(
+        pixmap: &'a mut Pixmap,
+        origin: (i32, i32),
+        scale: f32,
+        theme: &'a Theme,
+        res: &'a mut Resources,
+    ) -> Self {
+        let clip = IRect::new(
+            origin.0,
+            origin.1,
+            pixmap.width() as i32,
+            pixmap.height() as i32,
+        );
+        Self {
+            pixmap,
+            origin,
+            scale,
+            clip,
+            clips: Vec::new(),
+            offset: Point::default(),
+            offsets: Vec::new(),
+            mask: None,
+            theme,
+            res,
+        }
+    }
+
+    /// The theme; the reference outlives the borrow of the painter so
+    /// widgets can keep it while drawing.
+    pub fn theme(&self) -> &'a Theme {
+        self.theme
+    }
+
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
+    pub fn resources(&mut self) -> &mut Resources {
+        self.res
+    }
+
+    /// Device rectangle (window coordinates) of a logical rectangle.
+    pub fn dev(&self, r: Rect) -> IRect {
+        r.translate(self.offset.x, self.offset.y)
+            .to_device(self.scale)
+    }
+
+    /// Width of a logical hairline in device pixels, never zero.
+    pub fn hair(&self) -> i32 {
+        (self.scale.round() as i32).max(1)
+    }
+
+    /// A logical length in whole device pixels, at least one if positive.
+    pub fn px(&self, v: f32) -> i32 {
+        let d = (v * self.scale).round() as i32;
+        if v > 0.0 {
+            d.max(1)
+        } else {
+            d
+        }
+    }
+
+    /// Whether a logical rectangle touches the area being repainted.
+    pub fn visible(&self, r: Rect) -> bool {
+        !self.dev(r).intersect(&self.clip).is_empty()
+    }
+
+    /// Restrict drawing to `r` (intersected with the current clip).
+    pub fn push_clip(&mut self, r: Rect) {
+        self.clips.push(self.clip);
+        self.clip = self.clip.intersect(&self.dev(r));
+    }
+
+    pub fn pop_clip(&mut self) {
+        if let Some(c) = self.clips.pop() {
+            self.clip = c;
+        }
+    }
+
+    /// Shift everything drawn afterwards, used by scrolled content.
+    pub fn push_offset(&mut self, dx: f32, dy: f32) {
+        self.offsets.push(self.offset);
+        self.offset = Point::new(self.offset.x + dx, self.offset.y + dy);
+    }
+
+    pub fn pop_offset(&mut self) {
+        if let Some(o) = self.offsets.pop() {
+            self.offset = o;
+        }
+    }
+
+    fn layer_bounds(&self) -> IRect {
+        IRect::new(
+            self.origin.0,
+            self.origin.1,
+            self.pixmap.width() as i32,
+            self.pixmap.height() as i32,
+        )
+    }
+
+    /// Build the clip mask when the clip is smaller than the layer, so
+    /// anti-aliased shapes cannot bleed out of scrolled viewports.
+    fn ensure_mask(&mut self) {
+        if self.clip.contains_rect(&self.layer_bounds()) {
+            return;
+        }
+        if self.mask.as_ref().is_some_and(|(r, _)| *r == self.clip) {
+            return;
+        }
+        self.mask = None;
+        let (w, h) = (self.pixmap.width(), self.pixmap.height());
+        let Some(mut mask) = Mask::new(w, h) else {
+            return;
+        };
+        let local = self.to_local(self.clip);
+        if let Some(r) = sk_rect(local) {
+            let path = PathBuilder::from_rect(r);
+            mask.fill_path(&path, FillRule::Winding, false, Transform::identity());
+        }
+        self.mask = Some((self.clip, mask));
+    }
+
+    fn to_local(&self, r: IRect) -> IRect {
+        IRect::new(r.x - self.origin.0, r.y - self.origin.1, r.w, r.h)
+    }
+
+    // --- device space primitives -------------------------------------
+
+    /// Fill a device rectangle (window coordinates) without anti-aliasing.
+    pub fn fill_dev(&mut self, r: IRect, color: Rgba) {
+        let r = r.intersect(&self.clip);
+        if r.is_empty() || color.a == 0 {
+            return;
+        }
+        if let Some(rect) = sk_rect(self.to_local(r)) {
+            let mut paint = Paint::default();
+            paint.set_color(color.to_skia());
+            paint.anti_alias = false;
+            self.pixmap
+                .fill_rect(rect, &paint, Transform::identity(), None);
+        }
+    }
+
+    /// Fill a device rectangle with a vertical gradient spanning `r`.
+    pub fn fill_dev_gradient(&mut self, r: IRect, stops: &[(f32, Rgba)]) {
+        let visible = r.intersect(&self.clip);
+        if visible.is_empty() {
+            return;
+        }
+        let local = self.to_local(r);
+        let paint = gradient_paint(local.y as f32, local.bottom() as f32, stops, false);
+        if let Some(rect) = sk_rect(self.to_local(visible)) {
+            self.pixmap
+                .fill_rect(rect, &paint, Transform::identity(), None);
+        }
+    }
+
+    /// Fill a rounded device rectangle; `radius` in device pixels.
+    pub fn round_dev(&mut self, r: IRect, radius: f32, fill: Fill<'_>) {
+        if r.is_empty() || r.intersect(&self.clip).is_empty() {
+            return;
+        }
+        if radius < 0.5 {
+            match fill {
+                Fill::Solid(c) => self.fill_dev(r, c),
+                Fill::Vertical(stops) => self.fill_dev_gradient(r, stops),
+            }
+            return;
+        }
+        let l = self.to_local(r);
+        let Some(path) = rounded_rect(l.x as f32, l.y as f32, l.w as f32, l.h as f32, radius)
+        else {
+            return;
+        };
+        let paint = match fill {
+            Fill::Solid(c) => solid_paint(c),
+            Fill::Vertical(stops) => gradient_paint(l.y as f32, l.bottom() as f32, stops, true),
+        };
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        self.pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            mask,
+        );
+    }
+
+    /// A ring between two rounded device rectangles.
+    fn ring_dev(&mut self, outer: IRect, radius: f32, width: i32, color: Rgba) {
+        let inner = outer.inset(width);
+        let l = self.to_local(outer);
+        let li = self.to_local(inner);
+        let mut pb = PathBuilder::new();
+        push_round_rect(&mut pb, l, radius);
+        push_round_rect(&mut pb, li, (radius - width as f32).max(0.0));
+        let Some(path) = pb.finish() else {
+            return;
+        };
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        self.pixmap.fill_path(
+            &path,
+            &solid_paint(color),
+            FillRule::EvenOdd,
+            Transform::identity(),
+            mask,
+        );
+    }
+
+    // --- logical primitives ------------------------------------------
+
+    pub fn fill_rect(&mut self, r: Rect, color: Rgba) {
+        let d = self.dev(r);
+        self.fill_dev(d, color);
+    }
+
+    pub fn fill_gradient(&mut self, r: Rect, stops: &[(f32, Rgba)]) {
+        let d = self.dev(r);
+        self.fill_dev_gradient(d, stops);
+    }
+
+    pub fn round_rect(&mut self, r: Rect, radius: f32, fill: Fill<'_>) {
+        let d = self.dev(r);
+        self.round_dev(d, radius * self.scale, fill);
+    }
+
+    /// One hairline outline along the inside of `r`.
+    pub fn outline(&mut self, r: Rect, radius: f32, color: Rgba) {
+        let d = self.dev(r);
+        let h = self.hair();
+        self.ring_dev(d, radius * self.scale, h, color);
+    }
+
+    /// The plastic look: outline, three stop body and gloss on the upper half.
+    pub fn plastic(&mut self, r: Rect, radius: f32, p: &Plastic) {
+        let o = self.dev(r);
+        let h = self.hair();
+        let rad = radius * self.scale;
+        self.round_dev(o, rad, Fill::Solid(p.outline));
+        let inner = o.inset(h);
+        self.round_dev(
+            inner,
+            (rad - h as f32).max(0.0),
+            Fill::Vertical(&[(0.0, p.top), (0.5, p.mid), (1.0, p.bottom)]),
+        );
+        if p.gloss_top > 0 {
+            let gloss = IRect::new(inner.x + h, inner.y + h, inner.w - 2 * h, inner.h / 2 - h);
+            let white = self.theme.palette.white;
+            self.round_dev(
+                gloss,
+                (rad - 2.0 * h as f32).max(0.0),
+                Fill::Vertical(&[
+                    (0.0, white.with_alpha(p.gloss_top)),
+                    (1.0, white.with_alpha(p.gloss_bottom)),
+                ]),
+            );
+        }
+    }
+
+    /// A sunken field: outline, face and an inner shadow along the top.
+    pub fn sunken(&mut self, r: Rect, radius: f32, face: Rgba, outline: Rgba) {
+        let o = self.dev(r);
+        let h = self.hair();
+        let rad = radius * self.scale;
+        self.round_dev(o, rad, Fill::Solid(outline));
+        let inner = o.inset(h);
+        self.round_dev(inner, (rad - h as f32).max(0.0), Fill::Solid(face));
+        let shade = self.theme.palette.shadow.with_alpha(28);
+        let corner = rad.ceil() as i32;
+        self.fill_dev(
+            IRect::new(inner.x + corner, inner.y, inner.w - 2 * corner, h),
+            shade,
+        );
+        self.fill_dev(
+            IRect::new(inner.x, inner.y + corner, h, inner.h - 2 * corner),
+            shade.with_alpha(14),
+        );
+    }
+
+    /// The keyboard focus ring around `r`.
+    pub fn focus_ring(&mut self, r: Rect, radius: f32) {
+        let m = &self.theme.metrics;
+        let out = m.focus_gap + m.focus_width;
+        let o = self.dev(r.inflate(out));
+        let w = self.px(m.focus_width);
+        let color = self.theme.palette.focus.with_alpha(210);
+        self.ring_dev(o, (radius + out) * self.scale, w, color);
+    }
+
+    /// Feedback around a drop target while something is dragged over it.
+    pub fn drop_highlight(&mut self, r: Rect, radius: f32) {
+        let o = self.dev(r);
+        let w = self.px(self.theme.metrics.focus_width);
+        let p = &self.theme.palette;
+        let (fill, ring) = (p.pink.with_alpha(36), p.pink);
+        self.round_dev(o, radius * self.scale, Fill::Solid(fill));
+        self.ring_dev(o, radius * self.scale, w, ring);
+    }
+
+    /// Soft drop shadow below a floating rectangle (menus, tooltips).
+    pub fn shadow(&mut self, r: Rect, radius: f32) {
+        let steps = self.px(self.theme.metrics.shadow);
+        let base = self.dev(r);
+        let drop = self.hair();
+        let color = self.theme.palette.shadow;
+        for i in (1..=steps).rev() {
+            let alpha = (60 / steps.max(1)) as u8;
+            let o = IRect::new(
+                base.x - i + drop,
+                base.y - i + 2 * drop,
+                base.w + 2 * i - 2 * drop,
+                base.h + 2 * i - drop,
+            );
+            self.round_dev(
+                o,
+                radius * self.scale + i as f32,
+                Fill::Solid(color.with_alpha(alpha)),
+            );
+        }
+    }
+
+    /// Horizontal etched line (dark over light) starting at the top of `r`.
+    pub fn etched_h(&mut self, x: f32, y: f32, w: f32) {
+        let d = self.dev(Rect::new(x, y, w, 1.0));
+        let h = self.hair();
+        let p = &self.theme.palette;
+        let (dark, light) = (p.etch_dark, p.etch_light);
+        self.fill_dev(IRect::new(d.x, d.y, d.w, h), dark);
+        self.fill_dev(IRect::new(d.x, d.y + h, d.w, h), light);
+    }
+
+    /// Vertical etched line (dark left of light).
+    pub fn etched_v(&mut self, x: f32, y: f32, h: f32) {
+        let d = self.dev(Rect::new(x, y, 1.0, h));
+        let w = self.hair();
+        let p = &self.theme.palette;
+        let (dark, light) = (p.etch_dark, p.etch_light);
+        self.fill_dev(IRect::new(d.x, d.y, w, d.h), dark);
+        self.fill_dev(IRect::new(d.x + w, d.y, w, d.h), light);
+    }
+
+    /// Fill an arbitrary path given in logical coordinates.
+    pub fn fill_path(&mut self, path: &Path, fill: Fill<'_>) {
+        let t = self.path_transform();
+        let paint = match fill {
+            Fill::Solid(c) => solid_paint(c),
+            Fill::Vertical(stops) => {
+                let b = path.bounds();
+                let mut p = gradient_paint(b.top(), b.bottom(), stops, true);
+                p.shader.transform(t);
+                p
+            }
+        };
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        self.pixmap
+            .fill_path(path, &paint, FillRule::Winding, t, mask);
+    }
+
+    /// Stroke a path given in logical coordinates; `width` is logical.
+    pub fn stroke_path(&mut self, path: &Path, width: f32, color: Rgba) {
+        let t = self.path_transform();
+        let stroke = Stroke {
+            width,
+            line_cap: tiny_skia::LineCap::Round,
+            line_join: tiny_skia::LineJoin::Round,
+            ..Stroke::default()
+        };
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        self.pixmap
+            .stroke_path(path, &solid_paint(color), &stroke, t, mask);
+    }
+
+    fn path_transform(&self) -> Transform {
+        let s = self.scale;
+        Transform::from_row(
+            s,
+            0.0,
+            0.0,
+            s,
+            self.offset.x * s - self.origin.0 as f32,
+            self.offset.y * s - self.origin.1 as f32,
+        )
+    }
+
+    /// A solid triangle pointing in `dir`, centred in `r`, `size` logical
+    /// pixels from base to tip. Snapped so the base is a crisp edge.
+    pub fn arrow(&mut self, r: Rect, dir: Direction, size: f32, color: Rgba) {
+        let d = self.dev(r);
+        let tip = self.px(size) as f32;
+        let half = tip;
+        let cx = (d.x + d.w / 2) as f32 - self.origin.0 as f32;
+        let cy = (d.y + d.h / 2) as f32 - self.origin.1 as f32;
+        let mut pb = PathBuilder::new();
+        match dir {
+            Direction::Down => {
+                let y0 = cy - (tip / 2.0).floor();
+                pb.move_to(cx - half, y0);
+                pb.line_to(cx + half, y0);
+                pb.line_to(cx, y0 + tip);
+            }
+            Direction::Up => {
+                let y0 = cy + (tip / 2.0).ceil();
+                pb.move_to(cx - half, y0);
+                pb.line_to(cx + half, y0);
+                pb.line_to(cx, y0 - tip);
+            }
+            Direction::Right => {
+                let x0 = cx - (tip / 2.0).floor();
+                pb.move_to(x0, cy - half);
+                pb.line_to(x0, cy + half);
+                pb.line_to(x0 + tip, cy);
+            }
+            Direction::Left => {
+                let x0 = cx + (tip / 2.0).ceil();
+                pb.move_to(x0, cy - half);
+                pb.line_to(x0, cy + half);
+                pb.line_to(x0 - tip, cy);
+            }
+        }
+        pb.close();
+        if let Some(path) = pb.finish() {
+            self.ensure_mask();
+            let bounds = self.layer_bounds();
+            let mask = mask_ref(&self.mask, self.clip, bounds);
+            self.pixmap.fill_path(
+                &path,
+                &solid_paint(color),
+                FillRule::Winding,
+                Transform::identity(),
+                mask,
+            );
+        }
+    }
+
+    /// A check mark filling `r`.
+    pub fn check_mark(&mut self, r: Rect, color: Rgba) {
+        let mut pb = PathBuilder::new();
+        pb.move_to(r.x + r.w * 0.2, r.y + r.h * 0.52);
+        pb.line_to(r.x + r.w * 0.42, r.y + r.h * 0.74);
+        pb.line_to(r.x + r.w * 0.8, r.y + r.h * 0.26);
+        if let Some(path) = pb.finish() {
+            self.stroke_path(&path, r.w * 0.16, color);
+        }
+    }
+
+    /// The PinkStarOS star: wine outline, white rim, gradient body.
+    pub fn star(&mut self, center: Point, radius: f32, rotation: f32) {
+        let Some(path) = star_path(center, radius, rotation) else {
+            return;
+        };
+        let p = &self.theme.palette;
+        let (wine, white) = (p.wine, p.white);
+        let stops = [(0.0, p.pink_light), (0.45, p.pink), (1.0, p.pink_dark)];
+        self.stroke_path(&path, radius * 0.16, wine);
+        self.stroke_path(&path, radius * 0.06, white);
+        let t = self.path_transform();
+        let mut paint = gradient_paint(center.y - radius, center.y + radius, &stops, true);
+        paint.shader.transform(t);
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        self.pixmap
+            .fill_path(&path, &paint, FillRule::Winding, t, mask);
+    }
+
+    // --- text and images ---------------------------------------------
+
+    pub fn measure(&mut self, text: &str, font: FontSpec) -> f32 {
+        self.res.text.measure(text, font)
+    }
+
+    pub fn text_renderer(&mut self) -> &mut TextRenderer {
+        &mut self.res.text
+    }
+
+    /// Device y of a line box vertically centred in `r`.
+    fn centered_line_y(&self, r: Rect, font: FontSpec) -> i32 {
+        let d = self.dev(r);
+        let lh = (font.size * self.scale * 1.25).ceil() as i32;
+        d.y + (d.h - lh) / 2
+    }
+
+    /// One line of text vertically centred in `r`, aligned horizontally and
+    /// shortened with an ellipsis when it does not fit.
+    pub fn text(&mut self, r: Rect, text: &str, font: FontSpec, color: Rgba, align: Align) {
+        if text.is_empty() {
+            return;
+        }
+        let width = self.res.text.measure(text, font);
+        let d = self.dev(r);
+        let x = match align {
+            Align::Start => d.x,
+            Align::Center => {
+                d.x + ((d.w as f32 - width * self.scale) / 2.0).round().max(0.0) as i32
+            }
+            Align::End => d.right() - (width * self.scale).ceil() as i32,
+        };
+        let y = self.centered_line_y(r, font);
+        let max = (width > r.w + 0.5).then_some(r.w);
+        let clip = self.to_local(self.clip.intersect(&d));
+        let target = TextTarget {
+            x: x.max(d.x) - self.origin.0,
+            y: y - self.origin.1,
+            clip,
+        };
+        self.res
+            .text
+            .draw(self.pixmap, target, text, max, font, color, self.scale);
+    }
+
+    /// Text with a one device pixel shadow below it, for plastic surfaces.
+    pub fn text_shadowed(
+        &mut self,
+        r: Rect,
+        text: &str,
+        font: FontSpec,
+        color: Rgba,
+        shadow: Option<Rgba>,
+        align: Align,
+    ) {
+        if let Some(s) = shadow {
+            let dy = self.hair() as f32 / self.scale;
+            self.text(r.translate(0.0, dy), text, font, s, align);
+        }
+        self.text(r, text, font, color, align);
+    }
+
+    /// Underline the byte range `range` of `text` drawn with [`Self::text`]
+    /// at `Align::Start` in `r` (mnemonics, links).
+    pub fn underline(
+        &mut self,
+        r: Rect,
+        text: &str,
+        range: (usize, usize),
+        font: FontSpec,
+        color: Rgba,
+    ) {
+        let scale = self.scale;
+        let x0 = self.res.text.caret_x(text, font, range.0, scale);
+        let x1 = self.res.text.caret_x(text, font, range.1, scale);
+        let d = self.dev(r);
+        let y = self.centered_line_y(r, font) + (font.size * scale * 1.12).round() as i32;
+        let line = IRect::new(
+            d.x + (x0 * scale).round() as i32,
+            y,
+            ((x1 - x0) * scale).round().max(1.0) as i32,
+            self.hair(),
+        );
+        self.fill_dev(line.intersect(&d), color);
+    }
+
+    /// An icon from the icon cache, centred in `r` at the largest whole
+    /// device size that fits.
+    pub fn icon(&mut self, r: Rect, name: &str, opacity: f32) {
+        let d = self.dev(r);
+        let size = d.w.min(d.h);
+        if size <= 0 {
+            return;
+        }
+        let x = d.x + (d.w - size) / 2 - self.origin.0;
+        let y = d.y + (d.h - size) / 2 - self.origin.1;
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        let Some(icon) = self.res.icons.get(name, size as u32) else {
+            return;
+        };
+        let paint = PixmapPaint {
+            opacity: opacity.clamp(0.0, 1.0),
+            ..PixmapPaint::default()
+        };
+        self.pixmap
+            .draw_pixmap(x, y, icon.as_ref(), &paint, Transform::identity(), mask);
+    }
+
+    /// A raster image scaled into `r`.
+    pub fn image(&mut self, r: Rect, image: &Pixmap, opacity: f32) {
+        let d = self.to_local(self.dev(r));
+        if d.is_empty() || image.width() == 0 || image.height() == 0 {
+            return;
+        }
+        let sx = d.w as f32 / image.width() as f32;
+        let sy = d.h as f32 / image.height() as f32;
+        let quality = if (sx - 1.0).abs() < f32::EPSILON && (sy - 1.0).abs() < f32::EPSILON {
+            FilterQuality::Nearest
+        } else {
+            FilterQuality::Bilinear
+        };
+        let paint = PixmapPaint {
+            opacity: opacity.clamp(0.0, 1.0),
+            quality,
+            ..PixmapPaint::default()
+        };
+        self.ensure_mask();
+        let bounds = self.layer_bounds();
+        let mask = mask_ref(&self.mask, self.clip, bounds);
+        self.pixmap.draw_pixmap(
+            0,
+            0,
+            image.as_ref(),
+            &paint,
+            Transform::from_row(sx, 0.0, 0.0, sy, d.x as f32, d.y as f32),
+            mask,
+        );
+    }
+}
+
+impl IRect {
+    /// Shrink by `d` device pixels on every side.
+    pub fn inset(&self, d: i32) -> IRect {
+        IRect::new(
+            self.x + d,
+            self.y + d,
+            (self.w - 2 * d).max(0),
+            (self.h - 2 * d).max(0),
+        )
+    }
+}
+
+/// Five pointed star path around `center`.
+pub fn star_path(center: Point, radius: f32, rotation: f32) -> Option<Path> {
+    // Inner radius ratio of the PinkStarOS star.
+    const INNER: f32 = 0.41;
+    let mut pb = PathBuilder::new();
+    for i in 0..10 {
+        let a = rotation - std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
+        let r = if i % 2 == 0 { radius } else { radius * INNER };
+        let (x, y) = (center.x + r * a.cos(), center.y + r * a.sin());
+        if i == 0 {
+            pb.move_to(x, y);
+        } else {
+            pb.line_to(x, y);
+        }
+    }
+    pb.close();
+    pb.finish()
+}
+
+/// The clip mask, if the clip is smaller than the layer.
+fn mask_ref(mask: &Option<(IRect, Mask)>, clip: IRect, bounds: IRect) -> Option<&Mask> {
+    if clip.contains_rect(&bounds) {
+        None
+    } else {
+        mask.as_ref().filter(|(r, _)| *r == clip).map(|(_, m)| m)
+    }
+}
+
+fn push_round_rect(pb: &mut PathBuilder, r: IRect, radius: f32) {
+    let (x, y, w, h) = (r.x as f32, r.y as f32, r.w as f32, r.h as f32);
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    if let Some(path) = rounded_rect(x, y, w, h, radius.max(0.0)) {
+        pb.push_path(&path);
+    }
+}
+
+fn sk_rect(r: IRect) -> Option<SkRect> {
+    SkRect::from_xywh(r.x as f32, r.y as f32, r.w as f32, r.h as f32)
+}
+
+fn solid_paint(color: Rgba) -> Paint<'static> {
+    let mut paint = Paint::default();
+    paint.set_color(color.to_skia());
+    paint.anti_alias = true;
+    paint
+}
+
+fn gradient_paint(y0: f32, y1: f32, stops: &[(f32, Rgba)], anti_alias: bool) -> Paint<'static> {
+    let fallback = stops
+        .first()
+        .map_or(Rgba::rgb(0, 0, 0).with_alpha(0), |s| s.1);
+    let shader = LinearGradient::new(
+        SkPoint::from_xy(0.0, y0),
+        SkPoint::from_xy(0.0, y1.max(y0 + 1.0)),
+        stops
+            .iter()
+            .map(|(p, c)| GradientStop::new(*p, c.to_skia()))
+            .collect(),
+        SpreadMode::Pad,
+        Transform::identity(),
+    )
+    .unwrap_or(Shader::SolidColor(fallback.to_skia()));
+    Paint {
+        shader,
+        anti_alias,
+        ..Paint::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_painter(w: u32, h: u32, scale: f32, f: impl FnOnce(&mut Painter<'_>)) -> Pixmap {
+        let Some(mut pixmap) = Pixmap::new(w, h) else {
+            panic!("pixmap");
+        };
+        let theme = Theme::default();
+        let mut res = Resources::new();
+        let mut p = Painter::new(&mut pixmap, (0, 0), scale, &theme, &mut res);
+        f(&mut p);
+        pixmap
+    }
+
+    fn alpha(p: &Pixmap, x: u32, y: u32) -> u8 {
+        p.pixel(x, y).map_or(0, |c| c.alpha())
+    }
+
+    #[test]
+    fn rect_edges_are_crisp_at_fractional_scale() {
+        let red = Rgba::rgb(255, 0, 0);
+        let p = with_painter(20, 20, 1.5, |p| {
+            p.fill_rect(Rect::new(1.0, 1.0, 5.0, 5.0), red)
+        });
+        // 1.5..9.0 rounds to 2..9: fully opaque inside, untouched outside.
+        assert_eq!(alpha(&p, 2, 2), 255);
+        assert_eq!(alpha(&p, 8, 8), 255);
+        assert_eq!(alpha(&p, 1, 1), 0);
+        assert_eq!(alpha(&p, 9, 9), 0);
+    }
+
+    #[test]
+    fn hairline_is_whole_pixels() {
+        for (scale, expect) in [(1.0, 1), (1.25, 1), (1.5, 2), (2.0, 2)] {
+            let mut hair = 0;
+            with_painter(4, 4, scale, |p| hair = p.hair());
+            assert_eq!(hair, expect, "scale {scale}");
+        }
+    }
+
+    #[test]
+    fn clip_limits_all_primitives() {
+        let red = Rgba::rgb(255, 0, 0);
+        let p = with_painter(40, 40, 1.0, |p| {
+            p.push_clip(Rect::new(0.0, 0.0, 10.0, 10.0));
+            p.fill_rect(Rect::new(0.0, 0.0, 40.0, 40.0), red);
+            p.round_rect(Rect::new(0.0, 0.0, 40.0, 40.0), 4.0, Fill::Solid(red));
+            p.star(Point::new(20.0, 20.0), 15.0, 0.0);
+            p.icon(Rect::new(0.0, 0.0, 40.0, 40.0), "folder", 1.0);
+            p.pop_clip();
+        });
+        for y in 0..40 {
+            for x in 0..40 {
+                if x >= 10 || y >= 10 {
+                    assert_eq!(alpha(&p, x, y), 0, "{x},{y}");
+                }
+            }
+        }
+        assert_eq!(alpha(&p, 5, 5), 255);
+    }
+
+    #[test]
+    fn offset_moves_drawing() {
+        let red = Rgba::rgb(255, 0, 0);
+        let p = with_painter(20, 20, 2.0, |p| {
+            p.push_offset(3.0, 0.0);
+            p.fill_rect(Rect::new(0.0, 0.0, 1.0, 1.0), red);
+            p.pop_offset();
+        });
+        assert_eq!(alpha(&p, 6, 0), 255);
+        assert_eq!(alpha(&p, 5, 0), 0);
+    }
+
+    #[test]
+    fn layer_origin_is_subtracted() {
+        let Some(mut pixmap) = Pixmap::new(10, 10) else {
+            panic!("pixmap");
+        };
+        let theme = Theme::default();
+        let mut res = Resources::new();
+        let mut p = Painter::new(&mut pixmap, (100, 100), 1.0, &theme, &mut res);
+        p.fill_rect(Rect::new(100.0, 100.0, 2.0, 2.0), Rgba::rgb(0, 0, 255));
+        p.fill_rect(Rect::new(0.0, 0.0, 50.0, 50.0), Rgba::rgb(255, 0, 0));
+        assert_eq!(alpha(&pixmap, 0, 0), 255);
+        assert_eq!(pixmap.pixel(0, 0).map(|c| c.blue()), Some(255));
+        assert_eq!(alpha(&pixmap, 5, 5), 0);
+    }
+
+    #[test]
+    fn plastic_has_outline_and_lighter_top() {
+        let theme = Theme::default();
+        let style = theme.plastic(crate::theme::PlasticKind::Accent, Default::default());
+        let p = with_painter(40, 24, 1.0, |p| {
+            p.plastic(Rect::new(0.0, 0.0, 40.0, 24.0), 4.0, &style)
+        });
+        let px = |x, y| {
+            p.pixel(x, y)
+                .map_or((0, 0, 0), |c| (c.red(), c.green(), c.blue()))
+        };
+        assert_eq!(
+            px(20, 0),
+            (style.outline.r, style.outline.g, style.outline.b)
+        );
+        let top = px(20, 3);
+        let bottom = px(20, 21);
+        assert!(top.1 > bottom.1, "{top:?} {bottom:?}");
+    }
+}
