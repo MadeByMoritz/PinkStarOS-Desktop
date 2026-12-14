@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 # Assets
 
-Handgezeichnete Quellen für Zeiger und später Icons. Alle Assets in diesem
+Handgezeichnete Quellen für Mauszeiger, Icons und Avatare. Alle Assets in diesem
 Verzeichnis stehen wie der Code unter der Moritz Open License 1.0, siehe
 [LICENSE](../LICENSE).
 
@@ -34,3 +34,40 @@ Zum Ausprobieren:
     XCURSOR_THEME=PinkStarOS XCURSOR_SIZE=24 <programm>
 
 Erzeugte Dateien unter `dist/` werden nicht eingecheckt.
+
+## Icons
+
+Das Icon-Theme folgt der freedesktop Icon Theme Specification. Die Quellen
+liegen in `icons/src/`, meist 64x64 Einheiten groß. Für 16 und 24 px gibt es zu
+vielen Quellen eigene, auf dem Pixelraster gezeichnete Varianten (`name.16.svg`,
+`name.24.svg`), die das Werkzeug bei diesen Größen automatisch nimmt. Die
+Aktionssymbole sind direkt auf dem 16-px-Raster gezeichnet.
+
+`icons/icons.toml` setzt jedes Symbol aus Bausteinen zusammen (Ordner,
+Dokumentblatt, Abzeichen, Lautsprecher, Signalbögen) und vergibt die
+Aliasnamen. Die Konturbreite pro Größe und der Schlagschatten (ab 32 px) kommen
+aus dem Manifest.
+
+    cargo run -p xtask-assets --release -- icons --preview
+
+schreibt `dist/icons/PinkStarOS/` mit PNGs in 16 bis 256 px, `scalable/` als
+SVG und `index.theme` (`Inherits=hicolor`), dazu die Avatare aus
+`icons/avatars/` als 256-px-PNG nach `dist/icons/avatars/`. Danach prüft das
+Werkzeug, dass jeder Name in jeder Größe gefunden wird und unbekannte Namen bei
+`application-octet-stream`, `applications-other` oder `image-missing` landen.
+Die Kontaktbögen `dist/icons/preview-<kontext>.png` (16 bis 64 px, 16 px
+dreifach vergrößert) und `preview-<kontext>-128.png` zeigen jedes Symbol auf
+hellem und dunklem Grund.
+
+Farben: Graphit, Schwarz, Grau und Weiß; Pink nur für den PinkStar und als
+kleiner Akzent, Gelb, Rot, Blau und Grün nur für Warnung, Fehler, Info und
+Akku.
+
+## Gesamt-Theme
+
+    cargo run -p xtask-assets --release -- theme
+
+baut Zeiger und Icons und legt beides in `dist/theme/PinkStarOS/` zusammen
+(Icons plus `cursors/`). Installieren:
+
+    cp -a dist/theme/PinkStarOS ~/.local/share/icons/
