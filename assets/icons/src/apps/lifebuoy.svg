@@ -1,8 +1,11 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Lifebuoy: white ring with graphite bands. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs><linearGradient id="w" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><clipPath id="r"><path d="M58,32 A26,26 0 1 1 6,32 A26,26 0 1 1 58,32 Z M44,32 A12,12 0 1 0 20,32 A12,12 0 1 0 44,32 Z" fill-rule="evenodd"/></clipPath></defs>
-<path d="M58.5,32 A26.5,26.5 0 1 1 5.5,32 A26.5,26.5 0 1 1 58.5,32 Z M43.5,32 A11.5,11.5 0 1 0 20.5,32 A11.5,11.5 0 1 0 43.5,32 Z" fill-rule="evenodd" fill="url(#w)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
-<g clip-path="url(#r)" fill="url(#d)" stroke="#0B0B0F" stroke-width="1"><path d="M32,32 L20,2 H44 Z M32,32 L20,62 H44 Z M32,32 L2,20 V44 Z M32,32 L62,20 V44 Z"/></g>
-<circle cx="32" cy="32" r="11.5" fill="none" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M26,7.5 A25,25 0 0 1 38,7.5" fill="none" stroke="#FF3D81" stroke-width="2" stroke-linecap="round"/>
+<!-- Lifebuoy: white ring with graphite bands and a pink rope. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="ground" gradientUnits="userSpaceOnUse" cx="128" cy="238" r="96" gradientTransform="translate(128 238) scale(1 0.1) translate(-128 -238)"><stop offset="0" stop-color="#000000" stop-opacity="0.55"/><stop offset="0.6" stop-color="#000000" stop-opacity="0.22"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient><radialGradient id="w" gradientUnits="userSpaceOnUse" cx="100" cy="90" r="170"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.6" stop-color="#E4E4EC"/><stop offset="1" stop-color="#8C8C9C"/></radialGradient><radialGradient id="d" gradientUnits="userSpaceOnUse" cx="100" cy="90" r="170"><stop offset="0" stop-color="#6A6A78"/><stop offset="1" stop-color="#0B0B0F"/></radialGradient><clipPath id="r"><path d="M232,124 A104,104 0 1 1 24,124 A104,104 0 1 1 232,124 Z M176,124 A48,48 0 1 0 80,124 A48,48 0 1 0 176,124 Z" fill-rule="evenodd"/></clipPath></defs>
+<ellipse cx="128" cy="234" rx="96" ry="9" fill="url(#ground)"/>
+<path d="M232,124 A104,104 0 1 1 24,124 A104,104 0 1 1 232,124 Z M176,124 A48,48 0 1 0 80,124 A48,48 0 1 0 176,124 Z" fill-rule="evenodd" fill="url(#w)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<g clip-path="url(#r)" fill="url(#d)" stroke="#0B0B0F" stroke-width="2"><path d="M128,124 L84,0 H172 Z M128,124 L84,256 H172 Z M128,124 L0,80 V168 Z M128,124 L256,80 V168 Z"/></g>
+<circle cx="128" cy="124" r="76" fill="none" stroke="#FF3D81" stroke-width="4" stroke-dasharray="34 26"/>
+<path d="M44,96 C56,52 96,28 128,28 C160,28 200,52 212,96" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-opacity="0.8" filter="url(#b4)"/>
+<path d="M176,124 A48,48 0 1 0 80,124 A48,48 0 1 0 176,124 Z" fill="none" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
 </svg>
