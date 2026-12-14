@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Keyboard for 16 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-<rect x="0.5" y="4.5" width="15" height="8" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<rect x="0.5" y="4.5" width="15" height="8" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
 <path d="M2,6 H3 V7 H2 Z M4,6 H5 V7 H4 Z M6,6 H7 V7 H6 Z M8,6 H9 V7 H8 Z M10,6 H11 V7 H10 Z M12,6 H14 V7 H12 Z M2,8 H4 V9 H2 Z M5,8 H6 V9 H5 Z M7,8 H8 V9 H7 Z M9,8 H10 V9 H9 Z M11,8 H14 V9 H11 Z M4,10 H12 V11 H4 Z" fill="#C4C4D2"/>
 </svg>

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Framed landscape. For 24 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-<g fill="#D6D6E0"><path d="M8,12 H16 V19 H8 Z M9,13 V18 H15 V13 Z" fill-rule="evenodd"/><path d="M9,17 H10 V16 H11 V15 H12 V16 H13 V17 H15 V18 H9 Z"/><rect x="13" y="14" width="1" height="1"/></g>
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<g fill="url(#zs)"><path d="M8,12 H16 V19 H8 Z M9,13 V18 H15 V13 Z" fill-rule="evenodd"/><path d="M9,17 H10 V16 H11 V15 H12 V16 H13 V17 H15 V18 H9 Z"/><rect x="13" y="14" width="1" height="1"/></g>
 </svg>

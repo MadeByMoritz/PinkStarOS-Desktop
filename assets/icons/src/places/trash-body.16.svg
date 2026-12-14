@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Bin for 16 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
 <defs><linearGradient id="c" gradientUnits="userSpaceOnUse" x1="3" y1="0" x2="13" y2="0"><stop offset="0" stop-color="#5E5E6C"/><stop offset="0.16" stop-color="#E8E8EE"/><stop offset="0.3" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#B4B4C2"/><stop offset="0.85" stop-color="#5A5A68"/><stop offset="1" stop-color="#8C8C9C"/></linearGradient></defs>
 <path d="M3.5,4.5 H12.5 L11.5,14.5 H4.5 Z" fill="url(#c)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M6.5,6 V13 M9.5,6 V13" stroke="#6E6E7E"/>
-<rect x="1.5" y="2.5" width="13" height="2" fill="#E4E4EC" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="1.5" y="2.5" width="13" height="2" fill="url(#zs)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
 </svg>

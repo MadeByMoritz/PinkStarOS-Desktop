@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Capital A. For 24 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-<path d="M11,7 H14 L18,18 H15 L14.3,16 H10.7 L10,18 H7 Z M11.4,13.5 H13.6 L12.5,10 Z" fill="#2E2E36" fill-rule="evenodd"/>
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<path d="M11,7 H14 L18,18 H15 L14.3,16 H10.7 L10,18 H7 Z M11.4,13.5 H13.6 L12.5,10 Z" fill="url(#zd)" fill-rule="evenodd"/>
 </svg>

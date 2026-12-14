@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Photo for 16 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-<rect x="0.5" y="2.5" width="15" height="12" fill="#FAFAFC" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><rect x="2.5" y="4.5" width="11" height="8" fill="#24242C"/><path d="M3,12 H13 V11 H12 V10 H11 V9 H10 V10 H9 V11 H8 V9 H7 V8 H6 V9 H5 V10 H4 V11 H3 Z" fill="#C4C4D2"/><rect x="10" y="6" width="2" height="2" fill="#FF3D81"/>
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<rect x="0.5" y="2.5" width="15" height="12" fill="url(#zs)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><rect x="2.5" y="4.5" width="11" height="8" fill="#24242C"/><path d="M3,12 H13 V11 H12 V10 H11 V9 H10 V10 H9 V11 H8 V9 H7 V8 H6 V9 H5 V10 H4 V11 H3 Z" fill="#C4C4D2"/><rect x="10" y="6" width="2" height="2" fill="#FF3D81"/>
 </svg>

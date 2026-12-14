@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Arrow into a tray. For 16 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-<g fill="#D6D6E0"><path d="M7,8 H9 V10 H10 V11 H9 V12 H7 V11 H6 V10 H7 Z M5,12 H6 V13 H10 V12 H11 V13 H11 V14 H5 Z" transform="translate(0 -1)"/></g>
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<g fill="url(#zs)"><path d="M7,8 H9 V10 H10 V11 H9 V12 H7 V11 H6 V10 H7 Z M5,12 H6 V13 H10 V12 H11 V13 H11 V14 H5 Z" transform="translate(0 -1)"/></g>
 </svg>

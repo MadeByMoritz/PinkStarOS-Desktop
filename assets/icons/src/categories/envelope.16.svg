@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Letter for 16 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-<rect x="6.5" y="8.5" width="9" height="7" fill="#FAFAFC" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M7,9 L11,12 L15,9" fill="none" stroke="#6E6E7E"/>
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<rect x="6.5" y="8.5" width="9" height="7" fill="url(#zs)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M7,9 L11,12 L15,9" fill="none" stroke="#6E6E7E"/>
 </svg>

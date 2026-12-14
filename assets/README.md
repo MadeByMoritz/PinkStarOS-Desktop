@@ -38,9 +38,11 @@ Erzeugte Dateien unter `dist/` werden nicht eingecheckt.
 ## Icons
 
 Das Icon-Theme folgt der freedesktop Icon Theme Specification. Die Quellen
-liegen in `icons/src/`, meist 64x64 Einheiten groß. Für 16 und 24 px gibt es zu
-vielen Quellen eigene, auf dem Pixelraster gezeichnete Varianten (`name.16.svg`,
-`name.24.svg`), die das Werkzeug bei diesen Größen automatisch nimmt. Die
+liegen in `icons/src/`. Die großen Symbole sind auf 256x256 Einheiten als
+plastische Objekte gezeichnet (Dreiviertelansicht, Verläufe, Glanz, Lichtkante,
+Bodenschatten). Für kleine Größen gibt es eigene, auf dem Pixelraster
+gezeichnete Varianten (`name.16.svg`, `.24`, `.32`, `.48`); das Werkzeug nimmt
+bei jeder Größe die kleinste passende Variante, sonst die große Zeichnung. Die
 Aktionssymbole sind direkt auf dem 16-px-Raster gezeichnet.
 
 `icons/icons.toml` setzt jedes Symbol aus Bausteinen zusammen (Ordner,

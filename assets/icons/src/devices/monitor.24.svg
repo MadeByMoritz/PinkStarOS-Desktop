@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Monitor for 24 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2=""><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
 <defs><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="16"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient></defs>
-<path d="M9.5,17.5 H14.5 V20.5 H17.5 V21.5 H6.5 V20.5 H9.5 Z" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
-<rect x="1.5" y="3.5" width="21" height="14" rx="1" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="3" y="5" width="18" height="10" fill="url(#gl)"/><path d="M3,5 H21 L3,12 Z" fill="#FFFFFF" fill-opacity="0.12"/>
+<path d="M9.5,17.5 H14.5 V20.5 H17.5 V21.5 H6.5 V20.5 H9.5 Z" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="1.5" y="3.5" width="21" height="14" rx="1" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="3" y="5" width="18" height="10" fill="url(#gl)"/><path d="M3,5 H21 L3,12 Z" fill="#FFFFFF" fill-opacity="0.12"/>
 </svg>
