@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- One eye winking. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<ellipse cx="98" cy="108" rx="12" ry="18" fill="#2A1E10"/><circle cx="94" cy="100" r="4" fill="#FFFFFF"/><path d="M142,108 Q158,98 174,108" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+</svg>

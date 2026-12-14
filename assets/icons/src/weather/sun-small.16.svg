@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Sun behind a cloud, 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M5,0 H6 V1 H5 Z M0,5 H1 V6 H0 Z M1,1 H2 V2 H1 Z M9,1 H10 V2 H9 Z" fill="#FFC21A"/><circle cx="5.5" cy="5.5" r="3.5" fill="#FFC21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

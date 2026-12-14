@@ -46,6 +46,14 @@ dir = "devices"
 name = "Devices"
 
 [[context]]
+dir = "emblems"
+name = "Emblems"
+
+[[context]]
+dir = "emotes"
+name = "Emotes"
+
+[[context]]
 dir = "mimetypes"
 name = "MimeTypes"
 
@@ -1437,3 +1445,229 @@ name = "changes-allow"
 context = "status"
 layers = ["apps/padlock", "badges/check"]
 aliases = ["changes-allow-symbolic"]
+
+# Weather
+
+[[icon]]
+name = "weather-clear"
+context = "status"
+layers = ["weather/sun"]
+aliases = ["weather-clear-symbolic", "weather-sunny"]
+
+[[icon]]
+name = "weather-clear-night"
+context = "status"
+layers = ["panel/moon"]
+aliases = ["weather-clear-night-symbolic"]
+
+[[icon]]
+name = "weather-few-clouds"
+context = "status"
+layers = ["weather/sun-small", "weather/cloud"]
+aliases = ["weather-few-clouds-symbolic", "weather-partly-cloudy"]
+
+[[icon]]
+name = "weather-few-clouds-night"
+context = "status"
+layers = ["weather/moon-small", "weather/cloud"]
+aliases = ["weather-few-clouds-night-symbolic"]
+
+[[icon]]
+name = "weather-overcast"
+context = "status"
+layers = ["weather/cloud-back", "weather/cloud"]
+aliases = ["weather-overcast-symbolic", "weather-cloudy"]
+
+[[icon]]
+name = "weather-showers"
+context = "status"
+layers = ["weather/cloud-dark", "weather/rain"]
+aliases = ["weather-showers-symbolic", "weather-rain"]
+
+[[icon]]
+name = "weather-showers-scattered"
+context = "status"
+layers = ["weather/sun-small", "weather/cloud-low", "weather/rain"]
+aliases = ["weather-showers-scattered-symbolic"]
+
+[[icon]]
+name = "weather-snow"
+context = "status"
+layers = ["weather/cloud-low", "weather/snow"]
+aliases = ["weather-snow-symbolic"]
+
+[[icon]]
+name = "weather-storm"
+context = "status"
+layers = ["weather/cloud-dark", "weather/bolt"]
+aliases = ["weather-storm-symbolic", "weather-thunderstorm"]
+
+[[icon]]
+name = "weather-fog"
+context = "status"
+layers = ["weather/cloud-back", "weather/fog"]
+aliases = ["weather-fog-symbolic", "weather-mist"]
+
+[[icon]]
+name = "weather-severe-alert"
+context = "status"
+layers = ["weather/cloud-dark", "weather/bolt", "badges/warning"]
+aliases = ["weather-severe-alert-symbolic"]
+
+[[icon]]
+name = "weather-windy"
+context = "status"
+layers = ["weather/wind"]
+aliases = ["weather-windy-symbolic"]
+
+[[icon]]
+name = "weather-hail"
+context = "status"
+layers = ["weather/cloud-dark", "weather/snow", "weather/rain"]
+aliases = ["weather-hail-symbolic", "weather-freezing-rain"]
+
+[[icon]]
+name = "weather-tornado"
+context = "status"
+layers = ["weather/cloud-dark", "weather/wind"]
+aliases = ["weather-tornado-symbolic"]
+
+# Emotes
+
+[[icon]]
+name = "face-smile"
+context = "emotes"
+layers = ["emote/face", "emote/eyes", "emote/mouth-smile"]
+aliases = ["face-smile-symbolic", "emoji-people-symbolic"]
+
+[[icon]]
+name = "face-smile-big"
+context = "emotes"
+layers = ["emote/face", "emote/eyes", "emote/mouth-grin"]
+aliases = ["face-smile-big-symbolic"]
+
+[[icon]]
+name = "face-laugh"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-happy", "emote/mouth-laugh"]
+aliases = ["face-laugh-symbolic"]
+
+[[icon]]
+name = "face-wink"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-wink", "emote/mouth-smile"]
+aliases = ["face-wink-symbolic"]
+
+[[icon]]
+name = "face-plain"
+context = "emotes"
+layers = ["emote/face", "emote/eyes", "emote/mouth-plain"]
+aliases = ["face-plain-symbolic"]
+
+[[icon]]
+name = "face-sad"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-worried", "emote/mouth-sad"]
+aliases = ["face-sad-symbolic"]
+
+[[icon]]
+name = "face-crying"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-tired", "emote/tears", "emote/mouth-sad"]
+aliases = ["face-crying-symbolic"]
+
+[[icon]]
+name = "face-surprise"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-wide", "emote/mouth-o"]
+aliases = ["face-surprise-symbolic"]
+
+[[icon]]
+name = "face-angry"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-angry", "emote/mouth-sad"]
+aliases = ["face-angry-symbolic"]
+
+[[icon]]
+name = "face-cool"
+context = "emotes"
+layers = ["emote/face", "emote/glasses", "emote/mouth-smirk"]
+aliases = ["face-cool-symbolic"]
+
+[[icon]]
+name = "face-kiss"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-happy", "emote/mouth-kiss"]
+aliases = ["face-kiss-symbolic"]
+
+[[icon]]
+name = "face-raspberry"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-wink", "emote/mouth-tongue"]
+aliases = ["face-raspberry-symbolic"]
+
+[[icon]]
+name = "face-smirk"
+context = "emotes"
+layers = ["emote/face", "emote/eyes", "emote/mouth-smirk"]
+aliases = ["face-smirk-symbolic"]
+
+[[icon]]
+name = "face-uncertain"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-worried", "emote/mouth-wavy"]
+aliases = ["face-uncertain-symbolic", "face-confused"]
+
+[[icon]]
+name = "face-worried"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-worried", "emote/mouth-worried"]
+aliases = ["face-worried-symbolic"]
+
+[[icon]]
+name = "face-tired"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-tired", "emote/mouth-wavy"]
+aliases = ["face-tired-symbolic", "face-yawn"]
+
+[[icon]]
+name = "face-embarrassed"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-worried", "emote/blush", "emote/mouth-wavy"]
+aliases = ["face-embarrassed-symbolic"]
+
+[[icon]]
+name = "face-sick"
+context = "emotes"
+layers = ["emote/face-sick", "emote/eyes-tired", "emote/mouth-wavy"]
+aliases = ["face-sick-symbolic"]
+
+[[icon]]
+name = "face-angel"
+context = "emotes"
+layers = ["emote/face", "emote/halo", "emote/eyes-happy", "emote/mouth-smile"]
+aliases = ["face-angel-symbolic"]
+
+[[icon]]
+name = "face-devilish"
+context = "emotes"
+layers = ["emote/face-devil", "emote/horns", "emote/eyes-angry", "emote/mouth-smirk"]
+aliases = ["face-devilish-symbolic"]
+
+[[icon]]
+name = "face-monkey"
+context = "emotes"
+layers = ["emote/face-monkey", "emote/monkey", "emote/mouth-smile"]
+aliases = ["face-monkey-symbolic"]
+
+[[icon]]
+name = "face-heart"
+context = "emotes"
+layers = ["emote/face", "emote/eyes-happy", "emote/blush", "emote/mouth-kiss"]
+aliases = ["face-heart-symbolic", "face-love"]
+
+[[icon]]
+name = "face-shutmouth"
+context = "emotes"
+layers = ["emote/face", "emote/eyes", "emote/mouth-plain", "emote/blush"]
+aliases = ["face-shutmouth-symbolic"]

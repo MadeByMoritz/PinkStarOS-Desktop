@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Big open smile. 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M4,9 H12 V10 H11 V11 H10 V12 H6 V11 H5 V10 H4 Z" fill="#5A1A1A"/><rect x="4" y="9" width="8" height="1" fill="#FFFFFF"/>
+</svg>

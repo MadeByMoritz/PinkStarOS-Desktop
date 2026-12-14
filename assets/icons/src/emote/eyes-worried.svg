@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Eyes with raised, worried brows. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<ellipse cx="98" cy="112" rx="11" ry="16" fill="#2A1E10"/><ellipse cx="158" cy="112" rx="11" ry="16" fill="#2A1E10"/><path d="M78,90 L114,78 M178,90 L142,78" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+</svg>

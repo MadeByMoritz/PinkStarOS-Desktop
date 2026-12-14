@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Rain drops below a raised cloud. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="r" gradientUnits="userSpaceOnUse" x1="0" y1="170" x2="0" y2="240"><stop offset="0" stop-color="#8CC4FF"/><stop offset="0.5" stop-color="#3D8BEB"/><stop offset="1" stop-color="#1D56B0"/></linearGradient></defs>
+<path d="M84,178 C94,194 94,200 84,200 C74,200 74,194 84,178 Z" fill="url(#r)" stroke="#0B0B0F" stroke-width="2.4"/><path d="M128,192 C138,208 138,214 128,214 C118,214 118,208 128,192 Z" fill="url(#r)" stroke="#0B0B0F" stroke-width="2.4"/><path d="M172,178 C182,194 182,200 172,200 C162,200 162,194 172,178 Z" fill="url(#r)" stroke="#0B0B0F" stroke-width="2.4"/><path d="M106,214 C116,230 116,236 106,236 C96,236 96,230 106,214 Z" fill="url(#r)" stroke="#0B0B0F" stroke-width="2.4"/><path d="M150,214 C160,230 160,236 150,236 C140,236 140,230 150,214 Z" fill="url(#r)" stroke="#0B0B0F" stroke-width="2.4"/>
+</svg>

@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Rain for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M4,11 H5 V13 H4 Z M8,12 H9 V14 H8 Z M12,11 H13 V13 H12 Z M6,14 H7 V16 H6 Z M10,14 H11 V16 H10 Z" fill="#3D8BEB"/>
+</svg>

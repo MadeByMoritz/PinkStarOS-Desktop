@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Golden halo. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<ellipse cx="128" cy="26" rx="62" ry="14" fill="none" stroke="#0B0B0F" stroke-width="14"/><ellipse cx="128" cy="26" rx="62" ry="14" fill="none" stroke="#FFE38A" stroke-width="8"/>
+</svg>

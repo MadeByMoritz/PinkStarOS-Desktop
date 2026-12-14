@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Crescent moon behind a cloud, upper left. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><radialGradient id="m" gradientUnits="userSpaceOnUse" cx="70" cy="60" r="110"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.6" stop-color="#E4DCC8"/><stop offset="1" stop-color="#9A9070"/></radialGradient></defs>
+<path d="M110,30 A64,64 0 1 0 148,122 A52,52 0 0 1 110,30 Z" fill="url(#m)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

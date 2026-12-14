@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Golden sun behind a cloud, upper left. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="77" cy="73" r="69"><stop offset="0" stop-color="#FFF6C8"/><stop offset="0.5" stop-color="#FFC21A"/><stop offset="1" stop-color="#E07800"/></radialGradient></defs>
+<path d="M149.5,88.0 L165.6,88.0 M132.7,128.7 L144.0,140.0 M92.0,145.5 L92.0,161.6 M51.3,128.7 L40.0,140.0 M34.5,88.0 L18.4,88.0 M51.3,47.3 L40.0,36.0 M92.0,30.5 L92.0,14.4 M132.7,47.3 L144.0,36.0 " stroke="#0B0B0F" stroke-width="21" stroke-linecap="round"/><path d="M149.5,88.0 L165.6,88.0 M132.7,128.7 L144.0,140.0 M92.0,145.5 L92.0,161.6 M51.3,128.7 L40.0,140.0 M34.5,88.0 L18.4,88.0 M51.3,47.3 L40.0,36.0 M92.0,30.5 L92.0,14.4 M132.7,47.3 L144.0,36.0 " stroke="#FFC21A" stroke-width="15" stroke-linecap="round"/>
+<circle cx="92" cy="88" r="46" fill="#FFC21A" fill-opacity="0.4" filter="url(#b4)"/><circle cx="92" cy="88" r="46" fill="url(#sun)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M58,79 C62,54 81,42 101,47" fill="none" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="6" stroke-linecap="round"/>
+</svg>

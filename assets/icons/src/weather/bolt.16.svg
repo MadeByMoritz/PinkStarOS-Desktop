@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Lightning for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M8.5,9.5 L6.5,12.5 H8 L7,15.5 L10.5,11.5 H9 L10,9.5 Z" fill="#FFC21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>
