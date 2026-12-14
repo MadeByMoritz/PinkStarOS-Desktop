@@ -1,0 +1,70 @@
+# Entwicklung
+
+Skripte zum Ausprobieren des Compositors auf dem eigenen Rechner. Sie laufen
+auch aus einer SSH- oder tmux-Sitzung heraus.
+
+| Skript | Zweck |
+|---|---|
+| `dev/show.sh` | Release bauen, laufende Dev-Instanz beenden, Compositor auf VT 7 des eingebauten Bildschirms starten und drei foot-Fenster öffnen. Kehrt sofort zurück |
+| `dev/stop.sh` | Dev-Instanz beenden (zuerst über IPC, dann über die gespeicherte PID) und zurück auf VT 1 schalten. `--keep-vt` bleibt auf der VT |
+| `dev/shot.sh [name] [WxH] [scale]` | Headless mit Testfenstern starten und `dist/shots/<name>.png` schreiben |
+| `dev/measure.sh` | Messwerte der laufenden Dev-Instanz (RSS, Leerlauf-CPU über 30 s, Startzeit) |
+
+## Seat-Zugang
+
+Der Compositor öffnet Grafikkarte und Eingabegeräte nicht selbst, sondern
+über libseat. Auf dem Entwicklungsrechner läuft dafür `seatd`
+(`seatd -g video`, Socket `/run/seatd.sock`, Gruppe `video`).
+
+Einmalig eingerichtet:
+
+    sudo usermod -aG video,render "$USER"
+
+- `video`: Zugriff auf den seatd-Socket, über den der Compositor DRM- und
+  Eingabegeräte bekommt.
+- `render`: Zugriff auf `/dev/dri/renderD*` für den Headless-Modus mit GLES
+  (ohne diese Gruppe nimmt `dev/shot.sh` den Pixman-Renderer).
+
+Eine bereits laufende Login-Sitzung kennt neue Gruppen erst nach dem nächsten
+Login. `dev/show.sh` braucht das nicht: Es startet den Compositor mit
+`sudo openvt -c 7 -s -- runuser -u $USER ...`; `runuser` liest die Gruppen
+frisch aus `/etc/group`. `LIBSEAT_BACKEND=seatd` erzwingt seatd, weil es auf
+VT 7 keine logind-Sitzung gibt.
+
+`openvt -s` schaltet vor dem Start auf VT 7, damit seatd genau diese VT an den
+Compositor gibt. Eine Textkonsole auf VT 1 und eine SSH-Sitzung bleiben
+unberührt; stürzt der Compositor ab, gibt seatd die VT wieder frei.
+
+## Sudo
+
+`dev/show.sh` und `dev/stop.sh` brauchen root nur für `openvt` und `chvt`.
+Sie fragen das Passwort einmal mit `sudo -v` ab. Ohne Terminal (etwa aus
+einem Skript) lesen sie es von der Standardeingabe. Ein Passwort wird nirgends
+gespeichert.
+
+## Tastenkürzel auf dem Gerät
+
+- Strg+Alt+F1 bis F12: Konsole wechseln, zurück zur Oberfläche mit
+  Strg+Alt+F7.
+- Super+Enter öffnet foot, Super+Q schließt, weitere in
+  `~/.config/pinkstaros/compositor.toml`.
+
+Ohne Tastatur lassen sich alle Aktionen über `pinkstarctl` auslösen:
+
+    target/release/pinkstarctl state
+    target/release/pinkstarctl action desktop 2
+    target/release/pinkstarctl action focus left
+    target/release/pinkstarctl screenshot /tmp/bild.png
+    target/release/pinkstarctl action vt 1
+
+## Hintergründe
+
+Die Hintergrundbilder von PinkStarOS liegen nicht in diesem Repo. Für die
+Entwicklung werden sie nach `~/.local/share/pinkstaros/backgrounds/` kopiert;
+ohne Bild zeichnet der Compositor einen Verlauf von Schwarz nach Graphit.
+
+## Logs
+
+Die Dev-Instanz schreibt nach `$XDG_RUNTIME_DIR/pinkstaros/dev.log`. Unter
+systemd (Variable `JOURNAL_STREAM`) gehen die Logs ins Journal.
+`RUST_LOG=debug dev/show.sh` zeigt mehr.

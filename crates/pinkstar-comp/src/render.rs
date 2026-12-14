@@ -153,19 +153,13 @@ where
     }
 
     let phys = output_physical_size(output);
-    if let Some(buffer) = comp
+    if let Some((buffer, pixels)) = comp
         .background
         .buffer(&name, (phys.w.max(0) as u32, phys.h.max(0) as u32))
     {
-        if let Ok(el) = MemoryRenderBufferRenderElement::from_buffer(
-            renderer,
-            (0.0, 0.0),
-            &buffer,
-            None,
-            None,
-            Some(out_geo.size),
-            Kind::Unspecified,
-        ) {
+        if let Some(el) =
+            crate::decoration::stretched(renderer, (0.0, 0.0).into(), &buffer, pixels, out_geo.size)
+        {
             elements.push(OutputElement::Memory(el));
         }
     }

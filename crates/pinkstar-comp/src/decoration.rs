@@ -50,6 +50,8 @@ struct Key {
 
 struct Piece {
     buffer: MemoryRenderBuffer,
+    /// Pixel size of the buffer.
+    pixels: (i32, i32),
     /// Offset from the frame origin and size, in logical pixels.
     area: Rect,
 }
@@ -97,24 +99,28 @@ impl Decoration {
         let mut pieces = Vec::with_capacity(4);
         if let Some(p) = titlebar::paint_titlebar(text, frame.w, s, title, &key.style) {
             pieces.push(Piece {
+                pixels: (p.width() as i32, p.height() as i32),
                 buffer: pixmap_to_buffer(&p, false),
                 area: Rect::new(0, 0, frame.w, t),
             });
         }
         if let Some(p) = titlebar::paint_side(side_h, s, active, false) {
             pieces.push(Piece {
+                pixels: (p.width() as i32, p.height() as i32),
                 buffer: pixmap_to_buffer(&p, true),
                 area: Rect::new(0, t, b, side_h),
             });
         }
         if let Some(p) = titlebar::paint_side(side_h, s, active, true) {
             pieces.push(Piece {
+                pixels: (p.width() as i32, p.height() as i32),
                 buffer: pixmap_to_buffer(&p, true),
                 area: Rect::new(frame.w - b, t, b, side_h),
             });
         }
         if let Some(p) = titlebar::paint_bottom(frame.w, s, active) {
             pieces.push(Piece {
+                pixels: (p.width() as i32, p.height() as i32),
                 buffer: pixmap_to_buffer(&p, true),
                 area: Rect::new(0, frame.h - b, frame.w, b),
             });
@@ -142,19 +148,46 @@ impl Decoration {
                     Point::<i32, Logical>::from((origin.x + piece.area.x, origin.y + piece.area.y))
                         .to_f64()
                         .to_physical(scale);
-                MemoryRenderBufferRenderElement::from_buffer(
+                stretched(
                     renderer,
                     loc,
                     &piece.buffer,
-                    None,
-                    None,
-                    Some(Size::from((piece.area.w, piece.area.h))),
-                    Kind::Unspecified,
+                    piece.pixels,
+                    Size::from((piece.area.w, piece.area.h)),
                 )
-                .ok()
             })
             .collect()
     }
+}
+
+/// Element showing a whole scale-1 buffer of `pixels` stretched to a
+/// logical `size`. Smithay crops to `size` unless the source rectangle is
+/// given, so it is always set explicitly here.
+pub fn stretched<R>(
+    renderer: &mut R,
+    location: Point<f64, smithay::utils::Physical>,
+    buffer: &MemoryRenderBuffer,
+    pixels: (i32, i32),
+    size: Size<i32, Logical>,
+) -> Option<MemoryRenderBufferRenderElement<R>>
+where
+    R: ImportMem,
+    R::TextureId: Send + Clone + 'static,
+{
+    let src = Rectangle::new(
+        (0.0, 0.0).into(),
+        (f64::from(pixels.0), f64::from(pixels.1)).into(),
+    );
+    MemoryRenderBufferRenderElement::from_buffer(
+        renderer,
+        location,
+        buffer,
+        None,
+        Some(src),
+        Some(size),
+        Kind::Unspecified,
+    )
+    .ok()
 }
 
 /// Client area inside a decorated frame.

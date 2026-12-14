@@ -1,0 +1,29 @@
+#!/bin/sh
+# Stop the dev instance started by dev/show.sh and switch back to VT 1.
+# Usage: dev/stop.sh [--keep-vt]
+set -eu
+. "$(dirname -- "$0")/env.sh"
+
+if pid=$(dev_pid); then
+    # Ask politely first, then by signal; only the saved PID is touched.
+    PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" quit >/dev/null 2>&1 || true
+    i=0
+    while [ -d "/proc/$pid" ] && [ $i -lt 30 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    if [ -d "/proc/$pid" ]; then
+        kill -TERM "$pid" 2>/dev/null || true
+        sleep 1
+    fi
+    if [ -d "/proc/$pid" ]; then
+        kill -KILL "$pid" 2>/dev/null || true
+    fi
+    echo "pinkstar-comp ($pid) beendet"
+fi
+rm -f "$PID_FILE"
+
+if [ "${1:-}" != "--keep-vt" ]; then
+    sudo_auth
+    sudo chvt 1
+fi

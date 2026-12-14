@@ -133,13 +133,17 @@ impl Background {
 
     /// Buffer for an output of `size` physical pixels. The returned buffer
     /// must be drawn stretched over the whole output.
-    pub fn buffer(&mut self, output: &str, size: (u32, u32)) -> Option<MemoryRenderBuffer> {
+    pub fn buffer(
+        &mut self,
+        output: &str,
+        size: (u32, u32),
+    ) -> Option<(MemoryRenderBuffer, (i32, i32))> {
         if size.0 == 0 || size.1 == 0 {
             return None;
         }
         if let Some((cached, buffer)) = self.per_output.get(output) {
             if *cached == size {
-                return Some(buffer.clone());
+                return Some((buffer.clone(), (size.0 as i32, size.1 as i32)));
             }
         }
         let Some(source) = self.decode() else {
@@ -160,7 +164,7 @@ impl Background {
         );
         self.per_output
             .insert(output.to_owned(), (size, buffer.clone()));
-        Some(buffer)
+        Some((buffer, (size.0 as i32, size.1 as i32)))
     }
 
     /// Forget the cached copy of an output that went away.
@@ -168,7 +172,7 @@ impl Background {
         self.per_output.remove(output);
     }
 
-    fn gradient(&mut self) -> Option<MemoryRenderBuffer> {
+    fn gradient(&mut self) -> Option<(MemoryRenderBuffer, (i32, i32))> {
         if self.gradient.is_none() {
             // A narrow strip is enough: it is stretched over the output and
             // the vertical gradient survives linear filtering unchanged.
@@ -184,7 +188,7 @@ impl Background {
             );
             self.gradient = Some(pixmap_to_buffer(&pixmap, true));
         }
-        self.gradient.clone()
+        self.gradient.clone().map(|b| (b, (4, 512)))
     }
 }
 

@@ -1,0 +1,44 @@
+#!/bin/sh
+# Build the compositor, start it on VT 7 of the built-in screen and open a
+# few test windows. Returns immediately; dev/stop.sh ends it again.
+set -eu
+. "$(dirname -- "$0")/env.sh"
+
+cd "$REPO"
+cargo build --release --bin pinkstar-comp --bin pinkstarctl
+
+sudo_auth
+"$REPO/dev/stop.sh" --keep-vt
+mkdir -p "$RUN_DIR"
+: >"$LOG_FILE"
+
+# openvt switches to VT 7 before the compositor starts, so seatd hands that
+# VT to it. runuser drops back to the calling user with its groups (video
+# and render, see dev/README.md). The wrapper shell stores its PID and
+# replaces itself with the compositor, so the PID file names the compositor.
+sudo openvt -c "$DEV_VT" -s -f -- runuser -u "$(id -un)" -- env -i \
+    HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" \
+    PATH="/usr/local/bin:/usr/bin:/bin" LANG="${LANG:-C.UTF-8}" \
+    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" XDG_SESSION_TYPE=wayland \
+    LIBSEAT_BACKEND=seatd RUST_LOG="${RUST_LOG:-info}" \
+    sh -c 'echo $$ >"$1"; exec "$2" >>"$3" 2>&1' sh "$PID_FILE" "$COMP" "$LOG_FILE"
+
+# Wait for the IPC socket.
+i=0
+until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
+    i=$((i + 1))
+    if [ $i -gt 100 ] || ! dev_pid >/dev/null; then
+        echo "Compositor startet nicht, siehe $LOG_FILE" >&2
+        tail -n 20 "$LOG_FILE" >&2
+        exit 1
+    fi
+    sleep 0.1
+done
+
+ctl() { PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" "$@"; }
+ctl action spawn foot --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+Pfeile Fokus\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
+sleep 0.3
+ctl action spawn foot --title "System" -e sh -c "uname -a; echo; date; echo; exec sh"
+sleep 0.3
+ctl action spawn foot --title "Prozesse" -e top
+echo "pinkstar-comp läuft auf VT $DEV_VT (PID $(dev_pid)), Log: $LOG_FILE"
