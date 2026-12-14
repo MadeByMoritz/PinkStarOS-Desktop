@@ -38,7 +38,7 @@ until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
 done
 
 ctl() { PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" "$@"; }
-ctl action spawn foot -c "$FOOT_CONFIG" --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+Pfeile Fokus\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
+ctl action spawn foot -c "$FOOT_CONFIG" --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+T      Kacheln an/aus\n  Super+Pfeile Fokus\n  Titelleiste ziehen: verschieben\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
 sleep 0.3
 ctl action spawn foot -c "$FOOT_CONFIG" --title "System" -e sh -c "uname -sr; echo; date; echo; exec sh"
 sleep 0.3

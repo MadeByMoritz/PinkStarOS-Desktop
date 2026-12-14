@@ -7,14 +7,19 @@ VT 7 über seatd, drei geöffnete foot-Fenster, Hintergrundbild 3840 × 2160 JPE
 
 | Messgröße | Wert | Methode |
 |---|---|---|
-| Start bis erstes Frame | 3,2 s | Log-Eintrag `first frame presented elapsed_ms` (Prozessstart bis erster VBlank) |
+| Start bis erstes Frame | 3,2 s (3,9 s, wenn XWayland gleichzeitig startet) | Log-Eintrag `first frame presented elapsed_ms` (Prozessstart bis erster VBlank) |
 | Start bis Socket bereit | 2,8 s | Log-Eintrag `compositor running startup_ms` |
-| Speicher (RSS) im Leerlauf | 134 MiB | `VmRSS` aus `/proc/PID/status` |
+| Speicher (RSS) im Leerlauf | 126 bis 134 MiB | `VmRSS` aus `/proc/PID/status` |
 | CPU im Leerlauf (30 s) | 0,00 % (0 Ticks) | Differenz `utime+stime` aus `/proc/PID/stat` über 30 s |
 | Kontextwechsel im Leerlauf (30 s) | 0 | Differenz der Kontextwechsel aus `/proc/PID/status` |
 | Headless: Start bis Socket bereit | 22 ms | `--headless`, gleiches Log-Feld |
 
-Messskript: `dev/measure.sh` (nach `dev/show.sh`).
+Messskript: `dev/measure.sh` (nach `dev/show.sh`). Gemessen wird erst, wenn
+alle Animationen abgeschlossen sind; während einer Animation (höchstens
+200 ms) zeichnet der Compositor mit der Bildwiederholrate.
+
+XWayland läuft als eigener Prozess und ist im RSS des Compositors nicht
+enthalten.
 
 ## Aufschlüsselung der Startzeit (Hardware)
 
