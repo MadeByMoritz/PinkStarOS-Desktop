@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Four-way arrow. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="29" y2="29"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#FFF2F6"/><stop offset="1" stop-color="#FFCADA"/></linearGradient>
+  </defs>
+  <path d="M16,3 L20,8 H17 V15 H24 V12 L29,16 L24,20 V17 H17 V24 H20 L16,29 L12,24 H15 V17 H8 V20 L3,16 L8,12 V15 H15 V8 H12 Z" fill="url(#body)" class="outline" stroke="#7A1535" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

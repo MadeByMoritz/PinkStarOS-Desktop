@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Two bars with arrows pushing left and right. The tool rotates the element "shape"; paint stays fixed. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <path id="shape" d="M13,7 H15 V25 H13 Z M17,7 H19 V25 H17 Z M3,16 L8,11 V15 H13 V17 H8 V21 Z M29,16 L24,11 V15 H19 V17 H24 V21 Z"/>
+    <clipPath id="clip"><use href="#shape"/></clipPath>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="4" y1="4" x2="28" y2="28"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#FFF2F6"/><stop offset="1" stop-color="#FFCADA"/></linearGradient>
+  </defs>
+  <use href="#shape" class="outline" fill="#7A1535" stroke="#7A1535" stroke-width="2" stroke-linejoin="round"/>
+  <rect width="32" height="32" fill="url(#body)" clip-path="url(#clip)"/>
+</svg>

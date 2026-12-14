@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Pink ring with a slash; ring and slash share one contour. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="pink" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="26"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient>
+    <g id="sign">
+      <path d="M26,16 A10,10 0 1 1 6,16 A10,10 0 1 1 26,16 Z M23,16 A7,7 0 1 0 9,16 A7,7 0 1 0 23,16 Z" fill-rule="evenodd"/>
+      <path d="M9.11,11.23 L11.23,9.11 L22.89,20.77 L20.77,22.89 Z"/>
+    </g>
+  </defs>
+  <use href="#sign" class="outline" fill="#7A1535" stroke="#7A1535" stroke-width="2" stroke-linejoin="round"/>
+  <use href="#sign" fill="url(#pink)"/>
+</svg>

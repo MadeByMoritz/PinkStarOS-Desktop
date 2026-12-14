@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Hand with raised index finger; hotspot at the fingertip. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="8" y1="4" x2="24" y2="28"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#FFF2F6"/><stop offset="1" stop-color="#FFCADA"/></linearGradient>
+    <g id="hand">
+      <rect x="11" y="3" width="3" height="16" rx="1.5"/>
+      <rect x="15" y="12" width="3" height="8" rx="1.5"/>
+      <rect x="19" y="13" width="3" height="8" rx="1.5"/>
+      <rect x="23" y="15" width="2.5" height="7" rx="1.25"/>
+      <path d="M10,17 H25.5 V23 C25.5,26.3 23,28.5 19.7,28.5 H16 C12.7,28.5 10,26 10,23 Z"/>
+      <path d="M12.29,23.06 L8.29,17.56 A1.6,1.6 0 0 0 5.71,19.44 L9.71,24.94 Z"/>
+    </g>
+  </defs>
+  <use href="#hand" class="outline" fill="#7A1535" stroke="#7A1535" stroke-width="2" stroke-linejoin="round"/>
+  <use href="#hand" fill="url(#body)"/>
+</svg>

@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Closed fist with the thumb folded in front. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="8" y1="10" x2="24" y2="28"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#FFF2F6"/><stop offset="1" stop-color="#FFCADA"/></linearGradient>
+    <g id="hand">
+      <rect x="9" y="12" width="3" height="7" rx="1.5"/>
+      <rect x="13" y="11" width="3" height="8" rx="1.5"/>
+      <rect x="17" y="11.5" width="3" height="8" rx="1.5"/>
+      <rect x="21" y="13" width="3" height="7" rx="1.5"/>
+      <path d="M9,16 H24 V22 C24,25.5 21.5,28 18,28 H15 C11.5,28 9,25.5 9,22 Z"/>
+    </g>
+  </defs>
+  <use href="#hand" class="outline" fill="#7A1535" stroke="#7A1535" stroke-width="2" stroke-linejoin="round"/>
+  <use href="#hand" fill="url(#body)"/>
+  <path d="M8.6,20 H15.4 A1.6,1.6 0 0 1 15.4,23.2 H8.6 A1.6,1.6 0 0 1 8.6,20 Z" fill="url(#body)" class="outline" stroke="#7A1535" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Small menu panel. Drawn on top of default.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="menu-body" gradientUnits="userSpaceOnUse" x1="19" y1="17" x2="29" y2="29"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#FFF2F6"/><stop offset="1" stop-color="#FFCADA"/></linearGradient>
+    <linearGradient id="menu-pink" gradientUnits="userSpaceOnUse" x1="0" y1="22" x2="0" y2="25"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient>
+  </defs>
+  <rect x="19" y="17" width="10" height="12" rx="0.5" fill="url(#menu-body)" class="outline" stroke="#7A1535" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+  <rect x="21" y="19" width="6" height="1" fill="#7A1535"/>
+  <rect x="20" y="22" width="8" height="3" fill="url(#menu-pink)"/>
+  <rect x="21" y="23" width="6" height="1" fill="#FFFFFF"/>
+  <rect x="21" y="26" width="6" height="1" fill="#7A1535"/>
+</svg>

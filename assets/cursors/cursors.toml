@@ -1,0 +1,276 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+#
+# Cursor manifest for `cargo run -p xtask-assets --release -- cursors`.
+#
+# Per cursor:
+#   name     file name in the theme, usually the CSS cursor name
+#   layers   SVG files in src/, drawn bottom to top (32x32 units)
+#   hotspot  point in SVG units; the pixel containing it is the hotspot
+#   rotate   static turn of the element `target` around `center`, clockwise;
+#            the hotspot turns along
+#   spin     animation: frame n turns `target` by sweep * n / frames
+#   aliases  further names, written as symlinks (X11 names, CSS synonyms
+#            and the hash names GTK 2, Qt and Mozilla ask for)
+
+[theme]
+name = "PinkStarOS"
+comment = "PinkStarOS cursors: white and pink, with the PinkStar as busy cursor"
+canvas = 32
+sizes = [24, 32, 48, 64, 96]
+outline = { class = "outline", color = "#7A1535", width = 2, min_px = 2 }
+shadow = { offset = [0.6, 1.0], blur = 0.8, opacity = 0.45, color = "#3A0818" }
+
+# Pointers
+
+[[cursor]]
+name = "default"
+layers = ["default.svg"]
+hotspot = [5.5, 3.5]
+aliases = ["left_ptr", "arrow", "top_left_arrow", "left_arrow", "X_cursor", "x-cursor"]
+
+[[cursor]]
+name = "pointer"
+layers = ["pointer.svg"]
+hotspot = [12.5, 2.5]
+aliases = [
+    "hand", "hand1", "hand2", "pointing_hand",
+    "9d800788f1b08800ae810202380a0822", "e29285e634086352946a0e7090d73106",
+]
+
+[[cursor]]
+name = "help"
+layers = ["default.svg", "badge-help.svg"]
+hotspot = [5.5, 3.5]
+aliases = [
+    "question_arrow", "whats_this", "left_ptr_help", "dnd-ask",
+    "5c6cd98b3f3ebcb1f9c7f1c204630408", "d9ce0ab605698f320427677b458ad60b",
+]
+
+[[cursor]]
+name = "context-menu"
+layers = ["default.svg", "badge-menu.svg"]
+hotspot = [5.5, 3.5]
+
+[[cursor]]
+name = "copy"
+layers = ["default.svg", "badge-copy.svg"]
+hotspot = [5.5, 3.5]
+aliases = [
+    "dnd-copy",
+    "1081e37283d90000800003c07f3ef6bf", "6407b0e94181790501fd1e167b474872",
+    "b66166c04f8c3109214a4fbd64a50fc8",
+]
+
+[[cursor]]
+name = "alias"
+layers = ["default.svg", "badge-alias.svg"]
+hotspot = [5.5, 3.5]
+aliases = [
+    "link", "dnd-link",
+    "3085a0e285430894940527032f8b26df", "640fb0e74195791501fd1ed57b41487f",
+    "a2a266d0498c3104214a47bd64ab0fc8",
+]
+
+[[cursor]]
+name = "no-drop"
+layers = ["default.svg", "badge-no-drop.svg"]
+hotspot = [5.5, 3.5]
+aliases = ["dnd-no-drop"]
+
+[[cursor]]
+name = "not-allowed"
+layers = ["not-allowed.svg"]
+hotspot = [16, 16]
+aliases = ["crossed_circle", "forbidden", "circle", "pirate", "03b6e0fcb3499374a867c041f52298f0"]
+
+# Busy
+
+[[cursor]]
+name = "wait"
+layers = ["wait.svg"]
+hotspot = [16, 16]
+spin = { target = "spin", center = [16, 16], sweep = 72, frames = 18, frame_ms = 33 }
+aliases = ["watch"]
+
+[[cursor]]
+name = "progress"
+layers = ["default.svg", "badge-progress.svg"]
+hotspot = [5.5, 3.5]
+spin = { target = "spin", center = [24, 24], sweep = 72, frames = 18, frame_ms = 33 }
+aliases = [
+    "left_ptr_watch", "half-busy",
+    "00000000000000020006000e7e9ffc3f", "08e8e1c95fe2fc01f976f1e063a24ccd",
+    "3ecb610c1bf2410f44200f48c40d3599",
+]
+
+# Text and selection
+
+[[cursor]]
+name = "text"
+layers = ["text.svg"]
+hotspot = [16, 16]
+aliases = ["xterm", "ibeam"]
+
+[[cursor]]
+name = "vertical-text"
+layers = ["vertical-text.svg"]
+hotspot = [16, 16]
+
+[[cursor]]
+name = "crosshair"
+layers = ["crosshair.svg"]
+hotspot = [16.5, 16.5]
+aliases = ["cross", "tcross", "cross_reverse", "diamond_cross"]
+
+[[cursor]]
+name = "cell"
+layers = ["cell.svg"]
+hotspot = [16, 16]
+aliases = ["plus"]
+
+# Moving
+
+[[cursor]]
+name = "move"
+layers = ["move.svg"]
+hotspot = [16, 16]
+aliases = [
+    "fleur", "size_all", "dnd-move",
+    "4498f0e0c1937ffe01fd06f973665830", "9081237383d90e509aa00f00170e968f",
+]
+
+[[cursor]]
+name = "all-scroll"
+layers = ["all-scroll.svg"]
+hotspot = [16, 16]
+
+[[cursor]]
+name = "grab"
+layers = ["grab.svg"]
+hotspot = [16, 16]
+aliases = ["openhand", "5aca4d189052212118709018842178c0", "9141b49c8149039304290b508d208c40"]
+
+[[cursor]]
+name = "grabbing"
+layers = ["grabbing.svg"]
+hotspot = [16, 18]
+aliases = ["closedhand", "dnd-none", "fcf21c00b30f7e3f83fe0dfd12e71cff"]
+
+# Zoom
+
+[[cursor]]
+name = "zoom-in"
+layers = ["zoom-in.svg"]
+hotspot = [13, 13]
+aliases = ["zoom_in", "f41c0e382c94c0958e07017e42b00462"]
+
+[[cursor]]
+name = "zoom-out"
+layers = ["zoom-out.svg"]
+hotspot = [13, 13]
+aliases = ["zoom_out", "f41c0e382c97c0938e07017e42800402"]
+
+# Resizing in both directions
+
+[[cursor]]
+name = "ew-resize"
+layers = ["resize-double.svg"]
+hotspot = [16, 16]
+aliases = [
+    "h_double_arrow", "sb_h_double_arrow", "size_hor", "size-hor",
+    "028006030e0e7ebffc7f7070c0600140",
+]
+
+[[cursor]]
+name = "ns-resize"
+layers = ["resize-double.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 90 }
+aliases = [
+    "v_double_arrow", "sb_v_double_arrow", "size_ver", "size-ver",
+    "00008160000006810000408080010102",
+]
+
+[[cursor]]
+name = "nwse-resize"
+layers = ["resize-double.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 45 }
+aliases = ["bd_double_arrow", "size_fdiag", "size-fdiag", "c7088f0f3e6c8088236ef8e1e3e70000"]
+
+[[cursor]]
+name = "nesw-resize"
+layers = ["resize-double.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = -45 }
+aliases = ["fd_double_arrow", "size_bdiag", "size-bdiag", "fcf1c3c7cd4491d801f1e1c78f100000"]
+
+[[cursor]]
+name = "col-resize"
+layers = ["resize-split.svg"]
+hotspot = [16, 16]
+aliases = ["split_h", "14fef782d02440884392942c11205230"]
+
+[[cursor]]
+name = "row-resize"
+layers = ["resize-split.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 90 }
+aliases = ["split_v", "2870a09082c103050810ffdffffe0204"]
+
+# Resizing one edge or corner; the source points up
+
+[[cursor]]
+name = "n-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+aliases = ["top_side", "sb_up_arrow"]
+
+[[cursor]]
+name = "ne-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 45 }
+aliases = ["top_right_corner", "ur_angle"]
+
+[[cursor]]
+name = "e-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 90 }
+aliases = ["right_side", "sb_right_arrow"]
+
+[[cursor]]
+name = "se-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 135 }
+aliases = ["bottom_right_corner", "lr_angle"]
+
+[[cursor]]
+name = "s-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 180 }
+aliases = ["bottom_side", "sb_down_arrow"]
+
+[[cursor]]
+name = "sw-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 225 }
+aliases = ["bottom_left_corner", "ll_angle"]
+
+[[cursor]]
+name = "w-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 270 }
+aliases = ["left_side", "sb_left_arrow"]
+
+[[cursor]]
+name = "nw-resize"
+layers = ["resize-side.svg"]
+hotspot = [16, 16]
+rotate = { target = "shape", center = [16, 16], degrees = 315 }
+aliases = ["top_left_corner", "ul_angle"]

@@ -1,0 +1,16 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- The PinkStar, centred on 16,16. The tool spins the element "spin"; gradient, gloss and light stay fixed. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <path id="spin" d="M16,4.5 L18.704,12.279 L26.937,12.446 L20.375,17.421 L22.76,25.304 L16,20.6 L9.24,25.304 L11.625,17.421 L5.063,12.446 L13.296,12.279 Z"/>
+    <clipPath id="star-clip"><use href="#spin"/></clipPath>
+    <linearGradient id="star-fill" gradientUnits="userSpaceOnUse" x1="0" y1="4.5" x2="0" y2="27.5"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient>
+    <linearGradient id="star-gloss" gradientUnits="userSpaceOnUse" x1="0" y1="4.5" x2="0" y2="16.575"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.09"/></linearGradient>
+  </defs>
+  <use href="#spin" fill="#7A1535" stroke="#7A1535" stroke-width="3.5" stroke-linejoin="round"/>
+  <use href="#spin" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+  <g clip-path="url(#star-clip)">
+    <rect width="32" height="32" fill="url(#star-fill)"/>
+    <path d="M4.5,4.5 H27.5 V13.918 Q16,19.232 4.5,13.918 Z" fill="url(#star-gloss)"/>
+  </g>
+</svg>
