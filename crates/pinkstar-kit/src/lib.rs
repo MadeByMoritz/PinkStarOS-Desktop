@@ -9,11 +9,18 @@
 //! and the gallery. An idle window does no work at all: there are no timers,
 //! only animations that stop when they are finished.
 
+pub mod anim;
+pub mod app;
 pub mod event;
 pub mod geom;
 pub mod icons;
+pub mod layout;
 pub mod painter;
 pub mod text;
 pub mod theme;
+pub mod widget;
+pub mod widgets;
 
+pub use app::{App, Cx, Placement, Props};
 pub use tiny_skia;
+pub use widget::{Action, ActionKind, Widget, WidgetEvent, WidgetId};
