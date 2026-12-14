@@ -26,6 +26,8 @@ pub struct Theme {
     pub canvas: f32,
     /// Nominal cursor sizes in pixels.
     pub sizes: Vec<u32>,
+    /// Sizes up to this many pixels use a cursor's `` layers.
+    pub small_max: u32,
     pub outline: Outline,
     pub shadow: Shadow,
 }
@@ -64,6 +66,9 @@ pub struct Cursor {
     pub name: String,
     /// SVG files in `src/`, drawn bottom to top.
     pub layers: Vec<String>,
+    /// Simplified replacement for `layers` at sizes up to `small_max`, drawn
+    /// on the grid of the smallest size.
+    pub small: Option<Vec<String>>,
     /// Hotspot in canvas units; the pixel containing it becomes the hotspot.
     pub hotspot: [f32; 2],
     /// Static rotation of one element; the hotspot is rotated with it.
@@ -164,10 +169,17 @@ impl Manifest {
                 }
             }
             let what = |problem: &str| Error::new(format!("cursor `{}`: {problem}", cursor.name));
-            if cursor.layers.is_empty() {
+            if cursor.layers.is_empty() || cursor.small.as_ref().is_some_and(Vec::is_empty) {
                 return Err(what("needs at least one layer"));
             }
-            for layer in &cursor.layers {
+            if cursor
+                .small
+                .as_ref()
+                .is_some_and(|small| small.len() != cursor.layers.len())
+            {
+                return Err(what("`small` needs as many layers as `layers`"));
+            }
+            for layer in cursor.layers.iter().chain(cursor.small.iter().flatten()) {
                 check_file_name(layer)?;
             }
             let [x, y] = cursor.hotspot;
@@ -221,6 +233,7 @@ mod tests {
         comment = "test theme"
         canvas = 32
         sizes = [24, 32]
+        small_max = 24
         outline = { class = "outline", color = "#7A1535", width = 2, min_px = 2 }
         shadow = { offset = [0.5, 1], blur = 1, opacity = 0.3, color = "#3A0818" }
     "##;

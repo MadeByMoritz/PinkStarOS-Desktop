@@ -34,17 +34,13 @@ impl Document {
 }
 
 /// Renders the documents on top of each other into a transparent
-/// `width` x `height` pixmap. The transform maps document units to pixels.
-pub fn render(
-    documents: &[Document],
-    width: u32,
-    height: u32,
-    transform: Transform,
-) -> Result<Pixmap> {
+/// `width` x `height` pixmap. Each transform maps its document's units to
+/// pixels.
+pub fn render(layers: &[(&Document, Transform)], width: u32, height: u32) -> Result<Pixmap> {
     let mut pixmap = Pixmap::new(width, height)
         .ok_or_else(|| Error::new(format!("cannot allocate a {width}x{height} pixmap")))?;
-    for document in documents {
-        resvg::render(&document.tree, transform, &mut pixmap.as_mut());
+    for (document, transform) in layers {
+        resvg::render(&document.tree, *transform, &mut pixmap.as_mut());
     }
     Ok(pixmap)
 }
@@ -115,7 +111,7 @@ mod tests {
         let css = ".outline { stroke-width: 6 }";
         let wide = Document::parse(svg, Path::new("test.svg"), Some(css)).unwrap();
         let alpha = |doc| {
-            render(&[doc], 8, 8, Transform::identity())
+            render(&[(&doc, Transform::identity())], 8, 8)
                 .unwrap()
                 .pixel(1, 4)
                 .unwrap()
@@ -133,7 +129,7 @@ mod tests {
         let rotated = rotate_element(svg, "bar", 180.0, [2.0, 2.0]).unwrap();
         let doc = Document::parse(&rotated, Path::new("test.svg"), None).unwrap();
         assert_eq!(doc.size(), (4.0, 4.0));
-        let pixmap = render(&[doc], 4, 4, Transform::identity()).unwrap();
+        let pixmap = render(&[(&doc, Transform::identity())], 4, 4).unwrap();
         assert_eq!(pixmap.pixel(1, 0).unwrap().alpha(), 0);
         assert_eq!(pixmap.pixel(1, 3).unwrap().alpha(), 255);
     }

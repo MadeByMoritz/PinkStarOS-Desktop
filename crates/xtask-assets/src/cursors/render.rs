@@ -11,8 +11,8 @@ use crate::raster::{self, Rgba};
 use crate::svg::{self, Document};
 use crate::{Context, Error, Result};
 
-/// Sub-pixel shifts tried per axis when fitting a cursor to the pixel grid,
-/// smallest first so that ties keep the cursor where it was drawn.
+/// Sub-pixel shifts tried per axis when fitting a layer to the pixel grid,
+/// smallest first so that ties keep the layer where it was drawn.
 const NUDGES: [f32; 8] = [0.0, 0.125, -0.125, 0.25, -0.25, 0.375, -0.375, 0.5];
 
 /// Images of one cursor at one nominal size.
@@ -38,6 +38,9 @@ struct Source {
     text: String,
 }
 
+/// Layer sources of every frame.
+type Frames = Vec<Vec<Source>>;
+
 pub struct Renderer<'a> {
     manifest: &'a Manifest,
     src_dir: PathBuf,
@@ -61,8 +64,12 @@ impl<'a> Renderer<'a> {
     }
 
     pub fn render(&self, cursor: &Cursor) -> Result<RenderedCursor> {
-        let frames = self.load_frames(cursor)?;
         let theme = &self.manifest.theme;
+        let frames = self.load_frames(cursor, &cursor.layers)?;
+        let small_frames = match &cursor.small {
+            Some(layers) => Some(self.load_frames(cursor, layers)?),
+            None => None,
+        };
         let hotspot = match &cursor.rotate {
             Some(rotate) => rotate_point(cursor.hotspot, rotate.center, rotate.degrees),
             None => cursor.hotspot,
@@ -70,6 +77,10 @@ impl<'a> Renderer<'a> {
 
         let mut sizes = Vec::new();
         for &size in &theme.sizes {
+            let frames = match &small_frames {
+                Some(small) if size <= theme.small_max => small,
+                _ => &frames,
+            };
             let scale = size as f32 / theme.canvas;
             let style_sheet = self.style_sheet(scale);
             let documents = frames
@@ -82,17 +93,26 @@ impl<'a> Renderer<'a> {
                 })
                 .collect::<Result<Vec<_>>>()?;
 
-            let (dx, dy) = match documents.first() {
-                Some(first) => self.fit_to_grid(first, size, scale)?,
-                None => (0.0, 0.0),
+            // Every layer gets its own fit, taken from the first frame and
+            // kept for all frames so animations do not wobble.
+            let places = match documents.first() {
+                Some(first) => first
+                    .iter()
+                    .map(|layer| self.fit_to_grid(layer, size, scale))
+                    .collect::<Result<Vec<_>>>()?,
+                None => Vec::new(),
             };
-            let place = Transform::from_row(scale, 0.0, 0.0, scale, dx, dy);
+            // The hotspot belongs to the bottom layer.
+            let (dx, dy) = places.first().map_or((0.0, 0.0), |p| (p.tx, p.ty));
             let pixel =
                 |v: f32, d: f32| ((v * scale + d + 1e-3).floor().max(0.0) as u32).min(size - 1);
             let hot = (pixel(hotspot[0], dx), pixel(hotspot[1], dy));
             let images = documents
                 .iter()
-                .map(|layers| self.render_frame(layers, size, place))
+                .map(|layers| {
+                    let placed: Vec<_> = layers.iter().zip(places.iter().copied()).collect();
+                    self.render_frame(&placed, size)
+                })
                 .collect::<Result<Vec<_>>>()?;
             if let Some(first) = images.first() {
                 let alpha = first.pixel(hot.0, hot.1).map_or(0, |p| p.alpha());
@@ -143,9 +163,9 @@ impl<'a> Renderer<'a> {
     }
 
     /// Loads the layers of every frame, applying rotations to the sources.
-    fn load_frames(&self, cursor: &Cursor) -> Result<Vec<Vec<Source>>> {
+    fn load_frames(&self, cursor: &Cursor, layers: &[String]) -> Result<Frames> {
         let mut sources = Vec::new();
-        for layer in &cursor.layers {
+        for layer in layers {
             let path = self.src_dir.join(layer);
             let text =
                 fs::read_to_string(&path).context(|| format!("cannot read {}", path.display()))?;
@@ -158,11 +178,8 @@ impl<'a> Renderer<'a> {
             (Some(rotate), _) => vec![Some((&rotate.target, rotate.center, rotate.degrees))],
             (None, Some(spin)) => (0..spin.frames)
                 .map(|n| {
-                    Some((
-                        spin.target.as_str(),
-                        spin.center,
-                        spin.sweep * n as f32 / spin.frames as f32,
-                    ))
+                    let angle = spin.sweep * n as f32 / spin.frames as f32;
+                    Some((spin.target.as_str(), spin.center, angle))
                 })
                 .collect(),
             (None, None) => vec![None],
@@ -201,12 +218,12 @@ impl<'a> Renderer<'a> {
         Ok(frames)
     }
 
-    /// Finds the sub-pixel shift that puts the edges of the shape onto pixel
-    /// boundaries as well as possible, one axis after the other.
-    fn fit_to_grid(&self, layers: &[Document], size: u32, scale: f32) -> Result<(f32, f32)> {
+    /// Places a layer at `scale`, shifted by the fraction of a pixel that
+    /// puts its edges onto pixel boundaries best, one axis after the other.
+    fn fit_to_grid(&self, layer: &Document, size: u32, scale: f32) -> Result<Transform> {
+        let place = |dx: f32, dy: f32| Transform::from_row(scale, 0.0, 0.0, scale, dx, dy);
         let blur = |dx: f32, dy: f32| -> Result<f32> {
-            let place = Transform::from_row(scale, 0.0, 0.0, scale, dx, dy);
-            let image = svg::render(layers, size, size, place)?;
+            let image = svg::render(&[(layer, place(dx, dy))], size, size)?;
             Ok(raster::edge_blur(&image, self.outline_luma))
         };
         let best = |score: &dyn Fn(f32) -> Result<f32>| -> Result<f32> {
@@ -222,21 +239,20 @@ impl<'a> Renderer<'a> {
         };
         let dx = best(&|nudge| blur(nudge, 0.0))?;
         let dy = best(&|nudge| blur(dx, nudge))?;
-        Ok((dx, dy))
+        Ok(place(dx, dy))
     }
 
-    /// Renders the layers and puts the drop shadow below.
-    fn render_frame(&self, layers: &[Document], size: u32, place: Transform) -> Result<Pixmap> {
-        let shape = svg::render(layers, size, size, place)?;
+    /// Renders the placed layers and puts the drop shadow below.
+    fn render_frame(&self, layers: &[(&Document, Transform)], size: u32) -> Result<Pixmap> {
+        let shape = svg::render(layers, size, size)?;
         let shadow = &self.manifest.theme.shadow;
-        let scale = place.sx;
+        let scale = size as f32 / self.manifest.theme.canvas;
         let [dx, dy] = shadow.offset;
-        let cast = svg::render(
-            layers,
-            size,
-            size,
-            place.post_translate(dx * scale, dy * scale),
-        )?;
+        let cast: Vec<_> = layers
+            .iter()
+            .map(|(doc, place)| (*doc, place.post_translate(dx * scale, dy * scale)))
+            .collect();
+        let cast = svg::render(&cast, size, size)?;
 
         let mut alpha: Vec<f32> = cast
             .pixels()

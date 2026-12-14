@@ -16,5 +16,8 @@ resvg = { version = "=0.51.0", default-features = false }
 serde = { version = "=1.0.230", features = ["derive"] }
 toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde"] }
 
+[dev-dependencies]
+xcursor = "=0.3.12"
+
 [lints]
 workspace = true

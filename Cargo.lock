@@ -767,11 +767,13 @@ dependencies = [
  "serde",
  "serde_json",
  "smithay",
+ "smithay-drm-extras",
  "tiny-skia",
  "toml",
  "tracing",
  "tracing-journald",
  "tracing-subscriber",
+ "xcursor",
 ]
 
 [[package]]
@@ -1230,6 +1232,14 @@ dependencies = [
  "wayland-protocols-wlr",
  "wayland-server",
  "xkbcommon",
+]
+
+[[package]]
+name = "smithay-drm-extras"
+version = "0.1.0"
+source = "git+https://github.com/Smithay/smithay?rev=66ded2f19c47c6ac9f1f9ce131a66d641ef17b68#66ded2f19c47c6ac9f1f9ce131a66d641ef17b68"
+dependencies = [
+ "drm",
 ]
 
 [[package]]
@@ -1851,6 +1861,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 
 [[package]]
+name = "xcursor"
+version = "0.3.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "083a6e8d274c0502e7dc9b37f9bc26fdaf666efc9002c38815ea50d19a179aac"
+
+[[package]]
 name = "xkbcommon"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1881,6 +1897,7 @@ dependencies = [
  "resvg",
  "serde",
  "toml",
+ "xcursor",
 ]
 
 [[package]]

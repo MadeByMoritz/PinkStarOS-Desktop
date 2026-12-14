@@ -18,8 +18,9 @@ const GAP: u32 = 14;
 /// Room for the hotspot ticks above and left of each image.
 const TICK_ROOM: u32 = 6;
 /// Sizes shown at 1:1 in the contact sheet.
-const SHEET_SIZES: [u32; 4] = [24, 32, 48, 64];
-/// The smallest size is repeated enlarged by this factor.
+const SHEET_SIZES: [u32; 5] = [24, 32, 48, 64, 96];
+/// The smallest size is repeated enlarged by this factor, nearest neighbour
+/// and in a dashed frame, to judge its pixels.
 const ZOOM: u32 = 3;
 const COLUMNS: usize = 3;
 
@@ -101,8 +102,28 @@ fn draw_panel(sheet: &mut Pixmap, items: &[Item<'_>], x: i32, y: i32, background
             raster::fill_rect(sheet, hot_x - 1, hot_y + zoom, size, 1, MARK);
             raster::fill_rect(sheet, hot_x - 1, hot_y, 1, item.zoom, MARK);
             raster::fill_rect(sheet, hot_x + zoom, hot_y, 1, item.zoom, MARK);
+            // A dashed frame sets the enlarged copy apart from the real sizes.
+            let frame_x = left - TICK_ROOM as i32 - 3;
+            let frame_y = top - TICK_ROOM as i32 - 3;
+            let frame_w = item.width() + TICK_ROOM + 6;
+            let frame_h = item.height() + TICK_ROOM + 6;
+            dashed_frame(sheet, frame_x, frame_y, frame_w, frame_h);
         }
         left += (item.width() + GAP) as i32;
+    }
+}
+
+/// A 1 px dashed rectangle outline.
+fn dashed_frame(sheet: &mut Pixmap, x: i32, y: i32, width: u32, height: u32) {
+    for i in (0..width).step_by(4) {
+        let len = 2.min(width - i);
+        raster::fill_rect(sheet, x + i as i32, y, len, 1, RULE);
+        raster::fill_rect(sheet, x + i as i32, y + height as i32 - 1, len, 1, RULE);
+    }
+    for i in (0..height).step_by(4) {
+        let len = 2.min(height - i);
+        raster::fill_rect(sheet, x, y + i as i32, 1, len, RULE);
+        raster::fill_rect(sheet, x + width as i32 - 1, y + i as i32, 1, len, RULE);
     }
 }
 
@@ -113,8 +134,9 @@ fn new_sheet(width: u32, height: u32) -> Result<Pixmap> {
     Ok(sheet)
 }
 
-/// Every cursor at the common sizes, on a light and a dark background, with
-/// ticks at the hotspot row and column and the smallest size enlarged.
+/// Every cursor at all sizes, on a light and a dark background, with ticks
+/// at the hotspot row and column, followed by the smallest size enlarged in
+/// a dashed frame.
 pub fn contact_sheet(cursors: &[RenderedCursor], path: &Path) -> Result<()> {
     let tiles: Vec<Vec<Item<'_>>> = cursors.iter().map(items).collect();
     let (panel_width, panel_height) = tiles

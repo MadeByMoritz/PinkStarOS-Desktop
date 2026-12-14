@@ -66,26 +66,7 @@ fn write_theme(manifest: &Manifest, cursors: &[RenderedCursor], theme_dir: &Path
     fs::write(&index_path, index).context(|| format!("cannot write {}", index_path.display()))?;
 
     for cursor in cursors {
-        let images: Vec<Image> = cursor
-            .sizes
-            .iter()
-            .flat_map(|sized| {
-                sized.frames.iter().map(move |frame| Image {
-                    nominal_size: sized.size,
-                    width: frame.width(),
-                    height: frame.height(),
-                    xhot: sized.hotspot.0,
-                    yhot: sized.hotspot.1,
-                    delay: cursor.delay,
-                    pixels: frame
-                        .pixels()
-                        .iter()
-                        .map(|p| xcursor::argb(p.red(), p.green(), p.blue(), p.alpha()))
-                        .collect(),
-                })
-            })
-            .collect();
-        let data = xcursor::encode(&images).context(|| format!("cursor `{}`", cursor.name))?;
+        let data = encode(cursor)?;
         let path = cursor_dir.join(&cursor.name);
         fs::write(&path, data).context(|| format!("cannot write {}", path.display()))?;
 
@@ -95,4 +76,70 @@ fn write_theme(manifest: &Manifest, cursors: &[RenderedCursor], theme_dir: &Path
         }
     }
     Ok(())
+}
+
+/// Encodes all sizes and frames of a cursor as one Xcursor file.
+fn encode(cursor: &RenderedCursor) -> Result<Vec<u8>> {
+    let images: Vec<Image> = cursor
+        .sizes
+        .iter()
+        .flat_map(|sized| {
+            sized.frames.iter().map(move |frame| Image {
+                nominal_size: sized.size,
+                width: frame.width(),
+                height: frame.height(),
+                xhot: sized.hotspot.0,
+                yhot: sized.hotspot.1,
+                delay: cursor.delay,
+                pixels: frame
+                    .pixels()
+                    .iter()
+                    .map(|p| xcursor::argb(p.red(), p.green(), p.blue(), p.alpha()))
+                    .collect(),
+            })
+        })
+        .collect();
+    xcursor::encode(&images).context(|| format!("cursor `{}`", cursor.name))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// Renders cursors from the real manifest and reads the files back with
+    /// the independent `xcursor` crate, the parser wayland-rs uses.
+    #[test]
+    fn foreign_parser_reads_rendered_cursors() {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/cursors");
+        let text = fs::read_to_string(assets.join("cursors.toml")).unwrap();
+        let manifest = Manifest::parse(&text).unwrap();
+        let renderer = Renderer::new(&manifest, &assets.join("src")).unwrap();
+
+        for name in ["default", "wait", "ns-resize"] {
+            let entry = manifest.cursors.iter().find(|c| c.name == name).unwrap();
+            let cursor = renderer.render(entry).unwrap();
+            let parsed = ::xcursor::parser::parse_xcursor(&encode(&cursor).unwrap()).unwrap();
+
+            let frames = entry.spin.as_ref().map_or(1, |spin| spin.frames as usize);
+            assert_eq!(parsed.len(), manifest.theme.sizes.len() * frames, "{name}");
+            let mut parsed = parsed.iter();
+            for sized in &cursor.sizes {
+                assert_eq!(sized.frames.len(), frames);
+                for frame in &sized.frames {
+                    let image = parsed.next().unwrap();
+                    assert_eq!(image.size, sized.size);
+                    assert_eq!((image.width, image.height), (sized.size, sized.size));
+                    assert_eq!((image.xhot, image.yhot), sized.hotspot);
+                    assert_eq!(image.delay, cursor.delay);
+                    let ours: Vec<u8> = frame
+                        .pixels()
+                        .iter()
+                        .flat_map(|p| [p.blue(), p.green(), p.red(), p.alpha()])
+                        .collect();
+                    assert_eq!(image.pixels_rgba, ours);
+                }
+            }
+        }
+    }
 }
