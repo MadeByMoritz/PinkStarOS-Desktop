@@ -1,0 +1,23 @@
+Lizenzen der Abhängigkeiten von PinkStarOS Desktop
+===================================================
+
+Diese Datei wird mit cargo-about erzeugt und nicht von Hand bearbeitet.
+
+Übersicht
+---------
+{{#each overview}}
+{{name}} ({{count}})
+{{/each}}
+
+{{#each licenses}}
+------------------------------------------------------------------------------
+{{name}} ({{id}})
+
+Verwendet von:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}{{#if crate.repository}} <{{crate.repository}}>{{/if}}
+{{/each}}
+
+{{text}}
+
+{{/each}}

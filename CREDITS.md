@@ -1,0 +1,32 @@
+# Danksagungen
+
+Der Desktop von PinkStarOS baut auf freier Software auf. Die folgenden Projekte
+tragen ihn. Die vollständige Liste aller Abhängigkeiten mit Lizenztexten steht
+in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
+
+| Projekt | Lizenz | Einsatz |
+|---|---|---|
+| [Smithay](https://github.com/Smithay/smithay) | MIT | Bausteine des Compositors: Wayland-Protokolle, DRM/KMS, libinput, Renderer, Damage-Tracking |
+| [calloop](https://github.com/Smithay/calloop) | MIT | Ereignisschleife |
+| [wayland-rs](https://github.com/Smithay/wayland-rs) | MIT | Wayland-Protokollbindungen |
+| [drm-rs](https://github.com/Smithay/drm-rs), [gbm.rs](https://github.com/Smithay/gbm.rs), [input.rs](https://github.com/Smithay/input.rs) | MIT | DRM, GBM und libinput aus Rust |
+| [xkbcommon-rs](https://github.com/rust-x-bindings/xkbcommon-rs) | MIT | Tastaturbelegungen |
+| [tiny-skia](https://github.com/linebender/tiny-skia) | BSD-3-Clause | 2D-Zeichnen |
+| [cosmic-text](https://github.com/pop-os/cosmic-text) | MIT OR Apache-2.0 | Textsatz |
+| [swash](https://github.com/dfrg/swash), [skrifa](https://github.com/googlefonts/fontations), [harfrust](https://github.com/harfbuzz/harfrust) | MIT OR Apache-2.0 | Schriftrasterung und Shaping |
+| [serde](https://github.com/serde-rs/serde), [toml](https://github.com/toml-rs/toml) | MIT OR Apache-2.0 | Config und IPC |
+| [tracing](https://github.com/tokio-rs/tracing) | MIT | Logs |
+| [image](https://github.com/image-rs/image), [png](https://github.com/image-rs/image-png), [zune-jpeg](https://github.com/etemesi254/zune-image) | MIT OR Apache-2.0 | Bilder lesen und schreiben |
+| [xcursor-rs](https://github.com/esposm03/xcursor-rs) | MIT | Cursor-Themen |
+| [rustix](https://github.com/bytecodealliance/rustix) | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Systemaufrufe |
+
+Zur Orientierung beim Aufbau des Compositors dienten der Beispiel-Compositor
+Anvil und das Tutorial Smallvil aus dem Smithay-Repo sowie die Compositoren
+niri und cosmic-comp. Code wurde daraus nicht übernommen.
+
+Laufzeit-Bibliotheken des Systems: libinput (MIT), libseat (MIT), libxkbcommon
+(MIT), Mesa (MIT), pixman (MIT), libudev aus systemd (LGPL-2.1, dynamisch
+gelinkt über die Systembibliothek).
+
+Die Schriften Moritz Beat, Moritz Pulse und Moritz Code stehen wie dieses
+Projekt unter der Moritz Open License 1.0.
