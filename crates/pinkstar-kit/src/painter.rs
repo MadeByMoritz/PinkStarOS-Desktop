@@ -444,6 +444,15 @@ impl<'a> Painter<'a> {
         self.fill_dev(IRect::new(i.right() - h, i.y + h, h, i.h - h), dark);
     }
 
+    /// A hairline ring `inset` hairlines inside the edge of `r`, for
+    /// accents within an outline (default buttons).
+    pub fn outline_inset(&mut self, r: Rect, radius: f32, inset: i32, color: Rgba) {
+        let h = self.hair();
+        let o = self.dev(r).inset(inset * h);
+        let rad = (radius * self.scale - (inset * h) as f32).max(0.0);
+        self.ring_dev(o, rad, h, color);
+    }
+
     /// The keyboard focus ring around `r`.
     pub fn focus_ring(&mut self, r: Rect, radius: f32) {
         let m = &self.theme.metrics;
@@ -505,6 +514,23 @@ impl<'a> Painter<'a> {
         let (dark, light) = (p.bevel_dark, p.bevel_light);
         self.fill_dev(IRect::new(d.x, d.y, w, d.h), dark);
         self.fill_dev(IRect::new(d.x + w, d.y, w, d.h), light);
+    }
+
+    /// A rounded etched frame (group boxes): a dark ring with a light ring
+    /// one hairline lower right, so the frame looks cut into the surface.
+    pub fn etched_frame(&mut self, r: Rect, radius: f32) {
+        let o = self.dev(r);
+        let h = self.hair();
+        let rad = radius * self.scale;
+        let p = &self.theme.palette;
+        let (dark, light) = (p.bevel_dark, p.bevel_light.with_alpha(160));
+        self.ring_dev(
+            IRect::new(o.x + h, o.y + h, o.w - h, o.h - h),
+            rad,
+            h,
+            light,
+        );
+        self.ring_dev(IRect::new(o.x, o.y, o.w - h, o.h - h), rad, h, dark);
     }
 
     /// Three short grip ridges centred in `r` (splitters, scroll thumbs),

@@ -1169,6 +1169,10 @@ impl Cx<'_> {
         self.id
     }
 
+    pub fn parent(&self) -> Option<WidgetId> {
+        self.core.parent(self.id)
+    }
+
     /// Current rectangle of this widget in window coordinates.
     pub fn rect(&self) -> Rect {
         self.core.node(self.id).map_or(Rect::ZERO, |n| n.rect)
