@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Command line client for the compositor IPC socket.
+
+use std::process::ExitCode;
+
+use pinkstar_ipc::client::Client;
+use pinkstar_ipc::{socket_path, Action, Request, StateData};
+
+const USAGE: &str = "\
+Usage: pinkstarctl <command>
+
+Commands:
+  state [--json]            Show outputs, desktops and windows
+  action <action...>        Run an action, e.g. 'action desktop 2'
+  screenshot <file> [out]   Save a PNG of an output
+  subscribe                 Print events as JSON lines until interrupted
+  reload                    Reload compositor.toml
+  quit                      Leave the compositor
+
+The socket is $PINKSTAR_SOCKET or $XDG_RUNTIME_DIR/pinkstaros/comp.sock.";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("pinkstarctl: {message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    let Some(command) = args.first() else {
+        println!("{USAGE}");
+        return Ok(());
+    };
+    let rest = &args[1..];
+    let request = match command.as_str() {
+        "state" => Request::State,
+        "action" => {
+            let text = rest.join(" ");
+            // Validate locally for a friendlier error before connecting.
+            text.parse::<Action>().map_err(|e| e.to_string())?;
+            Request::Action { action: text }
+        }
+        "screenshot" => {
+            let path = rest.first().ok_or("screenshot needs a file name")?;
+            let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+            Request::Screenshot {
+                path: absolute.to_string_lossy().into_owned(),
+                output: rest.get(1).cloned(),
+            }
+        }
+        "subscribe" => Request::Subscribe,
+        "reload" => Request::Reload,
+        "quit" => Request::Quit,
+        "-h" | "--help" | "help" => {
+            println!("{USAGE}");
+            return Ok(());
+        }
+        other => return Err(format!("unknown command '{other}'\n\n{USAGE}")),
+    };
+
+    let path = socket_path().ok_or("neither PINKSTAR_SOCKET nor XDG_RUNTIME_DIR is set")?;
+    let mut client =
+        Client::connect(&path).map_err(|e| format!("cannot connect to {}: {e}", path.display()))?;
+    let response = client.request(&request).map_err(|e| e.to_string())?;
+    if !response.ok {
+        return Err(response.error.unwrap_or_else(|| "request failed".into()));
+    }
+
+    match request {
+        Request::State => {
+            let data = response.data.unwrap_or_default();
+            if rest.iter().any(|a| a == "--json") {
+                println!("{data}");
+            } else {
+                let state: StateData =
+                    serde_json::from_value(data).map_err(|e| format!("bad state: {e}"))?;
+                print_state(&state);
+            }
+        }
+        Request::Subscribe => loop {
+            let event = client.next_event().map_err(|e| e.to_string())?;
+            println!(
+                "{}",
+                serde_json::to_string(&event).map_err(|e| e.to_string())?
+            );
+        },
+        _ => {
+            if let Some(data) = response.data {
+                println!("{data}");
+            }
+        }
+    }
+    Ok(())
+}
+
+fn print_state(state: &StateData) {
+    for output in &state.outputs {
+        println!(
+            "Ausgabe {} {}x{}+{}+{} Scale {} Desktop {}",
+            output.name,
+            output.width,
+            output.height,
+            output.x,
+            output.y,
+            output.scale,
+            output.active_desktop
+        );
+        for desktop in output.desktops.iter().filter(|d| !d.windows.is_empty()) {
+            let ids: Vec<String> = desktop.windows.iter().map(u64::to_string).collect();
+            println!("  Desktop {}: {}", desktop.index, ids.join(", "));
+        }
+    }
+    for w in &state.windows {
+        let mut flags = Vec::new();
+        for (set, name) in [
+            (w.focused, "fokussiert"),
+            (w.floating, "schwebend"),
+            (w.fullscreen, "vollbild"),
+            (w.maximized, "maximiert"),
+            (w.minimized, "minimiert"),
+        ] {
+            if set {
+                flags.push(name);
+            }
+        }
+        println!(
+            "Fenster {} [{}] \"{}\" auf {}/{} {}x{}+{}+{} {}",
+            w.id,
+            w.app_id,
+            w.title,
+            w.output,
+            w.desktop,
+            w.width,
+            w.height,
+            w.x,
+            w.y,
+            flags.join(" ")
+        );
+    }
+}

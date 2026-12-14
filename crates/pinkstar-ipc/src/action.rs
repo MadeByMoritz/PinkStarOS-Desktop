@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Actions that key bindings and IPC clients can trigger.
+
+use std::fmt;
+use std::str::FromStr;
+
+/// A direction for focus, move, swap and resize.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl Direction {
+    pub const ALL: [Direction; 4] = [
+        Direction::Left,
+        Direction::Right,
+        Direction::Up,
+        Direction::Down,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Direction::Left => "left",
+            Direction::Right => "right",
+            Direction::Up => "up",
+            Direction::Down => "down",
+        }
+    }
+}
+
+impl FromStr for Direction {
+    type Err = ParseActionError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "left" => Ok(Direction::Left),
+            "right" => Ok(Direction::Right),
+            "up" => Ok(Direction::Up),
+            "down" => Ok(Direction::Down),
+            other => Err(ParseActionError(format!(
+                "unknown direction '{other}' (left, right, up, down)"
+            ))),
+        }
+    }
+}
+
+/// Something the compositor can do.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Action {
+    /// Start a program; arguments are split like a shell would split them
+    /// (whitespace, single and double quotes), without any shell expansion.
+    Spawn(Vec<String>),
+    /// Start the configured terminal.
+    Terminal,
+    Close,
+    Fullscreen,
+    ToggleFloating,
+    Maximize,
+    Minimize,
+    /// Bring back the most recently minimised window of the current desktop.
+    Unminimize,
+    Focus(Direction),
+    Move(Direction),
+    Swap(Direction),
+    /// Move the split next to the focused window in a direction.
+    Resize(Direction),
+    /// Show desktop 1..=9 on the focused output.
+    Desktop(u8),
+    /// Send the focused window to desktop 1..=9.
+    MoveToDesktop(u8),
+    /// Switch to virtual terminal 1..=12.
+    Vt(u8),
+    /// Save a screenshot of all outputs into the screenshot directory.
+    Screenshot,
+    /// Send a custom event to IPC subscribers.
+    Emit(String),
+    ReloadConfig,
+    Quit,
+}
+
+/// Error for an action string that cannot be parsed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseActionError(pub String);
+
+impl fmt::Display for ParseActionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ParseActionError {}
+
+/// Split a command line into words, honouring single and double quotes and
+/// backslash escapes outside single quotes.
+pub fn split_words(input: &str) -> Result<Vec<String>, ParseActionError> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut in_word = false;
+    let mut chars = input.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' => {
+                in_word = true;
+                loop {
+                    match chars.next() {
+                        Some('\'') => break,
+                        Some(ch) => current.push(ch),
+                        None => return Err(ParseActionError("unterminated single quote".into())),
+                    }
+                }
+            }
+            '"' => {
+                in_word = true;
+                loop {
+                    match chars.next() {
+                        Some('"') => break,
+                        Some('\\') => match chars.next() {
+                            Some(ch) => current.push(ch),
+                            None => return Err(ParseActionError("dangling backslash".into())),
+                        },
+                        Some(ch) => current.push(ch),
+                        None => return Err(ParseActionError("unterminated double quote".into())),
+                    }
+                }
+            }
+            '\\' => {
+                in_word = true;
+                match chars.next() {
+                    Some(ch) => current.push(ch),
+                    None => return Err(ParseActionError("dangling backslash".into())),
+                }
+            }
+            c if c.is_whitespace() => {
+                if in_word {
+                    words.push(std::mem::take(&mut current));
+                    in_word = false;
+                }
+            }
+            c => {
+                in_word = true;
+                current.push(c);
+            }
+        }
+    }
+    if in_word {
+        words.push(current);
+    }
+    Ok(words)
+}
+
+fn quote_word(word: &str) -> String {
+    if !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_alphanumeric() || "-_./:=+,@%".contains(c))
+    {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
+}
+
+fn parse_index(word: Option<&str>, max: u8, what: &str) -> Result<u8, ParseActionError> {
+    let word = word.ok_or_else(|| ParseActionError(format!("{what} needs a number")))?;
+    match word.parse::<u8>() {
+        Ok(n) if (1..=max).contains(&n) => Ok(n),
+        _ => Err(ParseActionError(format!(
+            "{what} must be a number from 1 to {max}, got '{word}'"
+        ))),
+    }
+}
+
+impl FromStr for Action {
+    type Err = ParseActionError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        let (verb, rest) = match s.split_once(char::is_whitespace) {
+            Some((verb, rest)) => (verb, rest.trim()),
+            None => (s, ""),
+        };
+        let arg = (!rest.is_empty()).then_some(rest);
+        let no_arg = |action: Action| {
+            if arg.is_some() {
+                Err(ParseActionError(format!("'{verb}' takes no argument")))
+            } else {
+                Ok(action)
+            }
+        };
+        match verb {
+            "spawn" => {
+                let words = split_words(rest)?;
+                if words.is_empty() {
+                    return Err(ParseActionError("spawn needs a command".into()));
+                }
+                Ok(Action::Spawn(words))
+            }
+            "terminal" => no_arg(Action::Terminal),
+            "close" => no_arg(Action::Close),
+            "fullscreen" => no_arg(Action::Fullscreen),
+            "toggle-floating" => no_arg(Action::ToggleFloating),
+            "maximize" => no_arg(Action::Maximize),
+            "minimize" => no_arg(Action::Minimize),
+            "unminimize" => no_arg(Action::Unminimize),
+            "focus" => Ok(Action::Focus(rest.parse()?)),
+            "move" => Ok(Action::Move(rest.parse()?)),
+            "swap" => Ok(Action::Swap(rest.parse()?)),
+            "resize" => Ok(Action::Resize(rest.parse()?)),
+            "desktop" => Ok(Action::Desktop(parse_index(arg, 9, "desktop")?)),
+            "move-to-desktop" => Ok(Action::MoveToDesktop(parse_index(
+                arg,
+                9,
+                "move-to-desktop",
+            )?)),
+            "vt" => Ok(Action::Vt(parse_index(arg, 12, "vt")?)),
+            "screenshot" => no_arg(Action::Screenshot),
+            "emit" => {
+                let name = rest;
+                if name.is_empty()
+                    || !name
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                {
+                    return Err(ParseActionError(
+                        "emit needs a name made of letters, digits, '-' and '_'".into(),
+                    ));
+                }
+                Ok(Action::Emit(name.to_owned()))
+            }
+            "reload-config" => no_arg(Action::ReloadConfig),
+            "quit" => no_arg(Action::Quit),
+            "" => Err(ParseActionError("empty action".into())),
+            other => Err(ParseActionError(format!("unknown action '{other}'"))),
+        }
+    }
+}
+
+impl fmt::Display for Action {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Action::Spawn(words) => {
+                let quoted: Vec<String> = words.iter().map(|w| quote_word(w)).collect();
+                write!(f, "spawn {}", quoted.join(" "))
+            }
+            Action::Terminal => f.write_str("terminal"),
+            Action::Close => f.write_str("close"),
+            Action::Fullscreen => f.write_str("fullscreen"),
+            Action::ToggleFloating => f.write_str("toggle-floating"),
+            Action::Maximize => f.write_str("maximize"),
+            Action::Minimize => f.write_str("minimize"),
+            Action::Unminimize => f.write_str("unminimize"),
+            Action::Focus(d) => write!(f, "focus {}", d.name()),
+            Action::Move(d) => write!(f, "move {}", d.name()),
+            Action::Swap(d) => write!(f, "swap {}", d.name()),
+            Action::Resize(d) => write!(f, "resize {}", d.name()),
+            Action::Desktop(n) => write!(f, "desktop {n}"),
+            Action::MoveToDesktop(n) => write!(f, "move-to-desktop {n}"),
+            Action::Vt(n) => write!(f, "vt {n}"),
+            Action::Screenshot => f.write_str("screenshot"),
+            Action::Emit(name) => write!(f, "emit {name}"),
+            Action::ReloadConfig => f.write_str("reload-config"),
+            Action::Quit => f.write_str("quit"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(s: &str) -> Option<Action> {
+        s.parse().ok()
+    }
+
+    #[test]
+    fn parses_simple_actions() {
+        assert_eq!(parse("close"), Some(Action::Close));
+        assert_eq!(parse("  fullscreen "), Some(Action::Fullscreen));
+        assert_eq!(parse("focus left"), Some(Action::Focus(Direction::Left)));
+        assert_eq!(parse("move   down"), Some(Action::Move(Direction::Down)));
+        assert_eq!(parse("desktop 9"), Some(Action::Desktop(9)));
+        assert_eq!(parse("move-to-desktop 1"), Some(Action::MoveToDesktop(1)));
+        assert_eq!(parse("vt 12"), Some(Action::Vt(12)));
+        assert_eq!(
+            parse("emit launcher"),
+            Some(Action::Emit("launcher".into()))
+        );
+    }
+
+    #[test]
+    fn rejects_bad_actions() {
+        for bad in [
+            "",
+            "dance",
+            "desktop 0",
+            "desktop 10",
+            "desktop x",
+            "vt 13",
+            "focus sideways",
+            "close now",
+            "spawn",
+            "emit",
+            "emit a b",
+            "spawn 'oops",
+        ] {
+            assert!(bad.parse::<Action>().is_err(), "accepted '{bad}'");
+        }
+    }
+
+    #[test]
+    fn spawn_splits_like_a_shell() {
+        assert_eq!(
+            parse(r#"spawn foot -e sh -c "echo 'hi there'; read x""#),
+            Some(Action::Spawn(vec![
+                "foot".into(),
+                "-e".into(),
+                "sh".into(),
+                "-c".into(),
+                "echo 'hi there'; read x".into()
+            ]))
+        );
+        assert_eq!(
+            split_words(r"a\ b '' c").ok(),
+            Some(vec!["a b".to_owned(), String::new(), "c".to_owned()])
+        );
+    }
+
+    #[test]
+    fn display_round_trips() {
+        let actions = [
+            Action::Spawn(vec!["foot".into(), "--title".into(), "it's here".into()]),
+            Action::Terminal,
+            Action::Focus(Direction::Up),
+            Action::Swap(Direction::Right),
+            Action::Resize(Direction::Left),
+            Action::Desktop(4),
+            Action::MoveToDesktop(7),
+            Action::Vt(1),
+            Action::Emit("lock".into()),
+            Action::Screenshot,
+            Action::ReloadConfig,
+            Action::Quit,
+            Action::Unminimize,
+        ];
+        for action in actions {
+            let text = action.to_string();
+            assert_eq!(text.parse::<Action>().ok(), Some(action), "{text}");
+        }
+    }
+}
