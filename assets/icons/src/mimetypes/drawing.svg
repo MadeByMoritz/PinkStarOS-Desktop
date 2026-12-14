@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Shapes for a drawing on the page. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<circle cx="100" cy="84" r="30" fill="#FF3D81" stroke="#7A1535" stroke-width="3"/><rect x="110" y="70" width="64" height="54" rx="4" fill="#2F7BE0" fill-opacity="0.85" stroke="#0E3C8C" stroke-width="3"/><path d="M76,146 L118,100 L160,146 Z" fill="#FFC21A" stroke="#B97800" stroke-width="3" stroke-linejoin="round"/>
+</svg>

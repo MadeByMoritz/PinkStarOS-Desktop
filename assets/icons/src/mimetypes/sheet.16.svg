@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Spreadsheet grid, 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M4,3 H12 V4 H4 Z" fill="#3FBF4A"/><path d="M4,5.5 H12 M4,7.5 H12 M4,9.5 H12 M6.5,4 V11 M9.5,4 V11" stroke="#9AC4A0" stroke-width="1"/>
+</svg>

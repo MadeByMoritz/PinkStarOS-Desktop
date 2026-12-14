@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Address book, 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="2.5" y="0.5" width="10" height="15" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="4" y="2" width="8" height="12" fill="#FAFAFC"/><rect x="6" y="4" width="3" height="3" fill="#6E6E7E"/><rect x="5" y="8" width="5" height="2" fill="#6E6E7E"/><rect x="13" y="3" width="2" height="3" fill="#FF3D81"/>
+</svg>

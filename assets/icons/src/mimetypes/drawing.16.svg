@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Shapes, 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="5" y="3" width="3" height="3" fill="#FF3D81"/><rect x="8" y="5" width="3" height="3" fill="#2F7BE0"/><path d="M5,11 L7,8 L9,11 Z" fill="#FFC21A"/>
+</svg>
