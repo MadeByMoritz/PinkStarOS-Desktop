@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Good charge. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="22" x2="0" y2="42"><stop offset="0" stop-color="#9BEA8C"/><stop offset="0.5" stop-color="#3FBF4A"/><stop offset="1" stop-color="#1E7F2A"/></linearGradient></defs><rect x="8" y="23" width="30" height="18" rx="1" fill="url(#l)"/><rect x="9" y="24" width="28" height="5" rx="1" fill="#FFFFFF" fill-opacity="0.35"/>
+<!-- Good charge. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="114" x2="0" y2="162"><stop offset="0" stop-color="#9BEA8C"/><stop offset="0.5" stop-color="#3FBF4A"/><stop offset="1" stop-color="#1E7F2A"/></linearGradient><linearGradient id="gw" gradientUnits="userSpaceOnUse" x1="0" y1="114" x2="0" y2="140"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/></linearGradient></defs>
+<rect x="36" y="114" width="104" height="48" rx="2" fill="url(#l)"/><path d="M36,114 H140 V128 C105,132 70,132 36,128 Z" fill="url(#gw)"/>
 </svg>
