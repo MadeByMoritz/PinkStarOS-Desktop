@@ -47,8 +47,18 @@ pub struct Shadow {
     pub opacity: f32,
     /// `#rrggbb`
     pub color: String,
-    /// Smaller sizes get no shadow.
+    /// Smaller sizes get `small` instead, if set.
     pub min_size: u32,
+    pub small: Option<SmallShadow>,
+}
+
+/// A crisp shadow for the small sizes, in pixels.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SmallShadow {
+    pub offset: [f32; 2],
+    pub blur: f32,
+    pub opacity: f32,
 }
 
 #[derive(Debug, Deserialize)]

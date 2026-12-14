@@ -11,6 +11,11 @@ use crate::compose::{self, Shadow};
 use crate::svg::Document;
 use crate::{Context, Error, Result};
 
+/// Pixel sizes that may have their own simplified drawing, `name.<size>.svg`.
+/// A size uses the smallest variant that is at least as large, or the
+/// master drawing.
+const VARIANTS: [u32; 4] = [16, 24, 32, 48];
+
 pub struct Renderer<'a> {
     manifest: &'a Manifest,
     src_dir: PathBuf,
@@ -26,16 +31,14 @@ impl<'a> Renderer<'a> {
         })
     }
 
-    /// The source file of a layer at a pixel size: the `.16` or `.24`
-    /// variant when the size is small enough and the variant exists.
+    /// The source file of a layer at a pixel size, see [`VARIANTS`].
     fn source(&self, layer: &str, size: u32) -> Result<PathBuf> {
-        let variants: &[&str] = match size {
-            0..=16 => &[".16", ".24", ""],
-            17..=24 => &[".24", ""],
-            _ => &[""],
-        };
-        variants
+        let variants = VARIANTS
             .iter()
+            .filter(|&&variant| variant >= size)
+            .map(|variant| format!(".{variant}"))
+            .chain(std::iter::once(String::new()));
+        variants
             .map(|variant| self.src_dir.join(format!("{layer}{variant}.svg")))
             .find(|path| path.is_file())
             .ok_or_else(|| Error::new(format!("missing source {layer}.svg")))
@@ -74,20 +77,24 @@ impl<'a> Renderer<'a> {
         let placed: Vec<_> = layers.into_iter().zip(places).collect();
 
         let theme = &self.manifest.theme;
-        let shadow = (size >= theme.shadow.min_size)
-            .then(|| -> Result<Shadow> {
-                let scale = size as f32 / 64.0;
-                Ok(Shadow {
-                    offset: (
-                        theme.shadow.offset[0] * scale,
-                        theme.shadow.offset[1] * scale,
-                    ),
-                    blur: theme.shadow.blur * scale,
-                    opacity: theme.shadow.opacity,
-                    color: self.manifest.shadow_color()?,
-                })
+        let spec = &theme.shadow;
+        let color = self.manifest.shadow_color()?;
+        let shadow = if size >= spec.min_size {
+            let scale = size as f32 / 64.0;
+            Some(Shadow {
+                offset: (spec.offset[0] * scale, spec.offset[1] * scale),
+                blur: spec.blur * scale,
+                opacity: spec.opacity,
+                color,
             })
-            .transpose()?;
+        } else {
+            spec.small.as_ref().map(|small| Shadow {
+                offset: (small.offset[0], small.offset[1]),
+                blur: small.blur,
+                opacity: small.opacity,
+                color,
+            })
+        };
         compose::render(&placed, size, shadow.as_ref())
     }
 
