@@ -24,6 +24,8 @@ sizes = [16, 22, 24, 32, 48, 64, 96, 128, 256]
 outline_px = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2]
 outline_class = "outline"
 outline_color = "#0B0B0F"
+small_light_edge = 0.45
+small_outline_color = "#4A4A56"
 shadow = { offset = [0, 0.8], blur = 1.0, opacity = 0.25, color = "#000000", min_size = 32, small = { offset = [0, 1], blur = 0.5, opacity = 0.3 } }
 
 [[context]]

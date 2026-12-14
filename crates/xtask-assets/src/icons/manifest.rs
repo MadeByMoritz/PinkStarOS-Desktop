@@ -35,6 +35,12 @@ pub struct Theme {
     pub outline_class: String,
     /// `#rrggbb`; used to judge how crisp a rendering is.
     pub outline_color: String,
+    /// Strength of the light edge drawn inside the top left of every shape
+    /// at sizes up to 24 px, 0 to switch it off.
+    pub small_light_edge: f32,
+    /// At sizes up to 24 px, dark contours are drawn in this lighter
+    /// colour so dark icons stay visible on dark backgrounds.
+    pub small_outline_color: String,
     pub shadow: Shadow,
 }
 
@@ -74,6 +80,15 @@ pub struct IconContext {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Label {
+    /// Up to four characters from the built-in font.
+    pub text: String,
+    /// `#rrggbb`
+    pub color: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Icon {
     pub name: String,
     /// `dir` of the context.
@@ -82,6 +97,8 @@ pub struct Icon {
     /// source `a/b`, the files `a/b.16.svg` and `a/b.24.svg` take its place
     /// at sizes up to 16 and up to 24 pixels when they exist.
     pub layers: Vec<String>,
+    /// A generated tag with a short text on top of the layers.
+    pub label: Option<Label>,
     #[serde(default)]
     pub aliases: Vec<String>,
 }
@@ -143,6 +160,7 @@ impl Manifest {
         }
         self.outline_color()?;
         self.shadow_color()?;
+        hex(&theme.small_outline_color)?;
 
         let mut dirs = HashSet::new();
         for context in &self.contexts {
@@ -177,6 +195,12 @@ impl Manifest {
                     return Err(what(&format!("`{name}` is used twice in its context")));
                 }
             }
+            if let Some(label) = &icon.label {
+                if label.text.is_empty() || label.text.chars().count() > 4 {
+                    return Err(what("label text needs one to four characters"));
+                }
+                hex(&label.color)?;
+            }
             if icon.layers.is_empty() {
                 return Err(what("needs at least one layer"));
             }
@@ -195,7 +219,7 @@ impl Manifest {
     }
 }
 
-fn hex(text: &str) -> Result<Rgba> {
+pub fn hex(text: &str) -> Result<Rgba> {
     Rgba::parse_hex(text).ok_or_else(|| Error::new(format!("color `{text}` is not #rrggbb")))
 }
 

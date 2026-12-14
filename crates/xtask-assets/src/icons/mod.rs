@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! `icons`: builds the freedesktop icon theme from `assets/icons/`.
 
+mod label;
 mod lookup;
 mod manifest;
 mod render;
+mod spec;
 
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -71,6 +73,15 @@ pub fn build(root: &Path, with_preview: bool) -> Result<PathBuf> {
         if !theme_dir.join(&file).exists() {
             return Err(Error::new(format!("{file} was not written")));
         }
+    }
+    let missing = spec::missing(&manifest);
+    println!(
+        "naming spec: {} of {} names covered",
+        spec::NAMES.len() - missing.len(),
+        spec::NAMES.len()
+    );
+    if !missing.is_empty() {
+        println!("missing: {}", missing.join(" "));
     }
     let aliases: usize = manifest.icons.iter().map(|i| i.aliases.len()).sum();
     println!(

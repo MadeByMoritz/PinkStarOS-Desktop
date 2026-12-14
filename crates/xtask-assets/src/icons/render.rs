@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use resvg::tiny_skia::Pixmap;
 
-use super::manifest::{Icon, Manifest};
+use super::label;
+use super::manifest::{hex, Icon, Manifest};
 use crate::compose::{self, Shadow};
 use crate::svg::Document;
 use crate::{Context, Error, Result};
@@ -15,6 +16,9 @@ use crate::{Context, Error, Result};
 /// A size uses the smallest variant that is at least as large, or the
 /// master drawing.
 const VARIANTS: [u32; 4] = [16, 24, 32, 48];
+
+/// Sizes up to this get the light edge and the lighter dark contour.
+const SMALL: u32 = 24;
 
 pub struct Renderer<'a> {
     manifest: &'a Manifest,
@@ -57,21 +61,32 @@ impl<'a> Renderer<'a> {
             return Err(Error::new(format!("{} is not square", path.display())));
         }
         let scale = size as f32 / width;
-        let css = format!(
+        let theme = &self.manifest.theme;
+        let mut css = format!(
             ".{} {{ stroke-width: {} }}",
-            self.manifest.theme.outline_class,
+            theme.outline_class,
             self.manifest.outline_px(size) / scale
         );
+        if size <= SMALL {
+            css.push_str(&format!(
+                " .{}[stroke=\"#0B0B0F\"] {{ stroke: {} }}",
+                theme.outline_class, theme.small_outline_color
+            ));
+        }
         Document::parse(&text, path, Some(&css))
     }
 
     pub fn render(&self, icon: &Icon, size: u32) -> Result<Pixmap> {
-        let documents = icon
+        let mut documents = icon
             .layers
             .iter()
             .map(|layer| self.parse(&self.source(layer, size)?, size))
             .collect::<Result<Vec<_>>>()
             .context(|| format!("icon `{}`", icon.name))?;
+        if let Some(spec) = &icon.label {
+            let text = label::svg(&spec.text, hex(&spec.color)?, size)?;
+            documents.push(Document::parse(&text, Path::new(&icon.name), None)?);
+        }
         let layers: Vec<&Document> = documents.iter().collect();
         let places = compose::fit_to_grid(&layers, size, self.outline_luma)?;
         let placed: Vec<_> = layers.into_iter().zip(places).collect();
@@ -95,7 +110,12 @@ impl<'a> Renderer<'a> {
                 color,
             })
         };
-        compose::render(&placed, size, shadow.as_ref())
+        let light_edge = if size <= SMALL {
+            theme.small_light_edge
+        } else {
+            0.0
+        };
+        compose::render(&placed, size, light_edge, shadow.as_ref())
     }
 
     /// One self-contained SVG of the full-size layers, for `scalable/`.
@@ -113,6 +133,10 @@ impl<'a> Renderer<'a> {
             );
         }
         let canvas = canvas.unwrap_or(64.0);
+        if let Some(spec) = &icon.label {
+            let text = label::svg(&spec.text, hex(&spec.color)?, 256)?;
+            body.push_str(&nest(&text, "label-", canvas)?);
+        }
         let svg = format!(
             "<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->\n\
              <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{canvas}\" height=\"{canvas}\" \

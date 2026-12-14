@@ -226,7 +226,7 @@ impl<'a> Renderer<'a> {
             opacity: theme.shadow.opacity,
             color: self.shadow_color,
         };
-        compose::render(layers, size, Some(&shadow))
+        compose::render(layers, size, 0.0, Some(&shadow))
     }
 }
 

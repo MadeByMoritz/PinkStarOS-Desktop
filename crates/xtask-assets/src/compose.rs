@@ -63,14 +63,19 @@ pub fn fit_to_grid(layers: &[&Document], size: u32, dark_luma: f32) -> Result<Ve
     Ok(place(dx, dy))
 }
 
-/// Renders the placed layers into a `size` x `size` pixmap and puts the
-/// shadow, if any, below them.
+/// Renders the placed layers into a `size` x `size` pixmap, adds a light
+/// edge of the given strength (0 for none) and puts the shadow, if any,
+/// below them.
 pub fn render(
     layers: &[(&Document, Transform)],
     size: u32,
+    light_edge: f32,
     shadow: Option<&Shadow>,
 ) -> Result<Pixmap> {
-    let shape = svg::render(layers, size, size)?;
+    let mut shape = svg::render(layers, size, size)?;
+    if light_edge > 0.0 {
+        raster::light_edge(&mut shape, light_edge);
+    }
     let Some(shadow) = shadow else {
         return Ok(shape);
     };

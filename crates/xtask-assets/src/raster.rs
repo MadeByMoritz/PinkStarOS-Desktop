@@ -165,6 +165,42 @@ pub fn edge_blur(pixmap: &Pixmap, dark_luma: f32) -> f32 {
         .sum()
 }
 
+/// Brightens the pixels just inside the top left edge of every shape, like
+/// light catching a bevel. Works on the rendered image, so it suits small
+/// sizes where a drawn highlight would be lost.
+pub fn light_edge(pixmap: &mut Pixmap, strength: f32) {
+    let width = pixmap.width() as i32;
+    let height = pixmap.height() as i32;
+    let solid: Vec<bool> = pixmap.pixels().iter().map(|p| p.alpha() >= 160).collect();
+    let at = |x: i32, y: i32| {
+        x >= 0 && y >= 0 && x < width && y < height && solid[(y * width + x) as usize]
+    };
+    let alpha = (strength.clamp(0.0, 1.0) * 255.0).round() as u8;
+    for y in 0..height {
+        for x in 0..width {
+            // Second pixel in from an edge that faces up or left: the first
+            // one is the contour.
+            let inside = at(x, y) && at(x - 1, y - 1) && at(x, y - 1) && at(x - 1, y);
+            let edge = !at(x - 2, y - 2) || !at(x, y - 2) || !at(x - 2, y);
+            if inside && edge {
+                fill_rect(
+                    pixmap,
+                    x,
+                    y,
+                    1,
+                    1,
+                    Rgba {
+                        red: 255,
+                        green: 255,
+                        blue: 255,
+                        alpha,
+                    },
+                );
+            }
+        }
+    }
+}
+
 /// Writes the pixmap as an 8-bit RGBA PNG.
 pub fn write_png(pixmap: &Pixmap, path: &Path) -> Result<()> {
     let file = File::create(path).context(|| format!("cannot create {}", path.display()))?;
