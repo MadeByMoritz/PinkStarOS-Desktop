@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Keyboard, pointer and touchpad handling, key bindings and VT switching.
+
+use smithay::backend::input::{
+    AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, InputBackend, InputEvent,
+    InputTime, KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
+    PointerMotionEvent,
+};
+use smithay::desktop::{layer_map_for_output, WindowSurfaceType};
+use smithay::input::keyboard::{keysyms, FilterResult, Keysym};
+use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use smithay::wayland::shell::wlr_layer::Layer;
+use tracing::warn;
+
+use pinkstar_ipc::Action;
+
+use crate::config::{Mods, Trigger};
+use crate::deco::titlebar::Button;
+use crate::decoration::{hit_test, FrameHit};
+use crate::layout::Mode;
+use crate::render::comp_window_has_ssd;
+use crate::state::{Comp, DecoPress, WinId};
+
+/// Linux evdev code of the left mouse button.
+const BTN_LEFT: u32 = 0x110;
+
+/// What lies under the pointer.
+pub enum Under {
+    Surface(WlSurface, Point<f64, Logical>),
+    Frame(WinId, FrameHit),
+    Nothing,
+}
+
+impl Comp {
+    pub fn process_input<B: InputBackend>(&mut self, event: InputEvent<B>) {
+        match event {
+            InputEvent::Keyboard { event } => self.on_key::<B>(event),
+            InputEvent::PointerMotion { event } => {
+                let pos = self.pointer_location() + event.delta();
+                self.pointer_moved(pos, Event::<B>::time(&event));
+            }
+            InputEvent::PointerMotionAbsolute { event } => {
+                let Some(output) = self.space.outputs().next().cloned() else {
+                    return;
+                };
+                let Some(geo) = self.space.output_geometry(&output) else {
+                    return;
+                };
+                let pos = event.position_transformed(geo.size) + geo.loc.to_f64();
+                self.pointer_moved(pos, Event::<B>::time(&event));
+            }
+            InputEvent::PointerButton { event } => {
+                self.on_button(event.button_code(), event.state(), Event::<B>::time(&event));
+            }
+            InputEvent::PointerAxis { event } => self.on_axis::<B>(event),
+            _ => {}
+        }
+    }
+
+    fn on_key<B: InputBackend>(&mut self, event: B::KeyboardKeyEvent) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let code = event.key_code();
+        let state = event.state();
+        let serial = SERIAL_COUNTER.next_serial();
+        let time = Event::<B>::time(&event);
+        let action = keyboard.input::<Option<Action>, _>(
+            self,
+            code,
+            state,
+            serial,
+            time,
+            |comp, mods, handle| {
+                let syms = handle.raw_syms();
+                let is_logo = syms
+                    .iter()
+                    .any(|s| matches!(s.raw(), keysyms::KEY_Super_L | keysyms::KEY_Super_R));
+                if state == KeyState::Released {
+                    if let Some(pos) = comp.suppressed_keys.iter().position(|k| *k == code) {
+                        comp.suppressed_keys.remove(pos);
+                        return FilterResult::Intercept(None);
+                    }
+                    if is_logo && comp.logo_tap {
+                        comp.logo_tap = false;
+                        if let Some(action) = comp.config.binding(Mods::default(), Trigger::LogoTap)
+                        {
+                            return FilterResult::Intercept(Some(action.clone()));
+                        }
+                    }
+                    return FilterResult::Forward;
+                }
+                comp.logo_tap = is_logo && !mods.ctrl && !mods.alt && !mods.shift;
+
+                // Ctrl+Alt+F1..F12 produce XF86Switch_VT_n in every xkb layout.
+                let modified = handle.modified_sym().raw();
+                if (keysyms::KEY_XF86Switch_VT_1..=keysyms::KEY_XF86Switch_VT_12)
+                    .contains(&modified)
+                {
+                    comp.suppressed_keys.push(code);
+                    let vt = (modified - keysyms::KEY_XF86Switch_VT_1 + 1) as u8;
+                    return FilterResult::Intercept(Some(Action::Vt(vt)));
+                }
+
+                let m = Mods::from_state(mods);
+                let found = syms
+                    .iter()
+                    .chain(handle.raw_latin_sym_or_raw_current_sym().as_ref())
+                    .find_map(|sym: &Keysym| comp.config.binding(m, Trigger::Key(*sym)).cloned());
+                match found {
+                    Some(action) => {
+                        comp.suppressed_keys.push(code);
+                        FilterResult::Intercept(Some(action))
+                    }
+                    None => FilterResult::Forward,
+                }
+            },
+        );
+        if let Some(Some(action)) = action {
+            if let Err(e) = self.run_action(&action) {
+                warn!(action = %action, "action failed: {e}");
+            }
+        }
+    }
+
+    fn clamp_to_outputs(&self, pos: Point<f64, Logical>) -> Point<f64, Logical> {
+        let rects: Vec<_> = self
+            .space
+            .outputs()
+            .filter_map(|o| self.space.output_geometry(o))
+            .collect();
+        if rects.is_empty() || rects.iter().any(|r| r.to_f64().contains(pos)) {
+            return pos;
+        }
+        // Clamp into the nearest output so the pointer never gets lost
+        // between outputs of different heights.
+        rects
+            .iter()
+            .map(|r| {
+                let r = r.to_f64();
+                let x = pos.x.clamp(r.loc.x, r.loc.x + r.size.w - 1.0);
+                let y = pos.y.clamp(r.loc.y, r.loc.y + r.size.h - 1.0);
+                Point::from((x, y))
+            })
+            .min_by(|a: &Point<f64, Logical>, b| {
+                let da = (a.x - pos.x).powi(2) + (a.y - pos.y).powi(2);
+                let db = (b.x - pos.x).powi(2) + (b.y - pos.y).powi(2);
+                da.total_cmp(&db)
+            })
+            .unwrap_or(pos)
+    }
+
+    fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: InputTime) {
+        let old = self.pointer_location();
+        let pos = self.clamp_to_outputs(pos);
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let under = self.under(pos);
+        let focus = match &under {
+            Under::Surface(s, loc) => Some((s.clone(), *loc)),
+            _ => None,
+        };
+        self.update_deco_hover(&under);
+        pointer.motion(
+            self,
+            focus,
+            &MotionEvent {
+                location: pos,
+                serial: SERIAL_COUNTER.next_serial(),
+                time,
+            },
+        );
+        pointer.frame(self);
+        // Redraw where the cursor was and where it is now.
+        for p in [old, pos] {
+            let outputs: Vec<_> = self.space.output_under(p).cloned().collect();
+            for o in outputs {
+                crate::backend::queue_redraw(self, &o);
+            }
+        }
+    }
+
+    /// Find the topmost thing at a global position.
+    pub fn under(&self, pos: Point<f64, Logical>) -> Under {
+        let Some(output) = self.space.output_under(pos).next().cloned() else {
+            return Under::Nothing;
+        };
+        let Some(out_geo) = self.space.output_geometry(&output) else {
+            return Under::Nothing;
+        };
+        let name = output.name();
+        let fullscreen = self
+            .workspaces
+            .get(&name)
+            .and_then(|ws| ws.active().fullscreen_window())
+            .is_some();
+        let layer_hit = |layers: &[Layer]| -> Option<Under> {
+            let map = layer_map_for_output(&output);
+            for kind in layers {
+                for layer in map.layers_on(*kind).rev() {
+                    let Some(geo) = map.layer_geometry(layer) else {
+                        continue;
+                    };
+                    let rel = pos - out_geo.loc.to_f64() - geo.loc.to_f64();
+                    if let Some((s, loc)) = layer.surface_under(rel, WindowSurfaceType::ALL) {
+                        let global = (loc + geo.loc + out_geo.loc).to_f64();
+                        return Some(Under::Surface(s, global));
+                    }
+                }
+            }
+            None
+        };
+        let upper: &[Layer] = if fullscreen {
+            &[Layer::Overlay]
+        } else {
+            &[Layer::Overlay, Layer::Top]
+        };
+        if let Some(hit) = layer_hit(upper) {
+            return hit;
+        }
+        for (id, mode) in self.visible_placements(&name).into_iter().rev() {
+            let Some(info) = self.windows.get(&id) else {
+                continue;
+            };
+            let Some((frame, client, _)) = info.frame else {
+                continue;
+            };
+            let geo = info.window.geometry();
+            let origin = Point::<i32, Logical>::from((client.x, client.y)) - geo.loc;
+            if let Some((s, loc)) = info
+                .window
+                .surface_under(pos - origin.to_f64(), WindowSurfaceType::ALL)
+            {
+                return Under::Surface(s, (loc + origin).to_f64());
+            }
+            if mode != Mode::Fullscreen && comp_window_has_ssd(&info.window) {
+                if let Some(hit) = hit_test(frame, client, pos.x, pos.y) {
+                    return Under::Frame(id, hit);
+                }
+            }
+            if frame.contains(pos.x, pos.y) {
+                // Inside the frame but outside the client's input region.
+                return Under::Nothing;
+            }
+        }
+        layer_hit(&[Layer::Bottom, Layer::Background]).unwrap_or(Under::Nothing)
+    }
+
+    fn set_deco_state(&mut self, id: WinId, hovered: Option<Button>, pressed: Option<Button>) {
+        let Some(info) = self.windows.get_mut(&id) else {
+            return;
+        };
+        if info.decoration.hovered != hovered || info.decoration.pressed != pressed {
+            info.decoration.hovered = hovered;
+            info.decoration.pressed = pressed;
+            let output = info.output.clone();
+            self.relayout(&output);
+        }
+    }
+
+    fn update_deco_hover(&mut self, under: &Under) {
+        let hovered = match under {
+            Under::Frame(id, FrameHit::Button(b)) => Some((*id, *b)),
+            _ => None,
+        };
+        let ids: Vec<WinId> = self
+            .windows
+            .iter()
+            .filter(|(_, i)| i.decoration.hovered.is_some() || i.decoration.pressed.is_some())
+            .map(|(id, _)| *id)
+            .chain(hovered.map(|(id, _)| id))
+            .collect();
+        for id in ids {
+            let h = hovered.filter(|(hid, _)| *hid == id).map(|(_, b)| b);
+            let p = self
+                .deco_press
+                .filter(|p| p.window == id && Some(p.button) == h)
+                .map(|p| p.button);
+            self.set_deco_state(id, h, p);
+        }
+    }
+
+    fn on_button(&mut self, button: u32, state: ButtonState, time: InputTime) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let pos = self.pointer_location();
+        let serial = SERIAL_COUNTER.next_serial();
+        let under = self.under(pos);
+        match state {
+            ButtonState::Pressed => match &under {
+                Under::Frame(id, hit) => {
+                    self.focus_window(Some(*id));
+                    if let (FrameHit::Button(b), BTN_LEFT) = (hit, button) {
+                        self.deco_press = Some(DecoPress {
+                            window: *id,
+                            button: *b,
+                        });
+                        self.set_deco_state(*id, Some(*b), Some(*b));
+                    }
+                    return;
+                }
+                Under::Surface(surface, _) => {
+                    let mut root = surface.clone();
+                    while let Some(parent) = smithay::wayland::compositor::get_parent(&root) {
+                        root = parent;
+                    }
+                    if let Some(id) = self.window_for_surface(&root) {
+                        if self.focused != Some(id) {
+                            self.focus_window(Some(id));
+                        }
+                    } else {
+                        self.focus_layer_surface(&root);
+                    }
+                }
+                Under::Nothing => {}
+            },
+            ButtonState::Released => {
+                if let Some(press) = self.deco_press.take() {
+                    if button == BTN_LEFT {
+                        let released_on = match under {
+                            Under::Frame(id, FrameHit::Button(b)) if id == press.window => Some(b),
+                            _ => None,
+                        };
+                        self.set_deco_state(press.window, released_on, None);
+                        if released_on == Some(press.button) {
+                            self.deco_button_clicked(press.window, press.button);
+                        }
+                        return;
+                    }
+                    self.deco_press = Some(press);
+                }
+            }
+        }
+        pointer.button(
+            self,
+            &ButtonEvent {
+                button,
+                state,
+                serial,
+                time,
+            },
+        );
+        pointer.frame(self);
+    }
+
+    fn deco_button_clicked(&mut self, id: WinId, button: Button) {
+        match button {
+            Button::Close => self.close_window(id),
+            Button::Minimize => self.minimize(id),
+            Button::Maximize => {
+                let output = self
+                    .windows
+                    .get(&id)
+                    .map(|i| i.output.clone())
+                    .unwrap_or_default();
+                let on = !self
+                    .workspaces
+                    .get(&output)
+                    .is_some_and(|ws| ws.active().is_maximized(id));
+                self.set_maximized(id, on);
+            }
+        }
+    }
+
+    fn on_axis<B: InputBackend>(&mut self, event: B::PointerAxisEvent) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let source = event.source();
+        let natural = self.config.input.natural_scroll && source != AxisSource::Wheel;
+        let sign = if natural { -1.0 } else { 1.0 };
+        let mut frame = AxisFrame::new(Event::<B>::time(&event)).source(source);
+        for axis in [Axis::Horizontal, Axis::Vertical] {
+            let v120 = event.amount_v120(axis);
+            let amount = event
+                .amount(axis)
+                .or_else(|| v120.map(|v| v * 15.0 / 120.0))
+                .unwrap_or(0.0);
+            if amount != 0.0 {
+                frame = frame
+                    .relative_direction(axis, event.relative_direction(axis))
+                    .value(axis, amount * sign);
+                if let Some(v) = v120 {
+                    frame = frame.v120(axis, (v * sign) as i32);
+                }
+            } else if source == AxisSource::Finger {
+                frame = frame.stop(axis);
+            }
+        }
+        pointer.axis(self, frame);
+        pointer.frame(self);
+    }
+}

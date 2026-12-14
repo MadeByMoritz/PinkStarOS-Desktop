@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Central compositor state.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+
+use crate::deco::text::TextRenderer;
+use smithay::desktop::{PopupManager, Space, Window};
+use smithay::input::keyboard::{Keycode, XkbConfig};
+use smithay::input::pointer::CursorImageStatus;
+use smithay::input::{Seat, SeatState};
+use smithay::output::Output;
+use smithay::reexports::calloop::generic::Generic;
+use smithay::reexports::calloop::{Interest, LoopHandle, LoopSignal, Mode, PostAction};
+use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
+use smithay::reexports::wayland_server::{Display, DisplayHandle};
+use smithay::utils::{Clock, Logical, Monotonic, Point};
+use smithay::wayland::compositor::{CompositorClientState, CompositorState};
+use smithay::wayland::cursor_shape::CursorShapeManagerState;
+use smithay::wayland::dmabuf::{DmabufGlobal, DmabufState};
+use smithay::wayland::fractional_scale::FractionalScaleManagerState;
+use smithay::wayland::output::OutputManagerState;
+use smithay::wayland::presentation::PresentationState;
+use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::selection::primary_selection::PrimarySelectionState;
+use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
+use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
+use smithay::wayland::shell::xdg::XdgShellState;
+use smithay::wayland::shm::ShmState;
+use smithay::wayland::socket::ListeningSocketSource;
+use smithay::wayland::viewporter::ViewporterState;
+use tracing::{info, warn};
+
+use crate::backend::Backend;
+use crate::background::Background;
+use crate::config::Config;
+use crate::cursor::CursorManager;
+use crate::decoration::Decoration;
+use crate::ipc::IpcServer;
+use crate::layout::{Mode as LayoutMode, Rect, Workspace};
+
+/// Identifier of a toplevel window, stable for its lifetime and used in IPC.
+pub type WinId = u64;
+
+/// Per window bookkeeping.
+pub struct WinInfo {
+    pub window: Window,
+    /// Output whose workspace holds the window.
+    pub output: String,
+    pub title: String,
+    pub app_id: String,
+    /// The window opened floating and waits for its first buffer to learn
+    /// the size it wants.
+    pub float_from_client: bool,
+    /// The client has attached its first buffer. Keyboard focus waits for
+    /// this, because some clients crash on `enter` before their first
+    /// configure was handled.
+    pub mapped: bool,
+    /// Last placement: outer frame, client area and mode, in global
+    /// logical coordinates. `None` while hidden.
+    pub frame: Option<(Rect, Rect, LayoutMode)>,
+    pub decoration: Decoration,
+}
+
+/// A mouse button pressed on a decoration button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DecoPress {
+    pub window: WinId,
+    pub button: crate::deco::titlebar::Button,
+}
+
+/// Data attached to every Wayland client.
+#[derive(Default)]
+pub struct ClientState {
+    pub compositor_state: CompositorClientState,
+}
+
+impl ClientData for ClientState {
+    fn initialized(&self, _client_id: ClientId) {}
+    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+}
+
+pub struct Comp {
+    pub dh: DisplayHandle,
+    pub lh: LoopHandle<'static, Comp>,
+    pub signal: LoopSignal,
+    pub socket_name: String,
+    pub start: Instant,
+    pub clock: Clock<Monotonic>,
+    pub backend: Backend,
+
+    pub compositor_state: CompositorState,
+    pub xdg_shell_state: XdgShellState,
+    pub xdg_decoration_state: XdgDecorationState,
+    pub layer_shell_state: WlrLayerShellState,
+    pub shm_state: ShmState,
+    pub seat_state: SeatState<Comp>,
+    pub data_device_state: DataDeviceState,
+    pub primary_selection_state: PrimarySelectionState,
+    pub output_manager_state: OutputManagerState,
+    pub viewporter_state: ViewporterState,
+    pub fractional_scale_state: FractionalScaleManagerState,
+    pub presentation_state: PresentationState,
+    pub cursor_shape_state: CursorShapeManagerState,
+    pub dmabuf: Option<(DmabufState, DmabufGlobal)>,
+    /// Placeholder handed to Smithay if it ever asks without a global.
+    pub dmabuf_fallback: Option<DmabufState>,
+
+    pub seat: Seat<Comp>,
+    pub space: Space<Window>,
+    pub popups: PopupManager,
+
+    pub windows: HashMap<WinId, WinInfo>,
+    pub next_window_id: WinId,
+    /// Workspaces by output name. They survive unplugging an output so that
+    /// windows return when it comes back.
+    pub workspaces: HashMap<String, Workspace<WinId>>,
+    /// Output that receives new windows and desktop switches.
+    pub active_output: Option<String>,
+    pub focused: Option<WinId>,
+
+    pub config: Config,
+    pub config_path: Option<PathBuf>,
+    pub text: TextRenderer,
+    pub background: Background,
+    pub cursor: CursorManager,
+    pub cursor_status: CursorImageStatus,
+    pub ipc: IpcServer,
+
+    pub deco_press: Option<DecoPress>,
+    /// Keys whose press was used by a binding; their release is swallowed.
+    pub suppressed_keys: Vec<Keycode>,
+    /// Super was pressed and nothing else happened since.
+    pub logo_tap: bool,
+    /// Set once the first frame reached the screen (for start-up timing).
+    pub first_frame_logged: bool,
+}
+
+impl Comp {
+    pub fn new(
+        display: Display<Comp>,
+        lh: LoopHandle<'static, Comp>,
+        signal: LoopSignal,
+        backend: Backend,
+        config: Config,
+        config_path: Option<PathBuf>,
+        start: Instant,
+    ) -> Result<Comp, String> {
+        let dh = display.handle();
+        let clock = Clock::<Monotonic>::new();
+
+        let socket = ListeningSocketSource::new_auto()
+            .map_err(|e| format!("cannot create Wayland socket: {e}"))?;
+        let socket_name = socket.socket_name().to_string_lossy().into_owned();
+        lh.insert_source(socket, |stream, _, comp| {
+            if let Err(e) = comp
+                .dh
+                .insert_client(stream, Arc::new(ClientState::default()))
+            {
+                warn!("cannot add Wayland client: {e}");
+            }
+        })
+        .map_err(|e| format!("cannot listen on Wayland socket: {e}"))?;
+        lh.insert_source(
+            Generic::new(display, Interest::READ, Mode::Level),
+            |_, display, comp| {
+                // SAFETY: the display is owned by this event source and never
+                // dropped while it is being dispatched.
+                let result = unsafe { display.get_mut().dispatch_clients(comp) };
+                if let Err(e) = result {
+                    warn!("dispatching clients failed: {e}");
+                }
+                Ok(PostAction::Continue)
+            },
+        )
+        .map_err(|e| format!("cannot watch the Wayland display: {e}"))?;
+        info!(socket = %socket_name, "listening for Wayland clients");
+
+        let compositor_state = CompositorState::new::<Comp>(&dh);
+        let xdg_shell_state = XdgShellState::new::<Comp>(&dh);
+        let xdg_decoration_state = XdgDecorationState::new::<Comp>(&dh);
+        let layer_shell_state = WlrLayerShellState::new::<Comp>(&dh);
+        let shm_state = ShmState::new::<Comp>(&dh, Vec::new());
+        let data_device_state = DataDeviceState::new::<Comp>(&dh);
+        let primary_selection_state = PrimarySelectionState::new::<Comp>(&dh);
+        let output_manager_state = OutputManagerState::new_with_xdg_output::<Comp>(&dh);
+        let viewporter_state = ViewporterState::new::<Comp>(&dh);
+        let fractional_scale_state = FractionalScaleManagerState::new::<Comp>(&dh);
+        let presentation_state = PresentationState::new::<Comp>(&dh, clock.id() as u32);
+        let cursor_shape_state = CursorShapeManagerState::new::<Comp>(&dh);
+
+        let mut seat_state = SeatState::new();
+        let mut seat = seat_state.new_wl_seat(&dh, backend.seat_name());
+        let input = &config.input;
+        let options = (!input.keyboard_options.is_empty()).then(|| input.keyboard_options.clone());
+        let xkb = XkbConfig {
+            rules: "",
+            model: &input.keyboard_model,
+            layout: &input.keyboard_layout,
+            variant: &input.keyboard_variant,
+            options,
+        };
+        if seat
+            .add_keyboard(xkb, input.repeat_delay, input.repeat_rate)
+            .is_err()
+        {
+            warn!(
+                layout = %input.keyboard_layout,
+                "keyboard layout not accepted by xkb, falling back to the default layout"
+            );
+            seat.add_keyboard(XkbConfig::default(), input.repeat_delay, input.repeat_rate)
+                .map_err(|e| format!("cannot set up a keyboard: {e:?}"))?;
+        }
+        seat.add_pointer();
+
+        let ipc = IpcServer::new(&lh);
+        let cursor = CursorManager::new(&config.cursor);
+        let background = Background::new(&config.background);
+
+        Ok(Comp {
+            dh,
+            lh,
+            signal,
+            socket_name,
+            start,
+            clock,
+            backend,
+            compositor_state,
+            xdg_shell_state,
+            xdg_decoration_state,
+            layer_shell_state,
+            shm_state,
+            seat_state,
+            data_device_state,
+            primary_selection_state,
+            output_manager_state,
+            viewporter_state,
+            fractional_scale_state,
+            presentation_state,
+            cursor_shape_state,
+            dmabuf: None,
+            dmabuf_fallback: None,
+            seat,
+            space: Space::default(),
+            popups: PopupManager::default(),
+            windows: HashMap::new(),
+            next_window_id: 1,
+            workspaces: HashMap::new(),
+            active_output: None,
+            focused: None,
+            config,
+            config_path,
+            text: TextRenderer::new(),
+            background,
+            cursor,
+            cursor_status: CursorImageStatus::default_named(),
+            ipc,
+            deco_press: None,
+            suppressed_keys: Vec::new(),
+            logo_tap: false,
+            first_frame_logged: false,
+        })
+    }
+
+    pub fn pointer_location(&self) -> Point<f64, Logical> {
+        self.seat
+            .get_pointer()
+            .map(|p| p.current_location())
+            .unwrap_or_default()
+    }
+
+    pub fn outputs(&self) -> Vec<Output> {
+        self.space.outputs().cloned().collect()
+    }
+
+    pub fn output_by_name(&self, name: &str) -> Option<Output> {
+        self.space.outputs().find(|o| o.name() == name).cloned()
+    }
+
+    /// Output geometry in global logical coordinates.
+    pub fn output_rect(&self, output: &Output) -> Option<Rect> {
+        self.space
+            .output_geometry(output)
+            .map(|g| Rect::new(g.loc.x, g.loc.y, g.size.w, g.size.h))
+    }
+
+    /// Area of an output not covered by exclusive layer surfaces.
+    pub fn work_area(&self, output: &Output) -> Option<Rect> {
+        let geo = self.space.output_geometry(output)?;
+        let zone = smithay::desktop::layer_map_for_output(output).non_exclusive_zone();
+        Some(Rect::new(
+            geo.loc.x + zone.loc.x,
+            geo.loc.y + zone.loc.y,
+            zone.size.w,
+            zone.size.h,
+        ))
+    }
+
+    /// The output that receives new windows: the active one if it still
+    /// exists, otherwise the one under the pointer, otherwise any.
+    pub fn current_output(&self) -> Option<Output> {
+        self.active_output
+            .as_deref()
+            .and_then(|n| self.output_by_name(n))
+            .or_else(|| {
+                let pos = self.pointer_location();
+                self.space.output_under(pos).next().cloned()
+            })
+            .or_else(|| self.space.outputs().next().cloned())
+    }
+
+    pub fn gap(&self) -> i32 {
+        self.config.layout.gaps
+    }
+}

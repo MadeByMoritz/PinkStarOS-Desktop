@@ -20,7 +20,7 @@ Prozesse laufen als gewöhnliche Clients.
 | Crate | Inhalt |
 |---|---|
 | `crates/pinkstar-comp` | Compositor (Binärdatei `pinkstar-comp`) |
-| `crates/pinkstar-kit` | Gemeinsames Widget-Kit: Farben, Maße, Schriften, Text, plastische Grundformen (Verläufe, Bevel, Knöpfe, Titelleisten). Wird vom Compositor für die Dekorationen und später von allen Shell-Prozessen genutzt, damit alles gleich aussieht |
+| `crates/pinkstar-kit` | Gemeinsames Widget-Kit: Farben, Maße, Schriften, Text, plastische Grundformen (Verläufe, Bevel, Knöpfe, Titelleisten). Wird von allen Shell-Prozessen und später auch vom Compositor für die Dekorationen genutzt, damit alles gleich aussieht |
 | `crates/pinkstar-ipc` | IPC-Protokoll (Typen für Anfragen, Antworten, Ereignisse, Aktionen) und die Binärdatei `pinkstarctl` |
 
 ## IPC
@@ -65,6 +65,7 @@ Prozesse laufen als gewöhnliche Clients.
 | `state` | Zentraler Zustand und die Smithay-Handler aller Protokolle |
 | `input` | Tastatur, Maus, Touchpad, Tastenkürzel, VT-Wechsel |
 | `render` | Zusammenstellen der Render-Elemente pro Ausgabe |
+| `deco` | Zeichnen der Fensterrahmen (Farben, Maße, Verläufe, Titelzeile) direkt auf tiny-skia und cosmic-text; Farben und Maße nur in `deco::theme` |
 | `decoration` | Server-Dekoration: gecachte Titelleisten und Rahmen, Trefferprüfung der Knöpfe |
 | `background` | Hintergrundbild oder Verlauf, einmal pro Ausgabegröße skaliert |
 | `cursor` | Xcursor-Themen und eingebauter Pfeil |
@@ -80,6 +81,14 @@ Renderdurchläufe noch Timer. Die Schadensberechnung übernimmt Smithays
 Ein fremder Client darf den Compositor nie zum Absturz bringen: Laufzeitpfade
 enthalten kein `unwrap`/`expect`, Protokollfehler beenden den Client, nicht den
 Compositor.
+
+## Offene Punkte
+
+- Zusammenführung mit `pinkstar-kit`: Der Compositor zeichnet seine Rahmen
+  vorerst mit dem eigenen Modul `deco`, damit sein Build nicht vom
+  Zwischenstand des Widget-Kits abhängt. In einem eigenen späteren Schritt
+  wird `deco::theme` auf die Theme-Quelle des Kits umgestellt und die
+  doppelten Zeichenhilfen entfallen.
 
 ## Crate-Wahl
 
@@ -109,32 +118,38 @@ Erlaubt sind nur MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0 und Unicode-Lizenzen.
 
 ## Designsprache
 
-Frühe 2000er, plastisch: Verläufe, Glanzlinien, abgesetzte Kanten. Alles liegt
-auf einem Raster von 4 px. Die Werte stehen als Konstanten in
-`pinkstar-kit::theme`.
+Frühe 2000er, plastisch: Verläufe, Glanzlinien, abgesetzte Kanten. Die
+Oberfläche ist überwiegend schwarz-weiß und dunkel, Pink ist nur Akzent
+(Fokuslinie, Schließen-Knopf unter dem Zeiger, Stern im Logo). Alles liegt auf
+einem Raster von 4 px. Im Compositor stehen die Werte als Konstanten in
+`deco::theme` (siehe Offene Punkte).
 
 ### Farben
 
-Aus `branding/logos/10-brand/farben.css` von PinkStarOS:
+Markenfarben aus `branding/logos/10-brand/farben.css` von PinkStarOS und die
+daraus abgeleiteten Grautöne:
 
 | Name | Wert | Einsatz |
 |---|---|---|
-| Pink | `#FF3D81` | Hauptton, aktive Titelleiste (Mitte), Hervorhebung |
-| Pink hell | `#FFC4D3` | Lichtseite, Verlaufsanfang, Glanz |
-| Pink dunkel | `#C13A5C` | Schattenseite, Verlaufsende |
-| Wein | `#7A1535` | Konturen, dunkle Kanten |
-| Nacht | `#3A0818` | Schatten, Hintergrundverlauf oben |
-| Tinte | `#0B0B0F` | Schrift auf Hell, dunkler Grund |
-| Grau | `#6E6E7E` | inaktive Elemente |
-| Hellgrau | `#C4C4D2` | inaktive Flächen, Schrift auf Dunkel (Schatten) |
-| Weiß | `#FFFFFF` | Schrift auf Dunkel, Glanz |
+| Pink | `#FF3D81` | Akzent: 2 px Fokuslinie unter der aktiven Titelleiste, Schließen-Knopf bei Hover |
+| Pink hell | `#FFC4D3` | Glanz pinker Flächen, für Shell-Akzente reserviert |
+| Pink dunkel | `#C13A5C` | Schattenseite des pinken Schließen-Knopfs |
+| Wein | `#7A1535` | Kontur des pinken Schließen-Knopfs |
+| Nacht | `#3A0818` | dunkler Markenton, für Shell-Akzente reserviert |
+| Tinte | `#0B0B0F` | Ende des Titelleisten-Verlaufs, Konturen, Symbole auf Glas |
+| Graphit hell | `#4A4A56` | Lichtkante im aktiven Rahmen |
+| Graphit | `#3A3A44` | Anfang des Titelleisten-Verlaufs, Ende des Hintergrund-Verlaufs |
+| Graphit dunkel | `#1C1C22` | Mitte des Titelleisten-Verlaufs |
+| Grau | `#6E6E7E` | inaktive Titelleiste und Rahmen |
+| Hellgrau | `#C4C4D2` | Titeltext inaktiv, Glasknöpfe (Mitte) |
+| Weiß | `#FFFFFF` | Titeltext aktiv, Glanz |
 
 ### Maße
 
 | Element | Maß |
 |---|---|
 | Raster | 4 px |
-| Titelleiste | 28 px hoch |
+| Titelleiste | 28 px hoch, davon 2 px pinke Akzentlinie unten (aktiv) |
 | Fensterrahmen | 4 px (links, rechts, unten) |
 | Ecken | oben 6 px gerundet, unten eckig |
 | Knöpfe in der Titelleiste | 20 × 20 px, Abstand 4 px, rechter Rand 4 px |
@@ -144,26 +159,35 @@ Aus `branding/logos/10-brand/farben.css` von PinkStarOS:
 
 ### Titelleiste
 
-- Aktiv: vertikaler Verlauf Pink hell → Pink (45 %) → Pink dunkel, oben eine
-  1 px Glanzlinie (Weiß, 70 % Deckkraft), Kontur 1 px Wein.
-- Inaktiv: entsättigte Grau-Rosa-Variante: `#E6D6DC` → `#C8B4BC` → `#A8949C`,
-  Kontur Grau, Glanzlinie 50 %.
-- Titel: Moritz Beat SemiBold, 10 pt (13 px bei Scale 1), Weiß mit 1 px
-  Schatten in Wein (aktiv) bzw. Tinte mit hellem Schatten (inaktiv), links
-  ausgerichtet mit 8 px Einzug, bei Platzmangel mit „…“ gekürzt.
+- Aktiv: dunkler Graphit-Verlauf `#3A3A44` → `#1C1C22` (50 %) → `#0B0B0F`,
+  obere Hälfte mit leichtem weißem Schimmer, oben 1 px Glanzlinie (Weiß, 43 %
+  Deckkraft), Kontur 1 px Tinte, unten 2 px pinke Akzentlinie `#FF3D81`.
+- Inaktiv: flacheres mittleres Grau `#80808E` → `#6E6E7E` → `#5C5C6A`, Kontur
+  Graphit hell, kein Pink.
+- Titel: Moritz Beat SemiBold, 10 pt (13 px bei Scale 1), aktiv Weiß mit 1 px
+  Schatten in Tinte, inaktiv Hellgrau. Links ausgerichtet mit 8 px Einzug, bei
+  Platzmangel mit „…“ gekürzt.
 
 ### Rahmen
 
-4 px Bevel: außen 1 px Kontur (Wein bzw. Grau), dann 1 px Lichtkante
-(Pink hell bzw. Hellgrau), 1 px Fläche (Pink bzw. Hellgrau), innen 1 px
-Schattenkante (Pink dunkel bzw. Grau).
+4 px Bevel, dunkel: außen 1 px Kontur, dann 1 px Lichtkante, 1 px Fläche,
+innen 1 px Schattenkante; rechts und unten gespiegelt, damit der Inhalt
+eingelassen wirkt. Aktiv: Tinte, `#4A4A56`, `#2A2A32`, Tinte. Inaktiv:
+`#4A4A56`, `#9A9AA8`, `#6E6E7E`, `#50505C`.
 
 ### Knöpfe
 
-20 × 20 px, 4 px gerundet, plastisch: Verlauf von hell nach dunkel, obere
-Hälfte mit weißem Glanz (45 % → 10 %), Kontur 1 px. Minimieren und Maximieren
-in Pink, Schließen in Wein mit hellerem Rot-Pink-Verlauf. Symbole in Weiß mit
-1 px Schatten.
+20 × 20 px, 4 px gerundet, plastische Glasknöpfe: Verlauf Weiß-Grau
+`#F4F4F8` → `#C4C4D2` → `#8A8A98`, obere Hälfte mit weißem Glanz
+(51 % → 12 %), Kontur 1 px Tinte, Symbole in Tinte mit hellem Schatten.
+Unter dem Zeiger heller. Der Schließen-Knopf wird bei Hover und Druck pink
+(`#FF8FB3` → `#FF3D81` → `#C13A5C`, Kontur Wein, Symbol Weiß). Gedrückt
+kehrt sich der Verlauf um. Inaktive Fenster: flachere graue Knöpfe.
+
+### Zeiger
+
+Eingebauter Pfeil: weißes Glas (Weiß → Hellgrau) mit Kontur in Tinte, bis ein
+Xcursor-Thema geladen ist.
 
 ### Schrift
 
@@ -180,4 +204,4 @@ Die Schriften stehen unter der MOL 1.0 und liegen in `assets/fonts/`.
 
 Ein Bild aus der Config oder zufällig aus einem Ordner (Standard
 `/usr/share/backgrounds/pinkstaros`), auf die Ausgabe zugeschnitten. Ohne Bild:
-vertikaler Verlauf Nacht → Wein.
+vertikaler Verlauf Schwarz → Graphit (`#0B0B0F` → `#3A3A44`).

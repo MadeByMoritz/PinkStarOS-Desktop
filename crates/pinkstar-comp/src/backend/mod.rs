@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Backends and the frame scheduling shared by them.
+//!
+//! Each output is in one of a few redraw states. A redraw is only started
+//! when something asked for it, and the next one waits for the VBlank of the
+//! previous frame. When a redraw finds no damage, frame callbacks still go
+//! out, and a single timer of one refresh interval stands in for the VBlank
+//! so clients that redraw without damage do not spin. With nothing to do,
+//! no timer is armed and the event loop sleeps.
+
+pub mod headless;
+pub mod udev;
+
+use std::cell::RefCell;
+use std::path::Path;
+use std::time::Duration;
+
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::output::Output;
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay::reexports::calloop::RegistrationToken;
+use tracing::{info, warn};
+
+use crate::state::Comp;
+
+pub enum Backend {
+    Udev(Box<udev::UdevData>),
+    Headless(Box<headless::HeadlessData>),
+}
+
+impl Backend {
+    pub fn seat_name(&self) -> String {
+        match self {
+            Backend::Udev(data) => data.seat_name(),
+            Backend::Headless(_) => "seat0".into(),
+        }
+    }
+}
+
+/// Outcome of one render attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rendered {
+    /// A frame was queued; a VBlank (real or emulated) will follow.
+    Submitted,
+    /// Nothing changed on screen.
+    NoDamage,
+    /// Rendering is impossible right now (e.g. session inactive).
+    Skipped,
+}
+
+#[derive(Debug, Default)]
+enum RedrawState {
+    #[default]
+    Idle,
+    Queued,
+    WaitingForVBlank {
+        redraw_needed: bool,
+    },
+    WaitingForEstimate {
+        token: RegistrationToken,
+        queued: bool,
+    },
+}
+
+#[derive(Default)]
+struct OutputRedraw(RefCell<RedrawState>);
+
+fn with_state<T>(output: &Output, f: impl FnOnce(&mut RedrawState) -> T) -> T {
+    let data = output.user_data();
+    data.insert_if_missing(OutputRedraw::default);
+    match data.get::<OutputRedraw>() {
+        Some(cell) => f(&mut cell.0.borrow_mut()),
+        None => f(&mut RedrawState::Idle),
+    }
+}
+
+/// Duration of one refresh cycle of an output.
+pub fn frame_duration(output: &Output) -> Duration {
+    let mhz = output.current_mode().map(|m| m.refresh).unwrap_or(60_000);
+    let mhz = if mhz <= 0 { 60_000 } else { mhz };
+    Duration::from_nanos(1_000_000_000_000 / mhz as u64)
+}
+
+/// Ask for a new frame on `output`.
+pub fn queue_redraw(comp: &mut Comp, output: &Output) {
+    let start = with_state(output, |state| match state {
+        RedrawState::Idle => {
+            *state = RedrawState::Queued;
+            true
+        }
+        RedrawState::Queued => false,
+        RedrawState::WaitingForVBlank { redraw_needed } => {
+            *redraw_needed = true;
+            false
+        }
+        RedrawState::WaitingForEstimate { queued, .. } => {
+            *queued = true;
+            false
+        }
+    });
+    if start {
+        let output = output.clone();
+        comp.lh.insert_idle(move |comp| redraw(comp, &output));
+    }
+}
+
+pub fn queue_redraw_all(comp: &mut Comp) {
+    for output in comp.outputs() {
+        queue_redraw(comp, &output);
+    }
+}
+
+fn redraw(comp: &mut Comp, output: &Output) {
+    if !with_state(output, |s| matches!(s, RedrawState::Queued)) {
+        return;
+    }
+    // Outputs that were removed meanwhile are no longer in the space.
+    if !comp.space.outputs().any(|o| o == output) {
+        with_state(output, |s| *s = RedrawState::Idle);
+        return;
+    }
+    let result = match &comp.backend {
+        Backend::Udev(_) => udev::render(comp, output),
+        Backend::Headless(_) => headless::render(comp, output),
+    };
+    match result {
+        Rendered::Submitted => {
+            with_state(output, |s| {
+                *s = RedrawState::WaitingForVBlank {
+                    redraw_needed: false,
+                }
+            });
+        }
+        Rendered::NoDamage => {
+            let o = output.clone();
+            let token = comp.lh.insert_source(
+                Timer::from_duration(frame_duration(output)),
+                move |_, _, comp| {
+                    estimate_elapsed(comp, &o);
+                    TimeoutAction::Drop
+                },
+            );
+            match token {
+                Ok(token) => with_state(output, |s| {
+                    *s = RedrawState::WaitingForEstimate {
+                        token,
+                        queued: false,
+                    }
+                }),
+                Err(_) => with_state(output, |s| *s = RedrawState::Idle),
+            }
+        }
+        Rendered::Skipped => with_state(output, |s| *s = RedrawState::Idle),
+    }
+}
+
+fn estimate_elapsed(comp: &mut Comp, output: &Output) {
+    let again = with_state(output, |s| {
+        let again = matches!(s, RedrawState::WaitingForEstimate { queued: true, .. });
+        *s = if again {
+            RedrawState::Queued
+        } else {
+            RedrawState::Idle
+        };
+        again
+    });
+    if again {
+        redraw(comp, output);
+    }
+}
+
+/// The frame queued on `output` is on screen now.
+pub fn vblank(comp: &mut Comp, output: &Output) {
+    if !comp.first_frame_logged {
+        comp.first_frame_logged = true;
+        info!(
+            elapsed_ms = comp.start.elapsed().as_millis() as u64,
+            output = %output.name(),
+            "first frame presented"
+        );
+    }
+    let again = with_state(output, |s| {
+        let again = matches!(
+            s,
+            RedrawState::WaitingForVBlank {
+                redraw_needed: true
+            }
+        );
+        *s = if again {
+            RedrawState::Queued
+        } else {
+            RedrawState::Idle
+        };
+        again
+    });
+    if again {
+        redraw(comp, output);
+    }
+}
+
+/// Forget the redraw state, e.g. after a session switch.
+pub fn reset_redraw(comp: &mut Comp, output: &Output) {
+    let token = with_state(output, |s| {
+        let token = match s {
+            RedrawState::WaitingForEstimate { token, .. } => Some(*token),
+            _ => None,
+        };
+        *s = RedrawState::Idle;
+        token
+    });
+    if let Some(token) = token {
+        comp.lh.remove(token);
+    }
+}
+
+pub fn screenshot(comp: &mut Comp, output: &Output, path: &Path) -> Result<(), String> {
+    let (w, h, pixels) = match &comp.backend {
+        Backend::Udev(_) => udev::capture(comp, output)?,
+        Backend::Headless(_) => headless::capture(comp, output)?,
+    };
+    crate::render::write_png(path, w, h, &pixels)?;
+    info!(path = %path.display(), "screenshot written");
+    Ok(())
+}
+
+pub fn change_vt(comp: &mut Comp, vt: i32) -> Result<(), String> {
+    match &mut comp.backend {
+        Backend::Udev(data) => data.change_vt(vt),
+        Backend::Headless(_) => {
+            warn!(vt, "VT switch ignored in headless mode");
+            Ok(())
+        }
+    }
+}
+
+pub fn import_dmabuf(comp: &mut Comp, dmabuf: &Dmabuf) -> bool {
+    match &mut comp.backend {
+        Backend::Udev(data) => data.import_dmabuf(dmabuf),
+        Backend::Headless(data) => data.import_dmabuf(dmabuf),
+    }
+}
+
+pub fn apply_input_config(comp: &mut Comp) {
+    let input = comp.config.input.clone();
+    if let Backend::Udev(data) = &mut comp.backend {
+        data.apply_input_config(&input);
+    }
+}

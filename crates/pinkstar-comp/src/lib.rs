@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! `pinkstar-comp`: the Wayland compositor of the PinkStarOS desktop.
+//!
+//! The crate is a library plus a thin binary so that the window layout and
+//! other backend independent parts can be tested and reused on their own.
+
+pub mod app;
+pub mod backend;
+pub mod background;
+pub mod config;
+pub mod cursor;
+pub mod deco;
+pub mod decoration;
+pub mod handlers;
+pub mod input;
+pub mod ipc;
+pub mod layout;
+pub mod render;
+pub mod state;
+pub mod watch;
+pub mod wm;

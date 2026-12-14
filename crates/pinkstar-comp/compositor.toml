@@ -1,0 +1,105 @@
+# PinkStarOS: Einstellungen des Compositors
+#
+# Änderungen gelten sofort nach dem Speichern. Ist ein Abschnitt fehlerhaft,
+# gelten dort die Standardwerte und das Log (journalctl --user oder stderr)
+# nennt den Fehler.
+
+version = 1
+
+[input]
+# Tastaturbelegung nach XKB, z. B. "de", "us", "de(nodeadkeys)".
+keyboard_layout = "de"
+keyboard_variant = ""
+keyboard_model = ""
+# Zusatzoptionen, z. B. "caps:escape,compose:ralt".
+keyboard_options = ""
+# Tastenwiederholung: Verzögerung in ms, Wiederholungen pro Sekunde.
+repeat_delay = 600
+repeat_rate = 25
+# Touchpad: Antippen klickt, natürliche Scrollrichtung.
+tap_to_click = true
+natural_scroll = false
+# Zeigerbeschleunigung von -1.0 bis 1.0.
+pointer_speed = 0.0
+
+[cursor]
+# Xcursor-Thema. Leer: XCURSOR_THEME, sonst der eingebaute Pfeil.
+theme = ""
+size = 24
+
+[layout]
+# Abstand zwischen Kacheln und zum Bildschirmrand in Pixeln.
+gaps = 4
+
+[background]
+# Festes Bild (Pfad). Leer: zufälliges Bild aus "directory".
+image = ""
+# Ordner mit Bildern. Leer: /usr/share/backgrounds/pinkstaros und
+# ~/.local/share/pinkstaros/backgrounds. Ohne Bild: Verlauf Schwarz -> Graphit.
+directory = ""
+
+[terminal]
+command = ["foot"]
+
+# Ausgaben (Monitore). Namen zeigt "pinkstarctl state".
+# [[output]]
+# name = "eDP-1"
+# scale = 1.25
+# x = 0
+# y = 0
+
+[keys]
+# Taste = Aktion. Modifikatoren: Super, Ctrl, Alt, Shift. "none" entfernt eine
+# Belegung. "Super" allein löst beim Loslassen aus, wenn keine andere Taste
+# gedrückt wurde.
+#
+# Aktionen: terminal, spawn <befehl>, close, fullscreen, maximize, minimize,
+# unminimize, toggle-floating, focus|move|swap|resize <left|right|up|down>,
+# desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot,
+# emit <name> (Ereignis für Shell-Programme über IPC), reload-config, quit.
+#
+# Strg+Alt+F1 bis F12 wechseln immer die Konsole und sind nicht belegbar.
+#
+# Vorbereitet, aber erst mit der Shell sinnvoll:
+# "Super+e" = "emit files"
+# "Super+l" = "emit lock"
+# "Super+F1" = "emit help"
+# "Super" = "emit launcher"
+"Super+Return"      = "terminal"
+"Super+q"           = "close"
+"Super+f"           = "fullscreen"
+"Super+m"           = "maximize"
+"Super+n"           = "minimize"
+"Super+Shift+n"     = "unminimize"
+"Super+Shift+space" = "toggle-floating"
+"Print"             = "screenshot"
+"Super+Left"        = "focus left"
+"Super+Shift+Left"  = "move left"
+"Super+Ctrl+Left"   = "resize left"
+"Super+Right"       = "focus right"
+"Super+Shift+Right" = "move right"
+"Super+Ctrl+Right"  = "resize right"
+"Super+Up"          = "focus up"
+"Super+Shift+Up"    = "move up"
+"Super+Ctrl+Up"     = "resize up"
+"Super+Down"        = "focus down"
+"Super+Shift+Down"  = "move down"
+"Super+Ctrl+Down"   = "resize down"
+"Super+1"           = "desktop 1"
+"Super+Shift+1"     = "move-to-desktop 1"
+"Super+2"           = "desktop 2"
+"Super+Shift+2"     = "move-to-desktop 2"
+"Super+3"           = "desktop 3"
+"Super+Shift+3"     = "move-to-desktop 3"
+"Super+4"           = "desktop 4"
+"Super+Shift+4"     = "move-to-desktop 4"
+"Super+5"           = "desktop 5"
+"Super+Shift+5"     = "move-to-desktop 5"
+"Super+6"           = "desktop 6"
+"Super+Shift+6"     = "move-to-desktop 6"
+"Super+7"           = "desktop 7"
+"Super+Shift+7"     = "move-to-desktop 7"
+"Super+8"           = "desktop 8"
+"Super+Shift+8"     = "move-to-desktop 8"
+"Super+9"           = "desktop 9"
+"Super+Shift+9"     = "move-to-desktop 9"

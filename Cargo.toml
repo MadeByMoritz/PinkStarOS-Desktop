@@ -15,6 +15,7 @@ publish = false
 pinkstar-kit = { path = "crates/pinkstar-kit" }
 pinkstar-ipc = { path = "crates/pinkstar-ipc" }
 smithay = { git = "https://github.com/Smithay/smithay", rev = "66ded2f19c47c6ac9f1f9ce131a66d641ef17b68", default-features = false }
+smithay-drm-extras = { git = "https://github.com/Smithay/smithay", rev = "66ded2f19c47c6ac9f1f9ce131a66d641ef17b68", default-features = false }
 tiny-skia = { version = "=0.12.0", default-features = false, features = ["std", "simd"] }
 cosmic-text = { version = "=0.19.0", default-features = false, features = ["std", "swash"] }
 serde = { version = "=1.0.230", features = ["derive"] }
@@ -25,6 +26,7 @@ tracing-subscriber = { version = "=0.3.24", default-features = false, features =
 tracing-journald = "=0.3.2"
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 png = "=0.18.1"
+xcursor = "=0.3.12"
 rustix = { version = "=1.1.6", features = ["fs", "process"] }
 
 [workspace.lints.rust]

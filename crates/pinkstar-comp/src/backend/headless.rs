@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Headless backend: one virtual output rendered offscreen, for tests and
+//! screenshots without a screen. Uses GLES on a render node when possible,
+//! otherwise the Pixman software renderer.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::allocator::Fourcc;
+use smithay::backend::egl::{EGLContext, EGLDevice, EGLDisplay};
+use smithay::backend::renderer::damage::OutputDamageTracker;
+use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
+use smithay::backend::renderer::pixman::PixmanRenderer;
+use smithay::backend::renderer::{
+    Bind, ImportAll, ImportDma, ImportMem, ImportMemWl, Offscreen, Renderer,
+};
+use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
+use smithay::utils::{Physical, Size, Transform};
+use smithay::wayland::dmabuf::{DmabufFeedbackBuilder, DmabufState};
+use smithay::wayland::presentation::Refresh;
+use tracing::{info, warn};
+
+use super::{frame_duration, Backend, Rendered};
+use crate::render::{self, OutputElement};
+use crate::state::Comp;
+
+// Only one instance exists per process, so the size difference between the
+// variants does not matter.
+#[allow(clippy::large_enum_variant)]
+enum Renderers {
+    Gles(GlesRenderer),
+    Pixman(PixmanRenderer),
+}
+
+enum Target {
+    Gles(GlesTexture),
+    Pixman(smithay::reexports::pixman::Image<'static, 'static>),
+}
+
+struct Surface {
+    target: Target,
+    tracker: OutputDamageTracker,
+    rendered_once: bool,
+}
+
+pub struct HeadlessData {
+    renderer: Option<Renderers>,
+    surfaces: HashMap<String, Surface>,
+}
+
+fn gles() -> Result<GlesRenderer, String> {
+    let device = EGLDevice::enumerate()
+        .map_err(|e| e.to_string())?
+        .find(|d| !d.is_software() && d.try_get_render_node().ok().flatten().is_some())
+        .ok_or("no hardware EGL device")?;
+    // SAFETY: the display is created from a device enumerated by EGL itself
+    // and is only used through Smithay.
+    let display = unsafe { EGLDisplay::new(device) }.map_err(|e| e.to_string())?;
+    let context = EGLContext::new(&display).map_err(|e| e.to_string())?;
+    // SAFETY: the context was just created and is used by this renderer only.
+    unsafe { GlesRenderer::new(context) }.map_err(|e| e.to_string())
+}
+
+impl HeadlessData {
+    pub fn new(software: bool) -> Self {
+        let renderer = if software {
+            None
+        } else {
+            match gles() {
+                Ok(r) => {
+                    info!("headless: GLES renderer");
+                    Some(Renderers::Gles(r))
+                }
+                Err(e) => {
+                    warn!("headless: GLES unavailable ({e}), using Pixman");
+                    None
+                }
+            }
+        };
+        let renderer = renderer.or_else(|| match PixmanRenderer::new() {
+            Ok(r) => {
+                info!("headless: Pixman renderer");
+                Some(Renderers::Pixman(r))
+            }
+            Err(e) => {
+                warn!("headless: no renderer at all: {e}");
+                None
+            }
+        });
+        Self {
+            renderer,
+            surfaces: HashMap::new(),
+        }
+    }
+
+    pub fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
+        match self.renderer.as_mut() {
+            Some(Renderers::Gles(r)) => r.import_dmabuf(dmabuf, None).is_ok(),
+            _ => false,
+        }
+    }
+}
+
+/// Create the virtual output and the dmabuf global, if supported.
+pub fn init(comp: &mut Comp, size: (i32, i32), scale: f64) {
+    let output = Output::new(
+        "HEADLESS-1".into(),
+        PhysicalProperties {
+            size: (0, 0).into(),
+            subpixel: Subpixel::Unknown,
+            make: "PinkStarOS".into(),
+            model: "Headless".into(),
+            serial_number: String::new(),
+        },
+    );
+    let _global = output.create_global::<Comp>(&comp.dh);
+    let mode = OutputMode {
+        size: size.into(),
+        refresh: 60_000,
+    };
+    output.set_preferred(mode);
+    output.change_current_state(
+        Some(mode),
+        Some(Transform::Normal),
+        Some(Scale::Fractional(scale)),
+        Some((0, 0).into()),
+    );
+
+    if let Backend::Headless(data) = &mut comp.backend {
+        if let Some(Renderers::Gles(r)) = data.renderer.as_ref() {
+            let formats = r.dmabuf_formats();
+            if let Ok(feedback) = DmabufFeedbackBuilder::new(0, formats).build() {
+                let mut state = DmabufState::new();
+                let global = state.create_global_with_default_feedback::<Comp>(&comp.dh, &feedback);
+                comp.dmabuf = Some((state, global));
+            }
+        }
+        let shm = match data.renderer.as_ref() {
+            Some(Renderers::Gles(r)) => r.shm_formats().collect::<Vec<_>>(),
+            Some(Renderers::Pixman(r)) => r.shm_formats().collect::<Vec<_>>(),
+            None => Vec::new(),
+        };
+        comp.shm_state.update_formats(shm);
+    }
+    comp.add_output(&output);
+}
+
+fn take(comp: &mut Comp) -> Option<(Renderers, Option<Surface>)> {
+    let Backend::Headless(data) = &mut comp.backend else {
+        return None;
+    };
+    data.renderer.take().map(|r| (r, None))
+}
+
+fn put_back(comp: &mut Comp, renderer: Renderers) {
+    if let Backend::Headless(data) = &mut comp.backend {
+        data.renderer = Some(renderer);
+    }
+}
+
+fn surface_for(comp: &mut Comp, renderer: &mut Renderers, output: &Output) -> Option<Surface> {
+    let Backend::Headless(data) = &mut comp.backend else {
+        return None;
+    };
+    let size = render::output_physical_size(output);
+    let scale = output.current_scale().fractional_scale();
+    if let Some(s) = data.surfaces.remove(&output.name()) {
+        return Some(s);
+    }
+    let buffer_size = size.to_logical(1).to_buffer(1, Transform::Normal);
+    let target = match renderer {
+        Renderers::Gles(r) => Target::Gles(
+            Offscreen::<GlesTexture>::create_buffer(r, Fourcc::Abgr8888, buffer_size).ok()?,
+        ),
+        Renderers::Pixman(r) => {
+            Target::Pixman(r.create_buffer(Fourcc::Abgr8888, buffer_size).ok()?)
+        }
+    };
+    Some(Surface {
+        target,
+        tracker: OutputDamageTracker::new(size, scale, Transform::Normal),
+        rendered_once: false,
+    })
+}
+
+fn draw<R, T>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    target: &mut T,
+    tracker: &mut OutputDamageTracker,
+    age: usize,
+    output: &Output,
+) -> Result<
+    (
+        bool,
+        smithay::backend::renderer::element::RenderElementStates,
+    ),
+    String,
+>
+where
+    R: Renderer + ImportAll + ImportMem + Bind<T>,
+    R::TextureId: Send + Clone + 'static,
+{
+    let elements: Vec<OutputElement<R>> = render::output_elements(comp, renderer, output, true);
+    let mut fb = renderer.bind(target).map_err(|e| e.to_string())?;
+    let result = tracker
+        .render_output(renderer, &mut fb, age, &elements, render::clear_color())
+        .map_err(|e| format!("{e:?}"))?;
+    Ok((result.damage.is_some(), result.states))
+}
+
+pub fn render(comp: &mut Comp, output: &Output) -> Rendered {
+    let Some((mut renderer, _)) = take(comp) else {
+        return Rendered::Skipped;
+    };
+    let Some(mut surface) = surface_for(comp, &mut renderer, output) else {
+        put_back(comp, renderer);
+        return Rendered::Skipped;
+    };
+    let age = usize::from(surface.rendered_once);
+    let result = match (&mut renderer, &mut surface.target) {
+        (Renderers::Gles(r), Target::Gles(t)) => {
+            draw(comp, r, t, &mut surface.tracker, age, output)
+        }
+        (Renderers::Pixman(r), Target::Pixman(t)) => {
+            draw(comp, r, t, &mut surface.tracker, age, output)
+        }
+        _ => Err("renderer and target do not match".into()),
+    };
+    surface.rendered_once = true;
+    put_back(comp, renderer);
+    if let Backend::Headless(data) = &mut comp.backend {
+        data.surfaces.insert(output.name(), surface);
+    }
+    match result {
+        Ok((damaged, states)) => {
+            render::post_repaint(comp, output, Some(&states));
+            if !damaged {
+                return Rendered::NoDamage;
+            }
+            let mut feedback = render::presentation_feedback(comp, output, &states);
+            let o = output.clone();
+            let refresh = frame_duration(output);
+            let inserted =
+                comp.lh
+                    .insert_source(Timer::from_duration(refresh), move |_, _, comp| {
+                        let now = comp.clock.now();
+                        feedback.presented(
+                            now,
+                            Refresh::Fixed(refresh),
+                            0,
+                            wp_presentation_feedback::Kind::Vsync,
+                        );
+                        super::vblank(comp, &o);
+                        TimeoutAction::Drop
+                    });
+            if inserted.is_err() {
+                return Rendered::Skipped;
+            }
+            Rendered::Submitted
+        }
+        Err(e) => {
+            warn!("headless render failed: {e}");
+            Rendered::Skipped
+        }
+    }
+}
+
+pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), String> {
+    let Some((mut renderer, _)) = take(comp) else {
+        return Err("no renderer".into());
+    };
+    let size: Size<i32, Physical> = render::output_physical_size(output);
+    let scale = output.current_scale().fractional_scale();
+    let result = match &mut renderer {
+        Renderers::Gles(r) => {
+            let elements = render::output_elements(comp, r, output, false);
+            render::capture::<_, GlesTexture>(r, size, scale, &elements)
+        }
+        Renderers::Pixman(r) => {
+            let elements = render::output_elements(comp, r, output, false);
+            render::capture::<_, smithay::reexports::pixman::Image<'static, 'static>>(
+                r, size, scale, &elements,
+            )
+        }
+    };
+    put_back(comp, renderer);
+    result.map(|px| (size.w as u32, size.h as u32, px))
+}
+
+/// Delay helper used by `--screenshot`.
+pub fn after(comp: &mut Comp, delay: Duration, f: impl FnOnce(&mut Comp) + 'static) {
+    let mut f = Some(f);
+    let _ = comp
+        .lh
+        .insert_source(Timer::from_duration(delay), move |_, _, comp| {
+            if let Some(f) = f.take() {
+                f(comp);
+            }
+            TimeoutAction::Drop
+        });
+}

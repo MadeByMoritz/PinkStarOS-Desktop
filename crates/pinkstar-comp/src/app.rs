@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Command line, logging and the main loop.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, Instant};
+
+use smithay::reexports::calloop::EventLoop;
+use smithay::reexports::wayland_server::Display;
+use tracing::{error, info, warn};
+use tracing_subscriber::prelude::*;
+use tracing_subscriber::EnvFilter;
+
+use crate::backend::{self, Backend};
+use crate::state::Comp;
+use crate::{config, watch};
+
+const USAGE: &str = "\
+Usage: pinkstar-comp [options]
+
+  --headless              Render offscreen instead of on a screen
+  --size WxH              Size of the headless output (default 1920x1080)
+  --scale S               Scale of the headless output (default 1)
+  --software              Use the Pixman software renderer
+  --screenshot FILE       Headless: write a PNG after the delay and exit
+  --screenshot-delay MS   Delay before the screenshot (default 1500)
+  --spawn COMMAND         Start a program once the compositor runs (repeatable)
+  --config FILE           Use this file instead of compositor.toml
+  -h, --help              Show this help";
+
+struct Args {
+    headless: bool,
+    size: (i32, i32),
+    scale: f64,
+    software: bool,
+    screenshot: Option<PathBuf>,
+    delay: Duration,
+    spawn: Vec<String>,
+    config: Option<PathBuf>,
+}
+
+fn parse_args() -> Result<Option<Args>, String> {
+    let mut args = Args {
+        headless: false,
+        size: (1920, 1080),
+        scale: 1.0,
+        software: false,
+        screenshot: None,
+        delay: Duration::from_millis(1500),
+        spawn: Vec::new(),
+        config: None,
+    };
+    let mut it = std::env::args().skip(1);
+    while let Some(arg) = it.next() {
+        let mut value = |name: &str| it.next().ok_or(format!("{name} needs a value"));
+        match arg.as_str() {
+            "--headless" => args.headless = true,
+            "--software" => args.software = true,
+            "--size" => {
+                let v = value("--size")?;
+                let (w, h) = v.split_once('x').ok_or("--size wants WxH")?;
+                let w: i32 = w.parse().map_err(|_| "bad width")?;
+                let h: i32 = h.parse().map_err(|_| "bad height")?;
+                if !(64..=16384).contains(&w) || !(64..=16384).contains(&h) {
+                    return Err("--size out of range".into());
+                }
+                args.size = (w, h);
+            }
+            "--scale" => {
+                let s: f64 = value("--scale")?.parse().map_err(|_| "bad scale")?;
+                if !(0.5..=4.0).contains(&s) {
+                    return Err("--scale must be between 0.5 and 4".into());
+                }
+                args.scale = s;
+            }
+            "--screenshot" => args.screenshot = Some(PathBuf::from(value("--screenshot")?)),
+            "--screenshot-delay" => {
+                let ms: u64 = value("--screenshot-delay")?
+                    .parse()
+                    .map_err(|_| "bad delay")?;
+                args.delay = Duration::from_millis(ms);
+            }
+            "--spawn" => args.spawn.push(value("--spawn")?),
+            "--config" => args.config = Some(PathBuf::from(value("--config")?)),
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return Ok(None);
+            }
+            other => return Err(format!("unknown option '{other}'\n\n{USAGE}")),
+        }
+    }
+    if args.screenshot.is_some() && !args.headless {
+        return Err("--screenshot needs --headless; use pinkstarctl screenshot otherwise".into());
+    }
+    Ok(Some(args))
+}
+
+fn init_logging() {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let journal = std::env::var_os("JOURNAL_STREAM")
+        .is_some()
+        .then(|| tracing_journald::layer().ok())
+        .flatten();
+    match journal {
+        Some(layer) => tracing_subscriber::registry()
+            .with(filter)
+            .with(layer)
+            .init(),
+        None => tracing_subscriber::registry()
+            .with(filter)
+            .with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr))
+            .init(),
+    }
+}
+
+/// Entry point of the `pinkstar-comp` binary.
+pub fn main() -> ExitCode {
+    let start = Instant::now();
+    let args = match parse_args() {
+        Ok(Some(a)) => a,
+        Ok(None) => return ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("pinkstar-comp: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    init_logging();
+    match run(args, start) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            error!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(args: Args, start: Instant) -> Result<(), String> {
+    let config_path = args
+        .config
+        .clone()
+        .or_else(|| config::config_dir().map(|d| d.join("compositor.toml")));
+    let (cfg, warnings) = match &config_path {
+        Some(p) => config::load(p, args.config.is_none()),
+        None => (config::Config::default(), Vec::new()),
+    };
+    for w in &warnings {
+        warn!("config: {w}");
+    }
+
+    let mut event_loop: EventLoop<'static, Comp> =
+        EventLoop::try_new().map_err(|e| format!("event loop: {e}"))?;
+    let display: Display<Comp> = Display::new().map_err(|e| format!("Wayland display: {e}"))?;
+
+    let (backend, finish_udev) = if args.headless {
+        (
+            Backend::Headless(Box::new(backend::headless::HeadlessData::new(
+                args.software,
+            ))),
+            None,
+        )
+    } else {
+        let (backend, finish) = backend::udev::init(&mut event_loop)?;
+        (backend, Some(finish))
+    };
+
+    let mut comp = Comp::new(
+        display,
+        event_loop.handle(),
+        event_loop.get_signal(),
+        backend,
+        cfg,
+        config_path.clone(),
+        start,
+    )?;
+
+    if let Some(path) = &config_path {
+        watch::watch_config(&event_loop.handle(), path);
+    }
+
+    match finish_udev {
+        Some(finish) => finish(&mut comp)?,
+        None => backend::headless::init(&mut comp, args.size, args.scale),
+    }
+
+    for command in &args.spawn {
+        let action = format!("spawn {command}")
+            .parse::<pinkstar_ipc::Action>()
+            .map_err(|e| format!("--spawn '{command}': {e}"))?;
+        if let Err(e) = comp.run_action(&action) {
+            warn!("{e}");
+        }
+    }
+
+    if let Some(path) = args.screenshot.clone() {
+        backend::headless::after(&mut comp, args.delay, move |comp| {
+            let output = comp.current_output();
+            match output {
+                Some(o) => {
+                    if let Err(e) = backend::screenshot(comp, &o, &path) {
+                        error!("screenshot failed: {e}");
+                    }
+                }
+                None => error!("screenshot: no output"),
+            }
+            comp.signal.stop();
+        });
+    }
+
+    info!(
+        socket = %comp.socket_name,
+        startup_ms = start.elapsed().as_millis() as u64,
+        "compositor running"
+    );
+    event_loop
+        .run(None, &mut comp, |comp| {
+            comp.space.refresh();
+            comp.popups.cleanup();
+            let _ = comp.dh.flush_clients();
+        })
+        .map_err(|e| format!("event loop failed: {e}"))?;
+    info!("compositor stopped");
+    Ok(())
+}
