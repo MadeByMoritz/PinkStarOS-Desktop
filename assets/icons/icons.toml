@@ -71,7 +71,7 @@ name = "Status"
 name = "folder"
 context = "places"
 layers = ["parts/folder-back", "parts/folder-front", "emblems/star"]
-aliases = ["folder-remote"]
+aliases = ["folder-symbolic"]
 
 [[icon]]
 name = "folder-open"
@@ -95,7 +95,7 @@ aliases = ["folder-desktop"]
 name = "folder-documents"
 context = "places"
 layers = ["parts/folder-back", "parts/folder-front", "emblems/documents"]
-aliases = ["folder-text", "folder-templates"]
+aliases = ["folder-text", "folder-documents-symbolic"]
 
 [[icon]]
 name = "folder-download"
@@ -137,7 +137,7 @@ aliases = ["trash-full"]
 name = "network-workgroup"
 context = "places"
 layers = ["places/network-workgroup"]
-aliases = ["folder-network", "network-server", "network"]
+aliases = ["network", "network-workgroup-symbolic"]
 
 [[icon]]
 name = "start-here"
@@ -2608,3 +2608,131 @@ context = "mimetypes"
 layers = ["devices/drive-harddisk"]
 label = { text = "VDI", color = "#6E6E7E" }
 aliases = ["application-x-qemu-disk", "application-x-raw-disk-image"]
+
+# Places: more folders
+
+[[icon]]
+name = "folder-templates"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/templates"]
+aliases = ["folder-templates-symbolic"]
+
+[[icon]]
+name = "folder-publicshare"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/publicshare"]
+aliases = ["folder-publicshare-symbolic", "folder-public"]
+
+[[icon]]
+name = "folder-remote"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/remote"]
+aliases = ["folder-remote-symbolic", "folder-network", "folder-remote-ftp", "folder-remote-smb"]
+
+[[icon]]
+name = "folder-recent"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/recent"]
+aliases = ["document-open-recent-folder", "folder-recent-symbolic"]
+
+[[icon]]
+name = "user-bookmarks"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/bookmarks"]
+aliases = ["folder-bookmarks", "folder-favorites", "user-bookmarks-symbolic"]
+
+[[icon]]
+name = "folder-saved-search"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/search"]
+aliases = ["folder-saved-search-symbolic", "folder-search"]
+
+[[icon]]
+name = "folder-git"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/git"]
+aliases = ["folder-gitlab", "folder-github"]
+
+[[icon]]
+name = "folder-code"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/code"]
+aliases = ["folder-development", "folder-script", "folder-programming"]
+
+[[icon]]
+name = "folder-games"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/games"]
+aliases = ["folder-games-symbolic"]
+
+[[icon]]
+name = "folder-fonts"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/fonts"]
+aliases = ["folder-font"]
+
+[[icon]]
+name = "folder-system"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/system"]
+aliases = ["folder-root-system", "folder-config"]
+
+[[icon]]
+name = "folder-root"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/root"]
+aliases = ["drive-root", "folder-root-symbolic"]
+
+[[icon]]
+name = "folder-server"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/server"]
+aliases = ["folder-network-server"]
+
+[[icon]]
+name = "folder-cloud"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/cloud"]
+aliases = ["folder-cloud-symbolic", "folder-sync", "folder-nextcloud", "folder-dropbox"]
+
+[[icon]]
+name = "folder-locked"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/locked"]
+aliases = ["folder-encrypted", "folder-locked-symbolic"]
+
+[[icon]]
+name = "folder-projects"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/projects"]
+aliases = ["folder-work"]
+
+[[icon]]
+name = "folder-backup"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/backup"]
+aliases = ["folder-backups"]
+
+[[icon]]
+name = "folder-applications"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/applications"]
+aliases = ["folder-apps"]
+
+[[icon]]
+name = "folder-important"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/important"]
+aliases = ["folder-important-symbolic"]
+
+[[icon]]
+name = "folder-mail"
+context = "places"
+layers = ["parts/folder-back", "parts/folder-front", "emblems/mail"]
+aliases = ["folder-email"]
+
+[[icon]]
+name = "network-server"
+context = "places"
+layers = ["devices/tower"]
+aliases = ["network-server-symbolic", "server"]

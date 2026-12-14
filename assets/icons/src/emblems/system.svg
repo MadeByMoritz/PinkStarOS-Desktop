@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Gear. Silver inlay on the folder front. Master 256, glyph drawn at 64 and scaled. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter><linearGradient id="e" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="200"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#D8D8E2"/><stop offset="1" stop-color="#8C8C9C"/></linearGradient><g id="glyph" transform="scale(4)"><path d="M30.5,32.5 H33.5 L34,35 L36,35.8 L38,34.3 L40.2,36.5 L38.7,38.5 L39.5,40.5 L42,41 V44 L39.5,44.5 L38.7,46.5 L40.2,48.5 L38,50.7 L36,49.2 L34,50 L33.5,52.5 H30.5 L30,50 L28,49.2 L26,50.7 L23.8,48.5 L25.3,46.5 L24.5,44.5 L22,44 V41 L24.5,40.5 L25.3,38.5 L23.8,36.5 L26,34.3 L28,35.8 L30,35 Z M35,42.5 A3,3 0 1 0 29,42.5 A3,3 0 1 0 35,42.5 Z" fill-rule="evenodd" transform="translate(0 -1.5)"/></g></defs>
+<use href="#glyph" transform="translate(0 3)" fill="#000000" fill-opacity="0.6" filter="url(#b2)"/>
+<use href="#glyph" fill="url(#e)" stroke="#0B0B0F" stroke-width="0.35" stroke-linejoin="round"/>
+</svg>

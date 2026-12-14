@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Globe. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<g fill="#D6D6E0"><path d="M6,8 H10 V9 H11 V12 H10 V13 H6 V12 H5 V9 H6 Z M7,9 V12 H9 V9 Z" fill-rule="evenodd"/></g>
+</svg>
