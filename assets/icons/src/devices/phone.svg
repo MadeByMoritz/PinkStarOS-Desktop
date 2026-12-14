@@ -1,8 +1,13 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Smartphone. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="44"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="30"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient></defs>
-<rect x="16.5" y="3.5" width="31" height="57" rx="5" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
-<rect x="19.5" y="9.5" width="25" height="44" rx="1" fill="url(#gl)"/><path d="M19.5,9.5 H44.5 L19.5,40 Z" fill="#FFFFFF" fill-opacity="0.1"/>
-<rect x="28" y="56.5" width="8" height="1.4" rx="0.7" fill="#9A9AAA"/><circle cx="32" cy="6.5" r="1.1" fill="#FF3D81"/>
+<!-- Glossy black smartphone, slightly turned, showing the PinkStar. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="ground" gradientUnits="userSpaceOnUse" cx="136" cy="238" r="70" gradientTransform="translate(136 238) scale(1 0.16) translate(-136 -238)"><stop offset="0" stop-color="#000000" stop-opacity="0.55"/><stop offset="0.6" stop-color="#000000" stop-opacity="0.22"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="246"><stop offset="0" stop-color="#5A5A68"/><stop offset="0.15" stop-color="#2A2A34"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><radialGradient id="wall" gradientUnits="userSpaceOnUse" cx="128" cy="120" r="110"><stop offset="0" stop-color="#7A1535"/><stop offset="0.5" stop-color="#3A0818"/><stop offset="1" stop-color="#0B0B0F"/></radialGradient><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="150"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="60" y1="20" x2="200" y2="200"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.3"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs>
+<ellipse cx="136" cy="236" rx="70" ry="8" fill="url(#ground)"/>
+<path d="M74,22 C74,14 80,8 88,8 H182 C190,8 196,14 196,22 V230 C196,238 190,244 182,244 H88 C80,244 74,238 74,230 Z" transform="translate(6 0)" fill="#3A3A44" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="66" y="8" width="124" height="236" rx="16" fill="url(#b)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<rect x="68.5" y="10.5" width="119" height="231" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.6"/>
+<rect x="76" y="34" width="104" height="180" rx="3" fill="url(#wall)"/>
+<path d="M128,92 L135,112 L156,112.5 L139.2,125.2 L145.3,145.5 L128,133.5 L110.7,145.5 L116.8,125.2 L100,112.5 L121,112 Z" fill="url(#pk)" stroke="#FFC4D3" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M76,34 H180 V60 L76,170 Z" fill="url(#gl)"/>
+<rect x="112" y="224" width="32" height="6" rx="3" fill="#4E4E5A"/><circle cx="128" cy="21" r="3" fill="#24242C" stroke="#6E6E7E" stroke-width="1"/>
 </svg>

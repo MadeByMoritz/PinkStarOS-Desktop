@@ -1,8 +1,12 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Optical disc. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="56" y2="56"><stop offset="0" stop-color="#F4F4F8"/><stop offset="0.5" stop-color="#B4B4C2"/><stop offset="1" stop-color="#E4E4EC"/></linearGradient></defs>
-<path d="M58.5,32 A26.5,26.5 0 1 1 5.5,32 A26.5,26.5 0 1 1 58.5,32 Z M36.5,32 A4.5,4.5 0 1 0 27.5,32 A4.5,4.5 0 1 0 36.5,32 Z" fill-rule="evenodd" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
-<clipPath id="disc"><circle cx="32" cy="32" r="26"/></clipPath><path d="M32,32 L14,10 L28,2 Z M32,32 L50,54 L36,62 Z" fill="#FFFFFF" fill-opacity="0.6" clip-path="url(#disc)"/>
-<circle cx="32" cy="32" r="10" fill="none" stroke="#8C8C9C" stroke-width="1"/><circle cx="32" cy="32" r="7.5" fill="none" stroke="#FF3D81" stroke-width="1.2"/>
+<!-- Optical disc lying tilted, silver with a faint rainbow sheen. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><filter id="b4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="ground" gradientUnits="userSpaceOnUse" cx="128" cy="200" r="110" gradientTransform="translate(128 200) scale(1 0.2) translate(-128 -200)"><stop offset="0" stop-color="#000000" stop-opacity="0.55"/><stop offset="0.6" stop-color="#000000" stop-opacity="0.22"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="20" y1="60" x2="236" y2="200"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="#D8D8E2"/><stop offset="0.6" stop-color="#F4F4F8"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><clipPath id="d"><ellipse cx="128" cy="124" rx="110" ry="70"/></clipPath></defs>
+<ellipse cx="128" cy="198" rx="110" ry="18" fill="url(#ground)"/>
+<ellipse cx="128" cy="130" rx="110" ry="70" fill="#8C8C9C" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M128,124 m-14,0 a14,9 0 1 0 28,0 a14,9 0 1 0 -28,0 Z M238,124 A110,70 0 1 1 18,124 A110,70 0 1 1 238,124 Z" fill-rule="evenodd" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<g clip-path="url(#d)" opacity="0.55"><path d="M128,124 L40,40 L96,30 Z" fill="#FFC4D3"/><path d="M128,124 L96,30 L150,28 Z" fill="#C9E6FF"/><path d="M128,124 L150,28 L196,40 Z" fill="#E2FFD9"/><path d="M128,124 L216,208 L160,218 Z" fill="#FFE9B8"/><path d="M128,124 L160,218 L106,220 Z" fill="#E6D4FF"/></g>
+<ellipse cx="128" cy="124" rx="40" ry="25" fill="#E4E4EC" fill-opacity="0.6" stroke="#8C8C9C" stroke-width="1.4"/><ellipse cx="128" cy="124" rx="24" ry="15" fill="none" stroke="#FF3D81" stroke-width="2.4"/>
+<ellipse cx="128" cy="124" rx="14" ry="9" fill="none" stroke="#6E6E7E" stroke-width="1.6"/>
+<path d="M30,104 C44,74 84,58 128,56" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
 </svg>
