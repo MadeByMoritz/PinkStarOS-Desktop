@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Avatar: pink and white waves. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#4A4A56"/><stop offset="1" stop-color="#121218"/></linearGradient><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient><linearGradient id="st" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<rect width="64" height="64" fill="url(#bg)"/>
+<path d="M0,0 H64 V24 C44,30 20,30 0,24 Z" fill="#FFFFFF" fill-opacity="0.08"/>
+<path d="M0,40 C8,32 16,32 24,40 C32,48 40,48 48,40 C56,32 60,32 64,36 V64 H0 Z" fill="url(#pk)"/><path d="M0,48 C8,40 16,40 24,48 C32,56 40,56 48,48 C56,40 60,40 64,44 V64 H0 Z" fill="#FFFFFF" fill-opacity="0.9"/><path d="M0,56 C8,50 16,50 24,56 C32,62 40,62 48,56 C56,50 60,50 64,53 V64 H0 Z" fill="#C4C4D2"/><circle cx="46" cy="18" r="7" fill="#FFC4D3"/>
+</svg>

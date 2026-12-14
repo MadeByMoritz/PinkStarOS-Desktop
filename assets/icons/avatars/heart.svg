@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Avatar: a glossy pink heart. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E4D6DC"/></linearGradient><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient><linearGradient id="st" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<rect width="64" height="64" fill="url(#bg)"/>
+<path d="M0,0 H64 V24 C44,30 20,30 0,24 Z" fill="#FFFFFF" fill-opacity="0.08"/>
+<path d="M32,52 C18,42 10,34 10,24 C10,16 16,11 22,11 C27,11 30,14 32,18 C34,14 37,11 42,11 C48,11 54,16 54,24 C54,34 46,42 32,52 Z" fill="url(#pk)" stroke="#7A1535" stroke-width="1.5" stroke-linejoin="round"/><path d="M15,22 C15,16 20,14 24,15 C20,17 18,20 17,25 Z" fill="#FFFFFF" fill-opacity="0.7"/>
+</svg>

@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Avatar: a steel planet with a pink ring. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#4A4A56"/><stop offset="1" stop-color="#121218"/></linearGradient><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient><linearGradient id="st" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<rect width="64" height="64" fill="url(#bg)"/>
+<path d="M0,0 H64 V24 C44,30 20,30 0,24 Z" fill="#FFFFFF" fill-opacity="0.08"/>
+<clipPath id="far"><rect x="0" y="0" width="64" height="34"/></clipPath><clipPath id="near"><rect x="0" y="34" width="64" height="30"/></clipPath><g transform="rotate(-18 32 34)"><g clip-path="url(#far)"><ellipse cx="32" cy="34" rx="27" ry="8" fill="none" stroke="#FF3D81" stroke-width="3"/></g></g><circle cx="32" cy="32" r="15" fill="url(#st)"/><path d="M17.5,28 C20,18 44,18 46.5,28 C38,31 26,31 17.5,28 Z" fill="#FFFFFF" fill-opacity="0.6"/><g transform="rotate(-18 32 34)"><g clip-path="url(#near)"><ellipse cx="32" cy="34" rx="27" ry="8" fill="none" stroke="#FF3D81" stroke-width="3"/></g></g><circle cx="50" cy="14" r="1.5" fill="#FFFFFF"/><circle cx="12" cy="50" r="1" fill="#FFFFFF"/>
+</svg>

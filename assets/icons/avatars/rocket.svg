@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Avatar: a white rocket with a pink flame. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#5A1028"/><stop offset="1" stop-color="#1A0410"/></linearGradient><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient><linearGradient id="st" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<rect width="64" height="64" fill="url(#bg)"/>
+<path d="M0,0 H64 V24 C44,30 20,30 0,24 Z" fill="#FFFFFF" fill-opacity="0.08"/>
+<g transform="rotate(35 32 32)"><path d="M32,6 C40,14 42,26 40,42 H24 C22,26 24,14 32,6 Z" fill="url(#st)"/><path d="M24,34 L16,46 L24,44 Z M40,34 L48,46 L40,44 Z" fill="#FF3D81"/><circle cx="32" cy="24" r="4.5" fill="#2A2A32" stroke="#FF3D81" stroke-width="1.5"/><path d="M26,42 H38 L35,52 L32,47 L29,52 Z" fill="#FFC4D3"/><path d="M28,42 H36 L34,48 L32,45 L30,48 Z" fill="#FF3D81"/></g><circle cx="14" cy="16" r="1.2" fill="#FFFFFF"/><circle cx="50" cy="52" r="1" fill="#FFFFFF"/><circle cx="52" cy="12" r="0.8" fill="#FFFFFF"/>
+</svg>
