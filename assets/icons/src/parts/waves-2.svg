@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Second sound wave. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<path d="M44,18 A19,19 0 0 1 44,46" fill="none" stroke-linecap="round" stroke="#0B0B0F" stroke-width="6"/><path d="M44,18 A19,19 0 0 1 44,46" fill="none" stroke-linecap="round" stroke="#ECECF2" stroke-width="3.4"/>
+<!-- Second sound wave. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="w" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="236"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient></defs>
+<path d="M176,72 A76,76 0 0 1 176,184" fill="none" stroke="#0B0B0F" stroke-width="22" stroke-linecap="round"/><path d="M176,72 A76,76 0 0 1 176,184" fill="none" stroke="url(#w)" stroke-width="15" stroke-linecap="round"/><path d="M176,72 A76,76 0 0 1 176,184" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" transform="translate(-3 -2)" stroke-opacity="0.8"/>
 </svg>

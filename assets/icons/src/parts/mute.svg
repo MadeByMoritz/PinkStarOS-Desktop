@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Muted: a small cross where the waves would be. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<path d="M40,24 L56,40 M56,24 L40,40" stroke="#0B0B0F" stroke-width="7" stroke-linecap="round"/><path d="M40,24 L56,40 M56,24 L40,40" stroke="#FF3D81" stroke-width="3.6" stroke-linecap="round"/>
+<!-- Muted: a glossy pink cross where the waves would be. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="170"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
+<path d="M160,96 L224,160 M224,96 L160,160" stroke="#0B0B0F" stroke-width="30" stroke-linecap="round"/><path d="M160,96 L224,160 M224,96 L160,160" stroke="url(#pk)" stroke-width="22" stroke-linecap="round"/>
 </svg>

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Code brackets on the window content. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<rect x="7" y="19" width="50" height="35" fill="#F4F4F8"/>
-<path d="M24,26 L15,36 L24,46 M40,26 L49,36 L40,46" fill="none" stroke="#2E2E36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M35,24 L29,48" stroke="#FF3D81" stroke-width="3" stroke-linecap="round"/>
+<!-- Code brackets on a light editor page inside parts/window. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="pg" gradientUnits="userSpaceOnUse" x1="0" y1="64" x2="0" y2="206"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="190"><stop offset="0" stop-color="#5A5A68"/><stop offset="0.15" stop-color="#2A2A34"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="200"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
+<rect x="28" y="64" width="200" height="142" rx="3" fill="url(#pg)"/><rect x="28" y="64" width="20" height="142" fill="#E4E4EC"/>
+<path d="M100,96 L68,136 L100,176 M156,96 L188,136 L156,176" fill="none" stroke="#0B0B0F" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/><path d="M100,96 L68,136 L100,176 M156,96 L188,136 L156,176" fill="none" stroke="url(#b)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M140,88 L116,184" stroke="#7A1535" stroke-width="15" stroke-linecap="round"/><path d="M140,88 L116,184" stroke="url(#pk)" stroke-width="10" stroke-linecap="round"/>
 </svg>
