@@ -119,6 +119,8 @@ pub struct Palette {
     pub field_alt: Rgba,
     /// Outline of every control, like the ink contour of the frames.
     pub outline: Rgba,
+    /// Outline of a well (field, check box) under the pointer.
+    pub outline_hover: Rgba,
     /// Light and dark lines of bevels and etched separators.
     pub bevel_light: Rgba,
     pub bevel_dark: Rgba,
@@ -162,6 +164,7 @@ impl Default for Palette {
             field: Rgba::rgb(0x13, 0x13, 0x18),
             field_alt: Rgba::rgb(0x18, 0x18, 0x1E),
             outline: INK,
+            outline_hover: GRAY,
             bevel_light: GRAPHITE_LIGHT,
             bevel_dark: Rgba::rgb(0x0F, 0x0F, 0x13),
             raised_top: Rgba::rgb(0x52, 0x52, 0x5E),
@@ -548,11 +551,7 @@ impl Theme {
         };
         let h = state.hover.clamp(0.0, 1.0);
         if h > 0.0 && !state.disabled {
-            let lift = if kind == PlasticKind::Glass {
-                0.3
-            } else {
-                0.14
-            };
+            let lift = if kind == PlasticKind::Glass { 0.3 } else { 0.2 };
             s.top = s.top.mix(p.white, h * lift);
             s.mid = s.mid.mix(p.white, h * lift * 0.8);
             s.bottom = s.bottom.mix(p.white, h * lift * 0.5);
@@ -685,6 +684,7 @@ impl Palette {
             "text_on_glass" => &mut self.text_on_glass,
             "selection_text" => &mut self.selection_text,
             "selection_inactive" => &mut self.selection_inactive,
+            "outline_hover" => &mut self.outline_hover,
             "focus" => &mut self.focus,
             "hover" => &mut self.hover,
             "tooltip" => &mut self.tooltip,

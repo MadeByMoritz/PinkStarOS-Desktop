@@ -692,6 +692,12 @@ impl<'a> Painter<'a> {
         &mut self.res.text
     }
 
+    /// Logical top of a line box vertically centred in `r`, on the same
+    /// device pixel as [`Self::text`] puts it.
+    pub fn line_top(&self, r: Rect, font: FontSpec) -> f32 {
+        self.centered_line_y(r, font) as f32 / self.scale - self.offset.y
+    }
+
     /// Device y of a line box vertically centred in `r`.
     fn centered_line_y(&self, r: Rect, font: FontSpec) -> i32 {
         let d = self.dev(r);
@@ -725,6 +731,29 @@ impl<'a> Painter<'a> {
         self.res
             .text
             .draw(self.pixmap, target, text, max, font, color, self.scale);
+    }
+
+    /// One line of text whose line box starts at `x`, `y` (logical), never
+    /// shortened, drawn only inside `clip`. Editors scroll text this way.
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_at(&mut self, x: f32, y: f32, clip: Rect, text: &str, font: FontSpec, color: Rgba) {
+        if text.is_empty() {
+            return;
+        }
+        let d = self.dev(clip);
+        let clip = self.to_local(self.clip.intersect(&d));
+        if clip.is_empty() {
+            return;
+        }
+        let at = self.dev(Rect::new(x, y, 0.0, 0.0));
+        let target = TextTarget {
+            x: at.x - self.origin.0,
+            y: at.y - self.origin.1,
+            clip,
+        };
+        self.res
+            .text
+            .draw(self.pixmap, target, text, None, font, color, self.scale);
     }
 
     /// Text with a one device pixel shadow below it, for plastic surfaces.

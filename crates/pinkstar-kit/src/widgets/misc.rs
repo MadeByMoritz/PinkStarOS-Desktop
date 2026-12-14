@@ -37,11 +37,12 @@ impl Separator {
 
 impl Widget for Separator {
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
-        // The line takes no length of its own; containers stretch it.
-        let thick = cx.theme().metrics.spacing;
+        // Across a column the line takes no length of its own and is
+        // stretched; in a row it is as tall as the controls beside it.
+        let m = &cx.theme().metrics;
         match self.axis {
-            Axis::Horizontal => Size::new(0.0, thick),
-            Axis::Vertical => Size::new(thick, 0.0),
+            Axis::Horizontal => Size::new(0.0, m.spacing),
+            Axis::Vertical => Size::new(m.spacing, m.control_height),
         }
     }
 

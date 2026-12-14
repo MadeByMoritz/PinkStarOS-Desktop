@@ -11,15 +11,21 @@ use crate::widget::{FocusReason, Response, WidgetEvent};
 
 pub mod button;
 pub mod check;
+pub mod edit;
+pub mod field;
 pub mod label;
 pub mod misc;
+pub mod scroll;
 pub mod slider;
 pub mod tooltip;
 
 pub use button::{Button, ButtonKind};
 pub use check::{CheckBox, Radio, RadioGroup, Switch};
+pub use edit::EditBuffer;
+pub use field::{TextArea, TextField};
 pub use label::{Label, LabelStyle};
 pub use misc::{GroupBox, Image, Separator, Spinner};
+pub use scroll::{ScrollArea, ScrollPolicy, Scroller};
 pub use slider::{ProgressBar, Slider};
 pub use tooltip::Tooltip;
 

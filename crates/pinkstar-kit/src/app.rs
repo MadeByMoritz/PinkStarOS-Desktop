@@ -1494,6 +1494,18 @@ impl App {
         id
     }
 
+    /// Add an already boxed widget, for trees built from tables.
+    pub fn add_boxed(&mut self, widget: Box<dyn Widget>) -> WidgetId {
+        self.core.alloc(widget)
+    }
+
+    /// [`App::add_child`] for an already boxed widget.
+    pub fn add_boxed_child(&mut self, parent: WidgetId, widget: Box<dyn Widget>) -> WidgetId {
+        let id = self.add_boxed(widget);
+        self.append(parent, id);
+        id
+    }
+
     /// Move `child` to the end of `parent`'s children.
     pub fn append(&mut self, parent: WidgetId, child: WidgetId) {
         if self.core.node(parent).is_none() || self.core.is_inside(parent, child) {

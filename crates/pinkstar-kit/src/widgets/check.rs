@@ -74,6 +74,11 @@ fn paint_well(p: &mut Painter<'_>, r: Rect, radius: f32, state: VisualState) {
     let shade = [(0.0, ink.with_alpha(110)), (0.5, ink.with_alpha(0))];
     let inner = r.inflate(-1.0);
     p.round_rect(inner, (radius - 1.0).max(0.0), Fill::Vertical(&shade));
+    let h = state.hover.clamp(0.0, 1.0);
+    if h > 0.0 && !state.disabled {
+        let ring = theme.palette.outline_hover;
+        p.outline(r, radius, ring.with_alpha((h * f32::from(ring.a)) as u8));
+    }
 }
 
 fn indicator_rect(r: Rect, size: f32) -> Rect {
