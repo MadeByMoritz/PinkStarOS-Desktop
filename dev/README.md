@@ -46,7 +46,8 @@ gespeichert.
 
 - Strg+Alt+F1 bis F12: Konsole wechseln, zurück zur Oberfläche mit
   Strg+Alt+F7.
-- Super+Enter öffnet foot, Super+Q schließt, weitere in
+- Super+Enter öffnet foot, Super+Q schließt, Super+T schaltet Kacheln an und
+  aus; die vollständige Liste steht in docs/DESIGN.md und in
   `~/.config/pinkstaros/compositor.toml`.
 
 Ohne Tastatur lassen sich alle Aktionen über `pinkstarctl` auslösen:
@@ -56,6 +57,13 @@ Ohne Tastatur lassen sich alle Aktionen über `pinkstarctl` auslösen:
     target/release/pinkstarctl action focus left
     target/release/pinkstarctl screenshot /tmp/bild.png
     target/release/pinkstarctl action vt 1
+    target/release/pinkstarctl action toggle-tiling
+    target/release/pinkstarctl action window 3 activate
+    target/release/pinkstarctl subscribe
+
+Headless mit zwei Ausgaben (Multi-Monitor ohne zweiten Bildschirm):
+
+    target/release/pinkstar-comp --headless --outputs 2 --screenshot /tmp/a.png
 
 ## Schriften
 

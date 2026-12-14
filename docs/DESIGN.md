@@ -33,9 +33,20 @@ Prozesse laufen als gewöhnliche Clients.
   `{"cmd":"screenshot","path":"/tmp/a.png"}`, `{"cmd":"subscribe"}`,
   `{"cmd":"reload"}`, `{"cmd":"quit"}`.
 - Antwort: `{"ok":true,"data":...}` oder `{"ok":false,"error":"..."}`.
-- Ereignisse nach `subscribe`: `{"event":"focus",...}`, `{"event":"desktop",...}`,
-  `{"event":"window-opened",...}`, `{"event":"window-closed",...}`,
-  `{"event":"config-reloaded",...}`, `{"event":"custom","name":"..."}`.
+- Ereignisse nach `subscribe`: `focus`, `desktop`, `tiling`,
+  `window-opened` und `window-changed` (jeweils mit dem vollständigen
+  Fensterzustand: id, Titel, app_id, Ausgabe, Desktop, Geometrie, aktiv,
+  minimiert, maximiert, Vollbild, schwebend, immer vorn, dringend, X11),
+  `window-closed`, `output-added`, `output-removed`, `config-reloaded` und
+  `custom` (aus der Aktion `emit`, etwa `start-menu-toggle` für Super allein).
+  `window-changed` kommt bei jeder Änderung, die ein Client sehen könnte; die
+  künftige Leiste braucht damit keinen eigenen Abgleich.
+- Aktionen auf ein bestimmtes Fenster: `window <id> <aktion>`, z. B.
+  `window 7 activate` (auf seinen Desktop wechseln, wiederherstellen,
+  fokussieren), `window 7 minimize`, `window 7 close`,
+  `window 7 move-to-desktop 3`, `window 7 toggle-floating`,
+  `window 7 keep-above`. Das spätere Fenstermenü (Rechtsklick) nutzt genau
+  diese Aktionen.
 - Aktionen sind dieselben Zeichenketten wie in der Tastenbelegung der Config
   (`desktop 3`, `move-to-desktop 2`, `focus left`, `spawn foot`, ...). Ein Parser
   im Crate `pinkstar-ipc` wird von Compositor und `pinkstarctl` geteilt.
@@ -60,7 +71,11 @@ Prozesse laufen als gewöhnliche Clients.
 
 | Modul | Aufgabe |
 |---|---|
-| `layout` | Kachel-Logik ohne Abhängigkeit zu Smithay: Binärbaum pro Desktop und Ausgabe, schwebende Ebene, Vollbild, Maximieren, Minimieren, Fokus und Verschieben in vier Richtungen, Trennlinien für Maus-Resize. Vollständig mit Unit-Tests abgedeckt |
+| `layout` | Fenster-Logik ohne Abhängigkeit zu Smithay: freie Anordnung (Standard) und Kacheln pro Desktop mit exaktem Sichern und Wiederherstellen, Binärbaum pro Desktop und Ausgabe, schwebende Ebene, immer vorn, Vollbild, Maximieren, Minimieren, Kaskadieren, Fokus und Verschieben in vier Richtungen, Trennlinien, Ablegen neben einer Kachel. Mit Unit-Tests abgedeckt |
+| `drag` | Maus: Fenster ziehen, Größe an Kanten und Ecken ändern, Kacheln umsortieren mit Vorschau |
+| `anim` | Animationen (Öffnen, Schließen, Umsortieren, Desktop-Wechsel), 120 bis 200 ms ease-out, abschaltbar |
+| `window`, `xwayland` | Gemeinsame Schnittstelle für Wayland- und X11-Fenster, XWayland-Fensterverwaltung |
+| `icons` | App-Symbole aus dem Icon-Thema für die Titelleiste |
 | `config` | Laden, Migration, Standardwerte, Tastenbelegung |
 | `state` | Zentraler Zustand und die Smithay-Handler aller Protokolle |
 | `input` | Tastatur, Maus, Touchpad, Tastenkürzel, VT-Wechsel |
@@ -82,8 +97,57 @@ Ein fremder Client darf den Compositor nie zum Absturz bringen: Laufzeitpfade
 enthalten kein `unwrap`/`expect`, Protokollfehler beenden den Client, nicht den
 Compositor.
 
+## Fensterverwaltung
+
+- Jeder Desktop ist zunächst frei: Fenster schweben, überlappen und behalten
+  Position und Größe. Neue Fenster öffnen in ihrer Wunschgröße, das erste
+  zentriert, weitere um 32 px versetzt, immer innerhalb der Arbeitsfläche
+  (ohne Bereiche, die Leisten über layer-shell reservieren).
+- Super+T (Aktion `toggle-tiling`) kachelt alle Fenster des Desktops,
+  einschließlich minimierter. Derselbe Kurzbefehl stellt den freien Zustand
+  exakt wieder her: Positionen, Größen, Stapelreihenfolge, Minimiert-Status.
+  Während des Kachelns geöffnete Fenster werden einsortiert und beim
+  Zurückschalten kaskadiert. Der Wechsel ist animiert (160 ms).
+- Maus: Titelleiste ziehen verschiebt. Gekachelte Fenster bleiben dabei
+  stehen, eine pinke Fläche zeigt, wo sie landen: in der Mitte einer Kachel
+  tauschen, am Rand daneben einsortieren, außerhalb der Kacheln schwebend
+  ablegen. Schwebende Fenster lassen sich so auch einkacheln. Größe ändern an
+  allen Kanten und Ecken (mit passendem Zeiger); bei Kacheln wandert die
+  Trennlinie live mit. Super+linke Taste verschiebt, Super+rechte Taste ändert
+  die Größe von der nächsten Ecke aus. Doppelklick auf die Titelleiste
+  maximiert und stellt wieder her.
+- X11-Programme laufen über XWayland und werden wie Wayland-Fenster
+  verwaltet; Menüs und Tooltips (override-redirect) liegen obenauf.
+
+### Tastenkürzel (Standard, Super = Windows-Taste)
+
+| Kürzel | Aktion |
+|---|---|
+| Super allein | Startmenü (Ereignis `start-menu-toggle` für die Shell) |
+| Super+Enter | Terminal |
+| Super+Q | Fenster schließen |
+| Super+F | Vollbild |
+| Super+M | Maximieren / wiederherstellen |
+| Super+N | Minimieren |
+| Super+Shift+M | Zuletzt minimiertes Fenster wiederherstellen |
+| Super+T | Kacheln an/aus (Desktop) |
+| Super+Shift+Leertaste | Fenster schwebend an/aus |
+| Super+Pfeile | Fokus |
+| Super+Shift+Pfeile | Verschieben |
+| Super+Strg+Pfeile | Trennlinie verschieben |
+| Super+1 bis 9 | Desktop wechseln |
+| Super+Shift+1 bis 9 | Fenster auf Desktop schicken |
+| Druck | Bildschirmfoto nach `~/Pictures/Screenshots` |
+| Strg+Alt+F1 bis F12 | Konsole wechseln (fest, nicht belegbar) |
+
+Alle Belegungen stehen in `compositor.toml` und lassen sich dort ändern.
+
 ## Offene Punkte
 
+- XWayland: Die Zwischenablage zwischen X11 und Wayland wird noch nicht
+  abgeglichen.
+- Ein Fenster-Schnappschuss für die Schließen-Animation gibt es nur mit GLES;
+  mit Pixman verschwinden Fenster ohne Ausblenden.
 - Zusammenführung mit `pinkstar-kit`: Der Compositor zeichnet seine Rahmen
   vorerst mit dem eigenen Modul `deco`, damit sein Build nicht vom
   Zwischenstand des Widget-Kits abhängt. In einem eigenen späteren Schritt
@@ -156,7 +220,7 @@ daraus abgeleiteten Grautöne:
 | Leiste unten (Shell) | 36 px |
 | Lücken zwischen Kacheln | 8 px, ebenso zum Bildschirmrand; darunter liegt eine dunkle Fläche (Tinte, 90 %), damit die Fugen ruhig und gleichmäßig wirken |
 | App-Symbol in der Titelleiste | 16 px, 8 px vom linken Rand, 6 px Abstand zum Titel |
-| Animationen | 120 bis 200 ms, ease-out |
+| Animationen | 120 bis 200 ms, ease-out (Fenster öffnen/schließen 140 ms, Umsortieren und Desktop-Wechsel 160 ms), in der Config abschaltbar |
 
 ### Titelleiste
 
