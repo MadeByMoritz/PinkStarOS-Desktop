@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Bluetooth for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="23"><stop offset="0" stop-color="#6E6E7E"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient></defs>
+<rect x="5.5" y="1.5" width="13" height="21" rx="6" fill="url(#p)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M8.5,8.5 L15.5,15.5 L12.5,18.5 V5.5 L15.5,8.5 L8.5,15.5" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
