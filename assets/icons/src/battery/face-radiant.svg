@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Battery face: beaming, eyes closed with joy. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<g transform="translate(0 2)" opacity="0.6"><g fill="none" stroke="#0B0B0F" stroke-linecap="round" stroke-linejoin="round" stroke-width="11"><path d="M88,130 Q96,120 104,130 M122,130 Q130,120 138,130"/><path d="M94,140 Q113,162 132,140 Z" fill="#FFFFFF"/></g></g><g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"><path d="M88,130 Q96,120 104,130 M122,130 Q130,120 138,130"/><path d="M94,140 Q113,162 132,140 Z" fill="#FFFFFF"/></g>
+</svg>

@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Charge level 80 % for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<rect x="3" y="8" width="12" height="8" fill="#3FBF4A"/><rect x="3" y="8" width="12" height="2" fill="#FFFFFF" fill-opacity="0.4"/>
+</svg>

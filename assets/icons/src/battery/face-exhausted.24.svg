@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Battery face: exhausted, eyes shut. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M8,11.5 H10 M13,11.5 H15" stroke="#FFFFFF" stroke-width="1"/><path d="M8.5,16 Q11.5,13.5 14.5,16" fill="none" stroke="#FFFFFF" stroke-width="1"/>
+</svg>

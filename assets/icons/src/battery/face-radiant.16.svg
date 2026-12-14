@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Battery face: beaming, eyes closed with joy. For 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<g fill="#FFFFFF"><rect x="5" y="6" width="1" height="1"/><rect x="8" y="6" width="1" height="1"/></g><path d="M4.5,8.5 H9.5 V9.5 H4.5 Z M5.5,9.5 H8.5 V10 H5.5 Z" fill="#FFFFFF"/>
+</svg>

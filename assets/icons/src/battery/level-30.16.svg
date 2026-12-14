@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Charge level 30 % for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="2" y="5" width="3" height="6" fill="#FFC21A"/><rect x="2" y="5" width="3" height="1" fill="#FFFFFF" fill-opacity="0.4"/>
+</svg>
