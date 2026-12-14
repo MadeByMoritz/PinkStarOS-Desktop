@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Pencil lying across the page. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs></defs>
+<g transform="rotate(-45 40 36)"><rect x="22.5" y="31.5" width="30" height="9" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="52.5" y="31.5" width="6" height="9" rx="1.5" fill="#FF3D81" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M22.5,31.5 L12,36 L22.5,40.5 Z" fill="#F2D8B8" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M15.5,34.5 L12,36 L15.5,37.5 Z" fill="#0B0B0F"/><path d="M23,33 H52" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.4"/></g>
+<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient></defs>
+</svg>

@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Window for 24 px; content 4..20 x 8..19. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<rect x="1.5" y="3.5" width="21" height="17" rx="1" fill="#2E2E36" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="4" width="20" height="3" fill="#D6D6E0"/><rect x="3" y="5" width="1" height="1" fill="#FF3D81"/>
+</svg>

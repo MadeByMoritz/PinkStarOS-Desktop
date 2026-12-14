@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Window with a title bar; content area 7..57 x 18..53. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#5E5E6A"/><stop offset="0.5" stop-color="#34343E"/><stop offset="1" stop-color="#1A1A20"/></linearGradient><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="54"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="30"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="18"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<rect x="4.5" y="8.5" width="55" height="48" rx="3" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M5,11.5 a2.5,2.5 0 0 1 2.5,-2.5 h49 a2.5,2.5 0 0 1 2.5,2.5 V17 H5 Z" fill="url(#t)"/>
+<circle cx="10.5" cy="13" r="1.6" fill="#FF3D81"/><circle cx="15.5" cy="13" r="1.6" fill="#6E6E7E"/><circle cx="20.5" cy="13" r="1.6" fill="#6E6E7E"/>
+</svg>

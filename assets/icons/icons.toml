@@ -296,3 +296,77 @@ context = "mimetypes"
 layers = ["parts/page", "mimetypes/html"]
 aliases = ["application-xhtml+xml", "text-xml", "application-json"]
 
+# Applications
+
+[[icon]]
+name = "utilities-terminal"
+context = "apps"
+layers = ["parts/window", "apps/terminal"]
+aliases = ["terminal", "org.gnome.Terminal", "org.gnome.Console", "xterm"]
+
+[[icon]]
+name = "system-file-manager"
+context = "apps"
+layers = ["apps/cabinet"]
+aliases = ["file-manager", "org.gnome.Nautilus", "system-file-manager-symbolic"]
+
+[[icon]]
+name = "preferences-system"
+context = "apps"
+layers = ["parts/gear"]
+aliases = ["preferences-other", "gnome-control-center", "org.gnome.Settings", "systemsettings"]
+
+[[icon]]
+name = "utilities-system-monitor"
+context = "apps"
+layers = ["devices/monitor", "apps/graph"]
+aliases = ["org.gnome.SystemMonitor", "gnome-system-monitor", "system-monitor"]
+
+[[icon]]
+name = "accessories-calculator"
+context = "apps"
+layers = ["apps/calculator"]
+aliases = ["org.gnome.Calculator", "calculator"]
+
+[[icon]]
+name = "accessories-text-editor"
+context = "apps"
+layers = ["parts/page", "mimetypes/text", "apps/pencil"]
+aliases = ["text-editor", "org.gnome.TextEditor", "org.gnome.gedit"]
+
+[[icon]]
+name = "image-viewer"
+context = "apps"
+layers = ["apps/photos"]
+aliases = ["org.gnome.eog", "org.gnome.Loupe", "eog"]
+
+[[icon]]
+name = "system-lock-screen"
+context = "apps"
+layers = ["apps/padlock"]
+aliases = ["lock-screen"]
+
+[[icon]]
+name = "system-run"
+context = "apps"
+layers = ["parts/gear", "apps/run"]
+aliases = ["application-x-executable-run"]
+
+[[icon]]
+name = "applications-other"
+context = "apps"
+layers = ["apps/grid"]
+aliases = ["application-default-icon", "applications-all"]
+
+[[icon]]
+name = "web-browser"
+context = "apps"
+layers = ["apps/orbit-back", "parts/globe", "apps/orbit"]
+aliases = ["internet-web-browser", "firefox", "firefox-esr", "org.mozilla.firefox", "chromium"]
+
+[[icon]]
+name = "help-browser"
+context = "apps"
+layers = ["apps/lifebuoy"]
+aliases = ["help-contents", "org.gnome.Yelp", "yelp", "help-faq"]
+

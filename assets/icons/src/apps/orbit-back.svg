@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Far half of the pink orbit, drawn behind parts/globe. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><clipPath id="far"><rect x="-10" y="0" width="84" height="34"/></clipPath></defs>
+<g transform="rotate(-20 32 34)"><g clip-path="url(#far)"><ellipse cx="32" cy="34" rx="30" ry="9" fill="none" stroke="#0B0B0F" stroke-width="4"/><ellipse cx="32" cy="34" rx="30" ry="9" fill="none" stroke="#FF3D81" stroke-width="2"/></g></g>
+</svg>

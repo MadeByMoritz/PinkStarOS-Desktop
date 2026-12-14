@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Activity graph on the monitor screen. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path d="M9,26 H55 M9,33 H55" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1"/>
+<path d="M8,32 H17 L21,22 L27,37 L31,27 L35,30 L39,18 L44,34 L48,28 H56" fill="none" stroke="#FF3D81" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

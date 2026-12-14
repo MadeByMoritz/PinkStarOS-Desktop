@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Graph for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M3,11 H6 L8,7 L10,13 L12,9 L14,11 L16,6 L18,10 H21" fill="none" stroke="#FF3D81" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Round button with a play arrow, over parts/gear. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="w" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="60"><stop offset="0" stop-color="#FAFAFC"/><stop offset="0.55" stop-color="#DCDCE4"/><stop offset="1" stop-color="#A8A8B6"/></linearGradient></defs>
+<circle cx="44" cy="46" r="14.5" fill="url(#w)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M39.5,38 V54 L53,46 Z" fill="#FF3D81" stroke="#0B0B0F" stroke-width="1" stroke-linejoin="round"/>
+</svg>

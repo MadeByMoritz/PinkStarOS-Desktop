@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Tiles for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1.5" y="1.5" width="5" height="5" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="9.5" y="1.5" width="5" height="5" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="1.5" y="9.5" width="5" height="5" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="9.5" y="9.5" width="5" height="5" fill="#FF3D81" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

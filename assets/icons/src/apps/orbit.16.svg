@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Orbit for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M1,12 C0,14 4,14 9,12 C13,10 16,7 15,5" fill="none" stroke="#FF3D81" stroke-width="1.2"/>
+</svg>

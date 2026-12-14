@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Lifebuoy for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="5" fill="none" stroke="#0B0B0F" stroke-width="5"/><circle cx="8" cy="8" r="5" fill="none" stroke="#ECECF2" stroke-width="3"/><path d="M6,2 H10 V4 H6 Z M6,12 H10 V14 H6 Z M2,6 H4 V10 H2 Z M12,6 H14 V10 H12 Z" fill="#34343E"/>
+</svg>

@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Prompt for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<rect x="2" y="7" width="20" height="13" fill="#0B0B0F"/><path d="M5,10 H6 V11 H7 V12 H8 V13 H7 V14 H6 V15 H5 V14 H6 V13 H7 V12 H6 V11 H5 Z" fill="#FF3D81"/><rect x="9" y="14" width="5" height="1" fill="#E4E4EC"/>
+</svg>

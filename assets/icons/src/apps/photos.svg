@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Two photos, one tilted behind the other. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="30"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient><linearGradient id="sk" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="24"><stop offset="0" stop-color="#3A3A46"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient></defs>
+<g transform="translate(20 8) rotate(10)"><rect x="0.5" y="0.5" width="35" height="29" rx="1" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><rect x="4.5" y="4.5" width="27" height="19" fill="#3A3A44"/></g>
+<g transform="translate(6 24) rotate(-6)"><rect x="0.5" y="0.5" width="35" height="29" rx="1" fill="url(#p)" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><rect x="4.5" y="4.5" width="27" height="19" fill="url(#sk)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M5,23 L13,14 L18,19 L22,15 L31,23 Z" fill="#C4C4D2"/><circle cx="25" cy="9.5" r="2.4" fill="#FF3D81"/></g>
+</svg>

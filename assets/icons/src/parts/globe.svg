@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Dark glass globe with light meridians. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><radialGradient id="o" gradientUnits="userSpaceOnUse" cx="24" cy="22" r="34"><stop offset="0" stop-color="#6A6A78"/><stop offset="0.6" stop-color="#2A2A32"/><stop offset="1" stop-color="#0E0E12"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="32"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/></linearGradient><clipPath id="c"><circle cx="32" cy="32" r="24"/></clipPath></defs>
+<circle cx="32" cy="32" r="24.5" fill="url(#o)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<g clip-path="url(#c)" fill="#C4C4D2" fill-opacity="0.85"><path d="M14,18 C20,14 26,16 28,21 C30,26 24,27 25,32 C26,37 21,40 17,36 C13,32 10,24 14,18 Z"/><path d="M34,12 C40,11 46,14 48,19 C44,22 39,19 36,22 C33,25 37,30 42,30 C47,30 52,34 50,42 C47,50 40,52 37,47 C35,43 38,39 34,36 C30,33 30,27 32,22 C33,18 31,14 34,12 Z"/></g>
+<g fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1"><ellipse cx="32" cy="32" rx="10" ry="24"/><path d="M8,32 H56 M11,20 H53 M11,44 H53"/></g>
+<path d="M13,24 C16,12 48,12 51,24 C40,28 24,28 13,24 Z" fill="url(#g)"/>
+</svg>

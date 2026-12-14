@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Pencil for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M14,3 L13,2 L12,2 L5,9 L4,12 L7,11 L14,4 Z" fill="#34343E" stroke="#0B0B0F" stroke-width="1" stroke-linejoin="round"/><path d="M12,2 L14,4 L13.5,4.5 L11.5,2.5 Z" fill="#FF3D81"/>
+</svg>

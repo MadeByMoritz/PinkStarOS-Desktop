@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Prompt on the black window content. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<rect x="7" y="19" width="50" height="35" fill="#0B0B0F"/><path d="M7,19 H57 L7,40 Z" fill="#FFFFFF" fill-opacity="0.06"/>
+<path d="M13,27 L20,32 L13,37" fill="none" stroke="#FF3D81" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="23" y="35" width="12" height="3" rx="1" fill="#E4E4EC"/>
+</svg>

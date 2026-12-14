@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Padlock for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M5.5,7 V4.5 A2.5,2.5 0 0 1 10.5,4.5 V7" fill="none" stroke="#0B0B0F" stroke-width="3"/><path d="M5.5,7 V4.5 A2.5,2.5 0 0 1 10.5,4.5 V7" fill="none" stroke="#D6D6E0" stroke-width="1"/>
+<rect x="2.5" y="7.5" width="11" height="8" fill="#34343E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="7" y="10" width="2" height="3" fill="#FF3D81"/>
+</svg>

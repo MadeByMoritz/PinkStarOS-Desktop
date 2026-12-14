@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Prompt for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1" y="4" width="14" height="10" fill="#0B0B0F"/><path d="M3,6 H4 V7 H5 V8 H4 V9 H3 V8 H4 V7 H3 Z" fill="#FF3D81"/><rect x="6" y="9" width="4" height="1" fill="#E4E4EC"/>
+</svg>
