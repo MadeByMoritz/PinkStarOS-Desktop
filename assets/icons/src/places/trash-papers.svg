@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Crumpled paper heaped in the open bin. Master 256. -->
+<!-- Crumpled paper and a sheet sticking out of the open bin. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="70"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient></defs>
-<path d="M66,64 C58,44 72,28 88,36 C90,16 116,10 124,26 C134,8 164,12 166,32 C182,26 198,40 190,62 C160,74 96,74 66,64 Z" fill="url(#p)" stroke="#6E6E7E" stroke-width="2" stroke-linejoin="round"/>
-<path d="M88,36 C94,44 92,54 84,62 M124,26 C120,38 128,46 140,52 M166,32 C160,42 164,52 174,58 M104,48 L114,58" fill="none" stroke="#A8A8B6" stroke-width="2" stroke-linecap="round"/>
-<path d="M52,62 C90,84 166,84 204,62" fill="none" stroke="#C4C4D2" stroke-width="9"/><path d="M45.5,62 C80,90 176,90 210.5,62" fill="none" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<defs><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C4C4D2"/></linearGradient><linearGradient id="sh" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E2EA"/></linearGradient></defs>
+<g transform="rotate(-14 150 40)"><rect x="128" y="6" width="52" height="62" fill="url(#sh)" stroke="#6E6E7E" stroke-width="2"/><path d="M136,18 H170 M136,26 H172 M136,34 H160" stroke="#A8A8B6" stroke-width="2.4" stroke-linecap="round"/></g>
+<path d="M123.4,52.0 L119.4,66.1 L102.8,70.9 L87.8,75.2 L74.7,68.0 L66.0,58.1 L65.2,45.7 L74.4,35.7 L88.0,30.0 L103.8,31.3 L113.4,41.0 Z" fill="url(#p)" stroke="#6E6E7E" stroke-width="2" stroke-linejoin="round"/><path d="M76,44 L92,54 L104,40 M88,64 L94,54" fill="none" stroke="#9A9AAA" stroke-width="1.8"/>
+<path d="M178.2,60.0 L176.7,70.7 L165.6,76.8 L152.5,79.6 L141.7,73.2 L133.0,65.4 L131.1,54.2 L140.1,45.3 L152.3,39.4 L166.0,42.5 L175.9,49.8 Z" fill="url(#p)" stroke="#6E6E7E" stroke-width="2" stroke-linejoin="round"/><path d="M144,52 L158,60 L170,50 M152,70 L158,60" fill="none" stroke="#9A9AAA" stroke-width="1.8"/>
+<path d="M142.7,66.0 L141.8,75.1 L130.9,78.2 L121.5,79.7 L112.4,76.7 L105.7,70.3 L106.4,61.9 L110.8,53.8 L121.0,49.1 L131.3,53.3 L140.5,57.5 Z" fill="url(#p)" stroke="#6E6E7E" stroke-width="2" stroke-linejoin="round"/>
+<path d="M52,62 C90,84 166,84 204,62" fill="none" stroke="#C4C4D2" stroke-width="9"/><path d="M45.5,62 C80,90 176,90 210.5,62" fill="none" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M56,67 C90,86 166,86 200,67" fill="none" stroke="#FFFFFF" stroke-width="2"/>
 </svg>

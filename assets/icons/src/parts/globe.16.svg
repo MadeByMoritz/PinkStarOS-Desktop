@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Globe for 16 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-<circle cx="8" cy="8" r="6.5" fill="#2A2A32" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M4,5 H7 V7 H6 V9 H5 V10 H4 Z M9,3 H11 V5 H10 V6 H12 V9 H11 V11 H9 V9 H8 V6 H9 Z" fill="#C4C4D2"/>
+<defs><radialGradient id="o" gradientUnits="userSpaceOnUse" cx="6" cy="5" r="10"><stop offset="0" stop-color="#9FD0FF"/><stop offset="0.5" stop-color="#3D8BEB"/><stop offset="1" stop-color="#16418E"/></radialGradient></defs><circle cx="8" cy="8" r="6.5" fill="url(#o)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M4,5 H7 V7 H6 V9 H5 V10 H4 Z M9,3 H11 V5 H10 V6 H12 V9 H11 V11 H9 V9 H8 V6 H9 Z" fill="#E8F2FA"/>
 </svg>
