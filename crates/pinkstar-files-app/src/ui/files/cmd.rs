@@ -481,12 +481,7 @@ impl Files {
                 }
             }
             "shortcuts" => self.show_shortcuts(rt),
-            "about" => self.message(
-                rt,
-                "system-file-manager",
-                "Dateien",
-                "Der Dateimanager von PinkStarOS.",
-            ),
+            "about" => self.show_about(rt),
             _ => tracing::debug!("unknown command {cmd}"),
         }
     }

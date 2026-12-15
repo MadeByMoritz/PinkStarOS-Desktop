@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use pinkstar_files::jobs::{ConflictAnswer, ErrorAnswer, Resolution};
 use pinkstar_kit::geom::Size;
 use pinkstar_kit::wayland::{Runtime, Window, WindowDesc};
-use pinkstar_kit::widgets::{CheckBox, Label, ListView, TextField};
+use pinkstar_kit::widgets::{CheckBox, Label, ListView, MessageKind, TextField};
 use pinkstar_kit::{Action, ActionKind, App};
 
 use super::cmd::Picked;
@@ -19,6 +19,17 @@ use crate::launch::AppChoice;
 use crate::ops::Kind;
 use crate::rename::invalid_reason;
 use crate::ui::dialogs::{self, Built};
+
+/// Room for a message box: the kit wraps its text at 360 px.
+fn message_size(text: &str) -> Size {
+    // About 48 characters fit on a wrapped line of the message box.
+    let lines: usize = text
+        .lines()
+        .map(|l| l.chars().count().div_ceil(48).max(1))
+        .sum::<usize>()
+        .max(1);
+    Size::new(480.0, 150.0 + 20.0 * lines.min(24) as f32)
+}
 
 pub enum DlgKind {
     Message,
@@ -48,15 +59,24 @@ pub struct Dlg {
 }
 
 /// The keyboard shortcuts, for the help.
-const SHORTCUTS: &str = "\
-Strg+T  neuer Tab · Strg+W  Tab schließen · Strg+Tab  nächster Tab
-Alt+Links/Rechts  zurück/vor · Alt+Hoch oder Rücktaste  übergeordneter Ordner
-Strg+L  Ort eingeben · Strg+F  suchen · F5  neu laden · F6  nächster Bereich
-Strg+C/X/V  kopieren/ausschneiden/einfügen · Strg+Z  rückgängig
-F2  umbenennen · Entf  Papierkorb · Umschalt+Entf  endgültig löschen
-Strg+Umschalt+N  neuer Ordner · Strg+H  versteckte Dateien
-Strg+1/2  Details/Symbole · Strg+Plus/Minus  Symbole größer/kleiner
-Alt+Eingabe  Eigenschaften · Menütaste  Kontextmenü";
+const SHORTCUTS: [(&str, &str); 16] = [
+    ("Strg+T, Strg+W", "Tab öffnen, schließen"),
+    ("Strg+Tab", "Nächster Tab"),
+    ("Alt+Links, Alt+Rechts", "Zurück, vor"),
+    ("Alt+Hoch, Rücktaste", "Übergeordneter Ordner"),
+    ("Strg+L", "Ort eingeben"),
+    ("Strg+F", "Suchen"),
+    ("F5", "Neu laden"),
+    ("F6, Umschalt+F6", "Nächster, voriger Bereich"),
+    ("Strg+C, Strg+X, Strg+V", "Kopieren, ausschneiden, einfügen"),
+    ("Strg+Z, Strg+Umschalt+Z", "Rückgängig, wiederholen"),
+    ("F2", "Umbenennen"),
+    ("Entf, Umschalt+Entf", "Papierkorb, endgültig löschen"),
+    ("Strg+Umschalt+N", "Neuer Ordner"),
+    ("Strg+H", "Versteckte Dateien"),
+    ("Strg+1, Strg+2, Strg+Plus", "Details, Symbole, größer"),
+    ("Alt+Eingabe, Menütaste", "Eigenschaften, Kontextmenü"),
+];
 
 impl Files {
     /// Open a small window built by `build`.
@@ -91,15 +111,30 @@ impl Files {
         Some(win)
     }
 
+    /// A message with an OK button; `icon` names the kind
+    /// (`dialog-error`, `dialog-warning`, anything else is information).
     pub(crate) fn message(&mut self, rt: &mut Runtime, icon: &str, heading: &str, text: &str) {
-        let lines = text.lines().count().max(1) as f32;
-        let h = 150.0 + 20.0 * lines.min(12.0);
-        let (icon, heading, text) = (icon.to_owned(), heading.to_owned(), text.to_owned());
+        let kind = match icon {
+            "dialog-error" => MessageKind::Error,
+            "dialog-warning" => MessageKind::Warning,
+            _ => MessageKind::Info,
+        };
+        let (heading, text) = (heading.to_owned(), text.to_owned());
         self.open_dialog(
             rt,
             "Dateien",
-            Size::new(460.0, h),
-            move |app| dialogs::message(app, &icon, &heading, &text, &["OK"], 0),
+            message_size(&text),
+            move |app| dialogs::message(app, kind, &heading, &text, &["OK"], 0),
+            DlgKind::Message,
+        );
+    }
+
+    pub(crate) fn show_about(&mut self, rt: &mut Runtime) {
+        self.open_dialog(
+            rt,
+            "Über Dateien",
+            Size::new(400.0, 300.0),
+            dialogs::about,
             DlgKind::Message,
         );
     }
@@ -108,17 +143,8 @@ impl Files {
         self.open_dialog(
             rt,
             "Tastenkürzel",
-            Size::new(640.0, 340.0),
-            |app| {
-                dialogs::message(
-                    app,
-                    "preferences-desktop-keyboard",
-                    "Tastenkürzel",
-                    SHORTCUTS,
-                    &["OK"],
-                    0,
-                )
-            },
+            Size::new(520.0, 120.0 + 30.0 * SHORTCUTS.len() as f32),
+            |app| dialogs::shortcuts(app, &SHORTCUTS),
             DlgKind::Message,
         );
     }
@@ -135,7 +161,7 @@ impl Files {
             move |app| {
                 dialogs::message(
                     app,
-                    "dialog-warning",
+                    MessageKind::Warning,
                     &heading,
                     "Gelöschtes lässt sich nicht wiederherstellen.",
                     &["&Löschen", "Abbrechen"],
@@ -154,7 +180,7 @@ impl Files {
             |app| {
                 dialogs::message(
                     app,
-                    "user-trash-full",
+                    MessageKind::Question,
                     "Den Papierkorb leeren?",
                     "Alles darin wird endgültig gelöscht.",
                     &["&Leeren", "Abbrechen"],
@@ -276,6 +302,10 @@ impl Files {
         let button = built.buttons.iter().position(|b| *b == action.source);
         match (&action.kind, button) {
             (ActionKind::Clicked, Some(b)) => self.dialog_button(rt, win, b),
+            // The kit's message boxes draw their own buttons.
+            (ActionKind::Activated(b), _) if Some(action.source) == built.root => {
+                self.dialog_button(rt, win, *b)
+            }
             (ActionKind::Cancelled, _) => self.dialog_closed(rt, win),
             (ActionKind::TextChanged(t), _) if Some(action.source) == built.field => {
                 let reason = invalid_reason(t);
@@ -385,5 +415,20 @@ impl Files {
         if self.wins.is_empty() && self.jobs.is_empty() && self.dialogs.is_empty() {
             rt.quit();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_boxes_grow_with_their_text() {
+        let one = message_size("kurz");
+        let many = message_size("eins\nzwei\ndrei");
+        assert!(many.h > one.h);
+        assert_eq!(one.w, many.w);
+        let long = "x".repeat(480);
+        assert_eq!(message_size(&long).h, 150.0 + 20.0 * 10.0);
     }
 }

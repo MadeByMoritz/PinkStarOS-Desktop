@@ -6,8 +6,8 @@
 use pinkstar_kit::geom::{Insets, Size};
 use pinkstar_kit::layout::{CrossAlign, Flex, Grid, Surface};
 use pinkstar_kit::widgets::{
-    Button, ButtonKind, CheckBox, Column, Dialog, Image, Label, LabelStyle, ListView, ProgressBar,
-    Separator, TextField, VecModel, VecRow,
+    AboutDialog, AboutInfo, Button, ButtonKind, CheckBox, Column, Dialog, Image, Label, LabelStyle,
+    ListView, MessageDialog, MessageKind, ProgressBar, Separator, TextField, VecModel, VecRow,
 };
 use pinkstar_kit::{App, WidgetId};
 
@@ -50,28 +50,67 @@ fn dialog_root(app: &mut App, default: usize, cancel: usize) -> WidgetId {
     app.add(Dialog::new().default_button(default).cancel_button(cancel))
 }
 
-/// A question or message: heading, text, buttons. The last button
-/// cancels.
+/// `widget` filling the window. It sits in a column because the kit's
+/// message boxes wrap their text while being measured, and the root of
+/// a window is only laid out.
+fn filled(app: &mut App, widget: impl pinkstar_kit::Widget) -> Built {
+    let root = app.add(Flex::column());
+    let id = app.add_child(root, widget);
+    app.update_props(id, |p| p.flex = 1.0);
+    app.set_root(root);
+    app.set_focus(Some(id));
+    Built {
+        root: Some(id),
+        ..Built::default()
+    }
+}
+
+/// A question or message from the kit's message box: icon by kind,
+/// heading, text and a row of buttons, which report
+/// [`pinkstar_kit::ActionKind::Activated`] with their index. The last
+/// button cancels.
 pub fn message(
     app: &mut App,
-    icon: &str,
+    kind: MessageKind,
     heading: &str,
     text: &str,
     labels: &[&str],
     default: usize,
 ) -> Built {
-    let root = dialog_root(app, default, labels.len().saturating_sub(1));
+    let msg = MessageDialog::new(kind, heading, text)
+        .buttons(labels)
+        .default_button(default)
+        .cancel_button(labels.len().saturating_sub(1));
+    filled(app, msg)
+}
+
+/// The about box of the file manager.
+pub fn about(app: &mut App) -> Built {
+    let about = AboutDialog::new(AboutInfo {
+        name: "Dateien".to_owned(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        icon: "system-file-manager".to_owned(),
+        description: "Der Dateimanager von PinkStarOS.".to_owned(),
+        ..AboutInfo::default()
+    });
+    filled(app, about)
+}
+
+/// Keys and what they do, in two columns, with a button to close.
+pub fn shortcuts(app: &mut App, rows: &[(&str, &str)]) -> Built {
+    let root = app.add(Dialog::new().default_button(0).cancel_button(0));
     let body = app.add_child(root, Flex::column().spacing(8.0));
-    let col = body_row(app, body, icon);
-    app.add_child(col, Label::paragraph(heading).style(LabelStyle::Heading));
-    if !text.is_empty() {
-        app.add_child(col, Label::paragraph(text));
+    app.add_child(body, Label::new("Tastenkürzel").style(LabelStyle::Heading));
+    let grid = app.add_child(body, Grid::new(2).spacing(16.0, 6.0).stretch(1));
+    for (keys, what) in rows {
+        app.add_child(grid, Label::new(keys).style(LabelStyle::Bold));
+        app.add_child(grid, Label::new(what));
     }
-    let buttons = buttons(app, root, labels, default);
+    let close = app.add_child(root, Button::new("&Schließen").kind(ButtonKind::Default));
     app.set_root(root);
     Built {
         root: Some(root),
-        buttons,
+        buttons: vec![close],
         ..Built::default()
     }
 }
