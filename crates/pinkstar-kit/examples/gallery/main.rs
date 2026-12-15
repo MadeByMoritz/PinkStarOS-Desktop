@@ -8,6 +8,7 @@
 
 mod scenes;
 mod sheet;
+mod views;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

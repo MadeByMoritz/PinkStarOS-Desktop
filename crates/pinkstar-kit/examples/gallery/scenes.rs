@@ -27,6 +27,16 @@ pub fn all() -> Vec<Scene> {
             size: Size::new(640.0, 480.0),
             build: text,
         },
+        Scene {
+            name: "lists",
+            size: Size::new(640.0, 480.0),
+            build: crate::views::lists,
+        },
+        Scene {
+            name: "grid",
+            size: Size::new(640.0, 480.0),
+            build: crate::views::grid,
+        },
     ]
 }
 
