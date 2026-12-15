@@ -26,4 +26,5 @@ pub mod state;
 pub mod watch;
 pub mod window;
 pub mod wm;
+pub mod xsettings;
 pub mod xwayland;

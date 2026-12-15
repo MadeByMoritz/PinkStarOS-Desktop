@@ -171,6 +171,8 @@ pub struct Comp {
     pub xwm: Option<smithay::xwayland::X11Wm>,
     /// X display number once XWayland runs (for `DISPLAY`).
     pub x_display: Option<u32>,
+    /// XSETTINGS manager on the XWayland screen.
+    pub xsettings: Option<crate::xsettings::XSettings>,
     /// Unmanaged X11 windows (menus, tooltips) in stacking order.
     pub x11_overrides: Vec<Window>,
     /// Placeholder handed to Smithay if it ever asks without a global.
@@ -344,6 +346,7 @@ impl Comp {
             xwayland_shell_state,
             xwm: None,
             x_display: None,
+            xsettings: None,
             x11_overrides: Vec::new(),
             dmabuf_fallback: None,
             seat,

@@ -135,6 +135,9 @@ pub struct StateData {
     pub outputs: Vec<OutputInfo>,
     pub windows: Vec<WindowInfo>,
     pub focused: Option<u64>,
+    /// X display number of XWayland once it runs (`DISPLAY=:<n>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xwayland_display: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -24,6 +24,7 @@ tracing-journald.workspace = true
 image.workspace = true
 png.workspace = true
 xcursor.workspace = true
+x11rb = { version = "=0.14.0", default-features = false }
 rustix.workspace = true
 
 [dependencies.smithay]

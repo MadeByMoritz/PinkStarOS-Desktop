@@ -132,7 +132,8 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `layout` | Fenster-Logik ohne Abhängigkeit zu Smithay: freie Anordnung (Standard) und Kacheln pro Desktop mit exaktem Sichern und Wiederherstellen, Binärbaum pro Desktop und Ausgabe, schwebende Ebene, immer vorn, Vollbild, Maximieren, Minimieren, Kaskadieren, Fokus und Verschieben in vier Richtungen, Trennlinien, Ablegen neben einer Kachel. Mit Unit-Tests abgedeckt |
 | `drag` | Maus: Fenster ziehen, Größe an Kanten und Ecken ändern, Kacheln umsortieren mit Vorschau |
 | `anim` | Animationen (Öffnen, Schließen, Umsortieren, Desktop-Wechsel), 120 bis 200 ms ease-out, abschaltbar |
-| `window`, `xwayland` | Gemeinsame Schnittstelle für Wayland- und X11-Fenster, XWayland-Fensterverwaltung |
+| `window`, `xwayland` | Gemeinsame Schnittstelle für Wayland- und X11-Fenster, XWayland-Fensterverwaltung. Unverwaltete X11-Fenster (Menüs, Tooltips) liegen an ihrer X-Position: X-Wurzelkoordinaten sind die globalen logischen Koordinaten |
+| `xsettings` | XSETTINGS-Dienst für X11-Programme (Theme, Symbole, Zeiger, Schrift, DPI 96, Animationen; Werte nach [THEMES.md](THEMES.md)); eigene X-Verbindung als FD in der Ereignisschleife, Änderungen von Zeiger-Thema und Animationen werden sofort veröffentlicht |
 | `icons` | App-Symbole aus dem Icon-Thema für die Titelleiste |
 | `config` | Laden, Migration, Standardwerte, Tastenbelegung |
 | `migrate` | Umzug alter Abschnitte aus `compositor.toml` in die gemeinsamen Dateien |
@@ -271,6 +272,11 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
 
 - XWayland: Die Zwischenablage zwischen X11 und Wayland wird noch nicht
   abgeglichen.
+- `zwp_linux_dmabuf_v1` wird in Version 3 angeboten (Formate und Modifier
+  als Ereignisse, ohne Feedback). Der gepinnte Smithay legt das Global mit
+  Feedback immer in Version 6 an und lässt dort `main_device` weg; GTK 4.18
+  stürzt daran ab. Mit einem Smithay-Stand, der Version 5 erlaubt, kann das
+  Feedback (und damit Scanout-Tranchen) zurückkommen.
 - Ein Fenster-Schnappschuss für die Schließen-Animation gibt es nur mit GLES;
   mit Pixman verschwinden Fenster ohne Ausblenden.
 - Zusammenführung mit `pinkstar-kit`: Der Compositor zeichnet seine Rahmen
@@ -325,6 +331,7 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Graphem-Cluster im Terminal | Ohnehin im Baum; die Grenzregeln (Emoji, ZWJ, Hangul, Indisch) selbst nachzubauen wäre fehleranfällig |
 | jpeg-decoder | 0.3.2 | MIT OR Apache-2.0 | Verkleinertes Dekodieren großer JPEGs in `pinkstar-imageview` | Skaliert schon beim Dekodieren per DCT auf 1/4 oder 1/8 (Vorschau eines 24-MP-Fotos mit einem Sechzehntel des Speichers); zune-jpeg im Crate `image` kann das nicht. Ohne rayon |
 | image (zusätzlich `ico`, `tiff`) | 0.25.10 | MIT OR Apache-2.0 | Bildbetrachter | ICO und TIFF; `tiff` hinter dem Feature `tiff` von `pinkstar-imageview` (Standard an) |
+| x11rb | 0.14.0 | MIT OR Apache-2.0 | XSETTINGS-Dienst des Compositors auf XWayland, Tests mit X11-Clients | Ohnehin über Smithays XWayland-Teil im Baum; reines Rust (`RustConnection`), ohne Standard-Features |
 | tempfile (nur Tests) | 3.27.0 | MIT OR Apache-2.0 | Test-Verzeichnisse | Ohnehin im Baum |
 
 Erlaubt sind nur MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0 und Unicode-Lizenzen.

@@ -52,6 +52,7 @@ impl Comp {
                         info!(display = display_number, "XWayland ready");
                         comp.xwm = Some(wm);
                         comp.x_display = Some(display_number);
+                        crate::xsettings::XSettings::start(comp, display_number);
                     }
                     Err(e) => warn!("cannot start the X11 window manager: {e}"),
                 },
@@ -123,7 +124,10 @@ impl XwmHandler for Comp {
     }
 
     fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
-        let loc = window.geometry().loc;
+        // The X server's position (root coordinates, which are the global
+        // logical coordinates here). `geometry()` only knows the size and
+        // put every menu and tooltip at the top left corner.
+        let loc = window.last_configure().loc;
         let w = Window::new_x11_window(window);
         self.space.map_element(w.clone(), loc, false);
         self.x11_overrides.push(w);

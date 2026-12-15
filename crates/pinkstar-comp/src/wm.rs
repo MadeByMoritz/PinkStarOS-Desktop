@@ -1135,6 +1135,7 @@ impl Comp {
         }
         if cursor_changed {
             self.cursor = crate::cursor::CursorManager::new(&self.config.cursor);
+            self.refresh_xsettings();
         }
         for output in self.outputs() {
             let Some(scale) = self.config.output(&output.name()).map(|c| c.scale) else {
@@ -1226,6 +1227,7 @@ impl Comp {
                 .filter_map(|id| self.window_info(id))
                 .collect(),
             focused: self.focused,
+            xwayland_display: self.x_display,
         }
     }
 }

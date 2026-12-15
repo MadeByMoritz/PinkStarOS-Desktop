@@ -157,6 +157,7 @@ impl Comp {
                     // Running animations end within 200 ms by themselves;
                     // the flag only decides about new ones.
                     self.settings.desktop = load(&self.settings.store);
+                    self.refresh_xsettings();
                 }
                 f if f == pinkstar_settings::BackgroundSettings::SCHEMA.file_name => {
                     self.background.reload();
