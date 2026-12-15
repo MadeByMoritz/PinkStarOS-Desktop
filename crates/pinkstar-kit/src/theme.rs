@@ -306,11 +306,7 @@ impl Default for Fonts {
             ui: FontSpec::ui(size),
             ui_bold: FontSpec::ui_semibold(size),
             small: FontSpec::ui(11.0),
-            heading: FontSpec {
-                mono: false,
-                weight: 700,
-                size: 16.0,
-            },
+            heading: FontSpec::display(16.0, true),
             mono: FontSpec {
                 mono: true,
                 weight: 400,

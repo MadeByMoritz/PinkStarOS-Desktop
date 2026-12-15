@@ -19,11 +19,15 @@ const BEAT_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-Reg
 const BEAT_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-SemiBold.ttf");
 const BEAT_BOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-Bold.ttf");
 const CODE_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzCode-Regular.ttf");
+const PULSE_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzPulse-Regular.ttf");
+const PULSE_BOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzPulse-Bold.ttf");
 
 /// Family name of the UI font.
 pub const UI_FAMILY: &str = "Moritz Beat";
 /// Family name of the monospace font.
 pub const MONO_FAMILY: &str = "Moritz Code";
+/// Display face of headings.
+pub const DISPLAY_FAMILY: &str = "Moritz Pulse";
 
 /// Line box height relative to the font size.
 const LINE_HEIGHT_FACTOR: f32 = 1.25;
@@ -54,6 +58,24 @@ impl FontSpec {
             weight: 600,
             size,
         }
+    }
+
+    /// The display face (Moritz Pulse) for headings, bold or regular.
+    ///
+    /// [`FontSpec`] has no family field, so code that builds specs with
+    /// struct literals keeps compiling; the display face is marked by a
+    /// weight one above the hundred (401, 701) instead.
+    pub const fn display(size: f32, bold: bool) -> Self {
+        Self {
+            mono: false,
+            weight: if bold { 701 } else { 401 },
+            size,
+        }
+    }
+
+    /// Whether this spec selects the display face, see [`Self::display`].
+    pub const fn is_display(&self) -> bool {
+        !self.mono && self.weight % 100 == 1
     }
 
     /// Height of one line box in logical pixels.
@@ -110,7 +132,14 @@ impl Default for TextRenderer {
 impl TextRenderer {
     pub fn new() -> Self {
         let mut db = fontdb::Database::new();
-        for data in [BEAT_REGULAR, BEAT_SEMIBOLD, BEAT_BOLD, CODE_REGULAR] {
+        for data in [
+            BEAT_REGULAR,
+            BEAT_SEMIBOLD,
+            BEAT_BOLD,
+            CODE_REGULAR,
+            PULSE_REGULAR,
+            PULSE_BOLD,
+        ] {
             db.load_font_data(data.to_vec());
         }
         db.set_sans_serif_family(UI_FAMILY);
@@ -163,12 +192,14 @@ impl TextRenderer {
             let size = font.size * scale;
             let metrics = Metrics::new(size, (size * LINE_HEIGHT_FACTOR).ceil());
             let mut buffer = Buffer::new(fonts, metrics);
-            let family = if font.mono {
-                Family::Name(MONO_FAMILY)
+            let (family, weight) = if font.mono {
+                (Family::Name(MONO_FAMILY), font.weight)
+            } else if font.is_display() {
+                (Family::Name(DISPLAY_FAMILY), font.weight - 1)
             } else {
-                Family::Name(UI_FAMILY)
+                (Family::Name(UI_FAMILY), font.weight)
             };
-            let attrs = Attrs::new().family(family).weight(Weight(font.weight));
+            let attrs = Attrs::new().family(family).weight(Weight(weight));
             let mut b = buffer.borrow_with(fonts);
             b.set_wrap(Wrap::None);
             if max_px.is_some() {
@@ -443,6 +474,9 @@ mod tests {
         let text = TextRenderer::new();
         assert!(text.has_family(UI_FAMILY));
         assert!(text.has_family(MONO_FAMILY));
+        assert!(text.has_family(DISPLAY_FAMILY));
+        assert!(FontSpec::display(16.0, true).is_display());
+        assert!(!FontSpec::ui_semibold(13.0).is_display());
     }
 
     #[test]
