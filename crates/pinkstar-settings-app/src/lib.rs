@@ -4,14 +4,19 @@
 //! Everything a user changes here ends up in the files of
 //! `pinkstar-settings` (`desktop.toml`, `input.toml`, `background.toml`),
 //! in `compositor.toml` (outputs, key bindings), in the system
-//! services or in `mimeapps.list`.
+//! services (NetworkManager, BlueZ, the sound server, timedated, power
+//! profiles, AccountsService) or in `mimeapps.list`. The [`backend`] hides
+//! where a value really goes, so `--demo` runs the same pages against a fake
+//! system that keeps all writes in memory.
 //!
 //! - [`catalog`]: the categories, their searchable settings and the search.
 //! - [`files`]: reading and writing the settings files (disk or memory).
+//! - [`backend`]: system state snapshots and the commands that change them.
 //! - [`model`]: pure logic (key bindings, TOML line editing, display
 //!   arrangement, avatar cropping, keyboard layouts, `passwd` dialogue).
 
 pub mod args;
+pub mod backend;
 pub mod catalog;
 pub mod files;
 pub mod model;
