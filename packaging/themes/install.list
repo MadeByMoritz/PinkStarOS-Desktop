@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+# Dateien des Theme-Pakets: Quelle (relativ zum Repo) und Ziel im .deb.
+# dist/themes/PinkStarOS entsteht mit
+#     cargo run -p xtask-assets --release -- themes
+# Ein Ziel mit "/" am Ende ist ein Verzeichnis, das vollständig kopiert wird.
+#
+# Quelle                                                Ziel
+dist/themes/PinkStarOS/                                 /usr/share/themes/PinkStarOS/
+packaging/themes/90_pinkstaros-theme.gschema.override   /usr/share/glib-2.0/schemas/90_pinkstaros-theme.gschema.override
+packaging/themes/gtk-3.0/settings.ini                   /etc/xdg/gtk-3.0/settings.ini
+packaging/themes/gtk-4.0/settings.ini                   /etc/xdg/gtk-4.0/settings.ini
+packaging/themes/Kvantum/kvantum.kvconfig               /etc/xdg/Kvantum/kvantum.kvconfig
+packaging/themes/60-pinkstaros-theme.conf               /usr/lib/environment.d/60-pinkstaros-theme.conf
+packaging/themes/user-gtk-4.0.css                       /usr/share/pinkstaros/user-gtk-4.0.css
+#
+# Abhängigkeiten des Metapakets (Debian 13):
+#   qt-style-kvantum          Kvantum-Stil für Qt 5 und Qt 6
+#   qt5-gtk-platformtheme     Qt 5: Schrift, Symbole, Dialoge aus den GTK-Einstellungen
+#   qt6-gtk-platformtheme     Qt 6: dasselbe
+#   gsettings-desktop-schemas Schlüssel von org.gnome.desktop.interface
+# Empfehlung: qtwayland5 (Qt-5-Programme nativ unter Wayland).

@@ -3,5 +3,7 @@
  * Theme-Einstellung, lädt aber ~/.config/gtk-4.0/gtk.css; diese Datei holt
  * dort das PinkStarOS-Theme samt libadwaita-Farben herein. Der Import
  * (statt einer Kopie) hält relative Bildpfade des Themes gültig.
- * Die Sitzung legt sie an, wenn der Benutzer keine eigene gtk.css hat. */
+ * Ziel: /usr/share/pinkstaros/user-gtk-4.0.css; die Sitzung kopiert sie nach
+ * ~/.config/gtk-4.0/gtk.css, wenn dort noch keine Datei liegt (siehe
+ * docs/THEMES.md). */
 @import url("file:///usr/share/themes/PinkStarOS/gtk-4.0/libadwaita.css");

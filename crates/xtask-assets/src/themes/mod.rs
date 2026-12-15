@@ -142,3 +142,109 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod packaging_tests {
+    use super::template::Value;
+    use super::*;
+
+    fn text(tokens: &template::Tokens, name: &str) -> String {
+        match tokens.get(name) {
+            Some(Value::Text(t)) => t.clone(),
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+
+    fn read(rel: &str) -> String {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(rel);
+        fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    /// The session files in packaging/themes repeat names and fonts; they
+    /// must say exactly what the theme tokens say.
+    #[test]
+    fn packaging_matches_the_tokens() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let spec = Spec::load(&root.join("assets/themes/tokens.toml"));
+        let Ok(spec) = spec else {
+            panic!("{spec:?}");
+        };
+        let t = tokens::collect(&Theme::default(), &spec);
+        let name = text(&t, "theme-name");
+        let font = text(&t, "font-name");
+        let mono = text(&t, "mono-name");
+        let cursor = text(&t, "cursor-theme");
+        let size = text(&t, "cursor-size");
+        for ini in [
+            "packaging/themes/gtk-3.0/settings.ini",
+            "packaging/themes/gtk-4.0/settings.ini",
+        ] {
+            let s = read(ini);
+            for line in [
+                format!("gtk-theme-name={name}"),
+                format!("gtk-icon-theme-name={}", text(&t, "icon-theme")),
+                format!("gtk-cursor-theme-name={cursor}"),
+                format!("gtk-cursor-theme-size={size}"),
+                format!("gtk-font-name={font}"),
+            ] {
+                assert!(s.lines().any(|l| l == line), "{ini}: {line}");
+            }
+        }
+        let o = read("packaging/themes/90_pinkstaros-theme.gschema.override");
+        for line in [
+            format!("gtk-theme='{name}'"),
+            format!("icon-theme='{}'", text(&t, "icon-theme")),
+            format!("cursor-theme='{cursor}'"),
+            format!("cursor-size={size}"),
+            format!("font-name='{font}'"),
+            format!("monospace-font-name='{mono}'"),
+            "color-scheme='prefer-dark'".to_owned(),
+        ] {
+            assert!(o.lines().any(|l| l == line), "override: {line}");
+        }
+        assert!(read("packaging/themes/Kvantum/kvantum.kvconfig")
+            .lines()
+            .any(|l| l == format!("theme={name}")));
+        let env = read("packaging/themes/60-pinkstaros-theme.conf");
+        assert!(env.lines().any(|l| l == format!("XCURSOR_THEME={cursor}")));
+        assert!(env.lines().any(|l| l == format!("XCURSOR_SIZE={size}")));
+        assert!(read("packaging/themes/user-gtk-4.0.css").contains(&format!(
+            "file:///usr/share/themes/{name}/gtk-4.0/libadwaita.css"
+        )));
+    }
+
+    /// Every file below packaging/themes has a line in install.list.
+    #[test]
+    fn install_list_is_complete() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/themes");
+        let list = read("packaging/themes/install.list");
+        let sources: Vec<&str> = list
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .filter_map(|l| l.split_whitespace().next())
+            .collect();
+        let mut files = Vec::new();
+        let mut stack = vec![dir.clone()];
+        while let Some(d) = stack.pop() {
+            for entry in fs::read_dir(&d).into_iter().flatten().flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.file_name().is_some_and(|n| n != "install.list") {
+                    files.push(p);
+                }
+            }
+        }
+        assert!(!files.is_empty());
+        for f in files {
+            let Ok(inner) = f.strip_prefix(&dir) else {
+                panic!("{} lies outside packaging/themes", f.display());
+            };
+            let rel = format!("packaging/themes/{}", inner.display());
+            assert!(sources.contains(&rel.as_str()), "{rel} not in install.list");
+        }
+        assert!(sources.contains(&"dist/themes/PinkStarOS/"));
+    }
+}

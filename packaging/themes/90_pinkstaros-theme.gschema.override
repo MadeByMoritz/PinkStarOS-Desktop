@@ -15,6 +15,7 @@ monospace-font-name='Moritz Code 10'
 color-scheme='prefer-dark'
 accent-color='pink'
 gtk-enable-primary-paste=true
+overlay-scrolling=false
 
 [org.gnome.desktop.wm.preferences]
 theme='PinkStarOS'

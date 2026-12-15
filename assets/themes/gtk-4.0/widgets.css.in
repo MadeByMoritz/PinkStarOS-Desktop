@@ -649,7 +649,7 @@ treeview.view:selected {
   color: {{selection-text}};
   background-image: linear-gradient(to bottom, {{selection-top}}, {{selection-mid}} 50%, {{selection-bottom}});
 }
-treeview.view:selected:not(:focus) {
+treeview.view:selected:backdrop {
   color: {{text}};
   background-image: linear-gradient(to bottom, {{selection-unfocused-top}}, {{selection-unfocused-mid}} 50%, {{selection-unfocused-bottom}});
 }

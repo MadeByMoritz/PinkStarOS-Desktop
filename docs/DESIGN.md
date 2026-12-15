@@ -224,6 +224,14 @@ Crate `pipewire`:
   erreichbar; für Lautstärke, Stumm, Ports, Standardgerät und Programmströme
   reicht das Protokoll vollständig.
 
+## GTK- und Qt-Theme
+
+Fremde Programme bekommen das Theme `PinkStarOS` (GTK 3, GTK 4, libadwaita
+über die Benutzer-CSS, Qt 5 und 6 über Kvantum). `xtask-assets themes`
+erzeugt es aus `pinkstar_kit::theme` und `assets/themes/`; Einstellungen
+für die Sitzung liegen in `packaging/themes/`. Einzelheiten in
+[THEMES.md](THEMES.md).
+
 ## Offene Punkte
 
 - XWayland: Die Zwischenablage zwischen X11 und Wayland wird noch nicht
