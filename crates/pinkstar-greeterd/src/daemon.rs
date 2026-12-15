@@ -476,8 +476,8 @@ fn read_client(id: ConnId, stream: UnixStream, tx: Sender<Ev>) {
     let mut reader = LineReader::new(stream);
     loop {
         match reader.read_line() {
-            Ok(Some(line)) => {
-                let req = decode_request(&line);
+            Ok(Some(mut line)) => {
+                let req = decode_request(&mut line);
                 let failed = req.is_err();
                 if tx.send(Ev::Request(id, req)).is_err() || failed {
                     return;

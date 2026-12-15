@@ -11,7 +11,7 @@ publish.workspace = true
 
 [dependencies]
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 tracing.workspace = true
 zeroize = "=1.9.2"
 libc = "=0.2.191"

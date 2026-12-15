@@ -65,7 +65,8 @@ pub enum ToWorker {
     Start(StartSpec),
     /// Answer to the last prompt.
     Answer {
-        /// The answer.
+        /// The answer, as an array of bytes (no string unescaping).
+        #[serde(with = "pinkstar_auth::secret::bytes")]
         response: Secret,
     },
     /// Abort before the session started.

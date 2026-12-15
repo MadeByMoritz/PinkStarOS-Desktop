@@ -7,7 +7,10 @@
 //!
 //! Requests are decoded through a flat struct instead of serde's tagged
 //! enums: those buffer the whole object in an internal copy first, which
-//! would leave a password in memory that nobody wipes.
+//! would leave a password in memory that nobody wipes. The answer field is
+//! borrowed as raw JSON text and unescaped by [`Secret::from_json_literal`]
+//! straight into the secret, because `serde_json` would unescape into a
+//! scratch buffer it never wipes. [`decode_request`] wipes the input line.
 
 use std::fmt;
 use std::io::{self, Read, Write};
@@ -15,7 +18,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::flow::FailureReason;
 use crate::secret::Secret;
@@ -206,62 +209,84 @@ impl From<io::Error> for ProtocolError {
     }
 }
 
-/// Flat wire form of a request; see the module docs for why.
-#[derive(Default, Serialize, Deserialize)]
-struct WireRequest {
+/// Flat wire form of a request for encoding.
+#[derive(Default, Serialize)]
+struct WireRequestOut<'a> {
+    v: u32,
+    #[serde(rename = "type")]
+    kind: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    client: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    user: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    response: Option<&'a Secret>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session: Option<&'a str>,
+}
+
+/// Flat wire form of a request for decoding; see the module docs.
+#[derive(Deserialize)]
+struct WireRequestIn<'a> {
     v: u32,
     #[serde(rename = "type")]
     kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     client: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     user: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    response: Option<Secret>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, borrow)]
+    response: Option<&'a serde_json::value::RawValue>,
+    #[serde(default)]
     session: Option<String>,
 }
 
 /// Serialises a request as one line. The buffer is wiped on drop because
 /// it may contain an answer.
 pub fn encode_request(request: &Request) -> Result<Zeroizing<Vec<u8>>, ProtocolError> {
-    let mut w = WireRequest {
+    let mut w = WireRequestOut {
         v: PROTOCOL_VERSION,
         ..Default::default()
     };
-    let kind = match request {
+    w.kind = match request {
         Request::Hello { client } => {
-            w.client = Some(client.clone());
+            w.client = Some(client);
             "hello"
         }
         Request::ListUsers => "list-users",
         Request::ListSessions => "list-sessions",
         Request::Begin { user } => {
-            w.user = user.clone();
+            w.user = user.as_deref();
             "begin"
         }
         Request::Answer { response } => {
-            w.response = Some(Secret::from_bytes(response.expose()));
+            w.response = Some(response);
             "answer"
         }
         Request::Cancel => "cancel",
         Request::StartSession { session } => {
-            w.session = session.clone();
+            w.session = session.as_deref();
             "start-session"
         }
         Request::PowerOff => "power-off",
         Request::Reboot => "reboot",
     };
-    w.kind = kind.to_owned();
     let mut out = Zeroizing::new(Vec::with_capacity(256));
     serde_json::to_writer(&mut *out, &w).map_err(|e| ProtocolError::Malformed(e.to_string()))?;
     out.push(b'\n');
     Ok(out)
 }
 
-/// Parses one request line (without the newline).
-pub fn decode_request(line: &[u8]) -> Result<Request, ProtocolError> {
-    let w: WireRequest =
+/// Parses one request line (without the newline) and overwrites the line
+/// with zeros afterwards, successful or not.
+pub fn decode_request(line: &mut [u8]) -> Result<Request, ProtocolError> {
+    let result = decode_request_inner(line);
+    line.zeroize();
+    result
+}
+
+fn decode_request_inner(line: &[u8]) -> Result<Request, ProtocolError> {
+    let w: WireRequestIn<'_> =
         serde_json::from_slice(line).map_err(|e| ProtocolError::Malformed(e.to_string()))?;
     if w.v != PROTOCOL_VERSION {
         return Err(ProtocolError::Version(w.v));
@@ -276,9 +301,13 @@ pub fn decode_request(line: &[u8]) -> Result<Request, ProtocolError> {
         "begin" => Request::Begin {
             user: w.user.filter(|u| !u.is_empty()),
         },
-        "answer" => Request::Answer {
-            response: w.response.ok_or_else(|| missing("response"))?,
-        },
+        "answer" => {
+            let raw = w.response.ok_or_else(|| missing("response"))?;
+            Request::Answer {
+                response: Secret::from_json_literal(raw.get().as_bytes())
+                    .map_err(|e| ProtocolError::Malformed(e.to_string()))?,
+            }
+        }
         "cancel" => Request::Cancel,
         "start-session" => Request::StartSession { session: w.session },
         "power-off" => Request::PowerOff,
@@ -492,10 +521,12 @@ mod tests {
     use crate::flow::AuthFailure;
 
     fn round_trip(r: Request) {
-        let line = encode_request(&r).unwrap();
+        let mut line = encode_request(&r).unwrap();
         assert_eq!(line.last(), Some(&b'\n'));
-        let back = decode_request(&line[..line.len() - 1]).unwrap();
+        let n = line.len() - 1;
+        let back = decode_request(&mut line[..n]).unwrap();
         assert_eq!(back, r);
+        assert!(line[..n].iter().all(|&b| b == 0));
     }
 
     #[test]
@@ -541,28 +572,53 @@ mod tests {
         );
     }
 
+    fn dec(line: &[u8]) -> Result<Request, ProtocolError> {
+        decode_request(&mut line.to_vec())
+    }
+
+    #[test]
+    fn escaped_answers_decode_without_serde_scratch() {
+        let req = dec(br#"{"v":1,"type":"answer","response":"q\"b\\s\u00e4"}"#).unwrap();
+        match req {
+            Request::Answer { response } => {
+                assert_eq!(response.expose_str(), Some("q\"b\\s\u{e4}"))
+            }
+            other => panic!("{other:?}"),
+        }
+        // Whitespace around the value is fine, non-strings are not.
+        assert!(dec(br#"{"v":1,"type":"answer","response" : "x" }"#).is_ok());
+        assert!(matches!(
+            dec(br#"{"v":1,"type":"answer","response":12}"#),
+            Err(ProtocolError::Malformed(_))
+        ));
+        // The line is wiped even when decoding fails.
+        let mut line = br#"{"v":1,"type":"answer","response":"pw"#.to_vec();
+        assert!(decode_request(&mut line).is_err());
+        assert!(line.iter().all(|&b| b == 0));
+    }
+
     #[test]
     fn bad_requests_are_rejected() {
         assert!(matches!(
-            decode_request(b"{\"v\":2,\"type\":\"cancel\"}"),
+            dec(b"{\"v\":2,\"type\":\"cancel\"}"),
             Err(ProtocolError::Version(2))
         ));
         assert!(matches!(
-            decode_request(b"{\"type\":\"cancel\"}"),
+            dec(b"{\"type\":\"cancel\"}"),
             Err(ProtocolError::Malformed(_))
         ));
         assert!(matches!(
-            decode_request(b"{\"v\":1,\"type\":\"answer\"}"),
+            dec(b"{\"v\":1,\"type\":\"answer\"}"),
             Err(ProtocolError::Malformed(_))
         ));
         assert!(matches!(
-            decode_request(b"{\"v\":1,\"type\":\"explode\"}"),
+            dec(b"{\"v\":1,\"type\":\"explode\"}"),
             Err(ProtocolError::Malformed(_))
         ));
-        assert!(decode_request(b"not json").is_err());
+        assert!(dec(b"not json").is_err());
         // An empty user name means "ask".
         assert_eq!(
-            decode_request(b"{\"v\":1,\"type\":\"begin\",\"user\":\"\"}").unwrap(),
+            dec(b"{\"v\":1,\"type\":\"begin\",\"user\":\"\"}").unwrap(),
             Request::Begin { user: None }
         );
     }

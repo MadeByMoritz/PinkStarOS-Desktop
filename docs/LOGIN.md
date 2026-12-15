@@ -31,11 +31,13 @@ Paketierungsdateien liegen in `packaging/login/` und werden nur dort gepflegt.
   Konversation mit `Cancelled`. Für Sperrbildschirm und polkit-Agent.
 - `Secret`: Passwörter und andere Antworten. Speicher wird beim Drop über
   `zeroize` überschrieben, kein `Clone`, `Debug` zeigt `<redacted>`.
-  Protokollzeilen liegen in ebenfalls gelöschten Puffern; Anfragen werden
-  über eine flache Struktur dekodiert, weil serdes getaggte Enums das Objekt
-  vorher ungelöscht zwischenspeichern. Rest-Risiko: Enthält ein Passwort
-  `"` oder `\`, legt serde_json beim Entschlüsseln der Escapes eine
-  ungelöschte Kopie an.
+  Protokollzeilen liegen in ebenfalls gelöschten Puffern und werden nach dem
+  Dekodieren überschrieben. Das Antwortfeld wird als rohes JSON geliehen und
+  von `Secret::from_json_literal` direkt in den vorab bemessenen
+  Secret-Puffer entschlüsselt, ohne den nie gelöschten Zwischenpuffer von
+  serde_json; die übrigen Felder laufen über eine flache Struktur statt
+  über getaggte Enums. Zwischen Dienst und Worker reisen Antworten als
+  Byte-Array (`secret::bytes`), also ganz ohne Zeichenketten-Escapes.
 - `users`: AccountsService auf dem System-D-Bus (`ListCachedUsers`,
   `FindUserByName`, Eigenschaften `UserName`, `RealName`, `IconFile`,
   `Locked`, `SystemAccount`, `SetIconFile`). Ohne AccountsService:

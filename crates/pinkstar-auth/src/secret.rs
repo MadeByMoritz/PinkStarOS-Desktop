@@ -9,8 +9,7 @@
 
 use std::fmt;
 
-use serde::de::{self, Visitor};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Serialize, Serializer};
 use zeroize::{Zeroize, Zeroizing};
 
 /// Largest answer accepted anywhere in the stack. PAM itself limits
@@ -137,30 +136,164 @@ impl Serialize for Secret {
     }
 }
 
-impl<'de> Deserialize<'de> for Secret {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SecretVisitor;
-        impl<'de> Visitor<'de> for SecretVisitor {
+/// Why a JSON string literal could not become a [`Secret`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DecodeError {
+    /// Not a JSON string literal.
+    NotAString,
+    /// Broken escape sequence or invalid UTF-8.
+    Invalid,
+    /// Longer than [`MAX_SECRET_LEN`] once decoded.
+    TooLong,
+}
+
+impl fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotAString => "secret is not a string",
+            Self::Invalid => "secret is not a valid JSON string",
+            Self::TooLong => "secret too long",
+        })
+    }
+}
+
+impl std::error::Error for DecodeError {}
+
+fn hex4(raw: &[u8]) -> Option<u16> {
+    let digits = raw.get(..4)?;
+    let mut v: u16 = 0;
+    for &d in digits {
+        v = (v << 4) | u16::try_from(char::from(d).to_digit(16)?).ok()?;
+    }
+    Some(v)
+}
+
+impl Secret {
+    /// An empty secret with room for `n` bytes, so pushing up to `n` bytes
+    /// never reallocates (no stale copies in freed memory).
+    pub fn with_capacity(n: usize) -> Self {
+        Self(Zeroizing::new(Vec::with_capacity(n)))
+    }
+
+    /// Decodes a JSON string literal (with quotes, as it appears in the
+    /// message) straight into a secret. Unlike `serde_json`, which unescapes
+    /// into an internal scratch buffer that is never wiped, every decoded
+    /// byte goes only into the secret's own pre-sized buffer.
+    pub fn from_json_literal(raw: &[u8]) -> Result<Self, DecodeError> {
+        let inner = raw
+            .strip_prefix(b"\"")
+            .and_then(|r| r.strip_suffix(b"\""))
+            .ok_or(DecodeError::NotAString)?;
+        let mut out = Self::with_capacity(inner.len().min(MAX_SECRET_LEN));
+        let mut i = 0;
+        let put = |out: &mut Self, bytes: &[u8]| -> Result<(), DecodeError> {
+            if out.len() + bytes.len() > MAX_SECRET_LEN {
+                return Err(DecodeError::TooLong);
+            }
+            for &b in bytes {
+                out.0.push(b);
+            }
+            Ok(())
+        };
+        while i < inner.len() {
+            let b = inner[i];
+            if b == b'"' || b < 0x20 {
+                return Err(DecodeError::Invalid);
+            }
+            if b != b'\\' {
+                put(&mut out, &[b])?;
+                i += 1;
+                continue;
+            }
+            let esc = *inner.get(i + 1).ok_or(DecodeError::Invalid)?;
+            i += 2;
+            let simple = match esc {
+                b'"' => Some(b'"'),
+                b'\\' => Some(b'\\'),
+                b'/' => Some(b'/'),
+                b'b' => Some(0x08),
+                b'f' => Some(0x0c),
+                b'n' => Some(b'\n'),
+                b'r' => Some(b'\r'),
+                b't' => Some(b'\t'),
+                b'u' => None,
+                _ => return Err(DecodeError::Invalid),
+            };
+            if let Some(c) = simple {
+                put(&mut out, &[c])?;
+                continue;
+            }
+            let hi = hex4(&inner[i..]).ok_or(DecodeError::Invalid)?;
+            i += 4;
+            let code = if (0xD800..0xDC00).contains(&hi) {
+                // High surrogate: a low surrogate escape must follow.
+                if inner.get(i..i + 2) != Some(b"\\u") {
+                    return Err(DecodeError::Invalid);
+                }
+                let lo = hex4(&inner[i + 2..]).ok_or(DecodeError::Invalid)?;
+                if !(0xDC00..0xE000).contains(&lo) {
+                    return Err(DecodeError::Invalid);
+                }
+                i += 6;
+                0x10000 + ((u32::from(hi) - 0xD800) << 10) + (u32::from(lo) - 0xDC00)
+            } else {
+                u32::from(hi)
+            };
+            let ch = char::from_u32(code).ok_or(DecodeError::Invalid)?;
+            let mut utf8 = [0u8; 4];
+            let encoded = ch.encode_utf8(&mut utf8).len();
+            let r = put(&mut out, &utf8[..encoded]);
+            utf8.zeroize();
+            r?;
+        }
+        if out.expose_str().is_none() {
+            return Err(DecodeError::Invalid);
+        }
+        Ok(out)
+    }
+}
+
+/// Serde adapter that encodes a secret as an array of byte values, for
+/// internal pipes: numbers are parsed without any intermediate string
+/// buffer. Use with `#[serde(with = "pinkstar_auth::secret::bytes")]`.
+pub mod bytes {
+    use std::fmt;
+
+    use serde::de::{SeqAccess, Visitor};
+    use serde::ser::SerializeSeq;
+    use serde::{Deserializer, Serializer};
+
+    use super::{Secret, MAX_SECRET_LEN};
+
+    /// Serialises as `[112, 119]`.
+    pub fn serialize<S: Serializer>(secret: &Secret, s: S) -> Result<S::Ok, S::Error> {
+        let mut seq = s.serialize_seq(Some(secret.len()))?;
+        for b in secret.expose() {
+            seq.serialize_element(b)?;
+        }
+        seq.end()
+    }
+
+    /// Reads an array of bytes into a wiped buffer.
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Secret, D::Error> {
+        struct V;
+        impl<'de> Visitor<'de> for V {
             type Value = Secret;
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a string")
+                f.write_str("an array of bytes")
             }
-            fn visit_str<E: de::Error>(self, v: &str) -> Result<Secret, E> {
-                if v.len() > MAX_SECRET_LEN {
-                    return Err(E::custom("secret too long"));
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Secret, A::Error> {
+                let mut out = Secret::with_capacity(MAX_SECRET_LEN);
+                while let Some(b) = seq.next_element::<u8>()? {
+                    if out.len() >= MAX_SECRET_LEN {
+                        return Err(serde::de::Error::custom("secret too long"));
+                    }
+                    out.push(b);
                 }
-                Ok(Secret::from_bytes(v.as_bytes()))
-            }
-            fn visit_string<E: de::Error>(self, v: String) -> Result<Secret, E> {
-                if v.len() > MAX_SECRET_LEN {
-                    let mut v = v;
-                    v.zeroize();
-                    return Err(E::custom("secret too long"));
-                }
-                Ok(Secret::from_string(v))
+                Ok(out)
             }
         }
-        deserializer.deserialize_str(SecretVisitor)
+        d.deserialize_seq(V)
     }
 }
 
@@ -211,19 +344,79 @@ mod tests {
         assert!(Secret::new().ct_eq(b""));
     }
 
-    #[test]
-    fn serde_round_trip() {
-        let s = Secret::from("pa\"ss");
-        let json = serde_json::to_string(&s).unwrap();
-        assert_eq!(json, "\"pa\\\"ss\"");
-        let back: Secret = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.expose(), b"pa\"ss");
+    fn literal(s: &Secret) -> String {
+        serde_json::to_string(s).unwrap()
     }
 
     #[test]
-    fn deserialize_rejects_huge_input() {
-        let big = format!("\"{}\"", "x".repeat(MAX_SECRET_LEN + 1));
-        assert!(serde_json::from_str::<Secret>(&big).is_err());
+    fn json_literal_round_trip() {
+        for text in [
+            "",
+            "plain",
+            "pa\"ss\\w",
+            "tab\tnl\n/\u{1}",
+            "äöü€",
+            "emoji \u{1F600}",
+        ] {
+            let s = Secret::from(text);
+            let json = literal(&s);
+            let back = Secret::from_json_literal(json.as_bytes()).unwrap();
+            assert_eq!(back.expose(), text.as_bytes(), "{json}");
+        }
+    }
+
+    #[test]
+    fn json_literal_escapes() {
+        let s = Secret::from_json_literal(br#""a\u00e4\ud83d\ude00\/\b\f\r""#).unwrap();
+        assert_eq!(s.expose_str(), Some("a\u{e4}\u{1F600}/\u{8}\u{c}\r"));
+        // Decoding into the pre-sized buffer never reallocates.
+        assert!(s.0.capacity() >= s.len());
+    }
+
+    #[test]
+    fn json_literal_rejects_bad_input() {
+        use DecodeError::*;
+        let bad: [(&[u8], DecodeError); 9] = [
+            (b"42", NotAString),
+            (b"\"open", NotAString),
+            (br#""a\x""#, Invalid),
+            (br#""a\""#, Invalid),
+            (br#""\u12""#, Invalid),
+            (br#""\ud83d""#, Invalid),
+            (br#""\ud83d\u0041""#, Invalid),
+            (b"\"a\"b\"", Invalid),
+            (b"\"\xff\"", Invalid),
+        ];
+        for (raw, err) in bad {
+            assert_eq!(
+                Secret::from_json_literal(raw).unwrap_err(),
+                err,
+                "{}",
+                String::from_utf8_lossy(raw)
+            );
+        }
+        let long = format!("\"{}\"", "x".repeat(MAX_SECRET_LEN + 1));
+        assert_eq!(
+            Secret::from_json_literal(long.as_bytes()).unwrap_err(),
+            TooLong
+        );
+    }
+
+    #[test]
+    fn byte_array_adapter() {
+        #[derive(serde::Serialize, serde::Deserialize)]
+        struct W {
+            #[serde(with = "super::bytes")]
+            s: Secret,
+        }
+        let json = serde_json::to_string(&W {
+            s: Secret::from("a\""),
+        })
+        .unwrap();
+        assert_eq!(json, r#"{"s":[97,34]}"#);
+        let back: W = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.s.expose(), b"a\"");
+        assert!(serde_json::from_str::<W>(r#"{"s":"text"}"#).is_err());
     }
 
     #[test]
