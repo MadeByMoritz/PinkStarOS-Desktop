@@ -5,7 +5,7 @@ set -eu
 . "$(dirname -- "$0")/env.sh"
 
 cd "$REPO"
-cargo build --release --bin pinkstar-comp --bin pinkstarctl
+cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel
 
 install_dev_fonts
 sudo_auth
@@ -38,6 +38,12 @@ until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
 done
 
 ctl() { PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" "$@"; }
+# The panel with the start menu. It is restarted when it ends, so a crash of
+# the shell never takes the windows with it.
+PANEL="$REPO/target/release/pinkstar-panel"
+if [ -x "$PANEL" ]; then
+    ctl action spawn sh -c "while :; do '$PANEL'; sleep 1; done"
+fi
 ctl action spawn foot -c "$FOOT_CONFIG" --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+T      Kacheln an/aus\n  Super+Pfeile Fokus\n  Titelleiste ziehen: verschieben\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
 sleep 0.3
 ctl action spawn foot -c "$FOOT_CONFIG" --title "System" -e sh -c "uname -sr; echo; date; echo; exec sh"

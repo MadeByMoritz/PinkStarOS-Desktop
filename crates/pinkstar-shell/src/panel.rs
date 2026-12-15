@@ -153,7 +153,6 @@ struct StartIds {
 #[derive(Debug, Clone, PartialEq)]
 enum MenuOwner {
     Window,
-    Overflow,
     Tray(String),
 }
 
@@ -356,7 +355,7 @@ impl Panel {
         let search = app.add_child(
             root,
             TextField::new("")
-                .placeholder("Programme suchen")
+                .placeholder("Suchen")
                 .width(SEARCH_WIDTH),
         );
         let orb = app.add_child(root, StartOrb::new());
@@ -645,6 +644,9 @@ impl Panel {
             }
             return;
         }
+        if let pinkstar_ipc::Event::Focus { window: Some(_) } = event {
+            self.dismiss_all(s);
+        }
         if self.tasks.apply(event) {
             self.refresh_tasks(s);
         }
@@ -747,7 +749,8 @@ impl Panel {
 
     // --- actions ----------------------------------------------------------
 
-    /// Handle the actions of all surfaces after input.
+    /// Handle the actions of all surfaces after input (hosts that collect
+    /// actions themselves call [`Panel::action`] instead).
     pub fn process(&mut self, s: &mut dyn Surfaces) {
         for id in [
             SurfaceId::Panel,
@@ -760,16 +763,41 @@ impl Panel {
                 None => continue,
             };
             for a in actions {
-                match id {
-                    SurfaceId::Panel => self.panel_action(s, a),
-                    SurfaceId::StartMenu => self.start_action(s, a),
-                    SurfaceId::Confirm => self.confirm_action(s, a),
-                    SurfaceId::Run => self.run_action(s, a),
-                    _ => {}
-                }
+                self.dispatch(s, id, a);
             }
         }
         self.check_popup(s);
+    }
+
+    /// One action of one surface.
+    pub fn action(&mut self, s: &mut dyn Surfaces, id: SurfaceId, a: Action) {
+        self.dispatch(s, id, a);
+        self.check_popup(s);
+    }
+
+    fn dispatch(&mut self, s: &mut dyn Surfaces, id: SurfaceId, a: Action) {
+        match id {
+            SurfaceId::Panel => self.panel_action(s, a),
+            SurfaceId::StartMenu => self.start_action(s, a),
+            SurfaceId::Confirm => self.confirm_action(s, a),
+            SurfaceId::Run => self.run_action(s, a),
+            _ => {}
+        }
+    }
+
+    /// Close start menu, popups and menus: another window got the focus.
+    /// Popup grabs do not reach every compositor, so the panel follows the
+    /// compositor's focus events instead.
+    pub fn dismiss_all(&mut self, s: &mut dyn Surfaces) {
+        if s.is_shown(SurfaceId::StartMenu) {
+            self.close_start(s);
+        }
+        self.close_popup(s);
+        if let Some((m, _)) = self.menu.take() {
+            if let Some(app) = s.app(SurfaceId::Panel) {
+                app.remove(m);
+            }
+        }
     }
 
     /// Notice popups and menus the kit closed (click outside, Escape).
@@ -911,28 +939,6 @@ impl Panel {
                     self.open_menu(s, menu_items(&rows), pos, MenuOwner::Window);
                 }
             }
-            ActionKind::ContextMenu { pos, row: None } => {
-                let hidden: Vec<MenuItem> = s
-                    .app(SurfaceId::Panel)
-                    .and_then(|app| app.widget::<TaskList>(id))
-                    .map(|t| {
-                        t.hidden()
-                            .iter()
-                            .map(|v| {
-                                let mut item =
-                                    MenuItem::action(&v.title, &format!("show:{}", v.id));
-                                if let IconRef::Named(n) = &v.icon {
-                                    item = item.icon(n);
-                                }
-                                item
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if !hidden.is_empty() {
-                    self.open_menu(s, hidden, pos, MenuOwner::Overflow);
-                }
-            }
             _ => {}
         }
     }
@@ -998,14 +1004,7 @@ impl Panel {
     }
 
     fn menu_command(&mut self, s: &mut dyn Surfaces, cmd: &str) {
-        if let Some(rest) = cmd.strip_prefix("show:") {
-            if let Ok(w) = rest.parse::<u64>() {
-                self.backend.compositor(
-                    &pinkstar_ipc::Action::Window(w, Box::new(pinkstar_ipc::Action::Activate))
-                        .to_string(),
-                );
-            }
-        } else if let Some(rest) = cmd.strip_prefix("tray:") {
+        if let Some(rest) = cmd.strip_prefix("tray:") {
             if let Some((key, id)) = rest.rsplit_once(':') {
                 if let Ok(id) = id.parse() {
                     self.backend.system(SystemCommand::TrayMenu {

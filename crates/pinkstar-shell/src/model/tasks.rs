@@ -328,65 +328,53 @@ impl MenuRow {
     }
 }
 
-/// How the window list fits its entries into the space it has.
+/// How the window list spreads its entries over pages.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TaskFit {
-    /// Entries shown in the bar; the rest goes into the overflow menu.
-    pub shown: usize,
-    /// Width of every shown entry.
+pub struct TaskPages {
+    /// Entries on one page.
+    pub per_page: usize,
+    /// Width of every entry.
     pub width: f32,
-    /// Entries are too narrow for a title.
-    pub icon_only: bool,
-    /// The overflow button is needed.
-    pub overflow: bool,
+    /// Number of pages; more than one shows the page indicator.
+    pub pages: usize,
 }
 
 /// Entry widths: as wide as `max` while there is room, then shrinking
-/// evenly; below `min_label` only the icon is left (`icon`), and when even
-/// that does not fit the rest goes behind an overflow button of `button`
-/// width. `gap` separates entries.
-pub fn fit_tasks(
+/// evenly down to `min`. When even that does not fit, the entries are split
+/// into pages the mouse wheel flips through, and `indicator` is kept free
+/// at the end for the page indicator. `gap` separates entries.
+pub fn page_tasks(
     count: usize,
     avail: f32,
     max: f32,
-    min_label: f32,
-    icon: f32,
-    button: f32,
+    min: f32,
+    indicator: f32,
     gap: f32,
-) -> TaskFit {
+) -> TaskPages {
     if count == 0 || avail <= 0.0 {
-        return TaskFit {
-            shown: 0,
+        return TaskPages {
+            per_page: 0,
             width: 0.0,
-            icon_only: false,
-            overflow: count > 0,
+            pages: 0,
         };
     }
     let n = count as f32;
     let even = ((avail - gap * (n - 1.0)) / n).floor();
-    if even >= min_label {
-        return TaskFit {
-            shown: count,
+    if even >= min {
+        return TaskPages {
+            per_page: count,
             width: even.min(max),
-            icon_only: false,
-            overflow: false,
+            pages: 1,
         };
     }
-    if even >= icon {
-        return TaskFit {
-            shown: count,
-            width: icon,
-            icon_only: true,
-            overflow: false,
-        };
-    }
-    let room = avail - button - gap;
-    let shown = ((room + gap) / (icon + gap)).floor().max(0.0) as usize;
-    TaskFit {
-        shown: shown.min(count),
-        width: icon,
-        icon_only: true,
-        overflow: true,
+    let room = avail - indicator - gap;
+    let per_page = (((room + gap) / (min + gap)).floor() as usize).max(1);
+    let k = per_page as f32;
+    let width = ((room - gap * (k - 1.0)) / k).floor().clamp(0.0, max);
+    TaskPages {
+        per_page,
+        width,
+        pages: count.div_ceil(per_page),
     }
 }
 
@@ -532,20 +520,19 @@ mod tests {
     }
 
     #[test]
-    fn tasks_shrink_then_drop_titles_then_overflow() {
-        let f = fit_tasks(2, 600.0, 200.0, 96.0, 32.0, 24.0, 4.0);
-        assert_eq!(
-            (f.shown, f.width, f.icon_only, f.overflow),
-            (2, 200.0, false, false)
-        );
-        let f = fit_tasks(4, 420.0, 200.0, 96.0, 32.0, 24.0, 4.0);
-        assert_eq!((f.width, f.icon_only), (102.0, false));
-        let f = fit_tasks(8, 400.0, 200.0, 96.0, 32.0, 24.0, 4.0);
-        assert!(f.icon_only && !f.overflow);
-        let f = fit_tasks(20, 200.0, 200.0, 96.0, 32.0, 24.0, 4.0);
-        assert!(f.overflow);
-        assert_eq!(f.shown, 4);
-        assert!(f.shown as f32 * 36.0 + 24.0 <= 200.0);
-        assert_eq!(fit_tasks(0, 100.0, 200.0, 96.0, 32.0, 24.0, 4.0).shown, 0);
+    fn tasks_shrink_then_split_into_pages() {
+        let f = page_tasks(2, 600.0, 200.0, 96.0, 24.0, 4.0);
+        assert_eq!((f.per_page, f.width, f.pages), (2, 200.0, 1));
+        let f = page_tasks(4, 420.0, 200.0, 96.0, 24.0, 4.0);
+        assert_eq!((f.per_page, f.width, f.pages), (4, 102.0, 1));
+        // Eight entries do not fit at 96 px: three per page plus indicator.
+        let f = page_tasks(8, 400.0, 200.0, 96.0, 24.0, 4.0);
+        assert_eq!((f.per_page, f.pages), (3, 3));
+        assert!(f.width >= 96.0);
+        assert!(3.0 * f.width + 2.0 * 4.0 + 4.0 + 24.0 <= 400.0);
+        // Even a tiny bar shows one entry per page.
+        let f = page_tasks(5, 60.0, 200.0, 96.0, 24.0, 4.0);
+        assert_eq!((f.per_page, f.pages), (1, 5));
+        assert_eq!(page_tasks(0, 100.0, 200.0, 96.0, 24.0, 4.0).pages, 0);
     }
 }

@@ -373,7 +373,7 @@ impl Notifyd {
         }
     }
 
-    fn action(&mut self, s: &mut dyn Surfaces, a: Action, now: Instant) {
+    pub fn action(&mut self, s: &mut dyn Surfaces, a: Action, now: Instant) {
         if let Some(c) = self.cards.iter().find(|c| c.widget == a.source) {
             let id = c.id;
             match a.kind {

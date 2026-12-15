@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant, SystemTime};
 
-use pinkstar_shell::model::start::{self, StartModel};
+use pinkstar_shell::model::start::StartModel;
 use pinkstar_shell::panel::{Panel, PanelSettings, UserInfo};
 use pinkstar_system::audio::AudioState;
 use pinkstar_system::backlight::BacklightState;
@@ -20,7 +20,7 @@ use pinkstar_system::notifications::{Notification, NotificationAction, Urgency};
 use pinkstar_system::power::PowerState;
 use pinkstar_system::tray::TrayState;
 use pinkstar_system::{Availability, Config, System};
-use pinkstar_xdg::{AppIndex, BaseDirs, DesktopEntry, Env, RecentApps};
+use pinkstar_xdg::{BaseDirs, DesktopEntry, Env, RecentApps};
 
 pub struct Snapshots {
     pub power: PowerState,
@@ -136,25 +136,10 @@ pub fn load() -> std::io::Result<Data> {
     if recent_src.exists() {
         std::fs::copy(&recent_src, &recent_dst)?;
     }
-    let index = AppIndex::load(&base, &env);
-    let visible = StartModel::entries_of(&index);
-    let all = index.all().to_vec();
-    let pins = start::load_pins(&start::pins_path(&base.config_home))
-        .unwrap_or_else(|| start::default_pins(&visible));
-    let store = pinkstar_settings::Store::from_base(&base);
-    let desktop: pinkstar_settings::DesktopSettings = store.load().value;
-    let input: pinkstar_settings::InputSettings = store.load().value;
-    let settings = PanelSettings {
-        clock_24h: desktop.panel.clock_24h,
-        clock_seconds: desktop.panel.clock_seconds,
-        clock_date: desktop.panel.clock_date,
-        animations: desktop.appearance.animations,
-        keyboard_layouts: input.keyboard.layouts.clone(),
-        terminal: desktop.default_apps.terminal.clone(),
-        file_manager: desktop.default_apps.file_manager.clone(),
-    };
+    let st = pinkstar_shell::setup::Startup::load();
+    let (visible, all, pins, settings) = (st.visible, st.all, st.pins, st.settings);
     Ok(Data {
-        user: pinkstar_shell::user::current_user(),
+        user: st.user,
         settings,
         system: system_snapshots(),
         compositor: compositor_state(),

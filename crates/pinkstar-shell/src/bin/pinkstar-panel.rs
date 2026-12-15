@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! `pinkstar-panel`: the panel at the bottom of the screen with the start
+//! menu, status popups, logout and run dialogs, all in one process.
+
+use std::cell::RefCell;
+use std::process::ExitCode;
+use std::rc::Rc;
+use std::time::Instant;
+
+use pinkstar_kit::wayland::{self, Repeat, Runtime, SourceId, Window};
+use pinkstar_settings::Store;
+use pinkstar_shell::live::{self, BridgeWriter, IpcMessage, LiveBackend};
+use pinkstar_shell::model::start::StartModel;
+use pinkstar_shell::panel::Panel;
+use pinkstar_shell::setup::{panel_settings, Startup};
+use pinkstar_shell::surface::{SurfaceId, Surfaces};
+use pinkstar_shell::ui::common::shell_theme;
+use pinkstar_shell::wayland::{Host, Windows};
+use pinkstar_system::{Config, System};
+use pinkstar_xdg::AppIndex;
+
+struct State {
+    panel: Panel,
+    windows: Windows,
+    index: AppIndex,
+    clock: Option<(Instant, SourceId)>,
+}
+
+type Shared = Rc<RefCell<State>>;
+
+/// Run `f` on the panel with a host for this callback, then hook up new
+/// surfaces, keep the program list fresh and arm the clock.
+fn with(rt: &mut Runtime, st: &Shared, f: impl FnOnce(&mut Panel, &mut Host<'_>)) {
+    let (fresh, deadline) = {
+        let mut guard = st.borrow_mut();
+        let state = &mut *guard;
+        let was_open = state.windows.window(SurfaceId::StartMenu).is_some();
+        {
+            let mut host = Host {
+                rt: &mut *rt,
+                windows: &mut state.windows,
+            };
+            f(&mut state.panel, &mut host);
+            let now_open = host.is_shown(SurfaceId::StartMenu);
+            if now_open && !was_open && state.index.reload_if_stale() {
+                let visible = StartModel::entries_of(&state.index);
+                let all = state.index.all().to_vec();
+                state.panel.set_entries(&mut host, visible, all);
+            }
+        }
+        (state.windows.take_fresh(), state.panel.next_deadline())
+    };
+    for (id, w) in fresh {
+        hook(rt, st, id, w);
+    }
+    arm_clock(rt, st, deadline);
+}
+
+fn hook(rt: &mut Runtime, st: &Shared, id: SurfaceId, w: Window) {
+    let s = Rc::clone(st);
+    rt.on_action(w, move |rt, a| with(rt, &s, |p, h| p.action(h, id, a)));
+    let s = Rc::clone(st);
+    rt.on_close(w, move |_| s.borrow_mut().windows.closed(w));
+}
+
+fn arm_clock(rt: &mut Runtime, st: &Shared, deadline: Option<Instant>) {
+    let Some(deadline) = deadline else {
+        return;
+    };
+    if st.borrow().clock.is_some_and(|(d, _)| d == deadline) {
+        return;
+    }
+    if let Some((_, old)) = st.borrow_mut().clock.take() {
+        rt.remove_source(old);
+    }
+    let s = Rc::clone(st);
+    let after = deadline.saturating_duration_since(Instant::now());
+    match rt.add_timer(after, move |rt| {
+        s.borrow_mut().clock = None;
+        with(rt, &s, |p, h| p.tick(h, Instant::now()));
+        Repeat::Stop
+    }) {
+        Ok(id) => st.borrow_mut().clock = Some((deadline, id)),
+        Err(e) => tracing::warn!(error = %e, "no clock timer"),
+    }
+}
+
+fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
+    let config = Config {
+        notifications: None,
+        ..Config::default()
+    };
+    let (system, events) =
+        System::start(config).map_err(|e| wayland::Error::EventLoop(e.to_string()))?;
+    let system = Rc::new(system);
+    rt.set_theme(shell_theme(start.settings.animations));
+    let bridge = BridgeWriter::default();
+    let terminal = pinkstar_xdg::launch::default_terminal(&start.env);
+    let backend = LiveBackend::new(
+        Rc::clone(&system),
+        bridge.clone(),
+        start.env.clone(),
+        terminal,
+    );
+    let panel = start.panel(Box::new(backend), &start.base);
+    let store = Store::from_base(&start.base);
+    let st: Shared = Rc::new(RefCell::new(State {
+        panel,
+        windows: Windows::default(),
+        index: start.index,
+        clock: None,
+    }));
+    let sys = Rc::clone(&system);
+    with(rt, &st, |p, h| {
+        p.show(h);
+        p.set_system(
+            h,
+            sys.power().state(),
+            sys.network().state(),
+            sys.audio().state(),
+            sys.bluetooth().state(),
+            sys.backlight().state(),
+            sys.tray().state(),
+        );
+        if let Some(state) = live::compositor_state() {
+            p.set_compositor_state(h, state);
+        }
+    });
+    let s = Rc::clone(&st);
+    rt.add_fd(events, move |rt, events| {
+        let list = events.drain();
+        with(rt, &s, |p, h| {
+            for e in list {
+                p.system_event(h, e);
+            }
+        });
+    })?;
+    let s = Rc::clone(&st);
+    let ipc = rt.channel(move |rt, m: IpcMessage| {
+        with(rt, &s, |p, h| match m {
+            IpcMessage::Connected(Some(state)) => p.set_compositor_state(h, state),
+            IpcMessage::Connected(None) => {}
+            IpcMessage::Event(e) => p.compositor_event(h, &e),
+        });
+    })?;
+    live::follow_compositor(move |m| ipc.send(m));
+    let s = Rc::clone(&st);
+    let notes =
+        rt.channel(move |rt, summary| with(rt, &s, |p, h| p.set_notifications(h, summary)))?;
+    live::follow_notifyd(bridge, move |summary| notes.send(summary));
+    match store.watch() {
+        Ok(watcher) => {
+            let s = Rc::clone(&st);
+            rt.add_fd(watcher, move |rt, w| {
+                if !w.dispatch().is_empty() {
+                    let settings = panel_settings(&store);
+                    with(rt, &s, |p, h| p.set_settings(h, settings));
+                }
+            })?;
+        }
+        Err(e) => tracing::warn!(error = %e, "settings are not watched"),
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    live::init_logging();
+    let start = Startup::load();
+    match wayland::run(|rt| setup(rt, start)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            tracing::error!(error = %e, "panel ended");
+            ExitCode::FAILURE
+        }
+    }
+}

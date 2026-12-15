@@ -586,26 +586,18 @@ fn tasks_many(data: &Data, scale: f32, bg: &Pixmap, _r: &mut Vec<String>) -> Res
         st.h.app(SurfaceId::Panel)
             .and_then(|a| a.rect(tasks))
             .ok_or("rect")?;
-    // The overflow button sits right of the last entry that fits.
-    let mut found = false;
-    let mut x = r.right() - 4.0;
-    while x > r.x {
-        st.click_at(Point::new(x, r.y + r.h / 2.0), MouseButton::Left);
-        if st
-            .h
-            .app(SurfaceId::Panel)
-            .is_some_and(|a| a.popup_count() > 0)
-        {
-            found = true;
-            break;
-        }
-        x -= 8.0;
-    }
-    if !found {
-        return Err("overflow menu did not open".into());
-    }
-    let b = crop(&st.shot(bg), 0.0, 200.0, 660.0, 600.0, scale);
-    Ok(vec![("bar".into(), a), ("overflow".into(), b)])
+    // The lower half of the page indicator flips to the next page.
+    let pager =
+        st.h.app(SurfaceId::Panel)
+            .and_then(|a| a.widget::<pinkstar_shell::ui::bar::TaskList>(tasks))
+            .and_then(|t| t.pager_rect(r))
+            .ok_or("the window list has no page indicator")?;
+    st.click_at(
+        Point::new(pager.x + pager.w / 2.0, pager.bottom() - 4.0),
+        MouseButton::Left,
+    );
+    let b = crop(&st.shot(bg), 0.0, SCREEN.h - 60.0, 660.0, 60.0, scale);
+    Ok(vec![("bar".into(), a), ("page2".into(), b)])
 }
 
 fn run_dialog(data: &Data, scale: f32, bg: &Pixmap, _r: &mut Vec<String>) -> Result<Shots, String> {

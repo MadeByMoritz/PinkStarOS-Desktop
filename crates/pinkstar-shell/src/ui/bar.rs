@@ -17,18 +17,20 @@ use super::common::{
     badge, bar_surface, centered, draw_icon, faded_plastic, tool_face, IconRef, Press, Pressed,
     BAR_HEIGHT, ORB,
 };
-use crate::model::tasks::{fit_tasks, DesktopCell, TaskFit};
+use crate::model::tasks::{page_tasks, DesktopCell, TaskPages};
 
 /// Width of the search field left of the orb.
-pub const SEARCH_WIDTH: f32 = 240.0;
+pub const SEARCH_WIDTH: f32 = 150.0;
 const SEARCH_HEIGHT: f32 = 28.0;
 const SWITCH_CELL: Size = Size::new(15.0, 24.0);
 const TASK_HEIGHT: f32 = 32.0;
 const TASK_MAX: f32 = 200.0;
-const TASK_MIN_LABEL: f32 = 88.0;
-const TASK_ICON_ONLY: f32 = 36.0;
+const TASK_MIN_LABEL: f32 = 96.0;
 const TASK_GAP: f32 = 4.0;
-const OVERFLOW: f32 = 24.0;
+/// Width of the page indicator (arrow, dot, arrow).
+const PAGER: f32 = 18.0;
+/// Touchpad pixels that flip one page.
+const PAGE_SCROLL: f32 = 40.0;
 const STRIP: f32 = 10.0;
 /// One pulse of an urgent window entry and how many it does.
 const PULSE: Duration = Duration::from_millis(1200);
@@ -218,20 +220,27 @@ pub struct TaskView {
     pub urgent: bool,
 }
 
-/// The entries of the active desktop: plastic buttons that shrink to icons
-/// and finally spill into an overflow menu.
+/// The entries of the active desktop: plastic buttons that shrink while
+/// there is room. When there are too many they are split into pages; the
+/// mouse wheel flips through them and an indicator (arrow, dot, arrow) at
+/// the end shows where the rest is.
 #[derive(Debug, Default)]
 pub struct TaskList {
     tasks: Vec<TaskView>,
-    fit: Option<TaskFit>,
+    fit: Option<TaskPages>,
+    page: usize,
+    /// Entry whose page is shown at the next layout (the newly active one).
+    reveal: Option<usize>,
+    /// Touchpad scroll not yet turned into a page flip.
+    scroll: f32,
     hot: Option<usize>,
     pressed: Option<(usize, MouseButton)>,
     /// When each urgent window started pulsing.
     urgent_since: Vec<(u64, Instant)>,
 }
 
-/// Slot of the overflow button in hit tests.
-const OVERFLOW_SLOT: usize = usize::MAX;
+/// Slot of the page indicator in hit tests.
+const PAGER_SLOT: usize = usize::MAX;
 
 impl TaskList {
     pub fn new() -> Self {
@@ -255,6 +264,11 @@ impl TaskList {
                 cx.animate();
             }
         }
+        let active = |list: &[TaskView]| list.iter().find(|t| t.active).map(|t| t.id);
+        if active(&tasks) != active(&self.tasks) || tasks.len() > self.tasks.len() {
+            // Follow the focus, and show a window that was just opened.
+            self.reveal = tasks.iter().position(|t| t.active);
+        }
         self.tasks = tasks;
         self.fit = None;
         self.hot = None;
@@ -262,33 +276,55 @@ impl TaskList {
         cx.request_paint();
     }
 
-    /// Entries that went into the overflow menu.
-    pub fn hidden(&self) -> &[TaskView] {
-        let shown = self.fit.map_or(self.tasks.len(), |f| f.shown);
-        self.tasks.get(shown..).unwrap_or(&[])
-    }
-
-    fn fit(&self, w: f32) -> TaskFit {
-        fit_tasks(
+    fn fit(&self, w: f32) -> TaskPages {
+        page_tasks(
             self.tasks.len(),
             w,
             TASK_MAX,
             TASK_MIN_LABEL,
-            TASK_ICON_ONLY,
-            OVERFLOW,
+            PAGER,
             TASK_GAP,
         )
     }
 
+    /// The page in view and how many there are.
+    pub fn page(&self) -> (usize, usize) {
+        let pages = self.fit.map_or(1, |f| f.pages.max(1));
+        (self.page.min(pages - 1), pages)
+    }
+
+    /// Flip `by` pages; returns whether the page changed.
+    fn flip(&mut self, by: isize) -> bool {
+        let (page, pages) = self.page();
+        let to = page.saturating_add_signed(by).min(pages - 1);
+        self.page = to;
+        to != page
+    }
+
+    /// Where the page indicator sits inside `r`, if there are pages.
+    pub fn pager_rect(&self, r: Rect) -> Option<Rect> {
+        self.slots(r)
+            .into_iter()
+            .find(|(i, _)| *i == PAGER_SLOT)
+            .map(|(_, s)| s)
+    }
+
     fn slots(&self, r: Rect) -> Vec<(usize, Rect)> {
         let fit = self.fit.unwrap_or_else(|| self.fit(r.w));
+        if fit.per_page == 0 {
+            return Vec::new();
+        }
         let y = r.y + ((r.h - TASK_HEIGHT) / 2.0).round();
-        let mut out: Vec<(usize, Rect)> = (0..fit.shown)
-            .map(|i| {
+        let page = self.page.min(fit.pages.saturating_sub(1));
+        let first = page * fit.per_page;
+        let last = (first + fit.per_page).min(self.tasks.len());
+        let mut out: Vec<(usize, Rect)> = (first..last)
+            .enumerate()
+            .map(|(k, i)| {
                 (
                     i,
                     Rect::new(
-                        r.x + i as f32 * (fit.width + TASK_GAP),
+                        r.x + k as f32 * (fit.width + TASK_GAP),
                         y,
                         fit.width,
                         TASK_HEIGHT,
@@ -296,11 +332,33 @@ impl TaskList {
                 )
             })
             .collect();
-        if fit.overflow {
-            let x = r.x + fit.shown as f32 * (fit.width + TASK_GAP);
-            out.push((OVERFLOW_SLOT, Rect::new(x, y, OVERFLOW, TASK_HEIGHT)));
+        if fit.pages > 1 {
+            let x = r.x + fit.per_page as f32 * (fit.width + TASK_GAP);
+            out.push((PAGER_SLOT, Rect::new(x, y, PAGER, TASK_HEIGHT)));
         }
         out
+    }
+
+    /// Arrow up, dot, arrow down: the arrows light up where more entries
+    /// wait, the dot marks that the list is split at all.
+    fn paint_pager(&self, p: &mut Painter<'_>, r: Rect, hot: bool) {
+        use pinkstar_kit::painter::Direction;
+        let pal = p.theme().palette.clone();
+        let (page, pages) = self.page();
+        let third = (r.h / 3.0).floor();
+        let lit = if hot { pal.white } else { pal.text };
+        let off = pal.text_dim.fade(0.45);
+        let up = Rect::new(r.x, r.y, r.w, third);
+        let down = Rect::new(r.x, r.bottom() - third, r.w, third);
+        p.arrow(up, Direction::Up, 4.0, if page > 0 { lit } else { off });
+        p.arrow(
+            down,
+            Direction::Down,
+            4.0,
+            if page + 1 < pages { lit } else { off },
+        );
+        let dot = centered(r, 5.0);
+        p.round_rect(dot, 2.5, pinkstar_kit::painter::Fill::Solid(pal.pink));
     }
 
     fn slot_at(&self, r: Rect, pos: Point) -> Option<(usize, Rect)> {
@@ -320,15 +378,7 @@ impl TaskList {
         0.55 - 0.45 * phase.cos()
     }
 
-    fn paint_task(
-        &self,
-        p: &mut Painter<'_>,
-        r: Rect,
-        t: &TaskView,
-        hot: bool,
-        now: Instant,
-        icon_only: bool,
-    ) {
+    fn paint_task(&self, p: &mut Painter<'_>, r: Rect, t: &TaskView, hot: bool, now: Instant) {
         let theme = p.theme();
         let pal = &theme.palette;
         let m = &theme.metrics;
@@ -362,18 +412,14 @@ impl TaskList {
         }
         let shift = if sunk { 1.0 } else { 0.0 };
         let opacity = if t.minimized { 0.5 } else { 1.0 };
-        let icon = if icon_only {
-            centered(r.translate(0.0, shift), 16.0)
-        } else {
-            Rect::new(
-                r.x + 8.0,
-                (r.y + (r.h - 16.0) / 2.0 + shift).round(),
-                16.0,
-                16.0,
-            )
-        };
+        let icon = Rect::new(
+            r.x + 8.0,
+            (r.y + (r.h - 16.0) / 2.0 + shift).round(),
+            16.0,
+            16.0,
+        );
         draw_icon(p, icon, &t.icon, opacity);
-        if !icon_only {
+        {
             let tr = Rect::new(
                 icon.right() + 6.0,
                 r.y + shift,
@@ -411,27 +457,23 @@ impl Widget for TaskList {
     }
 
     fn layout(&mut self, _cx: &mut Cx<'_>, rect: Rect) {
-        self.fit = Some(self.fit(rect.w));
+        let fit = self.fit(rect.w);
+        self.fit = Some(fit);
+        if let Some(i) = self.reveal.take() {
+            if let Some(page) = i.checked_div(fit.per_page) {
+                self.page = page;
+            }
+        }
+        self.page = self.page.min(fit.pages.saturating_sub(1));
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
-        let fit = self.fit.unwrap_or_else(|| self.fit(cx.rect.w));
         for (i, r) in self.slots(cx.rect) {
             let hot = self.hot == Some(i);
-            if i == OVERFLOW_SLOT {
-                let theme = p.theme();
-                let look = faded_plastic(theme, if hot { 1.0 } else { 0.7 }, false);
-                p.plastic(r, theme.metrics.radius, &look);
-                p.arrow(
-                    r,
-                    pinkstar_kit::painter::Direction::Up,
-                    4.0,
-                    theme.palette.text,
-                );
-                continue;
-            }
-            if let Some(t) = self.tasks.get(i) {
-                self.paint_task(p, r, t, hot, cx.now, fit.icon_only);
+            if i == PAGER_SLOT {
+                self.paint_pager(p, r, hot);
+            } else if let Some(t) = self.tasks.get(i) {
+                self.paint_task(p, r, t, hot, cx.now);
             }
         }
     }
@@ -473,11 +515,12 @@ impl Widget for TaskList {
                 if at != i || b != button {
                     return Response::Handled;
                 }
-                if i == OVERFLOW_SLOT {
-                    cx.emit(ActionKind::ContextMenu {
-                        pos: Point::new(slot.x, slot.y),
-                        row: None,
-                    });
+                if i == PAGER_SLOT {
+                    // Upper half goes back, lower half goes on.
+                    let by = if pos.y < slot.y + slot.h / 2.0 { -1 } else { 1 };
+                    if self.flip(by) {
+                        self.hot = None;
+                    }
                     return Response::Handled;
                 }
                 let Some(id) = self.tasks.get(i).map(|t| t.id) else {
@@ -487,6 +530,26 @@ impl Widget for TaskList {
                     MouseButton::Left => cx.emit(ActionKind::Activated(i)),
                     MouseButton::Middle => cx.emit(ActionKind::Menu(format!("close:{id}"))),
                     MouseButton::Right => cx.emit(ActionKind::ContextMenu { pos, row: Some(i) }),
+                }
+                Response::Handled
+            }
+            WidgetEvent::Scroll { delta, .. } => {
+                if self.page().1 < 2 {
+                    return Response::Ignored;
+                }
+                let by = match delta {
+                    ScrollDelta::Lines { y, .. } if y != 0.0 => y.signum() as isize,
+                    ScrollDelta::Lines { .. } => 0,
+                    ScrollDelta::Pixels { y, .. } => {
+                        self.scroll += y;
+                        let steps = (self.scroll / PAGE_SCROLL).trunc();
+                        self.scroll -= steps * PAGE_SCROLL;
+                        steps as isize
+                    }
+                };
+                if by != 0 && self.flip(by) {
+                    self.hot = None;
+                    cx.request_paint();
                 }
                 Response::Handled
             }
@@ -832,9 +895,10 @@ pub struct PanelParts {
     pub strip: WidgetId,
 }
 
-/// The bar at the bottom of its surface, with the orb in the exact middle,
-/// the search field right before it, switcher and window list on the left
-/// and the status area on the right.
+/// The bar at the bottom of its surface: the window list starts at the far
+/// left, the orb sits in the exact middle with the search field right
+/// before it and the desktop switcher right after it, and the status area
+/// with the clock ends at the far right.
 #[derive(Debug, Default)]
 pub struct PanelRoot {
     /// The bar rectangle, for the search icon painted over the field.
@@ -877,15 +941,15 @@ impl Widget for PanelRoot {
         let strip_r = Rect::new(bar.right() - STRIP, bar.y, STRIP, BAR_HEIGHT);
         cx.place(strip, strip_r);
         let rs = cx.measure(right, Size::new(f32::INFINITY, BAR_HEIGHT));
-        let right_x = (strip_r.x - 4.0 - rs.w).max(orb_r.right() + 8.0);
+        let ss = cx.measure(switcher, Size::new(f32::INFINITY, BAR_HEIGHT));
+        let sw_r = Rect::new(orb_r.right() + 10.0, mid(ss.h), ss.w, ss.h);
+        cx.place(switcher, sw_r);
+        let right_x = (strip_r.x - 4.0 - rs.w).max(sw_r.right() + 8.0);
         cx.place(
             right,
             Rect::new(right_x, bar.y, strip_r.x - 4.0 - right_x, BAR_HEIGHT),
         );
-        let ss = cx.measure(switcher, Size::new(f32::INFINITY, BAR_HEIGHT));
-        let sw_r = Rect::new(bar.x + 6.0, mid(ss.h), ss.w, ss.h);
-        cx.place(switcher, sw_r);
-        let tx = sw_r.right() + 8.0;
+        let tx = bar.x + 6.0;
         let tw = (search_r.x - 12.0 - tx).max(0.0);
         cx.place(tasks, Rect::new(tx, bar.y, tw, BAR_HEIGHT));
     }
