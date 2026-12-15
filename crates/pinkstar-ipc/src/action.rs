@@ -92,6 +92,12 @@ pub enum Action {
     /// Send a custom event to IPC subscribers.
     Emit(String),
     ReloadConfig,
+    /// Show the next picture of the background rotation (switches the
+    /// rotation on if a fixed picture was set).
+    BackgroundNext,
+    /// Set a fixed background picture; it stays until the rotation is
+    /// switched on again.
+    BackgroundSet(String),
     Quit,
 }
 
@@ -271,6 +277,13 @@ impl FromStr for Action {
                 Ok(Action::Emit(name.to_owned()))
             }
             "reload-config" => no_arg(Action::ReloadConfig),
+            "background-next" => no_arg(Action::BackgroundNext),
+            "background-set" => match split_words(rest)?.as_slice() {
+                [path] if !path.is_empty() => Ok(Action::BackgroundSet(path.clone())),
+                _ => Err(ParseActionError(
+                    "background-set needs one path (quote it if it contains spaces)".into(),
+                )),
+            },
             "quit" => no_arg(Action::Quit),
             "" => Err(ParseActionError("empty action".into())),
             other => Err(ParseActionError(format!("unknown action '{other}'"))),
@@ -309,6 +322,8 @@ impl fmt::Display for Action {
             Action::Window(id, inner) => write!(f, "window {id} {inner}"),
             Action::Emit(name) => write!(f, "emit {name}"),
             Action::ReloadConfig => f.write_str("reload-config"),
+            Action::BackgroundNext => f.write_str("background-next"),
+            Action::BackgroundSet(path) => write!(f, "background-set {}", quote_word(path)),
             Action::Quit => f.write_str("quit"),
         }
     }
@@ -356,6 +371,9 @@ mod tests {
             "window x close",
             "window 3",
             "window 3 window 4 close",
+            "background-next now",
+            "background-set",
+            "background-set a b",
         ] {
             assert!(bad.parse::<Action>().is_err(), "accepted '{bad}'");
         }
@@ -403,6 +421,9 @@ mod tests {
             Action::KeepAbove,
             Action::Activate,
             Action::Window(42, Box::new(Action::Close)),
+            Action::BackgroundNext,
+            Action::BackgroundSet("/home/u/My Pictures/it's.jpg".into()),
+            Action::BackgroundSet("/a/b.png".into()),
         ];
         for action in actions {
             let text = action.to_string();
