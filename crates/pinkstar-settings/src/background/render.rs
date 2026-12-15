@@ -2,9 +2,8 @@
 //! Turning a [`Source`] into pixels for one output.
 //!
 //! The result is meant to be drawn stretched over the whole output. Pictures
-//! come out in the output's exact pixel size; plain colours and gradients
-//! come out as a tiny image, because stretching them costs nothing and saves
-//! several MiB per output.
+//! come out in the output's exact pixel size; plain colours and gradients at
+//! half the size, because stretching them costs nothing visible.
 //!
 //! Backgrounds are opaque: an alpha channel in a PNG is dropped.
 
@@ -16,8 +15,14 @@ use image::{Rgb as Px, RgbImage, Rgba, RgbaImage};
 use super::{Fit, Source};
 use crate::color::Rgb;
 
-/// Height of the gradient strip; enough for smooth steps after stretching.
-const GRADIENT_STEPS: u32 = 512;
+/// Plain colours and gradients are rendered at half the output size: when
+/// stretched, renderers that filter bilinearly (Pixman) blend the outermost
+/// texels with the transparent outside over half a source pixel. At half
+/// size that seam is at most one output pixel, while the buffer needs only a
+/// quarter of the memory.
+fn plain_size(size: (u32, u32)) -> (u32, u32) {
+    (size.0.div_ceil(2).max(1), size.1.div_ceil(2).max(1))
+}
 
 /// Decode a picture into 8 bit RGB.
 pub fn decode(path: &Path) -> Result<RgbImage, String> {
@@ -69,8 +74,11 @@ pub fn render(
     cache: &mut DecodeCache,
 ) -> Result<RgbaImage, String> {
     match source {
-        Source::Color(c) => Ok(RgbaImage::from_pixel(1, 1, rgba(*c))),
-        Source::Gradient { top, bottom } => Ok(gradient(*top, *bottom)),
+        Source::Color(c) => {
+            let (w, h) = plain_size(size);
+            Ok(RgbaImage::from_pixel(w, h, rgba(*c)))
+        }
+        Source::Gradient { top, bottom } => Ok(gradient(*top, *bottom, plain_size(size))),
         Source::Image {
             path,
             fit,
@@ -89,11 +97,13 @@ fn rgba(c: Rgb) -> Rgba<u8> {
     Rgba([c.r, c.g, c.b, 255])
 }
 
-/// A vertical gradient strip, 1 pixel wide.
-pub fn gradient(top: Rgb, bottom: Rgb) -> RgbaImage {
-    RgbaImage::from_fn(1, GRADIENT_STEPS, |_, y| {
-        rgba(top.mix(bottom, y as f32 / (GRADIENT_STEPS - 1) as f32))
-    })
+/// A vertical gradient of `size`.
+pub fn gradient(top: Rgb, bottom: Rgb, size: (u32, u32)) -> RgbaImage {
+    let (w, h) = (size.0.max(1), size.1.max(1));
+    let rows: Vec<Rgba<u8>> = (0..h)
+        .map(|y| rgba(top.mix(bottom, y as f32 / (h - 1).max(1) as f32)))
+        .collect();
+    RgbaImage::from_fn(w, h, |_, y| rows[y as usize])
 }
 
 /// Place `image` on a canvas of `size` according to `fit`.
@@ -238,16 +248,18 @@ mod tests {
     }
 
     #[test]
-    fn plain_sources_are_tiny() {
+    fn plain_sources_are_half_size() {
         let mut cache = DecodeCache::default();
-        let c = render(&Source::Color(BACK), (1920, 1080), &mut cache).unwrap();
-        assert_eq!(c.dimensions(), (1, 1));
+        let c = render(&Source::Color(BACK), (1919, 1080), &mut cache).unwrap();
+        assert_eq!(c.dimensions(), (960, 540));
+        assert!(c.pixels().all(|p| p.0 == [1, 2, 3, 255]));
         let top = Rgb::new(0, 0, 0);
         let bottom = Rgb::new(255, 255, 255);
         let g = render(&Source::Gradient { top, bottom }, (1920, 1080), &mut cache).unwrap();
-        assert_eq!(g.dimensions(), (1, GRADIENT_STEPS));
+        assert_eq!(g.dimensions(), (960, 540));
         assert_eq!(at(&g, 0, 0), [0, 0, 0, 255]);
-        assert_eq!(at(&g, 0, GRADIENT_STEPS - 1), [255, 255, 255, 255]);
+        assert_eq!(at(&g, 959, 539), [255, 255, 255, 255]);
+        assert_eq!(gradient(top, bottom, (0, 0)).dimensions(), (1, 1));
     }
 
     #[test]

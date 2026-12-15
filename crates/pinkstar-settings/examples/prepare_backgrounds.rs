@@ -49,8 +49,8 @@ fn collect(src: &Path) -> Result<Vec<Picture>, String> {
             .collect();
         paths.sort();
         for path in paths {
-            let (width, height) = image::image_dimensions(&path)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let (width, height) =
+                image::image_dimensions(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let ratio = f64::from(width) / f64::from(height);
             if (ratio - aspect).abs() > 0.01 {
                 return Err(format!(
@@ -123,7 +123,11 @@ fn run(src: &Path, out: &Path) -> Result<(), String> {
         .filter_map(|e| e.metadata().ok())
         .map(|m| m.len())
         .sum();
-    println!("written: {:.1} MiB to {}", written as f64 / 1048576.0, out.display());
+    println!(
+        "written: {:.1} MiB to {}",
+        written as f64 / 1048576.0,
+        out.display()
+    );
     Ok(())
 }
 
