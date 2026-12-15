@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Accessibility for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<circle cx="8" cy="8" r="7" fill="#2F7BE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="7" y="3" width="2" height="2" fill="#FFFFFF"/><path d="M4,6 H12 V7 H9 V9 L10,12 H9 L8,10 L7,12 H6 L7,9 V7 H4 Z" fill="#FFFFFF"/>
+</svg>

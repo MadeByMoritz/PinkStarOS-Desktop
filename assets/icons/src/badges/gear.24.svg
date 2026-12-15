@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Badge: gear, settings. For 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<circle cx="18" cy="18" r="5.5" fill="#6E6E7E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="18" cy="18" r="3" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+</svg>

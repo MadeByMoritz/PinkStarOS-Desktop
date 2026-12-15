@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Flask for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M5.5,0.5 H10.5 V5 L14.5,13 V15.5 H1.5 V13 L5.5,5 Z" fill="#E8F2FA" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M3,11 H13 L14,13 V15 H2 V13 Z" fill="#FF3D81"/>
+</svg>

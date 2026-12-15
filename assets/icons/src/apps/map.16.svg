@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Map for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M0.5,3.5 L5,2 L11,3.5 L15.5,2 V13 L11,14.5 L5,13 L0.5,14.5 Z" fill="#E4EAE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M8,9 L6,6 A2,2 0 1 1 10,6 Z" fill="#FF3D81"/>
+</svg>
