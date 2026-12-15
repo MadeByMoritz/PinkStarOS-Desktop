@@ -644,7 +644,9 @@ mod tests {
         assert_eq!(stick.mount_points, vec![stick_mp]);
         assert!(stick.used.is_some() && stick.available.is_some());
         assert_eq!(stick.drive.as_deref(), Some(drive));
-        let data = &vols[1];
+        let Some(data) = vols.iter().find(|v| v.name == "Data") else {
+            panic!("no Data volume");
+        };
         assert!(data.system && !data.is_mounted() && data.drive.is_none());
         assert_eq!(data.icon_name, "drive-harddisk");
     }
