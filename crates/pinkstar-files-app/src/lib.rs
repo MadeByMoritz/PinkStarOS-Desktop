@@ -15,6 +15,7 @@ pub mod model;
 pub mod ops;
 pub mod rename;
 pub mod state;
+pub mod tabs;
 pub mod thumbs;
 pub mod ui;
 pub mod undo;

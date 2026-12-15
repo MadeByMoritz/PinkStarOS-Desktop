@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! `pinkstar-files [path|uri]...`: the file manager of PinkStarOS.
+
+use std::process::ExitCode;
+
+use pinkstar_files_app::args;
+use pinkstar_files_app::ui::files::Files;
+use pinkstar_kit::wayland;
+use tracing_subscriber::EnvFilter;
+
+fn main() -> ExitCode {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_env("PINKSTAR_LOG").unwrap_or_else(|_| EnvFilter::new("warn")),
+        )
+        .with_writer(std::io::stderr)
+        .init();
+    let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
+    let home = std::env::var_os("HOME").map_or_else(|| cwd.clone(), Into::into);
+    let opts = match args::parse(std::env::args().skip(1), &cwd, &home) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("pinkstar-files: {e}");
+            eprintln!("{}", args::USAGE);
+            return ExitCode::from(2);
+        }
+    };
+    if opts.help {
+        print!("{}", args::USAGE);
+        return ExitCode::SUCCESS;
+    }
+    let files = Files::new(opts);
+    let result = wayland::run(|rt| files.borrow_mut().install(rt));
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("pinkstar-files: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

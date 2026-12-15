@@ -1138,6 +1138,8 @@ dependencies = [
  "tempfile",
  "tiny-skia",
  "toml",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

@@ -3,13 +3,15 @@
 //! width, view, sorting and column widths. Stored as TOML in the state
 //! directory; anything broken or out of range falls back to defaults.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pinkstar_files::listing::{SortKey, SortSpec};
 use pinkstar_xdg::BaseDirs;
 use serde::{Deserialize, Serialize};
 
-const VERSION: u32 = 1;
+/// 2 added the view per kind of folder.
+const VERSION: u32 = 2;
 
 /// Icon edge lengths of the zoom steps of the icon view.
 pub const ICON_SIZES: [u32; 5] = [32, 48, 64, 96, 128];
@@ -78,6 +80,9 @@ pub struct State {
     pub version: u32,
     pub window: WindowState,
     pub view: ViewState,
+    /// View chosen for a kind of folder ("pictures", "trash", ...), so
+    /// pictures open as icons once that was picked there.
+    pub modes: BTreeMap<String, ViewMode>,
 }
 
 impl Default for State {
@@ -86,6 +91,7 @@ impl Default for State {
             version: VERSION,
             window: WindowState::default(),
             view: ViewState::default(),
+            modes: BTreeMap::new(),
         }
     }
 }
@@ -139,6 +145,17 @@ impl State {
             descending: self.view.descending,
             dirs_first: self.view.dirs_first,
         }
+    }
+
+    /// The view for a kind of folder: what was picked there last, else
+    /// the general one.
+    pub fn mode_for(&self, kind: &str) -> ViewMode {
+        self.modes.get(kind).copied().unwrap_or(self.view.mode)
+    }
+
+    pub fn set_mode_for(&mut self, kind: &str, mode: ViewMode) {
+        self.modes.insert(kind.to_owned(), mode);
+        self.view.mode = mode;
     }
 
     pub fn set_sort(&mut self, spec: SortSpec) {
@@ -201,6 +218,22 @@ mod tests {
         let back = State::parse(&s.to_toml());
         assert_eq!(back, s);
         assert_eq!(back.sort().key, SortKey::Modified);
+    }
+
+    #[test]
+    fn remembers_the_view_per_kind_and_reads_version_one() {
+        let mut s = State::default();
+        s.set_mode_for("pictures", ViewMode::Icons);
+        assert_eq!(s.mode_for("pictures"), ViewMode::Icons);
+        s.set_mode_for("default", ViewMode::Details);
+        assert_eq!(s.mode_for("pictures"), ViewMode::Icons);
+        assert_eq!(s.mode_for("music"), ViewMode::Details);
+        let back = State::parse(&s.to_toml());
+        assert_eq!(back, s);
+        // A file of version 1 has no kinds; it still loads.
+        let old = State::parse("version = 1\n[view]\nmode = \"icons\"\n");
+        assert_eq!(old.version, VERSION);
+        assert_eq!(old.mode_for("pictures"), ViewMode::Icons);
     }
 
     #[test]

@@ -4,7 +4,9 @@
 
 use pinkstar_kit::event::{KeyEvent, Keysym};
 
+const F1: Keysym = Keysym(0xffbe);
 const F2: Keysym = Keysym(0xffbf);
+const F6: Keysym = Keysym(0xffc3);
 const F5: Keysym = Keysym(0xffc2);
 const PLUS: Keysym = Keysym(0x2b);
 const EQUAL: Keysym = Keysym(0x3d);
@@ -38,13 +40,19 @@ pub fn command(k: &KeyEvent) -> Option<&'static str> {
             Keysym::DELETE => Some("trash"),
             Keysym::BACKSPACE => Some("up"),
             Keysym::ESCAPE => Some("escape"),
+            F1 => Some("shortcuts"),
             F2 => Some("rename"),
             F5 => Some("reload"),
+            F6 => Some("next-pane"),
             _ => None,
         };
     }
     if m.shift && !m.ctrl {
-        return (key == Keysym::DELETE).then_some("delete");
+        return match key {
+            Keysym::DELETE => Some("delete"),
+            F6 => Some("prev-pane"),
+            _ => None,
+        };
     }
     // Control, with or without Shift.
     match (key, m.shift) {
@@ -75,7 +83,8 @@ pub fn command(k: &KeyEvent) -> Option<&'static str> {
         ('n', false) => "new-window",
         ('z', false) => "undo",
         ('z', true) | ('y', false) => "redo",
-        ('f', false) => "filter",
+        ('f', false) => "search",
+        ('d', false) => "bookmark-add",
         ('q', false) => "quit",
         _ => return None,
     })
@@ -118,6 +127,9 @@ mod tests {
             command(&key(Keysym::BACKSPACE, Modifiers::NONE)),
             Some("up")
         );
+        assert_eq!(command(&key(F6, Modifiers::NONE)), Some("next-pane"));
+        assert_eq!(command(&key(F6, Modifiers::SHIFT)), Some("prev-pane"));
+        assert_eq!(command(&key(Keysym(0x66), Modifiers::CTRL)), Some("search"));
     }
 
     #[test]

@@ -17,6 +17,7 @@ Optionen:
   --select DATEI     Ordner von DATEI öffnen und DATEI auswählen
   --stats            Startzeit, Ladezeit und Speicher ausgeben
   --quit-after MS    nach MS Millisekunden beenden (für Messungen)
+  --mock-drives      erfundene Laufwerke zeigen (für Bildschirmfotos)
   -h, --help         diese Hilfe zeigen
 ";
 
@@ -33,6 +34,9 @@ pub struct Options {
     pub stats: bool,
     pub quit_after: Option<Duration>,
     pub help: bool,
+    /// Show made-up drives instead of asking UDisks2, for screenshots
+    /// and tests on machines without removable media.
+    pub mock_drives: bool,
 }
 
 /// A start for `input`: folders open, files open their folder with the
@@ -80,6 +84,7 @@ pub fn parse(
             "--" => only_paths = true,
             "-h" | "--help" => o.help = true,
             "--stats" => o.stats = true,
+            "--mock-drives" => o.mock_drives = true,
             "--select" => {
                 let v = args.next().ok_or("--select braucht eine Datei")?;
                 o.starts.push(start_for(&v, cwd, home, true)?);
@@ -129,7 +134,8 @@ mod tests {
         let d = Path::new("/");
         let o = parse(args(&["--stats", "--quit-after", "1500"]), d, d)
             .unwrap_or_else(|e| panic!("{e}"));
-        assert!(o.stats && o.starts.is_empty());
+        assert!(o.stats && o.starts.is_empty() && !o.mock_drives);
+        assert!(parse(args(&["--mock-drives"]), d, d).is_ok_and(|o| o.mock_drives));
         assert_eq!(o.quit_after, Some(Duration::from_millis(1500)));
         assert!(parse(args(&["-h"]), d, d).is_ok_and(|o| o.help));
         assert!(parse(args(&["--laut"]), d, d).is_err());
