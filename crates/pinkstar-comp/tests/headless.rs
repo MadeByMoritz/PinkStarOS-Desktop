@@ -36,12 +36,14 @@ impl Drop for Compositor {
 fn start(name: &str) -> Compositor {
     let dir = std::env::temp_dir().join(format!("pinkstar-it-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("empty")).unwrap_or_default();
-    let config = format!(
-        "version = 1\n[background]\ndirectory = \"{}\"\n",
-        dir.join("empty").display()
-    );
-    std::fs::write(dir.join("compositor.toml"), config).unwrap_or_default();
+    // A plain gradient keeps the pixels independent of installed pictures.
+    std::fs::create_dir_all(dir.join("config/pinkstaros")).unwrap_or_default();
+    std::fs::write(dir.join("compositor.toml"), "version = 1\n").unwrap_or_default();
+    std::fs::write(
+        dir.join("config/pinkstaros/background.toml"),
+        "version = 1\n[background]\nmode = \"gradient\"\n",
+    )
+    .unwrap_or_default();
     let child = Command::new(env!("CARGO_BIN_EXE_pinkstar-comp"))
         .args(["--headless", "--software", "--size", "800x600", "--config"])
         .arg(dir.join("compositor.toml"))
@@ -49,6 +51,8 @@ fn start(name: &str) -> Compositor {
         .env("PINKSTAR_SOCKET", dir.join("comp.sock"))
         .env("HOME", &dir)
         .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_STATE_HOME", dir.join("state"))
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("XCURSOR_THEME")
         .stdout(Stdio::null())

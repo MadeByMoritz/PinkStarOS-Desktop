@@ -1,204 +1,365 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Desktop background: an image cropped to each output, or the brand
-//! gradient from black to graphite.
+//! Desktop background of every output.
+//!
+//! Which picture is shown is decided by `pinkstar_settings::background`: one
+//! start of the compositor counts as one login of the rotation. This module
+//! only turns that decision into one scaled buffer per output.
+//!
+//! Decoding and scaling run on a worker thread so neither the start nor a
+//! change ever blocks the event loop. The worker begins decoding the most
+//! likely picture right at start, overlapping with the GPU and display
+//! set-up; finished buffers come back through a calloop channel and trigger
+//! a redraw of their output. Until then an output keeps showing its previous
+//! buffer (a new output the gradient), so a change never flashes.
+//!
+//! `background.toml` is watched; changes apply live.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::sync::mpsc;
 
-use smithay::reexports::calloop::channel::Sender;
-
-use crate::deco::paint;
-use crate::deco::theme::colors;
-use image::imageops::FilterType;
 use image::RgbaImage;
+use pinkstar_settings::background::render::{render, DecodeCache};
+use pinkstar_settings::background::{
+    self as bg, choose_after_change, choose_at_login, choose_next, default_dirs, load_state,
+    save_state, state_path, system_rng, Catalog, Choice, RotationState, Source,
+};
+use pinkstar_settings::{BackgroundSettings, SettingsFile, Store, Watcher};
+use pinkstar_xdg::BaseDirs;
+use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
-use tracing::{info, warn};
+use smithay::reexports::calloop::channel::{self, Channel, Event as ChannelEvent};
+use smithay::reexports::calloop::generic::Generic;
+use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
+use smithay::utils::{Rectangle, Transform};
+use tracing::{debug, info, warn};
 
-use crate::config::BackgroundConfig;
-use crate::decoration::pixmap_to_buffer;
+use crate::state::Comp;
 
-/// System wide background directory of the distribution.
-pub const SYSTEM_DIR: &str = "/usr/share/backgrounds/pinkstaros";
+/// Aspect ratio guessed for the picture decoded ahead of the first output.
+const LIKELY_ASPECT: f64 = 16.0 / 9.0;
 
-const EXTENSIONS: [&str; 3] = ["jpg", "jpeg", "png"];
-
-/// Results of the background worker threads.
-pub enum BgMessage {
-    Decoded {
-        generation: u64,
-        image: Option<Arc<RgbaImage>>,
-    },
-    Scaled {
-        generation: u64,
+enum Job {
+    /// Decode a picture ahead of time and keep it for the next renders.
+    Prefetch(PathBuf),
+    Render {
+        ticket: u64,
         output: String,
+        source: Source,
+        fallback: Source,
         size: (u32, u32),
-        image: RgbaImage,
     },
 }
 
-/// Decoding and scaling run on worker threads; until a picture is ready the
-/// gradient is shown, so nothing here ever blocks a frame.
+struct Done {
+    ticket: u64,
+    output: String,
+    image: RgbaImage,
+}
+
+struct Shown {
+    source: Source,
+    size: (u32, u32),
+    buffer: MemoryRenderBuffer,
+    pixels: (i32, i32),
+}
+
+#[derive(Default)]
+struct Slot {
+    shown: Option<Shown>,
+    /// Ticket, source and size of the job in flight.
+    pending: Option<(u64, Source, (u32, u32))>,
+}
+
 pub struct Background {
-    path: Option<PathBuf>,
-    generation: u64,
-    source: Option<Arc<RgbaImage>>,
-    loading: bool,
-    sender: Sender<BgMessage>,
-    per_output: HashMap<String, ((u32, u32), MemoryRenderBuffer)>,
-    scaling: HashMap<String, (u32, u32)>,
-    gradient: Option<MemoryRenderBuffer>,
+    store: Store,
+    settings: bg::Background,
+    catalog: Catalog,
+    state: RotationState,
+    state_path: PathBuf,
+    /// Headless runs (tests, screenshots) are no login: they read the
+    /// rotation state but never advance it.
+    persist: bool,
+    choice: Choice,
+    slots: HashMap<String, Slot>,
+    jobs: Option<mpsc::Sender<Job>>,
+    next_ticket: u64,
+    watcher: Option<Watcher>,
 }
 
-fn user_dir() -> Option<PathBuf> {
-    let data = std::env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .filter(|v| !v.is_empty())
-                .map(|h| PathBuf::from(h).join(".local/share"))
-        })?;
-    Some(data.join("pinkstaros/backgrounds"))
-}
-
-fn images_in(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| {
-            p.extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
-        })
-        .collect();
-    files.sort();
-    files
-}
-
-fn load(path: &Path) -> Option<RgbaImage> {
-    match image::open(path) {
-        Ok(img) => Some(img.to_rgba8()),
-        Err(e) => {
-            warn!(path = %path.display(), "cannot load background: {e}");
-            None
+fn worker(jobs: mpsc::Receiver<Job>, done: channel::Sender<Done>) {
+    let mut cache = DecodeCache::default();
+    while let Ok(first) = jobs.recv() {
+        let mut batch = vec![first];
+        batch.extend(jobs.try_iter());
+        let mut rendered = false;
+        for job in batch {
+            match job {
+                Job::Prefetch(path) => {
+                    if let Err(e) = cache.get(&path) {
+                        debug!("background prefetch: {e}");
+                    }
+                }
+                Job::Render {
+                    ticket,
+                    output,
+                    source,
+                    fallback,
+                    size,
+                } => {
+                    rendered = true;
+                    let image = render(&source, size, &mut cache).or_else(|e| {
+                        warn!("cannot show background: {e}");
+                        render(&fallback, size, &mut cache)
+                    });
+                    match image {
+                        Ok(image) => {
+                            if done
+                                .send(Done {
+                                    ticket,
+                                    output,
+                                    image,
+                                })
+                                .is_err()
+                            {
+                                return;
+                            }
+                        }
+                        Err(e) => warn!("background fallback failed: {e}"),
+                    }
+                }
+            }
+        }
+        // Keep the decoded picture while more outputs may follow in the same
+        // burst, then give the memory back.
+        if rendered {
+            cache.clear();
+            release_freed_memory();
         }
     }
 }
 
-/// Pick the configured image or a random one from the directories.
-pub fn choose(config: &BackgroundConfig) -> Option<PathBuf> {
-    if !config.image.is_empty() {
-        return Some(PathBuf::from(&config.image));
+extern "C" {
+    /// glibc: hand free heap memory of all arenas back to the kernel.
+    fn malloc_trim(pad: usize) -> i32;
+}
+
+/// Freeing the decoded picture raises glibc's dynamic mmap threshold, so the
+/// following scaling buffers land on the heap and stay resident after they
+/// are freed (measured: 6 MiB more RSS at 1920 x 1080). Trimming once after
+/// each batch returns them.
+fn release_freed_memory() {
+    // SAFETY: malloc_trim takes no pointers, only inspects the allocator's
+    // own state under its locks and is safe to call from any thread.
+    unsafe {
+        malloc_trim(0);
     }
-    let dirs: Vec<PathBuf> = if config.directory.is_empty() {
-        user_dir()
-            .into_iter()
-            .chain([PathBuf::from(SYSTEM_DIR)])
-            .collect()
-    } else {
-        vec![PathBuf::from(&config.directory)]
-    };
-    let files: Vec<PathBuf> = dirs.iter().flat_map(|d| images_in(d)).collect();
-    if files.is_empty() {
-        return None;
-    }
-    // Only a different picture per start is needed, not real randomness.
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.subsec_nanos() as usize ^ std::process::id() as usize)
-        .unwrap_or(0);
-    files.get(seed % files.len()).cloned()
+}
+
+fn to_buffer(image: &RgbaImage) -> (MemoryRenderBuffer, (i32, i32)) {
+    let pixels = (image.width() as i32, image.height() as i32);
+    let buffer = MemoryRenderBuffer::from_slice(
+        image.as_raw(),
+        Fourcc::Abgr8888,
+        pixels,
+        1,
+        Transform::Normal,
+        Some(vec![Rectangle::from_size(pixels.into())]),
+    );
+    (buffer, pixels)
 }
 
 impl Background {
-    pub fn new(config: &BackgroundConfig, sender: Sender<BgMessage>) -> Self {
-        let mut bg = Self {
-            path: None,
-            generation: 0,
-            source: None,
-            loading: false,
-            sender,
-            per_output: HashMap::new(),
-            scaling: HashMap::new(),
-            gradient: None,
+    /// Pick the background of this login and start decoding it.
+    pub fn new(lh: &LoopHandle<'static, Comp>, persist: bool) -> Self {
+        let base = BaseDirs::from_process();
+        let store = Store::from_base(&base);
+        let loaded = store.load::<BackgroundSettings>();
+        for w in &loaded.warnings {
+            warn!("settings: {w}");
+        }
+        let settings = loaded.value.background;
+        let state_path = state_path(&base);
+        let (state, warnings) = load_state(&state_path);
+        for w in &warnings {
+            warn!("settings: {w}");
+        }
+        let catalog = Catalog::scan(&default_dirs(&base));
+        let (choice, state) = choose_at_login(&settings, &catalog, &state, &mut system_rng);
+        let mut this = Self {
+            store,
+            settings,
+            catalog,
+            state,
+            state_path,
+            persist,
+            choice,
+            slots: HashMap::new(),
+            jobs: None,
+            next_ticket: 1,
+            watcher: None,
         };
-        bg.start(config);
-        bg
+        this.save_state();
+        info!(choice = ?this.choice, pictures = this.catalog.images().len(), "background");
+        this.start_worker(lh);
+        this.watch(lh);
+        if let Source::Image { path, .. } = this.source(LIKELY_ASPECT) {
+            this.submit(Job::Prefetch(path));
+        }
+        this
     }
 
-    fn start(&mut self, config: &BackgroundConfig) {
-        self.generation += 1;
-        self.path = choose(config);
-        self.source = None;
-        self.per_output.clear();
-        self.scaling.clear();
-        self.loading = self.path.is_some();
-        match self.path.clone() {
-            Some(p) => {
-                info!(path = %p.display(), "background image");
-                let tx = self.sender.clone();
-                let generation = self.generation;
-                std::thread::spawn(move || {
-                    let image = load(&p).map(Arc::new);
-                    let _ = tx.send(BgMessage::Decoded { generation, image });
-                });
+    fn start_worker(&mut self, lh: &LoopHandle<'static, Comp>) {
+        let (done_tx, done_rx): (channel::Sender<Done>, Channel<Done>) = channel::channel();
+        let (job_tx, job_rx) = mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("background".into())
+            .spawn(move || worker(job_rx, done_tx));
+        if let Err(e) = spawned {
+            warn!("cannot start the background thread, showing none: {e}");
+            return;
+        }
+        let inserted = lh.insert_source(done_rx, |event, _, comp| {
+            if let ChannelEvent::Msg(done) = event {
+                comp.background_done(done);
             }
-            None => info!("no background image found, using gradient"),
+        });
+        match inserted {
+            Ok(_) => self.jobs = Some(job_tx),
+            Err(e) => warn!("cannot receive backgrounds: {e}"),
         }
     }
 
-    /// Re-read the configuration; returns whether the picture changed.
-    pub fn reload(&mut self, config: &BackgroundConfig) -> bool {
-        let keep = config.image.is_empty()
-            && self
-                .path
-                .as_ref()
-                .is_some_and(|p| config.directory.is_empty() || p.starts_with(&config.directory));
-        if keep {
-            return false;
-        }
-        self.start(config);
-        true
-    }
-
-    /// Take a worker result. Returns whether the screen needs a redraw.
-    pub fn handle(&mut self, message: BgMessage) -> bool {
-        match message {
-            BgMessage::Decoded { generation, image } if generation == self.generation => {
-                self.loading = false;
-                self.source = image;
-                self.source.is_some()
+    fn watch(&mut self, lh: &LoopHandle<'static, Comp>) {
+        let watcher = match Watcher::new(self.store.dir(), &[BackgroundSettings::SCHEMA]) {
+            Ok(w) => w,
+            Err(e) => {
+                warn!("background live reload disabled: {e}");
+                return;
             }
-            BgMessage::Scaled {
-                generation,
-                output,
-                size,
-                image,
-            } if generation == self.generation => {
-                self.scaling.remove(&output);
-                let buffer = MemoryRenderBuffer::from_slice(
-                    image.as_raw(),
-                    smithay::backend::allocator::Fourcc::Abgr8888,
-                    (size.0 as i32, size.1 as i32),
-                    1,
-                    smithay::utils::Transform::Normal,
-                    Some(vec![smithay::utils::Rectangle::from_size(
-                        (size.0 as i32, size.1 as i32).into(),
-                    )]),
-                );
-                self.per_output.insert(output, (size, buffer));
-                true
+        };
+        let fd = match std::os::fd::AsFd::as_fd(&watcher).try_clone_to_owned() {
+            Ok(fd) => fd,
+            Err(e) => {
+                warn!("background live reload disabled: {e}");
+                return;
             }
-            _ => false,
+        };
+        let inserted = lh.insert_source(
+            Generic::new(fd, Interest::READ, Mode::Level),
+            |_, _, comp| {
+                let changed = comp
+                    .background
+                    .watcher
+                    .as_mut()
+                    .map(|w| !w.dispatch().is_empty())
+                    .unwrap_or(false);
+                if changed {
+                    info!("background.toml changed");
+                    comp.background.reload();
+                    crate::backend::queue_redraw_all(comp);
+                }
+                Ok(PostAction::Continue)
+            },
+        );
+        match inserted {
+            Ok(_) => self.watcher = Some(watcher),
+            Err(e) => warn!("background live reload disabled: {e}"),
         }
     }
 
-    /// Buffer for an output of `size` physical pixels, stretched over the
-    /// whole output. Shows the gradient until the picture is scaled.
+    fn save_state(&self) {
+        if !self.persist {
+            return;
+        }
+        if let Err(e) = save_state(&self.state_path, &self.state) {
+            warn!(path = %self.state_path.display(), "cannot save the background state: {e}");
+        }
+    }
+
+    fn source(&self, aspect: f64) -> Source {
+        self.choice.source(&self.settings, &self.catalog, aspect)
+    }
+
+    fn submit(&mut self, job: Job) {
+        let sent = self.jobs.as_ref().is_some_and(|tx| tx.send(job).is_ok());
+        if !sent {
+            self.jobs = None;
+        }
+    }
+
+    fn apply(&mut self, choice: Choice, state: RotationState) {
+        let state_changed = state != self.state;
+        self.choice = choice;
+        self.state = state;
+        if state_changed {
+            self.save_state();
+        }
+        info!(choice = ?self.choice, "background changed");
+    }
+
+    /// Re-read `background.toml` and the picture folders.
+    fn reload(&mut self) {
+        let loaded = self.store.load::<BackgroundSettings>();
+        for w in &loaded.warnings {
+            warn!("settings: {w}");
+        }
+        let base = BaseDirs::from_process();
+        self.catalog = Catalog::scan(&default_dirs(&base));
+        let new = loaded.value.background;
+        let (choice, state) = choose_after_change(
+            &self.settings,
+            &new,
+            &self.choice,
+            &self.catalog,
+            &self.state,
+            &mut system_rng,
+        );
+        self.settings = new;
+        if choice != self.choice || state != self.state {
+            self.apply(choice, state);
+        }
+    }
+
+    /// Next picture of the rotation; switches the rotation on if needed.
+    pub fn advance(&mut self) -> Result<(), String> {
+        if self.settings.mode != bg::Mode::Rotate {
+            let saved = self
+                .store
+                .update::<BackgroundSettings>(|s| s.background.mode = bg::Mode::Rotate)
+                .map_err(|e| format!("cannot save background.toml: {e}"))?;
+            self.settings = saved.background;
+        }
+        self.catalog = Catalog::scan(&default_dirs(&BaseDirs::from_process()));
+        let (choice, state) =
+            choose_next(&self.settings, &self.catalog, &self.state, &mut system_rng);
+        self.apply(choice, state);
+        Ok(())
+    }
+
+    /// Show `path` until the rotation is switched on again.
+    pub fn set(&mut self, path: &str) -> Result<(), String> {
+        let path = std::fs::canonicalize(path).map_err(|e| format!("{path}: {e}"))?;
+        image::image_dimensions(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = path
+            .to_str()
+            .ok_or_else(|| format!("{}: path is not UTF-8", path.display()))?
+            .to_owned();
+        let saved = self
+            .store
+            .update::<BackgroundSettings>(|s| {
+                s.background.mode = bg::Mode::Image;
+                s.background.image = text;
+            })
+            .map_err(|e| format!("cannot save background.toml: {e}"))?;
+        self.settings = saved.background;
+        self.apply(Choice::Fixed(path), self.state.clone());
+        Ok(())
+    }
+
+    /// Buffer for an output of `size` physical pixels and its pixel size.
+    /// The buffer must be drawn stretched over the whole output. While a new
+    /// buffer is being prepared the previous one is returned.
     pub fn buffer(
         &mut self,
         output: &str,
@@ -207,128 +368,111 @@ impl Background {
         if size.0 == 0 || size.1 == 0 {
             return None;
         }
-        if let Some((cached, buffer)) = self.per_output.get(output) {
-            if *cached == size {
-                return Some((buffer.clone(), (size.0 as i32, size.1 as i32)));
-            }
-        }
-        if let Some(source) = self.source.clone() {
-            if self.scaling.get(output) != Some(&size) {
-                self.scaling.insert(output.to_owned(), size);
-                let tx = self.sender.clone();
-                let generation = self.generation;
-                let output = output.to_owned();
-                std::thread::spawn(move || {
-                    let image = crop_to_fill(&source, size);
-                    let _ = tx.send(BgMessage::Scaled {
-                        generation,
-                        output,
-                        size,
-                        image,
-                    });
+        let want = self.source(f64::from(size.0) / f64::from(size.1));
+        let fallback = self.settings.fallback();
+        let slot = self.slots.entry(output.to_owned()).or_default();
+        if slot.shown.is_none() {
+            // A new output shows the gradient at once while its picture is
+            // prepared; plain fills are cheap enough for the event loop.
+            if let Ok(image) = render(&fallback, size, &mut DecodeCache::default()) {
+                let (buffer, pixels) = to_buffer(&image);
+                slot.shown = Some(Shown {
+                    source: fallback.clone(),
+                    size,
+                    buffer,
+                    pixels,
                 });
             }
         }
-        // Keep showing an older scaled copy while a new size is prepared.
-        if let Some((cached, buffer)) = self.per_output.get(output) {
-            return Some((buffer.clone(), (cached.0 as i32, cached.1 as i32)));
+        let current = slot.shown.as_ref().map(|s| (s.buffer.clone(), s.pixels));
+        if slot
+            .shown
+            .as_ref()
+            .is_some_and(|s| s.source == want && s.size == size)
+        {
+            return current;
         }
-        self.gradient()
+        if slot
+            .pending
+            .as_ref()
+            .is_some_and(|(_, source, pending_size)| *source == want && *pending_size == size)
+        {
+            return current;
+        }
+        let ticket = self.next_ticket;
+        self.next_ticket += 1;
+        slot.pending = Some((ticket, want.clone(), size));
+        debug!(output, ticket, ?size, "background buffer requested");
+        self.submit(Job::Render {
+            ticket,
+            output: output.to_owned(),
+            source: want,
+            fallback,
+            size,
+        });
+        current
     }
 
-    /// Forget the cached copy of an output that went away.
+    /// Forget the buffer of an output that went away.
     pub fn forget(&mut self, output: &str) {
-        self.per_output.remove(output);
-        self.scaling.remove(output);
+        self.slots.remove(output);
     }
 
-    fn gradient(&mut self) -> Option<(MemoryRenderBuffer, (i32, i32))> {
-        if self.gradient.is_none() {
-            // A narrow strip is enough: it is stretched over the output and
-            // the vertical gradient survives linear filtering unchanged.
-            let mut pixmap = paint::pixmap_for(4, 512, 1.0)?;
-            paint::fill_rect_vgradient(
-                &mut pixmap,
-                0.0,
-                0.0,
-                4.0,
-                512.0,
-                &[(0.0, colors::INK), (1.0, colors::GRAPHITE_TOP)],
-                1.0,
-            );
-            self.gradient = Some(pixmap_to_buffer(&pixmap, true));
+    /// Take a finished buffer; returns whether it belongs on screen.
+    fn finish(&mut self, done: Done) -> bool {
+        let Some(slot) = self.slots.get_mut(&done.output) else {
+            return false;
+        };
+        let Some((ticket, source, size)) = slot.pending.take() else {
+            return false;
+        };
+        if ticket != done.ticket {
+            // An older job; the newer one is still running.
+            slot.pending = Some((ticket, source, size));
+            return false;
         }
-        self.gradient.clone().map(|b| (b, (4, 512)))
+        let (buffer, pixels) = to_buffer(&done.image);
+        slot.shown = Some(Shown {
+            source,
+            size,
+            buffer,
+            pixels,
+        });
+        true
     }
 }
 
-/// Scale `source` so it covers `size` and cut off what sticks out.
-fn crop_to_fill(source: &RgbaImage, size: (u32, u32)) -> RgbaImage {
-    let (sw, sh) = (f64::from(source.width()), f64::from(source.height()));
-    let factor = (f64::from(size.0) / sw).max(f64::from(size.1) / sh);
-    let crop_w = (f64::from(size.0) / factor).round().clamp(1.0, sw) as u32;
-    let crop_h = (f64::from(size.1) / factor).round().clamp(1.0, sh) as u32;
-    let x = (source.width() - crop_w) / 2;
-    let y = (source.height() - crop_h) / 2;
-    let view = image::imageops::crop_imm(source, x, y, crop_w, crop_h).to_image();
-    image::imageops::resize(&view, size.0, size.1, FilterType::Triangle)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn crop_keeps_aspect_and_size() {
-        let src = RgbaImage::from_fn(400, 100, |x, _| image::Rgba([(x % 256) as u8, 0, 0, 255]));
-        assert_eq!(crop_to_fill(&src, (100, 100)).dimensions(), (100, 100));
-        assert_eq!(crop_to_fill(&src, (800, 100)).dimensions(), (800, 100));
-    }
-
-    #[test]
-    fn configured_image_wins() {
-        let config = BackgroundConfig {
-            image: "/nonexistent/a.jpg".into(),
-            directory: String::new(),
-        };
-        assert_eq!(choose(&config), Some(PathBuf::from("/nonexistent/a.jpg")));
-    }
-
-    #[test]
-    fn gradient_first_then_picture() {
-        let dir = std::env::temp_dir().join(format!("pinkstar-bg-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join("a.png");
-        let _ = RgbaImage::from_pixel(64, 32, image::Rgba([200, 10, 10, 255])).save(&file);
-        let config = BackgroundConfig {
-            image: String::new(),
-            directory: dir.to_string_lossy().into_owned(),
-        };
-        let (tx, rx) = smithay::reexports::calloop::channel::channel();
-        let mut bg = Background::new(&config, tx);
-        // Before the worker answers the gradient strip is used.
-        assert_eq!(bg.buffer("X", (100, 50)).map(|b| b.1), Some((4, 512)));
-        let wait = |rx: &smithay::reexports::calloop::channel::Channel<BgMessage>| {
-            let mut got = None;
-            for _ in 0..200 {
-                if let Ok(m) = rx.try_recv() {
-                    got = Some(m);
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(10));
+impl Comp {
+    fn background_done(&mut self, done: Done) {
+        let output = done.output.clone();
+        debug!(output = %output, ticket = done.ticket, "background buffer ready");
+        if self.background.finish(done) {
+            if let Some(o) = self.output_by_name(&output) {
+                crate::backend::queue_redraw(self, &o);
             }
-            got
-        };
-        let Some(decoded) = wait(&rx) else {
-            panic!("no decode result");
-        };
-        assert!(bg.handle(decoded));
-        assert_eq!(bg.buffer("X", (100, 50)).map(|b| b.1), Some((4, 512)));
-        let Some(scaled) = wait(&rx) else {
-            panic!("no scale result");
-        };
-        assert!(bg.handle(scaled));
-        assert_eq!(bg.buffer("X", (100, 50)).map(|b| b.1), Some((100, 50)));
-        let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// Start preparing the background of a new output before its first
+    /// frame, which may come late when nothing else is on screen.
+    pub fn prepare_background(&mut self, output: &smithay::output::Output) {
+        let size = crate::render::output_physical_size(output);
+        let _ = self
+            .background
+            .buffer(&output.name(), (size.w.max(0) as u32, size.h.max(0) as u32));
+    }
+
+    /// IPC and key binding action `background-next`.
+    pub fn background_next(&mut self) -> Result<(), String> {
+        self.background.advance()?;
+        crate::backend::queue_redraw_all(self);
+        Ok(())
+    }
+
+    /// IPC and key binding action `background-set <path>`.
+    pub fn background_set(&mut self, path: &str) -> Result<(), String> {
+        self.background.set(path)?;
+        crate::backend::queue_redraw_all(self);
+        Ok(())
     }
 }

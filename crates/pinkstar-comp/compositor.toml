@@ -35,12 +35,7 @@ gaps = 8
 # Kurze Übergänge beim Öffnen, Schließen, Umsortieren und Desktop-Wechsel.
 enabled = true
 
-[background]
-# Festes Bild (Pfad). Leer: zufälliges Bild aus "directory".
-image = ""
-# Ordner mit Bildern. Leer: /usr/share/backgrounds/pinkstaros und
-# ~/.local/share/pinkstaros/backgrounds. Ohne Bild: Verlauf Schwarz -> Graphit.
-directory = ""
+# Der Hintergrund steht in background.toml im selben Ordner.
 
 [terminal]
 command = ["foot"]

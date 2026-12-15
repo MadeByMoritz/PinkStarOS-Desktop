@@ -927,6 +927,8 @@ impl Comp {
                 self.ipc_broadcast(Event::Custom { name: name.clone() });
                 Ok(())
             }
+            Action::BackgroundNext => self.background_next(),
+            Action::BackgroundSet(path) => self.background_set(path),
             Action::ReloadConfig => {
                 self.reload_config();
                 Ok(())
@@ -1058,6 +1060,7 @@ impl Comp {
             self.workspace(&name).active_mut().add(id, None, work, gap);
         }
         info!(output = %name, scale, x, y, "output added");
+        self.prepare_background(output);
         self.ipc_broadcast(Event::OutputAdded {
             output: name.clone(),
         });
@@ -1111,7 +1114,6 @@ impl Comp {
         }
         let input_changed = config.input != self.config.input;
         let cursor_changed = config.cursor != self.config.cursor;
-        let background_changed = config.background != self.config.background;
         self.config = config;
         if input_changed {
             let input = self.config.input.clone();
@@ -1136,9 +1138,6 @@ impl Comp {
         }
         if cursor_changed {
             self.cursor = crate::cursor::CursorManager::new(&self.config.cursor);
-        }
-        if background_changed && self.background.reload(&self.config.background) {
-            crate::backend::queue_redraw_all(self);
         }
         for output in self.outputs() {
             let Some(scale) = self.config.output(&output.name()).map(|c| c.scale) else {

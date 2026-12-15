@@ -297,16 +297,8 @@ impl Comp {
 
         let ipc = IpcServer::new(&lh);
         let cursor = CursorManager::new(&config.cursor);
-        let (bg_tx, bg_rx) = smithay::reexports::calloop::channel::channel();
-        let background = Background::new(&config.background, bg_tx);
-        lh.insert_source(bg_rx, |event, _, comp| {
-            if let smithay::reexports::calloop::channel::Event::Msg(message) = event {
-                if comp.background.handle(message) {
-                    crate::backend::queue_redraw_all(comp);
-                }
-            }
-        })
-        .map_err(|e| format!("cannot watch the background worker: {e}"))?;
+        // A headless run (tests, screenshots) is no login of the rotation.
+        let background = Background::new(&lh, !matches!(backend, Backend::Headless(_)));
 
         Ok(Comp {
             dh,

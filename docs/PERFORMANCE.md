@@ -57,6 +57,37 @@ den Worker-Puffern des Hintergrunds. Etwa die Hälfte des RSS entfällt auf den 
 (Swapchain, Texturen). Das dekodierte 4K-Bild (33 MiB) wird nach dem
 Zuschneiden auf die Ausgabe sofort freigegeben.
 
+## Hintergrund: ein Puffer pro Ausgabe (pinkstar-settings)
+
+Gemessen am 15.12.2026 headless mit Pixman (`--headless --software`, ohne
+Clients, `VmRSS` und `VmHWM` aus `/proc/PID/status` 5 s nach dem Start,
+Median aus fünf Läufen), Release-Build, Bilder aus `assets/backgrounds`.
+„Vorher“ ist `origin/main` mit `5eb7487`, „nachher“ die Rotation aus
+`pinkstar-settings`.
+
+| Ausgaben | RSS vorher | RSS nachher | Spitze vorher | Spitze nachher |
+|---|---|---|---|---|
+| 1 × 1920 × 1080 | 77 bis 87 MiB | 48 MiB | 119 bis 160 MiB | 110 MiB |
+| 2 × 1920 × 1080 | 109 MiB | 74 MiB | 267 MiB | 153 MiB |
+
+Vorher blieb das dekodierte Quellbild (4K, 33 MiB RGBA) im Speicher, damit
+neue Ausgaben ohne erneutes Dekodieren bedient werden konnten, und jede
+Ausgabe skalierte in einem eigenen Thread mit eigener Kopie. Jetzt dekodiert
+ein einziger Worker-Thread als RGB (24 MiB statt 33 MiB), schneidet ohne
+Zwischenkopie zu, bedient alle in einem Schwung angeforderten Ausgaben mit
+derselben Dekodierung und gibt das Quellbild danach frei; pro Ausgabe bleibt
+nur der skalierte Puffer. Zusätzlich gibt `malloc_trim` nach jedem Schwung
+den Heap zurück: Das Freigeben des großen Bildes hebt die dynamische
+mmap-Schwelle von glibc an, sodass die Skalierpuffer sonst im Heap liegen
+blieben (6 MiB). Ein neu dekodiertes Bild braucht eine neue Dekodierung (etwa
+0,2 s im Worker, ohne den Compositor zu blockieren). Verlauf und Farbe
+werden in halber Ausgabegröße erzeugt (2 MiB bei 1920 × 1080). Das
+Bild steht headless etwa 0,4 s nach dem Start bereit; bis dahin zeigt die
+Ausgabe den Verlauf.
+
+Auf der echten Hardware (GLES, VT 7) wurde nicht nachgemessen, weil die
+laufende Sitzung dort nicht neu gestartet werden darf.
+
 ## Leerlauf
 
 Im Stillstand gibt es weder Renderdurchläufe noch Timer: Eine Ausgabe wird

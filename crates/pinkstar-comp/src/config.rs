@@ -93,15 +93,6 @@ impl Default for AnimationConfig {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct BackgroundConfig {
-    /// A fixed image; empty picks a random one from `directory`.
-    pub image: String,
-    /// Directory with images; empty uses the system and user defaults.
-    pub directory: String,
-}
-
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TerminalConfig {
@@ -228,7 +219,6 @@ pub struct Config {
     pub cursor: CursorConfig,
     pub layout: LayoutConfig,
     pub animations: AnimationConfig,
-    pub background: BackgroundConfig,
     pub terminal: TerminalConfig,
     pub outputs: Vec<OutputConfig>,
     pub bindings: Vec<Binding>,
@@ -241,7 +231,6 @@ impl Default for Config {
             cursor: CursorConfig::default(),
             layout: LayoutConfig::default(),
             animations: AnimationConfig::default(),
-            background: BackgroundConfig::default(),
             terminal: TerminalConfig::default(),
             outputs: Vec::new(),
             bindings: default_bindings(),
@@ -479,7 +468,6 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         cursor: section(&mut doc, "cursor", &mut warnings),
         layout: section(&mut doc, "layout", &mut warnings),
         animations: section(&mut doc, "animations", &mut warnings),
-        background: section(&mut doc, "background", &mut warnings),
         terminal: section(&mut doc, "terminal", &mut warnings),
         outputs: Vec::new(),
         bindings: default_bindings(),
@@ -571,6 +559,15 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         }
     }
 
+    // The background moved to `background.toml` of pinkstar-settings; an
+    // old section only deserves a word if it held a setting.
+    if let Some(toml::Value::Table(old)) = doc.remove("background") {
+        if old.values().any(|v| v.as_str() != Some("")) {
+            warnings.push(
+                "[background] moved to background.toml (see pinkstarctl action background-set), ignored here".into(),
+            );
+        }
+    }
     for unknown in doc.keys() {
         warnings.push(format!("unknown setting '{unknown}' ignored"));
     }
@@ -643,7 +640,6 @@ mod tests {
         assert_eq!(config.cursor, defaults.cursor);
         assert_eq!(config.layout, defaults.layout);
         assert_eq!(config.animations, defaults.animations);
-        assert_eq!(config.background, defaults.background);
         assert_eq!(config.terminal, defaults.terminal);
         assert_eq!(config.outputs, defaults.outputs);
         assert_eq!(config.bindings.len(), defaults.bindings.len());
@@ -857,6 +853,14 @@ mod tests {
         assert_eq!(config.outputs.len(), 1);
         assert_eq!(config.output("A-1").map(|o| o.scale), Some(1.5));
         assert_eq!(warnings.len(), 2);
+    }
+
+    #[test]
+    fn old_background_section_is_dropped() {
+        let (_, warnings) = parse("version = 1\n[background]\nimage = \"\"\ndirectory = \"\"\n");
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let (_, warnings) = parse("version = 1\n[background]\nimage = \"/a.jpg\"\n");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
     }
 
     #[test]

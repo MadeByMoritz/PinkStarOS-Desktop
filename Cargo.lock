@@ -1022,6 +1022,8 @@ dependencies = [
  "cosmic-text",
  "image",
  "pinkstar-ipc",
+ "pinkstar-settings",
+ "pinkstar-xdg",
  "png",
  "rustix 1.1.6",
  "serde",

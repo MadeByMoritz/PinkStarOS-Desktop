@@ -25,6 +25,7 @@ Prozesse laufen als gewöhnliche Clients.
 | `crates/pinkstar-auth` | PAM, Passwörter, Benutzerliste, Greeter-Protokoll (siehe [LOGIN.md](LOGIN.md)) |
 | `crates/pinkstar-greeterd` | Login-Dienst `pinkstar-greeterd` und Text-Client `pinkstar-greeter-cli` |
 | `crates/pinkstar-system` | UI-unabhängige Anbindung der Systemdienste: Energie, Helligkeit, Netzwerk, Bluetooth, Audio, Zeit, Benachrichtigungs-Server, Tray. Beschrieben in [SYSTEM.md](SYSTEM.md) |
+| `crates/pinkstar-settings` | Gemeinsame Benutzer-Einstellungen aller Teile (typisierte Abschnitte, Migration, atomisches Schreiben, Live-Reload) und die Hintergrund-Rotation samt Auswahl der Bildvariante pro Ausgabe |
 
 ## Anmeldung
 
@@ -78,6 +79,33 @@ in [LOGIN.md](LOGIN.md).
   `[input]` lässt `[keys]` unberührt. Ein schwarzer Bildschirm wegen einer
   Config ist ausgeschlossen.
 - Änderungen werden live übernommen (inotify auf das Config-Verzeichnis).
+
+### Gemeinsame Einstellungen (`pinkstar-settings`)
+
+Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
+`pinkstar-settings`, im selben Ordner wie `compositor.toml`:
+
+| Datei | Abschnitte |
+|---|---|
+| `desktop.toml` | `[appearance]` (Akzentfarbe, Animationen, Schriftskalierung), `[panel]` (Position, Höhe, Uhr 24 h, Sekunden, Datum), `[notifications]` (Nicht stören, Dauer), `[idle]` (Sperren und Bildschirm aus nach N Minuten), `[default-apps]` (Terminal, Dateimanager, Editor als Desktop-Datei-ID) |
+| `input.toml` | `[keyboard]` (Belegungen, Varianten, Optionen, Wiederholung), `[pointer]` (Geschwindigkeit, natürliches Scrollen, Tippen zum Klicken) |
+| `background.toml` | `[background]` (siehe Hintergrund) |
+
+- Jede Datei hat `version`; ältere Fassungen hebt eine Kette von
+  Migrationsfunktionen Schritt für Schritt an (`migrations[n]` hebt Version n
+  auf n+1).
+- Kaputte Datei: Standardwerte, eine Warnung mit Art `Broken` (für einen
+  Hinweis in der Shell) und eine Kopie `<datei>.broken`, damit späteres
+  Speichern den Text des Nutzers nicht vernichtet. Ungültige Abschnitte und
+  Werte fallen einzeln auf ihre Standardwerte zurück.
+- Schreiben ist atomar (temporäre Datei, fsync, rename, fsync des Ordners).
+  Gespeichert wird die ganze Datei mit erklärenden Kommentaren; eigene
+  Kommentare des Nutzers gehen dabei verloren (die Shell speichert nur bei
+  Änderungen über ihre Oberfläche).
+- Live-Reload: `Watcher` bündelt inotify auf den Ordner und einen
+  Entprell-Timer (120 ms) hinter einer epoll-FD, die sich als calloop-`Generic`
+  einhängen lässt. Gemeldet wird pro Datei, welche Abschnitte sich inhaltlich
+  geändert haben; Speichern ohne Änderung bleibt still.
 
 ## Compositor-Aufbau
 
@@ -208,6 +236,17 @@ Crate `pipewire`:
   wird `deco::theme` auf die Theme-Quelle des Kits umgestellt und die
   doppelten Zeichenhilfen entfallen.
 
+- Umstellung des Compositors auf `pinkstar-settings`: `compositor.toml`
+  lädt und beobachtet der Compositor noch selbst (`config`, `watch`). Die
+  Bibliothek bildet sein Verhalten nach (`document::load` mit
+  `LoadOptions { create_with: Some(DEFAULT_FILE), backup_broken: false }`,
+  `migrate` mit seiner Kette, `take_section`, `Watcher` mit eigenem `Schema`
+  für beliebige Pfade), sodass die Umstellung ohne Verhaltensänderung möglich
+  ist. Dabei klären: Tastatur und Zeiger stehen dann doppelt
+  (`[input]` in `compositor.toml` und `input.toml`), `[animations]` gegenüber
+  `appearance.animations`; Ziel ist `input.toml`/`desktop.toml` als einzige
+  Quelle mit einer Migration, die alte Werte aus `compositor.toml` übernimmt.
+
 ## Crate-Wahl
 
 Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
@@ -335,6 +374,26 @@ Clients finden die Schriften über fontconfig (in der Entwicklung installieren
 
 ### Hintergrund
 
-Ein Bild aus der Config oder zufällig aus einem Ordner (Standard
-`/usr/share/backgrounds/pinkstaros`), auf die Ausgabe zugeschnitten. Ohne Bild:
-vertikaler Verlauf Schwarz → Graphit (`#0B0B0F` → `#3A3A44`).
+Die fünfzehn Retro-Hintergründe von PinkStarOS liegen in
+`assets/backgrounds/` (installiert `/usr/share/backgrounds/pinkstaros`, eigene
+Bilder in `~/.local/share/pinkstaros/backgrounds`), jedes Motiv in 16:9, 16:10
+und 4:3. Einstellung in `background.toml`:
+
+- `mode = "rotate"` (Standard): Jeder Start des Compositors ist eine Anmeldung
+  und wählt zufällig ein Motiv, nie dasselbe wie beim letzten Mal
+  (`$XDG_STATE_HOME/pinkstaros/background-state.toml`). Jede Ausgabe zeigt
+  die Variante mit dem nächstliegenden Seitenverhältnis. Headless-Läufe
+  (Tests, Screenshots) zählen nicht als Anmeldung.
+- `mode = "image"`: ein festes Bild, bis die Rotation wieder eingeschaltet
+  wird; `pinkstarctl action background-set <pfad>` setzt es,
+  `background-next` schaltet zurück zur Rotation und wählt das nächste Motiv.
+- `mode = "color"` oder `"gradient"`: einfarbig bzw. Verlauf `color` → `color2`.
+- `fit`: `cover` (Standard, füllen und zentriert zuschneiden), `fit`,
+  `stretch`, `center`, `tile`.
+
+Ohne Bild oder bei einem unlesbaren Bild: vertikaler Verlauf Schwarz →
+Graphit (`#0B0B0F` → `#3A3A44`). Die Auswahl sind reine Funktionen in
+`pinkstar_settings::background`; Anmelde- und Sperrbildschirm holen dasselbe
+Bild mit `current_background(seitenverhältnis)`. Der Compositor dekodiert und
+skaliert in einem eigenen Thread und hält pro Ausgabe nur einen Puffer in
+Ausgabegröße.
