@@ -253,6 +253,13 @@ mod tests {
     }
 
     #[test]
+    fn packaged_example_matches_defaults() {
+        let (c, w) = Config::parse(include_str!("../../../packaging/login/greeter.toml"));
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(c, Config::default());
+    }
+
+    #[test]
     fn names_are_checked() {
         assert!(valid_name("pinkstar-greeter"));
         assert!(!valid_name("../etc"));

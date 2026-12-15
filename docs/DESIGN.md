@@ -22,6 +22,17 @@ Prozesse laufen als gewöhnliche Clients.
 | `crates/pinkstar-comp` | Compositor (Binärdatei `pinkstar-comp`) |
 | `crates/pinkstar-kit` | Gemeinsames Widget-Kit: Farben, Maße, Schriften, Text, plastische Grundformen (Verläufe, Bevel, Knöpfe, Titelleisten). Wird von allen Shell-Prozessen und später auch vom Compositor für die Dekorationen genutzt, damit alles gleich aussieht |
 | `crates/pinkstar-ipc` | IPC-Protokoll (Typen für Anfragen, Antworten, Ereignisse, Aktionen) und die Binärdatei `pinkstarctl` |
+| `crates/pinkstar-auth` | PAM, Passwörter, Benutzerliste, Greeter-Protokoll (siehe [LOGIN.md](LOGIN.md)) |
+| `crates/pinkstar-greeterd` | Login-Dienst `pinkstar-greeterd` und Text-Client `pinkstar-greeter-cli` |
+
+## Anmeldung
+
+`pinkstar-greeterd` (root) belegt VT 7, startet dort den Compositor mit dem
+Anmeldebildschirm als Benutzer `pinkstar-greeter`, führt PAM in je einem
+Worker-Prozess pro Anmeldung aus und startet danach die Sitzung mit den
+Rechten des Benutzers. Greeter und Sperrbildschirm teilen die Bibliothek
+`pinkstar-auth` (PAM, Konversation, Benutzerliste, Protokoll). Einzelheiten
+in [LOGIN.md](LOGIN.md).
 
 ## IPC
 
@@ -167,7 +178,9 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | cosmic-text | 0.19.0 | MIT OR Apache-2.0 | Textsatz und Rasterung | Shaping, Bidi, Zeilenumbruch, reines Rust |
 | resvg / usvg | 0.51.0 | Apache-2.0 OR MIT | SVG-Symbole | Ab dieser Version nicht mehr MPL; kommt mit der Shell (Meilenstein 3) |
 | smithay-client-toolkit | 0.21.1 | MIT | Shell-Clients | Kommt mit der Shell |
-| zbus | 6.6.0 | MIT | D-Bus | Kommt mit der Shell (Benachrichtigungen, Energie) |
+| zbus | 6.6.0 | MIT | D-Bus | Anmeldung (AccountsService, logind, systemd); später Shell (Benachrichtigungen, Energie). Ohne eigene Async-Laufzeit über `zbus::block_on` |
+| zeroize | 1.9.2 | Apache-2.0 OR MIT | Passwörter im Speicher überschreiben | Flüchtige Schreibzugriffe, die der Compiler nicht wegoptimiert; Standard dafür |
+| libc | 0.2.191 | MIT OR Apache-2.0 | PAM-Speicher, `getpwent`, `initgroups`, `setuid`, VT-ioctl, `SO_PEERCRED` | Ohnehin im Baum; rustix deckt prozessweites `setuid`, NSS und PAM nicht ab |
 | serde, serde_json | 1.0.230, 1.0.157 | MIT OR Apache-2.0 | IPC und Config | Standard |
 | toml | 1.2.3 | MIT OR Apache-2.0 | Config | Standard |
 | tracing, tracing-subscriber, tracing-journald | 0.1.45, 0.3.24, 0.3.2 | MIT | Logs | Journal unter systemd, sonst stderr |

@@ -19,9 +19,10 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [image](https://github.com/image-rs/image), [png](https://github.com/image-rs/image-png), [zune-jpeg](https://github.com/etemesi254/zune-image) | MIT OR Apache-2.0 | Bilder lesen und schreiben |
 | [xcursor-rs](https://github.com/esposm03/xcursor-rs) | MIT | Cursor-Themen |
 | [rustix](https://github.com/bytecodealliance/rustix) | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Systemaufrufe |
-| [zbus](https://github.com/z-galaxy/zbus) | MIT | D-Bus (Laufwerke über UDisks2) |
-| [libc](https://github.com/rust-lang/libc) | MIT OR Apache-2.0 | Benutzernamen und Ortszeit |
+| [zbus](https://github.com/z-galaxy/zbus) | MIT | D-Bus (Laufwerke über UDisks2; AccountsService, logind, systemd) |
+| [libc](https://github.com/rust-lang/libc) | MIT OR Apache-2.0 | Benutzernamen und Ortszeit; PAM, Benutzerdatenbank, Rechteabgabe |
 | [resvg](https://github.com/linebender/resvg), [image-webp](https://github.com/image-rs/image-webp), [gif](https://github.com/image-rs/image-gif) | Apache-2.0 OR MIT, MIT OR Apache-2.0 | Vorschaubilder (SVG, WebP, GIF) |
+| [zeroize](https://github.com/RustCrypto/utils) | Apache-2.0 OR MIT | Passwörter im Speicher löschen |
 
 Zur Orientierung beim Aufbau des Compositors dienten der Beispiel-Compositor
 Anvil und das Tutorial Smallvil aus dem Smithay-Repo sowie die Compositoren
@@ -29,7 +30,8 @@ niri und cosmic-comp. Code wurde daraus nicht übernommen.
 
 Laufzeit-Bibliotheken des Systems: libinput (MIT), libseat (MIT), libxkbcommon
 (MIT), Mesa (MIT), pixman (MIT), libudev aus systemd (LGPL-2.1, dynamisch
-gelinkt über die Systembibliothek).
+gelinkt über die Systembibliothek), Linux-PAM (BSD-3-Clause oder GPL, dynamisch
+gelinkt über `libpam.so.0`).
 
 Die Schriften Moritz Beat, Moritz Pulse und Moritz Code stehen wie dieses
 Projekt unter der Moritz Open License 1.0.

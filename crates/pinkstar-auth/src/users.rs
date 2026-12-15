@@ -692,6 +692,15 @@ mod tests {
         assert!(p.has_nologin_shell());
     }
 
+    #[cfg(feature = "accounts")]
+    #[test]
+    fn login_users_never_lists_system_accounts() {
+        // Works with and without AccountsService on the test machine.
+        let (users, _source) = login_users();
+        assert!(users.iter().all(UserAccount::is_listed));
+        assert!(users.iter().all(|u| u.uid != 0));
+    }
+
     #[test]
     fn passwd_lookup_finds_root() {
         let root = lookup_user("root").unwrap();

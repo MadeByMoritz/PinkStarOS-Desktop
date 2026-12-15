@@ -975,6 +975,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-greeterd"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "pinkstar-auth",
+ "pinkstar-xdg",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
 name = "pinkstar-ipc"
 version = "0.1.0"
 dependencies = [

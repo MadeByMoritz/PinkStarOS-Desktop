@@ -1,0 +1,24 @@
+# /etc/pinkstaros/greeter.toml
+# Every key is optional. A broken value falls back to its default with a
+# warning in the journal; the login never fails because of this file.
+version = 1
+
+# VT of greeter and sessions (2 to 63). Keep the systemd unit in sync.
+vt = 7
+
+# Unprivileged account that runs the login screen.
+greeter_user = "pinkstar-greeter"
+
+# Compositor with the graphical login screen. It finds the daemon through
+# $PINKSTAR_GREETER_SOCKET.
+greeter_command = ["pinkstar-comp", "--spawn", "pinkstar-greeter"]
+
+# Default session (also used when no wayland-sessions entry is chosen).
+session_command = ["pinkstar-session"]
+
+# PAM services.
+login_service = "pinkstar-login"
+greeter_service = "pinkstar-greeter"
+
+# Where selectable sessions come from.
+session_dirs = ["/usr/local/share/wayland-sessions", "/usr/share/wayland-sessions"]
