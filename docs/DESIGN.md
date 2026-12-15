@@ -275,6 +275,7 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | zbus (Features `default-rt`, `proxy`) | 6.6.0 | MIT | UDisks2 in `pinkstar-files` | Blockierend über `zbus::block_on` im Worker-Thread des Aufrufers, ohne Tokio und ohne Server-Teil |
 | libc | 0.2.191 | MIT OR Apache-2.0 | Benutzer- und Gruppennamen über NSS, Ortszeit für `.trashinfo` | Ohnehin im Baum; nur `getpwuid_r`, `getgrgid_r`, `localtime_r`, `mktime`, für die es keine sichere Alternative gibt |
 | image (zusätzlich `gif`, `webp`, `bmp`) | 0.25.10 | MIT OR Apache-2.0 | Vorschaubilder im Dateimanager | Nur die Decoder der gängigen Rasterformate; SVG über das vorhandene resvg |
+| num-bigint, num-integer, num-traits | 0.5.1, 0.1.47, 0.2.19 | MIT OR Apache-2.0 | Exakte Brüche in `pinkstar-calc` | Große Ganzzahlen sind die Grundlage, damit `0.1 + 0.2` genau `0.3` ergibt; der Bruchtyp darüber ist eigener Code, weil `num-rational` noch an num-bigint 0.4 hängt. Kleine, verbreitete Crates ohne weitere Abhängigkeiten |
 | tempfile (nur Tests) | 3.27.0 | MIT OR Apache-2.0 | Test-Verzeichnisse | Ohnehin im Baum |
 
 Erlaubt sind nur MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0 und Unicode-Lizenzen.

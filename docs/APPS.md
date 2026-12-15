@@ -66,3 +66,63 @@ Median 3,3 ms Wand- und Thread-CPU-Zeit; CPU-Teil 0,2 ms, Speicher
 0,04 ms, Datenträger 0,15 ms, Netz 0,08 ms. Sensoren: 17 Fühler 32 ms
 Wandzeit bei 1,3 ms CPU-Zeit, die Wartezeit steckt in den Treibern
 (Embedded Controller, ACPI); daher der Worker-Thread.
+
+## Rechner (`pinkstar-calc`)
+
+Zweck: Ausdrücke und Tastenfolgen auswerten, wissenschaftlich und im
+Programmierer-Modus.
+
+Zahlen: Grundrechenarten, ganzzahlige Potenzen, exakte Wurzeln und
+Rundungen rechnen mit Brüchen aus großen Ganzzahlen (`num-bigint`; der
+Bruchtyp ist eigener Code). Damit ist `0.1 + 0.2` genau `0.3` und
+`1/3 · 3` genau `1`. Gleitkomma entsteht nur bei transzendenten Funktionen
+und irrationalen Wurzeln; der Wert gilt danach als Näherung und wird auf
+15 signifikante Stellen gerundet angezeigt. Bekannte Winkel sind exakt
+(`sin 30° = 0,5`, `tan 45° = 1`, `asin 0,5 = 30°`), Rauschen unterhalb
+der Genauigkeit des Arguments wird zu 0 (`sin π = 0`). Zähler und Nenner
+sind auf 32 768 Bit begrenzt; darüber wird genähert oder „Ergebnis zu
+groß“ gemeldet.
+
+Syntax: `+ − × ÷ ^ mod`, Klammern (fehlende schließende am Ende werden
+ergänzt), implizite Multiplikation (`2π`, `3(4+5)`), `!`, `²`, `³`, `√`,
+`∛`, Konstanten `pi`/`π`, `e`, `ans`. Funktionen: `sqrt`, `cbrt`,
+`root(x; n)`, `sin cos tan asin acos atan` (Grad, Bogenmaß, Gon),
+`sinh cosh tanh`, `ln`, `log`/`lg`, `log(x; b)`, `log2`/`lb`, `exp`,
+`abs`, `round(x[; n])`, `floor`, `ceil`, `trunc`, `frac`. Dezimalkomma und
+Punkt werden beide akzeptiert, Argumente trennt deshalb `;`. Rangfolge:
+`+ −` < `× ÷ mod` < Vorzeichen < `^` (rechtsassoziativ) < `! % ² ³`.
+
+Prozent (Taschenrechner-Regel): `a + b%` = `a + a·b/100`, `a − b%`
+entsprechend, `a × b%` = `a·b/100`, `a ÷ b%` = `a/(b/100)`, `b%` allein
+= `b/100`.
+
+Programmierer-Modus: Wortbreite 8, 16, 32, 64 Bit, mit oder ohne
+Vorzeichen, Basis 2/8/10/16 (Präfixe `0x`, `0o`, `0b`, `0d`),
+`+ − × ÷ %`/`mod`, `& | ^ ~`, `and or xor not nand nor`, `<< >>`,
+`shl shr rol ror`. Überlauf läuft um wie in einem Register.
+
+API:
+
+- `Calculator`: `evaluate(text)`, `preview(text)`, `format(&Value)`,
+  `set_mode(Mode::Scientific | Mode::Programmer(IntMode))`, `ans()`,
+  `memory_add/subtract/store/recall/clear`, `history()`, `settings`
+  (`AngleUnit`, `FormatOptions` mit Dezimaltrenner, Tausendertrennung,
+  Stellenzahl, Grenzen der wissenschaftlichen Schreibweise).
+- `Keypad`: `press(&mut Calculator, Key)`, `display()`, `formula()`,
+  `preview()`, `error()`. Tasten erzeugen dieselben Tokens wie Text,
+  Funktionen wirken sofort auf die Eingabe, `=` wiederholt die letzte
+  Operation, eine Ziffer nach einem Ergebnis beginnt neu.
+- `representations()`, `toggle_bit()` für die Bitanzeige,
+  `format_fraction()` für eine Bruchansicht.
+- Fehler `CalcError`: `DivisionByZero`, `Domain`, `Overflow`,
+  `FactorialArgument`, `Syntax { position }`, `UnknownName`,
+  `ArgumentCount`, `InvalidInteger`; englischer Text über `Display`, die
+  Oberfläche übersetzt anhand der Variante.
+
+Was die Oberfläche tun muss: Tasten auf `Key` abbilden (Tastatur und
+Maus), `display`/`formula` zeichnen, einen Moduswechsel anbieten, Verlauf
+und Speicheranzeige aus `Calculator` lesen, Fehlermeldungen übersetzen.
+
+Messwerte: Alle Auswertungen in den Tests (auch `3248!`, `(1/3)^30000`,
+100 000 öffnende Klammern) enden in Millisekunden; Schachtelung ist auf
+200 Ebenen und Eingaben auf 2 000 Tokens begrenzt.

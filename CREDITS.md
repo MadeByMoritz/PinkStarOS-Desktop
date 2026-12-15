@@ -26,6 +26,7 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [libc](https://github.com/rust-lang/libc) | MIT OR Apache-2.0 | Benutzernamen und Ortszeit; PAM, Benutzerdatenbank, Rechteabgabe |
 | [resvg](https://github.com/linebender/resvg), [image-webp](https://github.com/image-rs/image-webp), [gif](https://github.com/image-rs/image-gif) | Apache-2.0 OR MIT, MIT OR Apache-2.0 | Vorschaubilder (SVG, WebP, GIF) |
 | [zeroize](https://github.com/RustCrypto/utils) | Apache-2.0 OR MIT | Passwörter im Speicher löschen |
+| [num-bigint](https://github.com/rust-num/num-bigint), [num-integer](https://github.com/rust-num/num-integer), [num-traits](https://github.com/rust-num/num-traits) | MIT OR Apache-2.0 | Große Ganzzahlen für die exakte Arithmetik des Rechners |
 
 Zur Orientierung beim Aufbau des Compositors dienten der Beispiel-Compositor
 Anvil und das Tutorial Smallvil aus dem Smithay-Repo sowie die Compositoren
