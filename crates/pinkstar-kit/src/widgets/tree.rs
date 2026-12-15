@@ -33,6 +33,9 @@ pub struct TreeItem {
     /// Icon while expanded, like an open folder.
     pub icon_expanded: Option<String>,
     pub children: Vec<TreeItem>,
+    /// Data dragged when the item is pulled out of the tree, like the
+    /// folder of a places tree; `None` keeps the item in place.
+    pub drag: Option<DragPayload>,
     /// Shows an expander before the children are known; the application
     /// fills them in with [`TreeView::set_children`] when it hears of the
     /// expansion.
@@ -61,6 +64,12 @@ impl TreeItem {
 
     pub fn child(mut self, item: TreeItem) -> Self {
         self.children.push(item);
+        self
+    }
+
+    /// Make the item a drag source carrying `payload`.
+    pub fn drag(mut self, payload: DragPayload) -> Self {
+        self.drag = Some(payload);
         self
     }
 
@@ -152,6 +161,8 @@ pub struct TreeView {
     hover_expander: bool,
     row_h: f32,
     indent: f32,
+    /// Where the left button went down on a draggable item, and its row.
+    press_drag: Option<(Point, usize)>,
 }
 
 impl TreeView {
@@ -168,6 +179,7 @@ impl TreeView {
             hover_expander: false,
             row_h: 24.0,
             indent: 16.0,
+            press_drag: None,
         };
         tree.rebuild();
         tree
@@ -396,6 +408,27 @@ impl TreeView {
         }
     }
 
+    /// The pointer moved with the button down on a draggable item: past
+    /// the drag threshold the item leaves as a drag.
+    fn pull(&mut self, cx: &mut Cx<'_>, pos: Point) {
+        let Some((origin, row)) = self.press_drag else {
+            return;
+        };
+        let threshold = cx.theme().metrics.drag_threshold;
+        if (pos.x - origin.x).abs() <= threshold && (pos.y - origin.y).abs() <= threshold {
+            return;
+        }
+        self.press_drag = None;
+        let payload = self
+            .rows
+            .get(row)
+            .and_then(|r| self.at(&r.path))
+            .and_then(|item| item.drag.clone());
+        if let Some(payload) = payload {
+            cx.start_drag(payload);
+        }
+    }
+
     fn choose(&mut self, cx: &mut Cx<'_>, row: usize) {
         let changed = self.picker.navigate(row, Modifiers::NONE);
         self.reveal(cx, row);
@@ -415,6 +448,16 @@ impl TreeView {
             return Response::Handled;
         }
         self.choose(cx, row);
+        let draggable = self
+            .rows
+            .get(row)
+            .and_then(|r| self.at(&r.path))
+            .is_some_and(|item| item.drag.is_some());
+        if clicks == 1 && draggable {
+            // Pointer moves outside the tree still count towards the drag.
+            self.press_drag = Some((pos, row));
+            return Response::Capture;
+        }
         if clicks == 2 {
             self.toggle(cx, row);
             if let Some(id) = self.selected() {
@@ -730,6 +773,17 @@ impl Widget for TreeView {
             return r;
         }
         match event {
+            WidgetEvent::PointerMove(pos) if self.press_drag.is_some() => {
+                self.pull(cx, pos);
+                Response::Handled
+            }
+            WidgetEvent::Release {
+                button: MouseButton::Left,
+                ..
+            } if self.press_drag.is_some() => {
+                self.press_drag = None;
+                Response::Handled
+            }
             WidgetEvent::PointerMove(pos) => {
                 let off = self.scroller.offset(cx.now());
                 let hover = self.row_at(pos, off.y);
@@ -1083,6 +1137,44 @@ mod tests {
                     row: Some(6)
                 }
             ]
+        );
+    }
+
+    #[test]
+    fn draggable_items_drop_onto_other_trees() {
+        let mut app = App::new(Theme::default(), Size::new(600.0, 300.0), 1.0)
+            .unwrap_or_else(|| panic!("frame"));
+        let root = app.add(Flex::row());
+        let payload = DragPayload {
+            mime: "text/uri-list".into(),
+            data: "file:///home/musik".into(),
+            label: "Musik".into(),
+            icon: None,
+        };
+        let places = vec![
+            TreeItem::new(1, "Musik").drag(payload.clone()),
+            TreeItem::new(2, "Fest"),
+        ];
+        let source = app.add_child(root, TreeView::new(places));
+        let target = app.add_child(root, TreeView::new(sample()).accept_drops("text/uri-list"));
+        for w in [source, target] {
+            app.update_props(w, |p| p.flex = 1.0);
+        }
+        app.set_root(root);
+        app.render();
+        let mut t = Clock::new();
+        // An item without payload stays put.
+        let (from, onto) = (label(&app, source, 2), label(&app, target, 6));
+        drag(&mut app, from, onto, t.tick());
+        assert!(!kinds(&mut app)
+            .iter()
+            .any(|k| matches!(k, ActionKind::Dropped(..))));
+        let (from, onto) = (label(&app, source, 1), label(&app, target, 6));
+        drag(&mut app, from, onto, t.tick());
+        let got = kinds(&mut app);
+        assert!(
+            got.contains(&ActionKind::Dropped(payload, Some(6))),
+            "no drop: {got:?}"
         );
     }
 
