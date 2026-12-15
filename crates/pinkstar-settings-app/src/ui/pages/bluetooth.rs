@@ -7,9 +7,7 @@ use pinkstar_kit::widgets::{Button, ButtonKind, Column, ListView, Switch, VecMod
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_system::bluetooth::{BluetoothState, Device};
 
-use super::{
-    list_current, list_height, select_row, set_disabled, set_on, set_rows, Ctx, Page,
-};
+use super::{list_current, list_height, select_row, set_disabled, set_on, set_rows, Ctx, Page};
 use crate::ui::form::Builder;
 
 const ROWS_MIN: usize = 4;
@@ -154,7 +152,10 @@ impl Page for Bluetooth {
         let row = b.row(sec, "bt.power");
         self.power = Some(b.add(row, Switch::new("").on(s.powered())));
         if !adapter.name.is_empty() {
-            b.hint(row, &format!("Andere Geräte sehen diesen Rechner als „{}“.", adapter.name));
+            b.hint(
+                row,
+                &format!("Andere Geräte sehen diesen Rechner als „{}“.", adapter.name),
+            );
         }
 
         let sec = b.section(page, "Geräte");
@@ -173,7 +174,12 @@ impl Page for Bluetooth {
                 ])
                 .placeholder(placeholder),
         );
-        list_height(b.app, list, self.devices.len().clamp(ROWS_MIN, ROWS_MAX), true);
+        list_height(
+            b.app,
+            list,
+            self.devices.len().clamp(ROWS_MIN, ROWS_MAX),
+            true,
+        );
         b.mark("bt.devices", list);
         self.list = Some(list);
         let line = b.line(sec);
@@ -260,7 +266,12 @@ impl Page for Bluetooth {
             let again = previous.and_then(|p| devices.iter().position(|d| d.path == p));
             self.devices = devices;
             select_row(app, list, again);
-            list_height(app, list, self.devices.len().clamp(ROWS_MIN, ROWS_MAX), true);
+            list_height(
+                app,
+                list,
+                self.devices.len().clamp(ROWS_MIN, ROWS_MAX),
+                true,
+            );
         }
         self.update_buttons(app, s);
     }

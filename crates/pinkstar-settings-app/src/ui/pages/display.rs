@@ -178,10 +178,7 @@ impl Page for Display {
         self.discard = Some(b.add(line, Button::new("Verwerfen")));
         // The question gets its own wrapping line above the buttons, the
         // sentence is wider than narrow windows.
-        let column = b.add(
-            page,
-            Flex::column().spacing(8.0).cross(CrossAlign::Stretch),
-        );
+        let column = b.add(page, Flex::column().spacing(8.0).cross(CrossAlign::Stretch));
         let label = b.text(column, "");
         let line = b.line(column);
         let keep = b.add(line, Button::new("Behalten").kind(ButtonKind::Default));
@@ -205,7 +202,9 @@ impl Page for Display {
             }
             ActionKind::ValueChanged(_) if src == self.arrangement => {
                 if let Some(id) = self.arrangement {
-                    if let Some(outputs) = app.widget::<Arrangement>(id).map(|w| w.outputs().to_vec()) {
+                    if let Some(outputs) =
+                        app.widget::<Arrangement>(id).map(|w| w.outputs().to_vec())
+                    {
                         self.draft = outputs;
                     }
                 }
@@ -235,7 +234,10 @@ impl Page for Display {
     fn refresh(&mut self, _app: &mut App, cx: &mut Ctx<'_>) {
         // Outputs that come and go rebuild the page, unless the user is in
         // the middle of a change.
-        if self.pending.is_none() && self.draft == self.saved && cx.backend.snap.outputs != self.saved {
+        if self.pending.is_none()
+            && self.draft == self.saved
+            && cx.backend.snap.outputs != self.saved
+        {
             cx.out.rebuild = true;
         }
     }

@@ -60,7 +60,10 @@ pub fn group_label(group: &str) -> String {
     let mut name = base.replace('-', " ");
     if own.is_some() {
         // Our own file names spell umlauts out.
-        name = name.replace("ae", "ä").replace("oe", "ö").replace("ue", "ü");
+        name = name
+            .replace("ae", "ä")
+            .replace("oe", "ö")
+            .replace("ue", "ü");
     }
     let mut chars = name.chars();
     chars
@@ -176,7 +179,10 @@ impl Page for Appearance {
         ));
         let row = b.row(s, "look.animations");
         self.animations = Some(b.add(row, Switch::new("").on(look.animations)));
-        b.hint(row, "Menüs, Schalter und Fenster gleiten statt zu springen.");
+        b.hint(
+            row,
+            "Menüs, Schalter und Fenster gleiten statt zu springen.",
+        );
         self.catalog = Some(catalog);
     }
 

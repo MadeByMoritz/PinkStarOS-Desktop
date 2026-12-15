@@ -72,8 +72,9 @@ fn head_image(avatar: &Avatar) -> Image {
     let fallback = || Image::icon(&avatar_icon(AVATARS[0]), HEAD);
     match avatar {
         Avatar::Builtin(name) => Image::icon(&avatar_icon(name), HEAD),
-        Avatar::Picture(img) => to_pixmap(img)
-            .map_or_else(fallback, |p| Image::pixmap(p, Size::new(HEAD, HEAD))),
+        Avatar::Picture(img) => {
+            to_pixmap(img).map_or_else(fallback, |p| Image::pixmap(p, Size::new(HEAD, HEAD)))
+        }
     }
 }
 
@@ -202,7 +203,10 @@ impl Users {
     }
 
     fn apply_crop(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
-        let area = self.view.and_then(|v| app.widget::<CropView>(v)).map(CropView::crop);
+        let area = self
+            .view
+            .and_then(|v| app.widget::<CropView>(v))
+            .map(CropView::crop);
         let source = self.cutting.take().and_then(|c| c.source);
         if let (Some(area), Some(source)) = (area, source) {
             let image = crop::render(&source, area, AVATAR_SIZE);
@@ -244,7 +248,11 @@ impl Users {
 
     fn password_texts(&self, app: &App) -> Option<(String, String, String)> {
         let p = self.passwords?;
-        let text = |id| app.widget::<TextField>(id).map(|w| w.text().to_owned()).unwrap_or_default();
+        let text = |id| {
+            app.widget::<TextField>(id)
+                .map(|w| w.text().to_owned())
+                .unwrap_or_default()
+        };
         Some((text(p.current), text(p.new), text(p.repeat)))
     }
 
@@ -333,7 +341,10 @@ impl Page for Users {
         );
         let column = b.add(row, Flex::column().spacing(8.0).cross(CrossAlign::Start));
         let slot = b.add(column, Flex::row());
-        b.hint(column, "Ziehen verschiebt das Foto, das Mausrad vergrößert.");
+        b.hint(
+            column,
+            "Ziehen verschiebt das Foto, das Mausrad vergrößert.",
+        );
         let line = b.line(column);
         let apply = b.add(line, Button::new("Übernehmen").kind(ButtonKind::Default));
         let cancel = b.add(line, Button::new("Abbrechen"));
@@ -347,12 +358,14 @@ impl Page for Users {
 
         let row = b.row(s, "user.name");
         let line = b.line(row);
-        self.name = Some(b.add(
-            line,
-            TextField::new(&user.real_name)
-                .placeholder("Vor- und Nachname")
-                .width(FIELD),
-        ));
+        self.name = Some(
+            b.add(
+                line,
+                TextField::new(&user.real_name)
+                    .placeholder("Vor- und Nachname")
+                    .width(FIELD),
+            ),
+        );
         self.save_name = Some(b.add(line, Button::new("Speichern")));
         b.hint(row, "Erscheint bei der Anmeldung und im Startmenü.");
         self.update_save_name(b.app, cx);
@@ -372,7 +385,10 @@ impl Page for Users {
         let current = field(b, "Aktuelles Passwort");
         let new = field(b, "Neues Passwort");
         let repeat = field(b, "Neues Passwort wiederholen");
-        let change = b.add(fields, Button::new("Passwort ändern").kind(ButtonKind::Default));
+        let change = b.add(
+            fields,
+            Button::new("Passwort ändern").kind(ButtonKind::Default),
+        );
         b.hint(row, "Gilt für die Anmeldung und die Bildschirmsperre.");
         self.passwords = Some(Passwords {
             current,
@@ -435,7 +451,8 @@ impl Page for Users {
         match done {
             Done::Square(path, _) => {
                 let picture = cx.pictures.get(path);
-                if let (Some(i), Some(id)) = (self.files.iter().position(|p| p == path), self.grid) {
+                if let (Some(i), Some(id)) = (self.files.iter().position(|p| p == path), self.grid)
+                {
                     app.with_widget::<ThumbGrid, _>(id, |w, wcx| {
                         w.set_picture(wcx, AVATARS.len() + i, picture);
                     });

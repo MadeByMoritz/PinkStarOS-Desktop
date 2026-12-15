@@ -10,8 +10,7 @@ use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_settings::{InputSettings, Keyboard as KeyboardSettings};
 
 use super::{
-    list_current, list_height, min_width, select_row, set_disabled, set_rows, set_text, Ctx,
-    Page,
+    list_current, list_height, min_width, select_row, set_disabled, set_rows, set_text, Ctx, Page,
 };
 use crate::model::shortcuts::{self, Combo, Row};
 use crate::model::xkb::{self, Layout};
@@ -144,7 +143,11 @@ impl Keyboard {
         };
         set_rows(app, list, self.layout_rows(k));
         list_height(app, list, k.layouts.len().clamp(2, 5), false);
-        select_row(app, list, Some(select.min(k.layouts.len().saturating_sub(1))));
+        select_row(
+            app,
+            list,
+            Some(select.min(k.layouts.len().saturating_sub(1))),
+        );
         self.show_variants(app, k);
     }
 
@@ -272,8 +275,16 @@ impl Keyboard {
 
         let row = b.row(s, "kb.add");
         let line = b.line(row);
-        let names: Vec<&str> = self.known().iter().map(|l| l.description.as_str()).collect();
-        let de = self.known().iter().position(|l| l.name == "de").unwrap_or(0);
+        let names: Vec<&str> = self
+            .known()
+            .iter()
+            .map(|l| l.description.as_str())
+            .collect();
+        let de = self
+            .known()
+            .iter()
+            .position(|l| l.name == "de")
+            .unwrap_or(0);
         self.add_choice = Some(b.add(line, ComboBox::new(&names).selected(de).width(WIDE)));
         self.add = Some(b.add(line, Button::new("Hinzufügen")));
         self.show_layouts(b.app, k, 0);
@@ -289,7 +300,8 @@ impl Keyboard {
         );
         min_width(b.app, delay, 240.0);
         self.delay = Some(delay);
-        self.delay_label = Some(b.add(line, Label::new(&ms(k.repeat_delay)).style(LabelStyle::Dim)));
+        self.delay_label =
+            Some(b.add(line, Label::new(&ms(k.repeat_delay)).style(LabelStyle::Dim)));
 
         let row = b.row(s, "kb.rate");
         let line = b.line(row);
@@ -363,7 +375,8 @@ impl Page for Keyboard {
                 self.show_variants(app, &k);
             }
             ActionKind::Clicked if src == self.first => {
-                if let Some(s) = cx.save::<InputSettings>(|s| move_first(&mut s.keyboard, selected)) {
+                if let Some(s) = cx.save::<InputSettings>(|s| move_first(&mut s.keyboard, selected))
+                {
                     self.show_layouts(app, &s.keyboard, 0);
                 }
             }
@@ -385,7 +398,9 @@ impl Page for Keyboard {
                     .add_choice
                     .and_then(|id| app.widget::<ComboBox>(id))
                     .and_then(ComboBox::selection);
-                let Some(name) = choice.and_then(|i| self.known().get(i)).map(|l| l.name.clone())
+                let Some(name) = choice
+                    .and_then(|i| self.known().get(i))
+                    .map(|l| l.name.clone())
                 else {
                     return true;
                 };

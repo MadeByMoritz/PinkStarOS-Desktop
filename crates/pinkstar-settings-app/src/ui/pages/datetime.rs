@@ -10,7 +10,9 @@ use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_settings::DesktopSettings;
 use pinkstar_system::time::{TimeState, TimeZone};
 
-use super::{list_current, list_height, select_row, set_disabled, set_on, set_rows, set_text, Ctx, Page};
+use super::{
+    list_current, list_height, select_row, set_disabled, set_on, set_rows, set_text, Ctx, Page,
+};
 use crate::catalog::fold;
 use crate::model::format;
 use crate::ui::form::Builder;
@@ -178,10 +180,14 @@ impl Page for DateTime {
         }
         let zones = cx.backend.zones();
         let line = b.line(row);
-        self.filter = Some(b.add(
-            line,
-            TextField::new("").placeholder("Stadt oder Region").width(240.0),
-        ));
+        self.filter = Some(
+            b.add(
+                line,
+                TextField::new("")
+                    .placeholder("Stadt oder Region")
+                    .width(240.0),
+            ),
+        );
         self.apply = Some(b.add(line, Button::new("Übernehmen")));
         let list = b.add(
             row,
@@ -196,7 +202,10 @@ impl Page for DateTime {
         self.list = Some(list);
         self.zones = Some(zones);
         self.apply_filter(b.app, cx, "");
-        b.hint(row, "Das Ändern der Zeitzone fragt nach dem Passwort eines Administrators.");
+        b.hint(
+            row,
+            "Das Ändern der Zeitzone fragt nach dem Passwort eines Administrators.",
+        );
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {

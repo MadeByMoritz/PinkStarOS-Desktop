@@ -181,7 +181,7 @@ pub fn create(category: Category) -> Box<dyn Page> {
 pub fn to_pixmap(img: &RgbaImage) -> Option<Arc<Pixmap>> {
     let size = IntSize::from_wh(img.width(), img.height())?;
     let mut data = img.as_raw().clone();
-    for px in data.chunks_exact_mut(4) {
+    for px in data.as_chunks_mut::<4>().0 {
         let a = u16::from(px[3]);
         for c in &mut px[..3] {
             *c = ((u16::from(*c) * a + 127) / 255) as u8;

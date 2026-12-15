@@ -63,7 +63,8 @@ impl Page for Panel {
         let top = p.position == PanelPosition::Top;
         b.add(group, Radio::new("Unten").checked(!top));
         b.add(group, Radio::new("Oben").checked(top));
-        b.app.with_widget::<RadioGroup, _>(group, |w, c| w.select(c, Some(usize::from(top))));
+        b.app
+            .with_widget::<RadioGroup, _>(group, |w, c| w.select(c, Some(usize::from(top))));
         self.position = Some(group);
 
         let row = b.row(s, "panel.height");

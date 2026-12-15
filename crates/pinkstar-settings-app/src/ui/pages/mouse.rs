@@ -32,7 +32,10 @@ impl Page for Mouse {
 
         let row = b.row(s, "mouse.natural");
         self.natural = Some(b.add(row, Switch::new("").on(p.natural_scroll)));
-        b.hint(row, "Der Inhalt folgt den Fingern wie auf einem Touchscreen.");
+        b.hint(
+            row,
+            "Der Inhalt folgt den Fingern wie auf einem Touchscreen.",
+        );
 
         let row = b.row(s, "mouse.tap");
         self.tap = Some(b.add(row, Switch::new("").on(p.tap_to_click)));

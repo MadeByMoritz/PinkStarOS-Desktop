@@ -97,7 +97,10 @@ impl Page for Power {
 
         let row = b.row(s, "power.profile");
         if self.shape.1.is_empty() {
-            b.hint(row, "Energieprofile sind auf diesem System nicht verfügbar.");
+            b.hint(
+                row,
+                "Energieprofile sind auf diesem System nicht verfügbar.",
+            );
         } else {
             let group = b.add(row, RadioGroup::new(Axis::Vertical));
             let active = self
@@ -106,9 +109,13 @@ impl Page for Power {
                 .iter()
                 .position(|p| Some(p) == state.active_profile.as_ref());
             for (i, p) in self.shape.1.iter().enumerate() {
-                b.add(group, Radio::new(&profile_label(p)).checked(Some(i) == active));
+                b.add(
+                    group,
+                    Radio::new(&profile_label(p)).checked(Some(i) == active),
+                );
             }
-            b.app.with_widget::<RadioGroup, _>(group, |w, c| w.select(c, active));
+            b.app
+                .with_widget::<RadioGroup, _>(group, |w, c| w.select(c, active));
             self.profile = Some(group);
         }
 
@@ -125,7 +132,10 @@ impl Page for Power {
             row,
             ComboBox::new(&labels).selected(minutes_index(idle.screen_off_after_minutes)),
         ));
-        b.hint(row, "Gezählt ab der letzten Eingabe mit Maus oder Tastatur.");
+        b.hint(
+            row,
+            "Gezählt ab der letzten Eingabe mit Maus oder Tastatur.",
+        );
     }
 
     fn action(&mut self, _app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
@@ -198,8 +208,14 @@ mod tests {
             battery_text(&battery(BatteryState::Discharging)),
             "78 %, reicht noch 3 Std. 12 Min."
         );
-        assert_eq!(battery_text(&battery(BatteryState::Charging)), "78 %, wird geladen");
-        assert_eq!(battery_text(&battery(BatteryState::Full)), "78 %, voll geladen");
+        assert_eq!(
+            battery_text(&battery(BatteryState::Charging)),
+            "78 %, wird geladen"
+        );
+        assert_eq!(
+            battery_text(&battery(BatteryState::Full)),
+            "78 %, voll geladen"
+        );
     }
 
     #[test]

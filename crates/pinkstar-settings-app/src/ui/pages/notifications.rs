@@ -100,7 +100,10 @@ impl Page for Notifications {
         let s = b.section(page, "Benachrichtigungen");
         let row = b.row(s, "notify.dnd");
         self.dnd = Some(b.add(row, Switch::new("").on(n.do_not_disturb)));
-        b.hint(row, "Neue Benachrichtigungen landen still in der Liste der Leiste.");
+        b.hint(
+            row,
+            "Neue Benachrichtigungen landen still in der Liste der Leiste.",
+        );
         let row = b.row(s, "notify.timeout");
         let labels: Vec<String> = TIMEOUTS.iter().map(|s| format::seconds(*s)).collect();
         self.timeout = Some(b.add(

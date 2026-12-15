@@ -451,11 +451,8 @@ impl Page for Network {
                 .map(|w| w.access_point.ssid_bytes.clone());
             let networks = n.wifi_networks();
             set_rows(app, list, rows(n, &networks));
-            let again = previous.and_then(|p| {
-                networks
-                    .iter()
-                    .position(|w| w.access_point.ssid_bytes == p)
-            });
+            let again =
+                previous.and_then(|p| networks.iter().position(|w| w.access_point.ssid_bytes == p));
             self.networks = networks;
             select_row(app, list, again);
             list_height(app, list, list_rows(self.networks.len()), true);
