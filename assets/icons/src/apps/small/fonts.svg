@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Big letter A on a page. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<path d="M2.5,0.5 H9 L12.5,4 V15.5 H2.5 Z" fill="#FAFAFC" class="outline" stroke="#6E6E7E" stroke-linejoin="round"/><path d="M6.5,4 H8.5 L11,13 H9 L8.6,11.5 H6.4 L6,13 H4 Z M6.8,10 H8.2 L7.5,7 Z" fill="#24242C" fill-rule="evenodd"/>
+</svg>

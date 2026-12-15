@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Microphone with a red dot. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<rect x="3.5" y="0.5" width="5" height="9" rx="2.5" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="4" y="1" width="4" height="3" fill="#C4C4D2"/><path d="M2,7 A4,4 0 0 0 10,7 M6,11 V14 M3,14.5 H9" fill="none" stroke="#9A9AAA"/><circle cx="12.5" cy="12.5" r="3" fill="#E03030" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>

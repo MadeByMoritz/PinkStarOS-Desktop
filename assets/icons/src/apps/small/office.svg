@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Three documents fanned out: blue, green, orange. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<path d="M0.5,3.5 H6.5 V13.5 H0.5 Z" fill="#2F7BE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M4.5,1.5 H10.5 V11.5 H4.5 Z" fill="#3FBF4A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M9.5,4.5 H15.5 V14.5 H9.5 Z" fill="#FFA21A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M11,7.5 H14 M11,9.5 H14 M11,11.5 H13" stroke="#FFFFFF"/>
+</svg>

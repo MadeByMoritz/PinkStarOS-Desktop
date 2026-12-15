@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Pink shopping bag with a white star. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<path d="M5.5,5 V3.5 A2.5,2.5 0 0 1 10.5,3.5 V5" fill="none" stroke="#0B0B0F" stroke-width="1.2"/><path d="M2.5,5.5 H13.5 L14.5,15.5 H1.5 Z" fill="#FF3D81" stroke="#7A1535" stroke-width="1"/><path d="M8,7 L9,9.5 H11.5 L9.5,11 L10.3,13.5 L8,12 L5.7,13.5 L6.5,11 L4.5,9.5 H7 Z" fill="#FFFFFF"/>
+</svg>

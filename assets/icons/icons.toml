@@ -331,6 +331,7 @@ aliases = ["preferences-other", "gnome-control-center", "org.gnome.Settings", "s
 name = "utilities-system-monitor"
 context = "apps"
 layers = ["devices/monitor", "apps/graph"]
+small = ["apps/small/monitor"]
 aliases = ["org.gnome.SystemMonitor", "gnome-system-monitor", "system-monitor"]
 
 [[icon]]
@@ -2907,12 +2908,14 @@ aliases = ["mail-client", "thunderbird", "org.mozilla.Thunderbird", "evolution",
 name = "office-suite"
 context = "apps"
 layers = ["categories/briefcase", "badges/star"]
+small = ["apps/small/office"]
 aliases = ["libreoffice-startcenter", "libreoffice-main", "org.libreoffice.LibreOffice", "applications-office-suite"]
 
 [[icon]]
 name = "libreoffice-writer"
 context = "apps"
 layers = ["parts/page", "mimetypes/text", "apps/pencil"]
+small = ["apps/small/writer"]
 aliases = ["libreoffice-writer-symbolic", "abiword", "org.onlyoffice.desktopeditors"]
 
 [[icon]]
@@ -2935,24 +2938,28 @@ layers = ["parts/page", "mimetypes/drawing"]
 name = "multimedia-video-player"
 context = "apps"
 layers = ["devices/monitor", "apps/play-screen"]
+small = ["apps/small/video"]
 aliases = ["video-player", "vlc", "mpv", "totem", "org.gnome.Totem", "celluloid", "io.github.celluloid_player.Celluloid", "parole", "smplayer", "dragonplayer"]
 
 [[icon]]
 name = "multimedia-audio-player"
 context = "apps"
 layers = ["devices/headphones", "badges/plus"]
+small = ["apps/small/audioplayer"]
 aliases = ["audio-player", "rhythmbox", "org.gnome.Rhythmbox3", "audacious", "lollypop", "elisa", "org.kde.elisa", "clementine", "strawberry"]
 
 [[icon]]
 name = "audio-recorder"
 context = "apps"
 layers = ["panel/microphone", "badges/record"]
+small = ["apps/small/recorder"]
 aliases = ["gnome-sound-recorder", "org.gnome.SoundRecorder", "audacity"]
 
 [[icon]]
 name = "camera-app"
 context = "apps"
 layers = ["devices/camera-photo", "badges/plus"]
+small = ["apps/small/camera"]
 aliases = ["cheese", "org.gnome.Cheese", "org.gnome.Snapshot", "kamoso"]
 
 [[icon]]
@@ -2965,24 +2972,28 @@ aliases = ["gimp", "org.gimp.GIMP", "krita", "org.kde.krita", "inkscape", "org.i
 name = "pdf-viewer"
 context = "apps"
 layers = ["parts/page", "mimetypes/pdf"]
+small = ["apps/small/pdf"]
 aliases = ["evince", "org.gnome.Evince", "okular", "org.kde.okular", "atril", "qpdfview", "org.gnome.Papers"]
 
 [[icon]]
 name = "archive-manager"
 context = "apps"
 layers = ["mimetypes/package", "badges/down"]
+small = ["apps/small/archive"]
 aliases = ["file-roller", "org.gnome.FileRoller", "ark", "org.kde.ark", "engrampa", "xarchiver"]
 
 [[icon]]
 name = "software-store"
 context = "apps"
 layers = ["mimetypes/package", "badges/star"]
+small = ["apps/small/store"]
 aliases = ["gnome-software", "org.gnome.Software", "plasmadiscover", "org.kde.discover", "synaptic", "system-software-install"]
 
 [[icon]]
 name = "system-software-update"
 context = "apps"
 layers = ["mimetypes/package", "badges/up"]
+small = ["apps/small/update"]
 aliases = ["update-manager", "software-update", "software-properties"]
 
 [[icon]]
@@ -2995,54 +3006,63 @@ aliases = ["calamares", "debian-installer", "system-installer-symbolic"]
 name = "disk-utility"
 context = "apps"
 layers = ["devices/drive-harddisk", "badges/check"]
+small = ["apps/small/disks"]
 aliases = ["gnome-disks", "org.gnome.DiskUtility", "disks", "baobab", "org.gnome.baobab"]
 
 [[icon]]
 name = "partition-manager"
 context = "apps"
 layers = ["devices/drive-multidisk", "badges/gear"]
+small = ["apps/small/partition"]
 aliases = ["gparted", "partitionmanager", "org.kde.partitionmanager"]
 
 [[icon]]
 name = "hardware-info"
 context = "apps"
 layers = ["categories/chip", "badges/info"]
+small = ["apps/small/hardinfo"]
 aliases = ["hardinfo", "hardinfo2", "cpu-x", "io.missioncenter.MissionCenter"]
 
 [[icon]]
 name = "printer-settings"
 context = "apps"
 layers = ["devices/printer", "badges/gear"]
+small = ["apps/small/printers"]
 aliases = ["system-config-printer", "printer-settings-symbolic"]
 
 [[icon]]
 name = "bluetooth-manager"
 context = "apps"
 layers = ["devices/bluetooth", "badges/gear"]
+small = ["apps/small/btmanager"]
 aliases = ["blueman", "blueman-manager", "bluedevil"]
 
 [[icon]]
 name = "network-manager"
 context = "apps"
 layers = ["places/network-workgroup", "badges/gear"]
+small = ["apps/small/netmanager"]
 aliases = ["nm-connection-editor", "network-manager-symbolic", "preferences-system-network-proxy"]
 
 [[icon]]
 name = "vpn-client"
 context = "apps"
 layers = ["panel/shield", "badges/updown"]
+small = ["apps/small/vpn"]
 aliases = ["vpn", "openvpn", "wireguard", "protonvpn"]
 
 [[icon]]
 name = "password-manager"
 context = "apps"
 layers = ["status/password", "badges/lock"]
+small = ["apps/small/passwords"]
 aliases = ["keepassxc", "org.keepassxc.KeePassXC", "seahorse", "org.gnome.seahorse.Application", "bitwarden", "com.bitwarden.desktop"]
 
 [[icon]]
 name = "screenshot-tool"
 context = "apps"
 layers = ["devices/monitor", "apps/viewfinder"]
+small = ["apps/small/screenshot"]
 aliases = ["accessories-screenshot", "applets-screenshooter", "org.gnome.Screenshot", "flameshot", "spectacle", "org.kde.spectacle"]
 
 [[icon]]
@@ -3097,18 +3117,21 @@ aliases = ["empathy", "pidgin", "hexchat", "polari", "org.gnome.Polari", "konver
 name = "video-call"
 context = "apps"
 layers = ["devices/camera-web", "badges/updown"]
+small = ["apps/small/videocall"]
 aliases = ["jitsi-meet", "zoom", "skype", "linphone"]
 
 [[icon]]
 name = "remote-desktop"
 context = "apps"
 layers = ["devices/monitor", "badges/updown"]
+small = ["apps/small/remote"]
 aliases = ["remmina", "org.remmina.Remmina", "krdc", "vinagre", "org.gnome.Connections"]
 
 [[icon]]
 name = "virtual-machine"
 context = "apps"
 layers = ["parts/window", "badges/gear"]
+small = ["apps/small/vm"]
 aliases = ["virt-manager", "gnome-boxes", "org.gnome.Boxes", "virtualbox", "qemu"]
 
 [[icon]]
@@ -3121,6 +3144,7 @@ aliases = ["steam", "lutris", "net.lutris.Lutris", "gnome-games"]
 name = "development-ide"
 context = "apps"
 layers = ["parts/window", "categories/code"]
+small = ["apps/small/ide"]
 aliases = ["code", "codium", "com.visualstudio.code", "org.gnome.Builder", "kdevelop", "geany", "qtcreator", "eclipse", "intellij-idea"]
 
 [[icon]]
@@ -3145,18 +3169,21 @@ aliases = ["dictionary", "org.gnome.Dictionary", "goldendict", "artha"]
 name = "font-viewer"
 context = "apps"
 layers = ["parts/page", "mimetypes/font"]
+small = ["apps/small/fonts"]
 aliases = ["org.gnome.font-viewer", "gnome-font-viewer", "preferences-desktop-font", "kfontview", "font-manager"]
 
 [[icon]]
 name = "log-viewer"
 context = "apps"
 layers = ["parts/page", "mimetypes/text", "badges/search"]
+small = ["apps/small/logs"]
 aliases = ["gnome-logs", "org.gnome.Logs", "ksystemlog", "logviewer"]
 
 [[icon]]
 name = "backup-app"
 context = "apps"
 layers = ["devices/drive-harddisk", "parts/sync"]
+small = ["apps/small/backup"]
 aliases = ["deja-dup", "org.gnome.DejaDup", "backintime", "timeshift", "kbackup"]
 
 [[icon]]

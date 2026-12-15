@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Globe with a gear. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<circle cx="7" cy="7" r="6" fill="#2F7BE0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M3,5 H6 V7 H5 V9 H4 Z M8,2 H10 V4 H9 V5 H11 V8 H9 Z" fill="#E8F2FA"/><path d="M11,9 H14 V10 H15 V13 H14 V14 H11 V13 H10 V10 H11 Z" fill="#6E6E7E" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="12" y="11" width="1" height="1" fill="#FFFFFF"/>
+</svg>

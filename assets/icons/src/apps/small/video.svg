@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Screen with a large pink play button. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<rect x="0.5" y="1.5" width="15" height="11" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M5.5,4 V10.5 L11,7.25 Z" fill="#FF3D81" stroke="#FFFFFF" stroke-width="0.8" stroke-linejoin="round"/><path d="M5,14.5 H11" stroke="#9A9AAA"/>
+</svg>

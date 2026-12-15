@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- System monitor: screen with a pink graph. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<rect x="0.5" y="1.5" width="15" height="10" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="3" width="12" height="7" fill="#060608"/><path d="M2,7 H4 L5,4 L7,9 L9,5 L10,7 H14" fill="none" stroke="#FF3D81"/><path d="M6,12.5 H10 V14.5 H12" stroke="#9A9AAA" fill="none"/>
+</svg>

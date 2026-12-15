@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Headphones with a pink note. Own 16 px drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="zd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#62626F"/><stop offset="1" stop-color="#16161C"/></linearGradient><linearGradient id="zs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="16"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient></defs>
+<path d="M2.5,9 V7 A5.5,5.5 0 0 1 13.5,7 V9" fill="none" stroke="#9A9AAA" stroke-width="1.4"/><rect x="0.5" y="8.5" width="4" height="6" rx="1" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="11.5" y="8.5" width="4" height="6" rx="1" fill="url(#zd)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M7,6 H10 V7 H8 V11 H6 V10 H7 Z" fill="#FF3D81"/>
+</svg>
