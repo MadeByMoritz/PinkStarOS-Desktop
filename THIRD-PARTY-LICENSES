@@ -5,7 +5,7 @@ Diese Datei wird mit cargo-about erzeugt und nicht von Hand bearbeitet.
 
 Übersicht
 ---------
-MIT License (244)
+MIT License (261)
 Apache License 2.0 (7)
 Unicode License v3 (5)
 BSD 3-Clause "New" or "Revised" License (4)
@@ -1106,6 +1106,8 @@ MIT License (MIT)
 Verwendet von:
   - bitflags 2.13.2 <https://github.com/bitflags/bitflags>
   - log 0.4.35 <https://github.com/rust-lang/log>
+  - num-bigint 0.5.1 <https://github.com/rust-num/num-bigint>
+  - num-integer 0.1.47 <https://github.com/rust-num/num-integer>
   - num-traits 0.2.19 <https://github.com/rust-num/num-traits>
   - regex-automata 0.4.19 <https://github.com/rust-lang/regex>
   - regex-syntax 0.8.12 <https://github.com/rust-lang/regex>
@@ -1265,6 +1267,9 @@ MIT License (MIT)
 
 Verwendet von:
   - wayland-backend 0.3.17 <https://github.com/smithay/wayland-rs>
+  - wayland-client 0.31.15 <https://github.com/smithay/wayland-rs>
+  - wayland-cursor 0.31.14 <https://github.com/smithay/wayland-rs>
+  - wayland-protocols-experimental 20251230.0.3 <https://github.com/smithay/wayland-rs>
   - wayland-protocols-misc 0.3.12 <https://github.com/smithay/wayland-rs>
   - wayland-protocols-wlr 0.3.12 <https://github.com/smithay/wayland-rs>
   - wayland-protocols 0.32.13 <https://github.com/smithay/wayland-rs>
@@ -1332,6 +1337,7 @@ MIT License (MIT)
 Verwendet von:
   - unicode-bidi 0.3.18 <https://github.com/servo/unicode-bidi>
   - unicode-segmentation 1.14.0 <https://github.com/unicode-rs/unicode-segmentation>
+  - unicode-width 0.2.3 <https://github.com/unicode-rs/unicode-width>
 
 Copyright (c) 2015 The Rust Project Developers
 
@@ -1499,6 +1505,7 @@ DEALINGS IN THE SOFTWARE.
 MIT License (MIT)
 
 Verwendet von:
+  - xkbcommon 0.8.0 <https://github.com/rust-x-bindings/xkbcommon-rs>
   - xkbcommon 0.9.0 <https://github.com/rust-x-bindings/xkbcommon-rs>
 
 Copyright (c) 2016 Remi Thebault <remi.thebault@gmail.com>
@@ -1945,6 +1952,32 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+
+Verwendet von:
+  - smithay-client-toolkit 0.21.1 <https://github.com/smithay/client-toolkit>
+
+Copyright (c) 2018 Victor Berger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 MIT License (MIT)
@@ -2607,7 +2640,34 @@ SOFTWARE.
 MIT License (MIT)
 
 Verwendet von:
+  - calloop-wayland-source 0.4.2 <https://github.com/smithay/calloop-wayland-source>
+
+Copyright (c) 2023 Kirill Chibisov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+
+Verwendet von:
   - cursor-icon 1.2.0 <https://github.com/rust-windowing/cursor-icon>
+  - wayland-csd-frame 0.3.0 <https://github.com/rust-windowing/wayland-csd-frame>
 
 Copyright (c) 2023 Kirill Chibisov
 
@@ -3018,6 +3078,41 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 MIT License (MIT)
 
 Verwendet von:
+  - zerocopy-derive 0.8.66 <https://github.com/google/zerocopy>
+  - zerocopy 0.8.66 <https://github.com/google/zerocopy>
+
+Copyright 2023 The Fuchsia Authors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+
+Verwendet von:
   - filtra 0.1.1 <https://github.com/LaurenzV/filtra>
   - filtra_core 0.1.1 <https://github.com/LaurenzV/filtra>
   - filtra_kernels 0.1.1 <https://github.com/LaurenzV/filtra>
@@ -3129,6 +3224,50 @@ The above is the version of the MIT "Expat" License used by X.org:
 MIT License (MIT)
 
 Verwendet von:
+  - fax 0.2.7 <https://github.com/pdf-rs/fax>
+
+Copyright © 2021 The pdf-rs contributers.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+
+Verwendet von:
+  - jpeg-decoder 0.3.2 <https://github.com/image-rs/jpeg-decoder>
+
+MIT License
+
+Copyright (c) 2016 The jpeg-decoder Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+
+Verwendet von:
   - imagesize 0.15.0 <https://github.com/Roughsketch/imagesize>
 
 MIT License
@@ -3194,6 +3333,35 @@ Verwendet von:
 MIT License
 
 Copyright (c) 2017 Victor Brekenfeld
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+
+Verwendet von:
+  - tiff 0.11.3 <https://github.com/image-rs/image-tiff>
+
+MIT License
+
+Copyright (c) 2018 PistonDevelopers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -3655,6 +3823,7 @@ SOFTWARE.
 MIT License (MIT)
 
 Verwendet von:
+  - half 2.7.1 <https://github.com/VoidStarKat/half-rs>
   - linebender_resource_handle 0.1.1 <https://github.com/linebender/raw_resource_handle>
 
 MIT License
@@ -4265,6 +4434,35 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+
+Verwendet von:
+  - crunchy 0.2.4 <https://github.com/eira-fransham/crunchy>
+
+The MIT License (MIT)
+
+Copyright 2017-2023 Eira Fransham.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 
 ------------------------------------------------------------------------------
