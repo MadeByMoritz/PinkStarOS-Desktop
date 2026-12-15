@@ -359,11 +359,16 @@ impl Files {
             }
             self.message(rt, "dialog-error", &text::job_incomplete(job.title), &text);
         }
+        let was_full = self.trash_full;
         self.trash_full = !self.trash.is_empty();
         for wi in 0..self.wins.len() {
             self.wins[wi].menus = None;
             self.update_menus(rt, wi);
             self.mark_cut(rt, wi);
+            if was_full != self.trash_full {
+                // The sidebar shows the trash full or empty.
+                self.refresh_sidebar(rt, wi);
+            }
         }
         if self.wins.is_empty() && self.jobs.is_empty() && self.dialogs.is_empty() {
             rt.quit();

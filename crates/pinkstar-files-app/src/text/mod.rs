@@ -339,6 +339,10 @@ pub fn stats_first_frame(frame_ms: f64, process_ms: f64) -> String {
     format!("erstes Bild nach {frame_ms:.1} ms (Prozessstart {process_ms:.1} ms)")
 }
 
+pub fn stats_first_rows(entries: usize, ms: f64) -> String {
+    format!("erste {entries} Einträge nach {ms:.1} ms")
+}
+
 pub fn stats_loaded(entries: usize, ms: f64) -> String {
     format!("geladen: {entries} Einträge nach {ms:.1} ms")
 }

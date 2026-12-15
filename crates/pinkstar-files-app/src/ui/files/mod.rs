@@ -181,6 +181,8 @@ pub struct Files {
     pub(crate) progress: Option<jobs::ProgressWin>,
     pub(crate) opts: Options,
     pub(crate) first_frame: Option<Duration>,
+    /// `--stats` has reported the first entries.
+    pub(crate) first_rows: bool,
 }
 
 thread_local! {
@@ -276,6 +278,7 @@ impl Files {
             progress: None,
             opts,
             first_frame: None,
+            first_rows: false,
             base,
         };
         let rc = Rc::new(RefCell::new(files));

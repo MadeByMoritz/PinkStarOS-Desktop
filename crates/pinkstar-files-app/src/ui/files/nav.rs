@@ -169,6 +169,16 @@ impl Files {
                     return;
                 }
                 let select = tab.select.clone();
+                if self.opts.stats && wi == 0 && !self.first_rows {
+                    self.first_rows = true;
+                    println!(
+                        "{}",
+                        text::stats_first_rows(
+                            entries.len(),
+                            rt.started().elapsed().as_secs_f64() * 1e3
+                        )
+                    );
+                }
                 let found = self.view(rt, wi, |v, cx| {
                     v.model_mut().extend(entries);
                     v.set_placeholder(cx, "");
