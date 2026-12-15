@@ -57,3 +57,70 @@ fn screen_screenshot_has_the_output_size() {
     let file = std::fs::read(&path).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(png_size(&file), (SIZE.0 as u32, SIZE.1 as u32));
 }
+
+fn pointer(comp: &Compositor, x: f64, y: f64, button: Option<&str>) {
+    let r = ipc(
+        comp,
+        &pinkstar_ipc::Request::InjectPointer {
+            x,
+            y,
+            button: button.map(str::to_owned),
+            scroll: 0,
+        },
+    );
+    assert!(r.ok, "{:?}", r.error);
+}
+
+#[test]
+fn area_selection_darkens_shows_and_saves_the_area() {
+    let comp = start("shot-area");
+    let events = subscribe(&comp);
+    let before = pixel(&comp, 20, 20);
+    key(&comp, "Shift+Print");
+    pointer(&comp, 100.0, 100.0, Some("left-down"));
+    pointer(&comp, 300.0, 250.0, None);
+    // Outside the area the screen is darker, inside it is unchanged.
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    let outside = pixel(&comp, 20, 20);
+    let inside = pixel(&comp, 200, 170);
+    assert!(
+        outside[0] + 3 < before[0].max(4),
+        "{outside:?} vs {before:?}"
+    );
+    assert!(
+        close_to(inside, [before[0], before[1], before[2]], 30),
+        "{inside:?}"
+    );
+    pointer(&comp, 300.0, 250.0, Some("left-up"));
+    let Event::ScreenshotSaved { path } = expect_event(&events, "saved", |e| {
+        matches!(e, Event::ScreenshotSaved { .. })
+    }) else {
+        unreachable!()
+    };
+    let file = std::fs::read(&path).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(png_size(&file), (200, 150));
+    // The overlay is gone again.
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    assert!(close_to(
+        pixel(&comp, 20, 20),
+        [before[0], before[1], before[2]],
+        2
+    ));
+}
+
+#[test]
+fn escape_cancels_the_area_selection() {
+    let comp = start("shot-cancel");
+    let before = pixel(&comp, 20, 20);
+    key(&comp, "Shift+Print");
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    assert_ne!(pixel(&comp, 20, 20), before, "no overlay");
+    key(&comp, "Escape");
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    assert_eq!(pixel(&comp, 20, 20), before);
+    // Keys and clicks work normally again.
+    key(&comp, "Super+2");
+    assert_eq!(state(&comp).outputs[0].active_desktop, 2);
+    let shots = comp.dir.join("Bilder/Bildschirmfotos");
+    assert!(!shots.exists() || std::fs::read_dir(&shots).map(|d| d.count()).unwrap_or(0) == 0);
+}

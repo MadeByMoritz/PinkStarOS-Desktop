@@ -51,8 +51,10 @@ pub enum Request {
     /// Headless tests only: type a key combination like `Super+Left`.
     InjectKey { combo: String },
     /// Headless tests only: move the pointer to a position and, with a
-    /// `button` ("left", "middle", "right"), click there; `scroll` turns the
-    /// wheel by that many notches (positive is down).
+    /// `button` ("left", "middle", "right"), click there; "left-down" and
+    /// "left-up" (likewise for the others) only press or release, for
+    /// drags. `scroll` turns the wheel by that many notches (positive is
+    /// down).
     InjectPointer {
         x: f64,
         y: f64,

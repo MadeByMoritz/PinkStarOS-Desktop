@@ -235,17 +235,30 @@ impl Comp {
         if !matches!(self.backend, crate::backend::Backend::Headless(_)) {
             return Err("inject-pointer only works in the headless backend".into());
         }
-        let code = match button {
-            None => None,
-            Some("left") => Some(BTN_LEFT),
-            Some("right") => Some(BTN_RIGHT),
-            Some("middle") => Some(BTN_MIDDLE),
-            Some(other) => return Err(format!("unknown button '{other}'")),
+        // "left" clicks; "left-down" and "left-up" press or release only,
+        // for drags.
+        let (name, press, release) = match button.map(|b| b.split_once('-').unwrap_or((b, ""))) {
+            None => ("", false, false),
+            Some((b, "")) => (b, true, true),
+            Some((b, "down")) => (b, true, false),
+            Some((b, "up")) => (b, false, true),
+            Some((_, other)) => return Err(format!("unknown button action '{other}'")),
+        };
+        let code = match name {
+            "" => None,
+            "left" => Some(BTN_LEFT),
+            "right" => Some(BTN_RIGHT),
+            "middle" => Some(BTN_MIDDLE),
+            other => return Err(format!("unknown button '{other}'")),
         };
         self.pointer_moved(Point::from((x, y)), InputTime::now());
         if let Some(code) = code {
-            self.on_button(code, ButtonState::Pressed, InputTime::now());
-            self.on_button(code, ButtonState::Released, InputTime::now());
+            if press {
+                self.on_button(code, ButtonState::Pressed, InputTime::now());
+            }
+            if release {
+                self.on_button(code, ButtonState::Released, InputTime::now());
+            }
         }
         if scroll != 0 {
             let Some(pointer) = self.seat.get_pointer() else {
