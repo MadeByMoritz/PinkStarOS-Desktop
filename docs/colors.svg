@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1036" height="1296" viewBox="0 0 1036 1296" font-family="sans-serif">
+<rect width="1036" height="1296" fill="#222229"/>
+<text x="24" y="42" font-size="18" font-weight="700" fill="#F2F2F6">Marke</text>
+<rect x="24" y="56" width="238" height="52" rx="4" fill="#FF3D81" stroke="#4A4A56"/>
+<text x="34" y="78" font-size="13" font-weight="600" fill="#FFFFFF">Pink</text>
+<text x="34" y="96" font-size="12" font-family="monospace" fill="#FFFFFF">#FF3D81</text>
+<rect x="274" y="56" width="238" height="52" rx="4" fill="#FFC4D3" stroke="#4A4A56"/>
+<text x="284" y="78" font-size="13" font-weight="600" fill="#0B0B0F">Pink hell</text>
+<text x="284" y="96" font-size="12" font-family="monospace" fill="#0B0B0F">#FFC4D3</text>
+<rect x="524" y="56" width="238" height="52" rx="4" fill="#C13A5C" stroke="#4A4A56"/>
+<text x="534" y="78" font-size="13" font-weight="600" fill="#FFFFFF">Pink dunkel</text>
+<text x="534" y="96" font-size="12" font-family="monospace" fill="#FFFFFF">#C13A5C</text>
+<rect x="774" y="56" width="238" height="52" rx="4" fill="#FF8FB3" stroke="#4A4A56"/>
+<text x="784" y="78" font-size="13" font-weight="600" fill="#0B0B0F">Pink heiß</text>
+<text x="784" y="96" font-size="12" font-family="monospace" fill="#0B0B0F">#FF8FB3</text>
+<rect x="24" y="120" width="238" height="52" rx="4" fill="#7A1535" stroke="#4A4A56"/>
+<text x="34" y="142" font-size="13" font-weight="600" fill="#FFFFFF">Wein</text>
+<text x="34" y="160" font-size="12" font-family="monospace" fill="#FFFFFF">#7A1535</text>
+<rect x="274" y="120" width="238" height="52" rx="4" fill="#0B0B0F" stroke="#4A4A56"/>
+<text x="284" y="142" font-size="13" font-weight="600" fill="#FFFFFF">Tinte</text>
+<text x="284" y="160" font-size="12" font-family="monospace" fill="#FFFFFF">#0B0B0F</text>
+<rect x="524" y="120" width="238" height="52" rx="4" fill="#6E6E7E" stroke="#4A4A56"/>
+<text x="534" y="142" font-size="13" font-weight="600" fill="#FFFFFF">Grau</text>
+<text x="534" y="160" font-size="12" font-family="monospace" fill="#FFFFFF">#6E6E7E</text>
+<rect x="774" y="120" width="238" height="52" rx="4" fill="#C4C4D2" stroke="#4A4A56"/>
+<text x="784" y="142" font-size="13" font-weight="600" fill="#0B0B0F">Hellgrau</text>
+<text x="784" y="160" font-size="12" font-family="monospace" fill="#0B0B0F">#C4C4D2</text>
+<rect x="24" y="184" width="238" height="52" rx="4" fill="#FFFFFF" stroke="#4A4A56"/>
+<text x="34" y="206" font-size="13" font-weight="600" fill="#0B0B0F">Weiß</text>
+<text x="34" y="224" font-size="12" font-family="monospace" fill="#0B0B0F">#FFFFFF</text>
+<text x="24" y="282" font-size="18" font-weight="700" fill="#F2F2F6">Graphit (Fensterrahmen und Flächen)</text>
+<rect x="24" y="296" width="238" height="52" rx="4" fill="#4A4A56" stroke="#4A4A56"/>
+<text x="34" y="318" font-size="13" font-weight="600" fill="#FFFFFF">Graphit hell</text>
+<text x="34" y="336" font-size="12" font-family="monospace" fill="#FFFFFF">#4A4A56</text>
+<rect x="274" y="296" width="238" height="52" rx="4" fill="#3A3A44" stroke="#4A4A56"/>
+<text x="284" y="318" font-size="13" font-weight="600" fill="#FFFFFF">Graphit oben</text>
+<text x="284" y="336" font-size="12" font-family="monospace" fill="#FFFFFF">#3A3A44</text>
+<rect x="524" y="296" width="238" height="52" rx="4" fill="#2A2A32" stroke="#4A4A56"/>
+<text x="534" y="318" font-size="13" font-weight="600" fill="#FFFFFF">Graphit Fläche</text>
+<text x="534" y="336" font-size="12" font-family="monospace" fill="#FFFFFF">#2A2A32</text>
+<rect x="774" y="296" width="238" height="52" rx="4" fill="#1C1C22" stroke="#4A4A56"/>
+<text x="784" y="318" font-size="13" font-weight="600" fill="#FFFFFF">Graphit Mitte</text>
+<text x="784" y="336" font-size="12" font-family="monospace" fill="#FFFFFF">#1C1C22</text>
+<rect x="24" y="360" width="238" height="52" rx="4" fill="#222229" stroke="#4A4A56"/>
+<text x="34" y="382" font-size="13" font-weight="600" fill="#FFFFFF">Fenster</text>
+<text x="34" y="400" font-size="12" font-family="monospace" fill="#FFFFFF">#222229</text>
+<rect x="274" y="360" width="238" height="52" rx="4" fill="#24242B" stroke="#4A4A56"/>
+<text x="284" y="382" font-size="13" font-weight="600" fill="#FFFFFF">Leiste unten</text>
+<text x="284" y="400" font-size="12" font-family="monospace" fill="#FFFFFF">#24242B</text>
+<rect x="524" y="360" width="238" height="52" rx="4" fill="#131318" stroke="#4A4A56"/>
+<text x="534" y="382" font-size="13" font-weight="600" fill="#FFFFFF">Feld</text>
+<text x="534" y="400" font-size="12" font-family="monospace" fill="#FFFFFF">#131318</text>
+<rect x="774" y="360" width="238" height="52" rx="4" fill="#18181E" stroke="#4A4A56"/>
+<text x="784" y="382" font-size="13" font-weight="600" fill="#FFFFFF">Feld Wechselzeile</text>
+<text x="784" y="400" font-size="12" font-family="monospace" fill="#FFFFFF">#18181E</text>
+<rect x="24" y="424" width="238" height="52" rx="4" fill="#2E2E37" stroke="#4A4A56"/>
+<text x="34" y="446" font-size="13" font-weight="600" fill="#FFFFFF">Überfahren</text>
+<text x="34" y="464" font-size="12" font-family="monospace" fill="#FFFFFF">#2E2E37</text>
+<rect x="274" y="424" width="238" height="52" rx="4" fill="#16161B" stroke="#4A4A56"/>
+<text x="284" y="446" font-size="13" font-weight="600" fill="#FFFFFF">Tooltip</text>
+<text x="284" y="464" font-size="12" font-family="monospace" fill="#FFFFFF">#16161B</text>
+<rect x="524" y="424" width="238" height="52" rx="4" fill="#0F0F13" stroke="#4A4A56"/>
+<text x="534" y="446" font-size="13" font-weight="600" fill="#FFFFFF">Kante dunkel</text>
+<text x="534" y="464" font-size="12" font-family="monospace" fill="#FFFFFF">#0F0F13</text>
+<rect x="774" y="424" width="238" height="52" rx="4" fill="#52525E" stroke="#4A4A56"/>
+<text x="784" y="446" font-size="13" font-weight="600" fill="#FFFFFF">Erhaben oben</text>
+<text x="784" y="464" font-size="12" font-family="monospace" fill="#FFFFFF">#52525E</text>
+<rect x="24" y="488" width="238" height="52" rx="4" fill="#5A5A68" stroke="#4A4A56"/>
+<text x="34" y="510" font-size="13" font-weight="600" fill="#FFFFFF">Knopf oben</text>
+<text x="34" y="528" font-size="12" font-family="monospace" fill="#FFFFFF">#5A5A68</text>
+<rect x="274" y="488" width="238" height="52" rx="4" fill="#14141A" stroke="#4A4A56"/>
+<text x="284" y="510" font-size="13" font-weight="600" fill="#FFFFFF">Knopf unten</text>
+<text x="284" y="528" font-size="12" font-family="monospace" fill="#FFFFFF">#14141A</text>
+<rect x="524" y="488" width="238" height="52" rx="4" fill="#F4F4F8" stroke="#4A4A56"/>
+<text x="534" y="510" font-size="13" font-weight="600" fill="#0B0B0F">Glas oben</text>
+<text x="534" y="528" font-size="12" font-family="monospace" fill="#0B0B0F">#F4F4F8</text>
+<rect x="774" y="488" width="238" height="52" rx="4" fill="#8A8A98" stroke="#4A4A56"/>
+<text x="784" y="510" font-size="13" font-weight="600" fill="#FFFFFF">Glas unten</text>
+<text x="784" y="528" font-size="12" font-family="monospace" fill="#FFFFFF">#8A8A98</text>
+<text x="24" y="586" font-size="18" font-weight="700" fill="#F2F2F6">Text</text>
+<rect x="24" y="600" width="238" height="52" rx="4" fill="#F2F2F6" stroke="#4A4A56"/>
+<text x="34" y="622" font-size="13" font-weight="600" fill="#0B0B0F">Text</text>
+<text x="34" y="640" font-size="12" font-family="monospace" fill="#0B0B0F">#F2F2F6</text>
+<rect x="274" y="600" width="238" height="52" rx="4" fill="#9A9AA8" stroke="#4A4A56"/>
+<text x="284" y="622" font-size="13" font-weight="600" fill="#0B0B0F">Text gedimmt</text>
+<text x="284" y="640" font-size="12" font-family="monospace" fill="#0B0B0F">#9A9AA8</text>
+<rect x="524" y="600" width="238" height="52" rx="4" fill="#5E5E6C" stroke="#4A4A56"/>
+<text x="534" y="622" font-size="13" font-weight="600" fill="#FFFFFF">Text gesperrt</text>
+<text x="534" y="640" font-size="12" font-family="monospace" fill="#FFFFFF">#5E5E6C</text>
+<text x="24" y="698" font-size="18" font-weight="700" fill="#F2F2F6">Zustände</text>
+<rect x="24" y="712" width="238" height="52" rx="4" fill="#4FB37A" stroke="#4A4A56"/>
+<text x="34" y="734" font-size="13" font-weight="600" fill="#FFFFFF">Erfolg</text>
+<text x="34" y="752" font-size="12" font-family="monospace" fill="#FFFFFF">#4FB37A</text>
+<rect x="274" y="712" width="238" height="52" rx="4" fill="#E8A33D" stroke="#4A4A56"/>
+<text x="284" y="734" font-size="13" font-weight="600" fill="#0B0B0F">Warnung</text>
+<text x="284" y="752" font-size="12" font-family="monospace" fill="#0B0B0F">#E8A33D</text>
+<rect x="524" y="712" width="238" height="52" rx="4" fill="#FF3D81" stroke="#4A4A56"/>
+<text x="534" y="734" font-size="13" font-weight="600" fill="#FFFFFF">Fehler</text>
+<text x="534" y="752" font-size="12" font-family="monospace" fill="#FFFFFF">#FF3D81</text>
+<rect x="774" y="712" width="238" height="52" rx="4" fill="#FF8FB3" stroke="#4A4A56"/>
+<text x="784" y="734" font-size="13" font-weight="600" fill="#0B0B0F">Link</text>
+<text x="784" y="752" font-size="12" font-family="monospace" fill="#0B0B0F">#FF8FB3</text>
+<rect x="24" y="776" width="238" height="52" rx="4" fill="#C9A0B4" stroke="#4A4A56"/>
+<text x="34" y="798" font-size="13" font-weight="600" fill="#0B0B0F">Link besucht</text>
+<text x="34" y="816" font-size="12" font-family="monospace" fill="#0B0B0F">#C9A0B4</text>
+<text x="24" y="874" font-size="18" font-weight="700" fill="#F2F2F6">Komet (Terminal)</text>
+<rect x="24" y="888" width="238" height="52" rx="4" fill="#101015" stroke="#4A4A56"/>
+<text x="34" y="910" font-size="13" font-weight="600" fill="#FFFFFF">Hintergrund</text>
+<text x="34" y="928" font-size="12" font-family="monospace" fill="#FFFFFF">#101015</text>
+<rect x="274" y="888" width="238" height="52" rx="4" fill="#E6E3EB" stroke="#4A4A56"/>
+<text x="284" y="910" font-size="13" font-weight="600" fill="#0B0B0F">Schrift</text>
+<text x="284" y="928" font-size="12" font-family="monospace" fill="#0B0B0F">#E6E3EB</text>
+<rect x="524" y="888" width="238" height="52" rx="4" fill="#FF3D81" stroke="#4A4A56"/>
+<text x="534" y="910" font-size="13" font-weight="600" fill="#FFFFFF">Cursor</text>
+<text x="534" y="928" font-size="12" font-family="monospace" fill="#FFFFFF">#FF3D81</text>
+<rect x="774" y="888" width="238" height="52" rx="4" fill="#5C2340" stroke="#4A4A56"/>
+<text x="784" y="910" font-size="13" font-weight="600" fill="#FFFFFF">Auswahl</text>
+<text x="784" y="928" font-size="12" font-family="monospace" fill="#FFFFFF">#5C2340</text>
+<rect x="24" y="952" width="238" height="52" rx="4" fill="#8A5A12" stroke="#4A4A56"/>
+<text x="34" y="974" font-size="13" font-weight="600" fill="#FFFFFF">Suchtreffer</text>
+<text x="34" y="992" font-size="12" font-family="monospace" fill="#FFFFFF">#8A5A12</text>
+<rect x="274" y="952" width="238" height="52" rx="4" fill="#1E1E26" stroke="#4A4A56"/>
+<text x="284" y="974" font-size="13" font-weight="600" fill="#FFFFFF">ANSI 0 Schwarz</text>
+<text x="284" y="992" font-size="12" font-family="monospace" fill="#FFFFFF">#1E1E26</text>
+<rect x="524" y="952" width="238" height="52" rx="4" fill="#E8596E" stroke="#4A4A56"/>
+<text x="534" y="974" font-size="13" font-weight="600" fill="#FFFFFF">ANSI 1 Rot</text>
+<text x="534" y="992" font-size="12" font-family="monospace" fill="#FFFFFF">#E8596E</text>
+<rect x="774" y="952" width="238" height="52" rx="4" fill="#7DD3A0" stroke="#4A4A56"/>
+<text x="784" y="974" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 2 Grün</text>
+<text x="784" y="992" font-size="12" font-family="monospace" fill="#0B0B0F">#7DD3A0</text>
+<rect x="24" y="1016" width="238" height="52" rx="4" fill="#F0C674" stroke="#4A4A56"/>
+<text x="34" y="1038" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 3 Gelb</text>
+<text x="34" y="1056" font-size="12" font-family="monospace" fill="#0B0B0F">#F0C674</text>
+<rect x="274" y="1016" width="238" height="52" rx="4" fill="#6FA8F2" stroke="#4A4A56"/>
+<text x="284" y="1038" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 4 Blau</text>
+<text x="284" y="1056" font-size="12" font-family="monospace" fill="#0B0B0F">#6FA8F2</text>
+<rect x="524" y="1016" width="238" height="52" rx="4" fill="#C88CF0" stroke="#4A4A56"/>
+<text x="534" y="1038" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 5 Magenta</text>
+<text x="534" y="1056" font-size="12" font-family="monospace" fill="#0B0B0F">#C88CF0</text>
+<rect x="774" y="1016" width="238" height="52" rx="4" fill="#5ECFD6" stroke="#4A4A56"/>
+<text x="784" y="1038" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 6 Cyan</text>
+<text x="784" y="1056" font-size="12" font-family="monospace" fill="#0B0B0F">#5ECFD6</text>
+<rect x="24" y="1080" width="238" height="52" rx="4" fill="#C8C5D0" stroke="#4A4A56"/>
+<text x="34" y="1102" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 7 Weiß</text>
+<text x="34" y="1120" font-size="12" font-family="monospace" fill="#0B0B0F">#C8C5D0</text>
+<rect x="274" y="1080" width="238" height="52" rx="4" fill="#4C4B5A" stroke="#4A4A56"/>
+<text x="284" y="1102" font-size="13" font-weight="600" fill="#FFFFFF">ANSI 8 Schwarz hell</text>
+<text x="284" y="1120" font-size="12" font-family="monospace" fill="#FFFFFF">#4C4B5A</text>
+<rect x="524" y="1080" width="238" height="52" rx="4" fill="#FF7D90" stroke="#4A4A56"/>
+<text x="534" y="1102" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 9 Rot hell</text>
+<text x="534" y="1120" font-size="12" font-family="monospace" fill="#0B0B0F">#FF7D90</text>
+<rect x="774" y="1080" width="238" height="52" rx="4" fill="#A3E8BE" stroke="#4A4A56"/>
+<text x="784" y="1102" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 10 Grün hell</text>
+<text x="784" y="1120" font-size="12" font-family="monospace" fill="#0B0B0F">#A3E8BE</text>
+<rect x="24" y="1144" width="238" height="52" rx="4" fill="#FFDB99" stroke="#4A4A56"/>
+<text x="34" y="1166" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 11 Gelb hell</text>
+<text x="34" y="1184" font-size="12" font-family="monospace" fill="#0B0B0F">#FFDB99</text>
+<rect x="274" y="1144" width="238" height="52" rx="4" fill="#98C2FF" stroke="#4A4A56"/>
+<text x="284" y="1166" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 12 Blau hell</text>
+<text x="284" y="1184" font-size="12" font-family="monospace" fill="#0B0B0F">#98C2FF</text>
+<rect x="524" y="1144" width="238" height="52" rx="4" fill="#DDB0FF" stroke="#4A4A56"/>
+<text x="534" y="1166" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 13 Magenta hell</text>
+<text x="534" y="1184" font-size="12" font-family="monospace" fill="#0B0B0F">#DDB0FF</text>
+<rect x="774" y="1144" width="238" height="52" rx="4" fill="#8DE6EB" stroke="#4A4A56"/>
+<text x="784" y="1166" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 14 Cyan hell</text>
+<text x="784" y="1184" font-size="12" font-family="monospace" fill="#0B0B0F">#8DE6EB</text>
+<rect x="24" y="1208" width="238" height="52" rx="4" fill="#F5F3F8" stroke="#4A4A56"/>
+<text x="34" y="1230" font-size="13" font-weight="600" fill="#0B0B0F">ANSI 15 Weiß hell</text>
+<text x="34" y="1248" font-size="12" font-family="monospace" fill="#0B0B0F">#F5F3F8</text>
+</svg>
