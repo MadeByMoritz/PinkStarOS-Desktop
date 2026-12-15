@@ -2,5 +2,5 @@
 <!-- Letter T with a plus. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
 <defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#5E5E6A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
-<path d="M0.5,1.5 H11.5 V4.5 H7.5 V13.5 H4.5 V4.5 H0.5 Z" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M11,8 H13 V10 H15 V12 H13 V14 H11 V12 H9 V10 H11 Z" fill="url(#p)" stroke="#7A1535" stroke-width="1" stroke-linejoin="round" transform="translate(0.5 0.5)"/>
+<path d="M0.5,1.5 H11.5 V4.5 H7.5 V13.5 H4.5 V4.5 H0.5 Z" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M11,8 H13 V10 H15 V12 H13 V14 H11 V12 H9 V10 H11 Z" fill="url(#p)" stroke="#7A1535" stroke-width="1" stroke-linejoin="round" transform="translate(0.5 0.5)"/>
 </svg>

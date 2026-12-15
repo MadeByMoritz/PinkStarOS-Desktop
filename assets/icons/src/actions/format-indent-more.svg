@@ -2,5 +2,5 @@
 <!-- Lines indented with an arrow. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
 <defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#5E5E6A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
-<path d="M7,3.5 H15 M7,7.5 H15 M7,11.5 H15 M1,14.5 H15" stroke="#6E6E7E" stroke-width="1.4"/><path d="M1.5,4.5 L5.5,7.5 L1.5,10.5 Z" fill="url(#p)" stroke="#7A1535" stroke-width="1" stroke-linejoin="round"/>
+<path d="M7,3.5 H15 M7,7.5 H15 M7,11.5 H15 M1,14.5 H15" stroke="#0B0B0F" stroke-width="3.2"/><path d="M7,3.5 H15 M7,7.5 H15 M7,11.5 H15 M1,14.5 H15" stroke="#B4B4C2" stroke-width="1.4"/><path d="M1.5,4.5 L5.5,7.5 L1.5,10.5 Z" fill="url(#p)" stroke="#7A1535" stroke-width="1" stroke-linejoin="round"/>
 </svg>

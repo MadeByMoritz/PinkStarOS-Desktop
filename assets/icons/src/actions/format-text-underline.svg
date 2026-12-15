@@ -2,5 +2,5 @@
 <!-- Underlined U. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
 <defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#5E5E6A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
-<path d="M3.5,0.5 H6.5 V7.5 C6.5,9 7,10 8,10 C9,10 9.5,9 9.5,7.5 V0.5 H12.5 V7.5 C12.5,10.8 10.8,12.5 8,12.5 C5.2,12.5 3.5,10.8 3.5,7.5 Z" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="14" width="12" height="2" fill="#FF3D81"/>
+<path d="M3.5,0.5 H6.5 V7.5 C6.5,9 7,10 8,10 C9,10 9.5,9 9.5,7.5 V0.5 H12.5 V7.5 C12.5,10.8 10.8,12.5 8,12.5 C5.2,12.5 3.5,10.8 3.5,7.5 Z" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="14" width="12" height="2" fill="#FF3D81"/>
 </svg>
