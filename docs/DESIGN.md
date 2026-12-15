@@ -25,6 +25,7 @@ Prozesse laufen als gewöhnliche Clients.
 | `crates/pinkstar-auth` | PAM, Passwörter, Benutzerliste, Greeter-Protokoll (siehe [LOGIN.md](LOGIN.md)) |
 | `crates/pinkstar-greeterd` | Login-Dienst `pinkstar-greeterd` und Text-Client `pinkstar-greeter-cli` |
 | `crates/pinkstar-system` | UI-unabhängige Anbindung der Systemdienste: Energie, Helligkeit, Netzwerk, Bluetooth, Audio, Zeit, Benachrichtigungs-Server, Tray. Beschrieben in [SYSTEM.md](SYSTEM.md) |
+| `crates/pinkstar-term` | UI-unabhängiger Kern des Terminals: PTY und Kindprozess, VT/xterm-Emulation, Scrollback mit Reflow, Auswahl, Suche, Tastatur- und Mauskodierung, Farbschema. Beschrieben in [TERMINAL.md](TERMINAL.md) |
 | `crates/pinkstar-settings` | Gemeinsame Benutzer-Einstellungen aller Teile (typisierte Abschnitte, Migration, atomisches Schreiben, Live-Reload) und die Hintergrund-Rotation samt Auswahl der Bildvariante pro Ausgabe |
 
 ## Anmeldung
@@ -255,6 +256,15 @@ für die Sitzung liegen in `packaging/themes/`. Einzelheiten in
   `appearance.animations`; Ziel ist `input.toml`/`desktop.toml` als einzige
   Quelle mit einer Migration, die alte Werte aus `compositor.toml` übernimmt.
 
+## Terminal
+
+`pinkstar-term` enthält alles außer Fenster und Zeichnen. Den Escape-Parser
+(DEC-Zustandsdiagramm) haben wir selbst geschrieben statt `vte` zu nehmen:
+`vte` begrenzt OSC-Längen nur ohne `std`, und ein eigener Parser erlaubt die
+schnellen Pfade für Text und CSI-Parameter. Fertige Emulatoren
+(alacritty_terminal, vt100, wezterm-term) werden nicht verwendet. Einzelheiten
+in [TERMINAL.md](TERMINAL.md).
+
 ## Crate-Wahl
 
 Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
@@ -284,6 +294,8 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | libc | 0.2.191 | MIT OR Apache-2.0 | Benutzer- und Gruppennamen über NSS, Ortszeit für `.trashinfo` | Ohnehin im Baum; nur `getpwuid_r`, `getgrgid_r`, `localtime_r`, `mktime`, für die es keine sichere Alternative gibt |
 | image (zusätzlich `gif`, `webp`, `bmp`) | 0.25.10 | MIT OR Apache-2.0 | Vorschaubilder im Dateimanager | Nur die Decoder der gängigen Rasterformate; SVG über das vorhandene resvg |
 | num-bigint, num-integer, num-traits | 0.5.1, 0.1.47, 0.2.19 | MIT OR Apache-2.0 | Exakte Brüche in `pinkstar-calc` | Große Ganzzahlen sind die Grundlage, damit `0.1 + 0.2` genau `0.3` ergibt; der Bruchtyp darüber ist eigener Code, weil `num-rational` noch an num-bigint 0.4 hängt. Kleine, verbreitete Crates ohne weitere Abhängigkeiten |
+| unicode-width | 0.2.3 | MIT OR Apache-2.0 | Zeichenbreiten im Terminal | East Asian Width nach UAX #11, kleine Tabellen, ohne Abhängigkeiten |
+| unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Graphem-Cluster im Terminal | Ohnehin im Baum; die Grenzregeln (Emoji, ZWJ, Hangul, Indisch) selbst nachzubauen wäre fehleranfällig |
 | tempfile (nur Tests) | 3.27.0 | MIT OR Apache-2.0 | Test-Verzeichnisse | Ohnehin im Baum |
 
 Erlaubt sind nur MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0 und Unicode-Lizenzen.

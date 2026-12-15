@@ -25,6 +25,7 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [zbus](https://github.com/z-galaxy/zbus) | MIT | D-Bus (Laufwerke über UDisks2; AccountsService, logind, systemd) |
 | [libc](https://github.com/rust-lang/libc) | MIT OR Apache-2.0 | Benutzernamen und Ortszeit; PAM, Benutzerdatenbank, Rechteabgabe |
 | [resvg](https://github.com/linebender/resvg), [image-webp](https://github.com/image-rs/image-webp), [gif](https://github.com/image-rs/image-gif) | Apache-2.0 OR MIT, MIT OR Apache-2.0 | Vorschaubilder (SVG, WebP, GIF) |
+| [unicode-width](https://github.com/unicode-rs/unicode-width), [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | MIT OR Apache-2.0 | Zeichenbreiten und Graphem-Cluster im Terminal |
 | [zeroize](https://github.com/RustCrypto/utils) | Apache-2.0 OR MIT | Passwörter im Speicher löschen |
 | [num-bigint](https://github.com/rust-num/num-bigint), [num-integer](https://github.com/rust-num/num-integer), [num-traits](https://github.com/rust-num/num-traits) | MIT OR Apache-2.0 | Große Ganzzahlen für die exakte Arithmetik des Rechners |
 
