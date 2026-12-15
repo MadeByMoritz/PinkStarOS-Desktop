@@ -27,6 +27,7 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [resvg](https://github.com/linebender/resvg), [image-webp](https://github.com/image-rs/image-webp), [gif](https://github.com/image-rs/image-gif) | Apache-2.0 OR MIT, MIT OR Apache-2.0 | Vorschaubilder (SVG, WebP, GIF) |
 | [unicode-width](https://github.com/unicode-rs/unicode-width), [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | MIT OR Apache-2.0 | Zeichenbreiten und Graphem-Cluster im Terminal |
 | [zeroize](https://github.com/RustCrypto/utils) | Apache-2.0 OR MIT | Passwörter im Speicher löschen |
+| [jpeg-decoder](https://github.com/image-rs/jpeg-decoder), [image-tiff](https://github.com/image-rs/image-tiff) | MIT OR Apache-2.0, MIT | Bildbetrachter: verkleinertes JPEG-Dekodieren, TIFF |
 | [num-bigint](https://github.com/rust-num/num-bigint), [num-integer](https://github.com/rust-num/num-integer), [num-traits](https://github.com/rust-num/num-traits) | MIT OR Apache-2.0 | Große Ganzzahlen für die exakte Arithmetik des Rechners |
 
 Zur Orientierung beim Aufbau des Compositors dienten der Beispiel-Compositor

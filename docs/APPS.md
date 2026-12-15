@@ -126,3 +126,73 @@ und Speicheranzeige aus `Calculator` lesen, Fehlermeldungen übersetzen.
 Messwerte: Alle Auswertungen in den Tests (auch `3248!`, `(1/3)^30000`,
 100 000 öffnende Klammern) enden in Millisekunden; Schachtelung ist auf
 200 Ebenen und Eingaben auf 2 000 Tokens begrenzt.
+
+## Bildbetrachter (`pinkstar-imageview`)
+
+Zweck: Bilder dekodieren, drehen, durch Ordner blättern und die Mathematik
+für Zoom, Verschieben und Animationen, ohne Oberfläche.
+
+API:
+
+- `decode_file(path, &DecodeOptions)` bzw. `decode_bytes`: PNG, JPEG,
+  GIF und WebP (auch animiert, `animate: true`), BMP, ICO, TIFF (Feature
+  `tiff`, Standard an), SVG über resvg. Ergebnis `Decoded` mit `image`
+  (RGBA, EXIF-Orientierung angewandt), `full_size` (100 % nach Drehung),
+  `orientation`, `metadata`, `frames`. Erkennung am Inhalt, sonst an der
+  Endung.
+- Speichergrenze `Limits { max_bytes, max_dimension }` (Standard 512 MiB
+  Pixel, 65 535 px): Der Kopf wird zuerst gelesen, zu große Bilder enden
+  mit `ImageError::TooLarge` statt mit einer Allokation; dieselbe Grenze
+  geht an die Decoder, damit gefälschte Köpfe nichts erreichen.
+  Animationen über der Grenze zeigen das erste Bild.
+- Zielgröße `target`: JPEG ab einem Viertel der Größe direkt per DCT auf
+  1/4 oder 1/8 (`jpeg-decoder`), sonst wird nach dem Dekodieren mit
+  Box-Filter halbiert und flächengemittelt verkleinert; SVG wird in der
+  Zielgröße gerendert.
+- `exif::parse`: eigener kleiner EXIF-Leser (Hersteller, Modell, Objektiv,
+  Datum, Belichtung, Blende, ISO, Brennweite, Blitz, GPS, Orientierung),
+  robust gegen kaputte Daten.
+- `save_edit(path, Edit, allow_lossy)`: JPEG verlustfrei über das
+  EXIF-Orientierungsfeld (ein fehlendes EXIF-Segment wird ergänzt), PNG,
+  BMP, TIFF und WebP verlustfrei neu kodiert (16 Bit und ICC-Profil
+  bleiben bei PNG), GIF und JPEG ohne Orientierungsfeld nur mit
+  `allow_lossy`, sonst `ImageError::NeedsConfirmation(grund)`.
+  Animationen, ICO und SVG werden nicht verändert. Atomisches Ersetzen,
+  Dateirechte bleiben.
+- `Folder::open(datei)`: Bilder des Ordners in natürlicher Sortierung
+  (`NaturalKey` aus `pinkstar-files`), `next`/`previous` (wahlweise
+  umlaufend), `neighbours(n)` für das Vorausladen, `refresh`,
+  `remove_current`.
+- `Loader::new(threads, cache_bytes)`: Worker mit LRU-Cache;
+  `show(path, opts)` hat Vorrang und verwirft Wartendes, `preload(paths)`
+  lädt Nachbarn; Ergebnisse als `Loaded` über `Events` (eventfd, wie
+  `EventReceiver` in `pinkstar-system`).
+- `Viewport`: `fit`, `fit_enlarge`, `actual_size`, `set_zoom_at` und
+  `zoom_by` um den Mauspunkt, `zoom_in`/`zoom_out` in Stufen, `pan_by`,
+  `resize`, `clamp`, Umrechnung Fenster ↔ Bild, `visible_rect`.
+- `Mipmaps`: halbierte Stufen, `for_scale(zoom)` wählt die passende.
+- `Player`: Animationszeit ohne eigenen Timer, `frame_at(now)` liefert
+  Bild und Zeitpunkt des nächsten Wechsels; Pause, Fortsetzen, Springen,
+  Wiederholungen.
+
+Was die Oberfläche tun muss: `Events` in calloop einhängen, das Bild aus
+der passenden Mipmap-Stufe zeichnen, für Animationen einen Timer auf
+`next_change` stellen, Rückfragen zu `NeedsConfirmation` stellen und nach
+`save_edit` den Cache mit `Loader::forget` leeren.
+
+Messwerte (Release, gleicher Rechner, Last durch parallele Builds;
+`cargo run --release -p pinkstar-imageview --example imageview-bench`,
+erzeugte Testbilder mit Rauschen):
+
+| Bild | Ziel | Zeit (CPU) | Pixel-Speicher |
+|---|---|---|---|
+| JPEG 6000 × 4000 (24 MP) | voll | 315 ms | 91 MiB |
+| JPEG 24 MP | 1920 × 1080 | 440 ms | 6 MiB |
+| JPEG 24 MP | 256 × 256 (DCT 1/8) | 145 ms | 0,2 MiB |
+| PNG 3840 × 2160 | voll | 180 ms | 31 MiB |
+| PNG 4K | 1920 × 1080 | 210 ms | 7 MiB |
+| Mipmaps 24 MP (5 Stufen) | | 98 ms | +30 MiB |
+
+Für die Ansicht in Fenstergröße lohnt das volle Dekodieren mit
+anschließendem Halbieren; die DCT-Skalierung von `jpeg-decoder` lohnt erst
+ab einem Viertel (Vorschaubilder, Filmstreifen).

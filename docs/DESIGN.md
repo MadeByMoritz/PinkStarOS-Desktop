@@ -233,6 +233,21 @@ erzeugt es aus `pinkstar_kit::theme` und `assets/themes/`; Einstellungen
 für die Sitzung liegen in `packaging/themes/`. Einzelheiten in
 [THEMES.md](THEMES.md).
 
+## Programm-Kerne
+
+Systemmonitor, Rechner, Bildbetrachter, Portal-Backend und polkit-Agent
+haben je einen UI-unabhängigen Kern; die Oberflächen kommen später über
+das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
+[APPS.md](APPS.md).
+
+| Crate | Inhalt |
+|---|---|
+| `crates/pinkstar-sysmon` | Prozesse, CPU, Speicher, Datenträger, Netz, Sensoren aus `/proc` und `/sys`, Abtastung auf Abruf |
+| `crates/pinkstar-calc` | Rechner: exakte Brüche, wissenschaftliche Funktionen, Programmierer-Modus, Tastenautomat |
+| `crates/pinkstar-imageview` | Bildbetrachter: Dekodieren mit Speichergrenze, EXIF, verlustfreies Drehen, Ordner, Vorausladen, Zoom-Mathematik |
+| `crates/pinkstar-portal` | xdg-desktop-portal-Backend (`pinkstar-portal`), Dialoge über das Trait `DialogFrontend` |
+| `crates/pinkstar-polkit` | polkit-Agent über `polkit-agent-helper-1`, Dialog über das Trait `AuthFrontend` |
+
 ## Offene Punkte
 
 - XWayland: Die Zwischenablage zwischen X11 und Wayland wird noch nicht
@@ -296,6 +311,8 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | num-bigint, num-integer, num-traits | 0.5.1, 0.1.47, 0.2.19 | MIT OR Apache-2.0 | Exakte Brüche in `pinkstar-calc` | Große Ganzzahlen sind die Grundlage, damit `0.1 + 0.2` genau `0.3` ergibt; der Bruchtyp darüber ist eigener Code, weil `num-rational` noch an num-bigint 0.4 hängt. Kleine, verbreitete Crates ohne weitere Abhängigkeiten |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | Zeichenbreiten im Terminal | East Asian Width nach UAX #11, kleine Tabellen, ohne Abhängigkeiten |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Graphem-Cluster im Terminal | Ohnehin im Baum; die Grenzregeln (Emoji, ZWJ, Hangul, Indisch) selbst nachzubauen wäre fehleranfällig |
+| jpeg-decoder | 0.3.2 | MIT OR Apache-2.0 | Verkleinertes Dekodieren großer JPEGs in `pinkstar-imageview` | Skaliert schon beim Dekodieren per DCT auf 1/4 oder 1/8 (Vorschau eines 24-MP-Fotos mit einem Sechzehntel des Speichers); zune-jpeg im Crate `image` kann das nicht. Ohne rayon |
+| image (zusätzlich `ico`, `tiff`) | 0.25.10 | MIT OR Apache-2.0 | Bildbetrachter | ICO und TIFF; `tiff` hinter dem Feature `tiff` von `pinkstar-imageview` (Standard an) |
 | tempfile (nur Tests) | 3.27.0 | MIT OR Apache-2.0 | Test-Verzeichnisse | Ohnehin im Baum |
 
 Erlaubt sind nur MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0 und Unicode-Lizenzen.
