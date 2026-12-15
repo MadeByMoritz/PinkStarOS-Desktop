@@ -257,3 +257,58 @@ Prüfung: Tests auf einem privaten `dbus-daemon` mit Test-Frontend (alle
 Methoden, Optionen und Ergebnisse, `Close` während eines offenen Dialogs,
 Antwort 2 ohne Frontend, `SettingChanged` nach Schreiben von
 `desktop.toml`).
+
+## polkit-Agent (`pinkstar-polkit`)
+
+Zweck: Passwortabfragen für polkit (Systemaktionen, `pkexec`).
+
+API:
+
+- `Agent::start(AgentConfig)`: exportiert
+  `org.freedesktop.PolicyKit1.AuthenticationAgent` unter
+  `/org/pinkstaros/PolicyKit1/AuthenticationAgent` und meldet ihn mit
+  `RegisterAuthenticationAgentWithOptions` (sonst
+  `RegisterAuthenticationAgent`) für die eigene Sitzung an
+  (`unix-session` aus `XDG_SESSION_ID`, sonst logind `GetSessionByPID`).
+  Beim Beenden wird er abgemeldet, laufende Anfragen werden abgebrochen.
+- `BeginAuthentication` nimmt nur der Besitzer von
+  `org.freedesktop.PolicyKit1` an (zusätzlich zur Bus-Policy),
+  `CancelAuthentication` bricht über das Cookie ab.
+- Identitäten: `unix-user` direkt, `unix-group` (etwa `sudo`) wird zu
+  ihren Mitgliedern aufgelöst (reguläre Benutzer und root); vorausgewählt
+  ist der eigene Benutzer, sonst der erste.
+- Authentifizierung ausschließlich über den offiziellen setuid-Helfer
+  `polkit-agent-helper-1` (gesucht in `/usr/lib/polkit-1`,
+  `/usr/libexec`, `/usr/libexec/polkit-1`, `/usr/lib/policykit-1`):
+  Benutzername als Argument, Cookie als erste Zeile auf stdin, danach das
+  Zeilenprotokoll `PAM_PROMPT_ECHO_OFF/ON`, `PAM_ERROR_MSG`,
+  `PAM_TEXT_INFO`, `SUCCESS`/`FAILURE` (`helper::parse_line`, C-Escapes
+  werden aufgelöst). Den Erfolg meldet der Helfer selbst an polkitd.
+- Dialog über das Trait `AuthFrontend`: Ereignisse `Begin` (mit
+  `IdentityReply`), `Prompt` (mit `PromptReply`: `answer(Secret)`,
+  `switch_identity`, `cancel`), `Info`, `Error`, `Retry`, `End`. Antworten
+  sind `pinkstar_auth::Secret`, gehen direkt an den Helfer und werden
+  danach gelöscht; sie werden nie geloggt. Antworten mit Zeilenumbruch
+  werden abgelehnt (sie würden das Zeilenprotokoll aufbrechen). Fünf
+  Fehlversuche in Folge beenden die Anfrage.
+- Ohne Frontend und bei verworfenen Antwortobjekten endet jede Anfrage
+  sauber mit `org.freedesktop.PolicyKit1.Error.Cancelled`.
+- `channel_frontend()` liefert die Ereignisse als Warteschlange mit
+  eventfd für calloop.
+
+Bewusst gibt es noch kein Programm: Ein Agent ohne Dialog würde jede
+Anfrage abbrechen, die sonst ein Text-Agent (pkexec im Terminal)
+beantworten könnte. Auf dem Entwicklungsrechner wurde kein Agent in der
+echten Sitzung angemeldet und keine echte Rechteabfrage ausgelöst.
+
+Was die Oberfläche tun muss: einen Prozess der Sitzung (die Shell) mit
+`Agent::start` und `channel_frontend()` starten, bei `Begin` den Dialog mit
+Nachricht, Symbol und Identitätsauswahl zeigen, Prompts beantworten
+(`echo` entscheidet über verdeckte Eingabe), `Info`/`Error`/`Retry`
+anzeigen und bei `End` schließen.
+
+Prüfung: Mock-Authority auf einem privaten `dbus-daemon`; das Testprogramm
+dient zugleich als falscher Helfer mit demselben Zeilenprotokoll
+(Anmeldung, Erfolg, falsches dann richtiges Passwort, Abbruch durch
+polkit, kein Frontend, fremder Aufrufer). Das Passwort taucht in keinem
+Log auf.
