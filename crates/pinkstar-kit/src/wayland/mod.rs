@@ -317,6 +317,8 @@ pub struct Runtime {
     /// Key events wait here while a paste is still being read.
     held: VecDeque<(Window, Event)>,
     quit: bool,
+    /// Keep running without any window (background services).
+    stay: bool,
     opened: bool,
     fatal: Option<Error>,
     started: Instant,
@@ -376,6 +378,7 @@ where
         poster: None,
         held: VecDeque::new(),
         quit: false,
+        stay: false,
         opened: false,
         fatal: None,
         started,
@@ -401,7 +404,7 @@ where
             return Err(e);
         }
         rt.after_dispatch();
-        if rt.quit || (rt.opened && rt.windows.iter().all(|s| s.entry.is_none())) {
+        if rt.quit || (!rt.stay && rt.opened && rt.windows.iter().all(|s| s.entry.is_none())) {
             break;
         }
         let timeout = rt.timeout(Instant::now());
@@ -645,6 +648,13 @@ impl Runtime {
             })
             .map(|_| ())
             .map_err(|e| Error::EventLoop(e.to_string()))
+    }
+
+    /// Keep the program running when its last window closes. Services that
+    /// only show something now and then (notifications, on-screen display)
+    /// need this; they end with [`Runtime::quit`] or with the compositor.
+    pub fn stay_without_windows(&mut self) {
+        self.stay = true;
     }
 
     /// End the loop after the current iteration.

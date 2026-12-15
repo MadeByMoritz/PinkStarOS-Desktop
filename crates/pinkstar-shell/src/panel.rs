@@ -2332,10 +2332,19 @@ impl Panel {
 /// The settings program: an entry with the `Settings` and
 /// `DesktopSettings` categories (Desktop Menu Specification).
 pub fn settings_entry(entries: &[DesktopEntry]) -> Option<&DesktopEntry> {
-    entries.iter().find(|e| {
-        e.categories.iter().any(|c| c == "DesktopSettings")
-            && e.categories.iter().any(|c| c == "Settings")
-            && !e.no_display
+    // Our own settings come first; other programs carry the same categories
+    // (theme managers, for example) and would be a confusing answer.
+    let own = entries.iter().find(|e| {
+        e.id.as_deref().is_some_and(|id| {
+            id == "pinkstaros-settings.desktop" || id == "pinkstar-settings.desktop"
+        })
+    });
+    own.or_else(|| {
+        entries.iter().find(|e| {
+            e.categories.iter().any(|c| c == "DesktopSettings")
+                && e.categories.iter().any(|c| c == "Settings")
+                && !e.no_display
+        })
     })
 }
 

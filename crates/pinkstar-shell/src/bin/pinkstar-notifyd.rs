@@ -202,6 +202,8 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         }),
         ..Config::default()
     };
+    // Popups and the OSD come and go; the service stays.
+    rt.stay_without_windows();
     let (system, events) =
         System::start(config).map_err(|e| wayland::Error::EventLoop(e.to_string()))?;
     let system = Rc::new(system);
