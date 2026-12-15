@@ -254,6 +254,7 @@ pub fn collect(theme: &Theme, spec: &Spec) -> Tokens {
         ("scrollbar", m.scrollbar),
         ("focus-width", m.focus_width),
         ("focus-gap", m.focus_gap),
+        ("focus-radius", m.radius + m.focus_gap + m.focus_width),
         ("check-size", m.check_size),
         ("switch-width", m.switch_width),
         ("switch-height", m.switch_height),

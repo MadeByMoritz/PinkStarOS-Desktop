@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: LicenseRef-MOL-1.0
+ * Benutzer-Stylesheet für GTK 4 und libadwaita. libadwaita übergeht die
+ * Theme-Einstellung, lädt aber ~/.config/gtk-4.0/gtk.css; diese Datei holt
+ * dort das PinkStarOS-Theme samt libadwaita-Farben herein. Der Import
+ * (statt einer Kopie) hält relative Bildpfade des Themes gültig.
+ * Die Sitzung legt sie an, wenn der Benutzer keine eigene gtk.css hat. */
+@import url("file:///usr/share/themes/PinkStarOS/gtk-4.0/libadwaita.css");

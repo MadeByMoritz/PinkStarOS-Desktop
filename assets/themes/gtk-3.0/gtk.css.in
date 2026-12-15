@@ -10,7 +10,7 @@
   outline-style: solid;
   outline-width: {{focus-width}};
   outline-offset: {{focus-gap}};
-  -gtk-outline-radius: 5px;
+  -gtk-outline-radius: {{focus-radius}};
   -gtk-secondary-caret-color: {{pink}};
   -GtkScrollbar-has-backward-stepper: true;
   -GtkScrollbar-has-forward-stepper: true;
@@ -26,11 +26,7 @@
   -GtkTreeView-grid-line-pattern: '';
   -GtkTreeView-tree-line-pattern: '\1\1';
   -GtkTreeView-tree-line-width: 1;
-  -GtkPaned-handle-size: 1;
-  -GtkCheckButton-indicator-size: {{check-size}};
-  -GtkCheckMenuItem-indicator-size: 16;
   -GtkToolItemGroup-expander-size: 16;
-  -GtkExpander-expander-size: 16;
   -GtkWindow-resize-grip-height: 0;
   -GtkWindow-resize-grip-width: 0;
   -gtk-icon-style: requested;
@@ -259,8 +255,8 @@ button {
   box-shadow: {{button-normal-shadow}};
   text-shadow: {{button-normal-text-shadow}};
   -gtk-icon-shadow: {{button-normal-text-shadow}};
-  outline-offset: 2px;
-  -gtk-outline-radius: 6px;
+  outline-offset: {{focus-gap}};
+  -gtk-outline-radius: {{focus-radius}};
   transition: all {{transition}} ease-out;
 }
 
@@ -582,6 +578,7 @@ treeview.view check:selected, treeview.view radio:selected { border-color: {{out
 switch {
   min-width: 36px;
   min-height: 16px;
+  padding: 1px;
   border: 1px solid {{outline}};
   border-radius: 9999px;
   color: transparent;
@@ -1049,8 +1046,6 @@ notebook > header.bottom tab:checked { margin-bottom: 0; min-height: 28px; }
  * fades upwards behind the text to half its height. */
 notebook > header tab:checked > label, notebook > header tab:checked > box > label {
   background-image: linear-gradient(to top, {{pink}} 2px, {{pink/60}} 2px, {{pink/0}} 60%);
-  padding: 0 4px;
-  margin: 0 -4px;
 }
 notebook > header tab:disabled, notebook > header tab:disabled label { color: {{text-disabled}}; }
 notebook > header tab button.flat {
