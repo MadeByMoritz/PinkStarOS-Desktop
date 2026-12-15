@@ -6,6 +6,7 @@
 //! writes into `dist/kit` by default. Icons come from `$PINKSTAR_ICON_PATH`
 //! or the installed theme.
 
+mod measure;
 mod scenes;
 mod sheet;
 mod views;
@@ -49,6 +50,7 @@ fn main() -> ExitCode {
 }
 
 fn run(out: &Path) -> Result<(), String> {
+    measure::run(out)?;
     for scene in scenes::all() {
         for scale in SCALES {
             let pixmap = render_scene(&scene, scale)?;
