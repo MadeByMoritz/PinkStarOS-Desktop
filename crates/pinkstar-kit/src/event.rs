@@ -46,10 +46,14 @@ impl Keysym {
     }
 
     /// Lowercase letter of a Latin keysym, for shortcuts and mnemonics.
+    /// Latin-1 keysyms equal their code points, so umlauts like `ü` work
+    /// as mnemonics too.
     pub fn letter(self) -> Option<char> {
         match self.0 {
             0x41..=0x5a => char::from_u32(self.0 + 0x20),
             0x61..=0x7a | 0x30..=0x39 => char::from_u32(self.0),
+            0xc0..=0xde if self.0 != 0xd7 => char::from_u32(self.0 + 0x20),
+            0xdf..=0xff if self.0 != 0xf7 => char::from_u32(self.0),
             _ => None,
         }
     }
@@ -181,6 +185,10 @@ mod tests {
         assert_eq!(Keysym::A.letter(), Some('a'));
         assert_eq!(Keysym(0x35).letter(), Some('5'));
         assert_eq!(Keysym::RETURN.letter(), None);
+        assert_eq!(Keysym(0xdc).letter(), Some('ü'));
+        assert_eq!(Keysym(0xfc).letter(), Some('ü'));
+        assert_eq!(Keysym(0xdf).letter(), Some('ß'));
+        assert_eq!(Keysym(0xd7).letter(), None);
     }
 
     #[test]

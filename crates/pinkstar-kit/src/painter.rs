@@ -444,6 +444,49 @@ impl<'a> Painter<'a> {
         self.fill_dev(IRect::new(i.right() - h, i.y + h, h, i.h - h), dark);
     }
 
+    /// A tab of a tab strip: an outline over the top and the sides, rounded
+    /// top corners, a vertical gradient face with a gloss line along the
+    /// top, a light bevel down the left and a dark one down the right side.
+    /// A `joined` tab reaches two hairlines further down over the outline
+    /// and the top bevel of a [`Self::raised`] page right below it, so tab
+    /// and page read as one surface.
+    pub fn tab(&mut self, r: Rect, radius: f32, stops: &[(f32, Rgba)], joined: bool) {
+        let mut o = self.dev(r);
+        let h = self.hair();
+        if joined {
+            o.h += 2 * h;
+        }
+        if o.is_empty() || o.intersect(&self.clip).is_empty() {
+            return;
+        }
+        let p = &self.theme.palette;
+        let (outline, light, dark, white) = (p.outline, p.bevel_light, p.bevel_dark, p.white);
+        let rad = radius * self.scale;
+        // The side outlines stop above the bevel line of the page, which
+        // runs on under the edges of a joined tab.
+        let side = if joined { o.h - h } else { o.h };
+        self.round_top_dev(
+            IRect::new(o.x, o.y, o.w, side),
+            rad,
+            &[(0.0, outline), (1.0, outline)],
+        );
+        let inner = IRect::new(o.x + h, o.y + h, o.w - 2 * h, o.h - h);
+        let irad = (rad - h as f32).max(0.0);
+        self.round_top_dev(inner, irad, stops);
+        let corner = irad.ceil() as i32;
+        self.fill_dev(
+            IRect::new(inner.x + corner, inner.y, inner.w - 2 * corner, h),
+            white.with_alpha(60),
+        );
+        let down = inner.h - corner;
+        self.fill_dev(IRect::new(inner.x, inner.y + corner, h, down), light);
+        let right = if joined { down - h } else { down };
+        self.fill_dev(
+            IRect::new(inner.right() - h, inner.y + corner, h, right),
+            dark,
+        );
+    }
+
     /// A hairline ring `inset` hairlines inside the edge of `r`, for
     /// accents within an outline (default buttons).
     pub fn outline_inset(&mut self, r: Rect, radius: f32, inset: i32, color: Rgba) {
@@ -1065,5 +1108,36 @@ mod tests {
         let top = px(20, 3);
         let bottom = px(20, 21);
         assert!(top.1 > bottom.1, "{top:?} {bottom:?}");
+    }
+
+    #[test]
+    fn joined_tab_opens_the_page_edge() {
+        let theme = Theme::default();
+        let pal = &theme.palette;
+        let face = Rgba::rgb(0x50, 0x20, 0x20);
+        for scale in [1.0, 2.0] {
+            let pix = with_painter(80, 80, scale, |p| {
+                p.raised(Rect::new(0.0, 20.0, 40.0, 20.0), pal.panel);
+                p.tab(
+                    Rect::new(4.0, 4.0, 24.0, 16.0),
+                    4.0,
+                    &[(0.0, face), (1.0, face)],
+                    true,
+                );
+            });
+            let px = |x: f32, y: f32| {
+                pix.pixel((x * scale) as u32, (y * scale) as u32)
+                    .map_or((0, 0, 0), |c| (c.red(), c.green(), c.blue()))
+            };
+            let rgb = |c: Rgba| (c.r, c.g, c.b);
+            // Under the tab the page outline and bevel give way to the face,
+            // beside it they run on.
+            assert_eq!(px(16.0, 20.0), rgb(face), "scale {scale}");
+            assert_eq!(px(16.0, 20.0 + 1.0 / scale), rgb(face), "scale {scale}");
+            assert_eq!(px(32.0, 20.0), rgb(pal.outline), "scale {scale}");
+            // The tab's own outline closes it at the top and the sides.
+            assert_eq!(px(16.0, 4.0), rgb(pal.outline), "scale {scale}");
+            assert_eq!(px(4.0, 12.0), rgb(pal.outline), "scale {scale}");
+        }
     }
 }

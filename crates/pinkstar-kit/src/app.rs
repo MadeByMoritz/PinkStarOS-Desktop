@@ -460,11 +460,18 @@ impl Core {
     // --- layout --------------------------------------------------------
 
     fn measure(&mut self, id: WidgetId, avail: Size) -> Size {
+        self.measure_node(id, avail, false)
+    }
+
+    /// The preferred size of a widget; hidden ones measure zero unless
+    /// `even_hidden`. The cache holds the size as if shown, so it serves
+    /// both cases.
+    fn measure_node(&mut self, id: WidgetId, avail: Size, even_hidden: bool) -> Size {
         let generation = self.layout_generation;
         let Some(node) = self.node(id) else {
             return Size::ZERO;
         };
-        if node.props.hidden {
+        if node.props.hidden && !even_hidden {
             return Size::ZERO;
         }
         if let Some((a, s, g)) = node.measured {
@@ -1255,6 +1262,12 @@ impl Cx<'_> {
         self.core.measure(child, avail)
     }
 
+    /// Preferred size of a child as if it were shown, for containers that
+    /// keep room for hidden children (tab pages).
+    pub fn measure_hidden(&mut self, child: WidgetId, avail: Size) -> Size {
+        self.core.measure_node(child, avail, true)
+    }
+
     /// Give a child its rectangle and let it lay out its own children.
     pub fn place(&mut self, child: WidgetId, rect: Rect) {
         self.core.place(child, rect);
@@ -1664,6 +1677,12 @@ impl App {
 
     pub fn theme(&self) -> &Theme {
         &self.core.theme
+    }
+
+    /// Paint the whole window on the next render, for a buffer that holds
+    /// none of the earlier frames.
+    pub fn repaint_all(&mut self) {
+        self.core.damage_all();
     }
 
     pub fn set_theme(&mut self, theme: Theme) {
@@ -2098,6 +2117,16 @@ mod tests {
         let (app, a, b) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
         assert_eq!(app.rect(a), Some(Rect::new(0.0, 0.0, 100.0, 20.0)));
         assert_eq!(app.rect(b), Some(Rect::new(0.0, 20.0, 100.0, 20.0)));
+    }
+
+    #[test]
+    fn repaint_all_damages_the_whole_frame() {
+        let l = log();
+        let (mut app, _, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        assert!(app.render().is_empty());
+        app.repaint_all();
+        let (w, h) = (app.frame().width() as i32, app.frame().height() as i32);
+        assert_eq!(app.render(), [IRect::new(0, 0, w, h)]);
     }
 
     #[test]
