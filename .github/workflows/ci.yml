@@ -11,18 +11,17 @@ env:
   CARGO_DENY_SHA256: "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c"
 
 jobs:
-  check:
+# Die Jobs laufen unabhängig voneinander, damit ein Fehler in einem Schritt
+# die übrigen Prüfungen nicht verdeckt.
+  fmt:
+    name: Formatierung
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
       - name: Systempakete
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends \
-            ca-certificates curl git build-essential pkg-config clang \
-            libudev-dev libinput-dev libseat-dev libxkbcommon-dev \
-            libgbm-dev libegl-dev libgles-dev libdrm-dev libpixman-1-dev \
-            libwayland-dev
+          apt-get install -y --no-install-recommends ca-certificates curl git
       - uses: actions/checkout@v4
       - name: Rust
         run: |
@@ -33,10 +32,72 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - name: Formatierung
         run: cargo fmt --all --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Systempakete
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config clang \
+            libudev-dev libinput-dev libseat-dev libxkbcommon-dev \
+            libgbm-dev libegl-dev libgles-dev libdrm-dev libpixman-1-dev \
+            libwayland-dev libpam0g-dev dbus-daemon
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Toolchain aus rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Systempakete
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config clang \
+            libudev-dev libinput-dev libseat-dev libxkbcommon-dev \
+            libgbm-dev libegl-dev libgles-dev libdrm-dev libpixman-1-dev \
+            libwayland-dev libpam0g-dev dbus-daemon
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Toolchain aus rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
       - name: Tests
         run: cargo test --workspace --locked
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Systempakete
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Toolchain aus rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
       - name: cargo-deny
         run: |
           curl -sSfL -o deny.tar.gz \
