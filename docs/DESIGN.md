@@ -439,6 +439,21 @@ MOL 1.0 und liegen mit der fontconfig-Datei `60-moritz-fonts.conf` in
 Clients finden die Schriften über fontconfig (in der Entwicklung installieren
 `dev/show.sh` und `dev/shot.sh` sie nach `~/.local/share/fonts/pinkstaros`).
 
+### Widget-Kit
+
+Alle Programme nutzen `pinkstar-kit`; Anleitung und Widget-Liste in
+[KIT.md](KIT.md). Regeln, die über Farben und Maße hinausgehen:
+
+- Pink ist Akzent. Auswahl in Listen, Bäumen und Symbolrastern ist dunkles
+  Glas mit 25 % Pink, 1 px Rand in Pink 60 % und feiner Glanzlinie; im
+  inaktiven Fenster graphit. Nachbarzeilen verschmelzen zu einer Fläche.
+- Der gewählte Tab trägt unten eine 2 px pinke Linie mit einem Glimmen,
+  das bis zur halben Texthöhe ausläuft; Tastaturfokus hellt Text und Linie
+  nur auf, ohne Rahmen.
+- Überschriften in Moritz Pulse, Zahlen und Code in Moritz Code.
+- Fertige Bausteine statt eigener Lösungen: `MessageDialog`, `AboutDialog`,
+  `Shortcuts`, `SpinBox`, `ColorField`, `Calendar`, `Chart`, `ImageCanvas`.
+
 ### Hintergrund
 
 Die fünfzehn Retro-Hintergründe von PinkStarOS liegen in

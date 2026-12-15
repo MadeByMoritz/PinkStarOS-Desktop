@@ -6,6 +6,7 @@
 //! writes into `dist/kit` by default. Icons come from `$PINKSTAR_ICON_PATH`
 //! or the installed theme.
 
+mod extras;
 mod measure;
 mod scenes;
 mod sheet;

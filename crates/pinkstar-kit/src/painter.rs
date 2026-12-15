@@ -932,17 +932,32 @@ impl<'a> Painter<'a> {
 
     /// A raster image scaled into `r`.
     pub fn image(&mut self, r: Rect, image: &Pixmap, opacity: f32) {
+        self.image_filtered(r, image, opacity, None);
+    }
+
+    /// Draw `image` stretched over `r` with a chosen filter: `Nearest`
+    /// shows single pixels when zoomed in, `Bicubic` stays smooth. `None`
+    /// takes nearest at 1:1 and bilinear otherwise, like [`Self::image`].
+    pub fn image_filtered(
+        &mut self,
+        r: Rect,
+        image: &Pixmap,
+        opacity: f32,
+        quality: Option<FilterQuality>,
+    ) {
         let d = self.to_local(self.dev(r));
         if d.is_empty() || image.width() == 0 || image.height() == 0 {
             return;
         }
         let sx = d.w as f32 / image.width() as f32;
         let sy = d.h as f32 / image.height() as f32;
-        let quality = if (sx - 1.0).abs() < f32::EPSILON && (sy - 1.0).abs() < f32::EPSILON {
-            FilterQuality::Nearest
-        } else {
-            FilterQuality::Bilinear
-        };
+        let quality = quality.unwrap_or(
+            if (sx - 1.0).abs() < f32::EPSILON && (sy - 1.0).abs() < f32::EPSILON {
+                FilterQuality::Nearest
+            } else {
+                FilterQuality::Bilinear
+            },
+        );
         let paint = PixmapPaint {
             opacity: opacity.clamp(0.0, 1.0),
             quality,

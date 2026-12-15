@@ -12,6 +12,8 @@
 //! first frames fill fresh buffers completely, later ones show what a
 //! hover really costs.
 
+#[path = "../gallery/extras.rs"]
+mod extras;
 #[path = "../gallery/scenes.rs"]
 mod scenes;
 #[path = "../gallery/views.rs"]

@@ -23,6 +23,8 @@ const RESIZE_GRAB: f32 = 4.0;
 const MIN_COLUMN: f32 = 32.0;
 /// Width of the sort arrow at the right end of a header section.
 const SORT_ARROW: f32 = 16.0;
+/// Width of one nesting level of a tree column.
+const TREE_INDENT: f32 = 16.0;
 /// Rows a list asks for when nothing else decides its height.
 const PREFERRED_ROWS: f32 = 8.0;
 
@@ -102,6 +104,9 @@ pub struct ListView {
     drag_over: Option<DragPayload>,
     /// Row height of the theme, kept from the last layout.
     row_h: f32,
+    /// The first column is a tree: rows keep the expander column even
+    /// when none of them has children right now.
+    tree: bool,
 }
 
 impl ListView {
@@ -120,6 +125,7 @@ impl ListView {
             header_press: None,
             drag_over: None,
             row_h: 24.0,
+            tree: false,
         }
     }
 
@@ -130,6 +136,13 @@ impl ListView {
     }
 
     /// Allow selecting several rows with Shift and Ctrl.
+    /// Show the first column as a tree, see [`ListModel::depth`] and
+    /// [`ListModel::expander`].
+    pub fn tree(mut self, tree: bool) -> Self {
+        self.tree = tree;
+        self
+    }
+
     pub fn multi_select(mut self, multi: bool) -> Self {
         self.picker.multi = multi;
         self
@@ -470,6 +483,24 @@ impl ListView {
         cx.request_paint();
     }
 
+    /// Room before the icon of a row: its nesting plus the expander column
+    /// when the model is a tree.
+    fn tree_indent(&self, row: usize) -> f32 {
+        let depth = self.model.depth(row);
+        if depth == 0 && self.model.expander(row).is_none() && !self.tree {
+            return 0.0;
+        }
+        (depth + 1) as f32 * TREE_INDENT
+    }
+
+    fn on_expander(&self, row: usize, pos: Point, off_x: f32) -> bool {
+        let Some(&(x, _)) = self.spans(off_x).first() else {
+            return false;
+        };
+        let right = x + self.tree_indent(row);
+        self.model.expander(row).is_some() && pos.x >= right - TREE_INDENT && pos.x < right
+    }
+
     fn press_rows(
         &mut self,
         cx: &mut Cx<'_>,
@@ -479,6 +510,12 @@ impl ListView {
     ) -> Response {
         let off = self.scroller.offset(cx.now());
         let row = self.row_at(pos, off.y);
+        if let Some(r) = row.filter(|&r| self.on_expander(r, pos, off.x)) {
+            if let Some(open) = self.model.expander(r) {
+                cx.emit(ActionKind::Expanded(r, !open));
+                return Response::Handled;
+            }
+        }
         if clicks >= 2 {
             if let Some(r) = row.filter(|&r| self.picker.sel.contains(r)) {
                 cx.emit(ActionKind::Activated(r));
@@ -562,6 +599,28 @@ impl ListView {
             cx.request_paint();
             return Response::Handled;
         }
+        if let (Some(c), Keysym::LEFT | Keysym::RIGHT) = (cur, k.keysym) {
+            let right = k.keysym == Keysym::RIGHT;
+            match self.model.expander(c) {
+                Some(open) if open != right => {
+                    cx.emit(ActionKind::Expanded(c, right));
+                    return Response::Handled;
+                }
+                // Left on a child walks up to its parent.
+                _ if !right && self.model.depth(c) > 0 => {
+                    let depth = self.model.depth(c);
+                    if let Some(parent) = (0..c).rev().find(|&r| self.model.depth(r) < depth) {
+                        if self.picker.navigate(parent, Modifiers::NONE) {
+                            self.report(cx);
+                        }
+                        self.reveal(cx, parent);
+                        cx.request_paint();
+                        return Response::Handled;
+                    }
+                }
+                _ => {}
+            }
+        }
         if matches!(k.keysym, Keysym::LEFT | Keysym::RIGHT) && self.scroller.has_bar(false) {
             let step = if k.keysym == Keysym::LEFT { -1.0 } else { 1.0 };
             let d = Point::new(step * cx.theme().metrics.wheel_step, 0.0);
@@ -639,6 +698,23 @@ impl ListView {
                 }
                 let mut left = x + CELL_PAD;
                 if c == 0 {
+                    let tree_x = x + self.tree_indent(i);
+                    if let Some(open) = self.model.expander(i) {
+                        let er = Rect::new(tree_x - TREE_INDENT, row.y, TREE_INDENT, rh);
+                        let dir = if open {
+                            Direction::Down
+                        } else {
+                            Direction::Right
+                        };
+                        p.arrow(
+                            er,
+                            dir,
+                            4.0,
+                            if selected { look.text } else { pal.text_dim },
+                        );
+                    }
+                    let x = tree_x;
+                    left = left.max(x + CELL_PAD);
                     if let Some(icon) = self.model.icon(i) {
                         let s = m.icon_small;
                         let ir = Rect::new(x + ICON_PAD, row.y + ((rh - s) / 2.0).round(), s, s);
@@ -1008,6 +1084,71 @@ mod tests {
         click(&mut app, Point::new(40.0, row_y(0)), t.tick());
         click(&mut app, Point::new(40.0, row_y(5)), t.tick());
         assert!(selected(&app, id).is_empty());
+    }
+
+    struct Procs {
+        /// (name, depth, expander)
+        rows: Vec<(&'static str, usize, Option<bool>)>,
+    }
+
+    impl ListModel for Procs {
+        fn len(&self) -> usize {
+            self.rows.len()
+        }
+
+        fn text(&self, row: usize, _column: usize) -> Cow<'_, str> {
+            Cow::Borrowed(self.rows[row].0)
+        }
+
+        fn depth(&self, row: usize) -> usize {
+            self.rows[row].1
+        }
+
+        fn expander(&self, row: usize) -> Option<bool> {
+            self.rows[row].2
+        }
+    }
+
+    #[test]
+    fn tree_columns_expand_and_walk_up() {
+        let model = Procs {
+            rows: vec![
+                ("systemd", 0, Some(true)),
+                ("sshd", 1, Some(false)),
+                ("bash", 1, None),
+            ],
+        };
+        let list = ListView::new(model)
+            .tree(true)
+            .columns(vec![Column::new("Name", 200.0), Column::new("PID", 80.0)]);
+        let (mut app, id) = app_with(list, Size::new(320.0, 200.0));
+        let mut t = Clock::new();
+        let r = app
+            .widget::<ListView>(id)
+            .map(|l| l.row_rect(1))
+            .unwrap_or_else(|| panic!("list"));
+        // The expander of a depth 1 row sits in the second indent step.
+        click(
+            &mut app,
+            Point::new(r.x + TREE_INDENT * 1.5, r.center().y),
+            t.tick(),
+        );
+        assert_eq!(kinds(&mut app), [ActionKind::Expanded(1, true)]);
+        click(
+            &mut app,
+            Point::new(r.x + 120.0, r.center().y + 24.0),
+            t.tick(),
+        );
+        key(&mut app, Keysym::LEFT, Modifiers::NONE, t.tick());
+        key(&mut app, Keysym::LEFT, Modifiers::NONE, t.tick());
+        assert_eq!(
+            kinds(&mut app),
+            [
+                ActionKind::Selected(Some(2)),
+                ActionKind::Selected(Some(0)),
+                ActionKind::Expanded(0, false)
+            ]
+        );
     }
 
     #[test]

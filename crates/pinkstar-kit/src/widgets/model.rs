@@ -41,6 +41,22 @@ pub trait ListModel: Any {
         false
     }
 
+    /// Nesting level of a row for a tree in the first column of a list
+    /// view (processes under their parents); 0 for flat lists.
+    fn depth(&self, row: usize) -> usize {
+        let _ = row;
+        0
+    }
+
+    /// `Some(expanded)` for rows with children: the list view draws an
+    /// expander and reports [`crate::ActionKind::Expanded`] when it is
+    /// clicked or Left and Right are pressed; the application changes its
+    /// rows and calls `refresh`.
+    fn expander(&self, row: usize) -> Option<bool> {
+        let _ = row;
+        None
+    }
+
     /// What dragging these rows carries; `None` makes them not draggable.
     fn drag(&self, rows: &[usize]) -> Option<DragPayload> {
         let _ = rows;

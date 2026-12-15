@@ -2201,6 +2201,17 @@ impl App {
         self.core.clipboard.clone()
     }
 
+    /// Put text on the clipboard from application code (a Copy command).
+    pub fn copy(&mut self, text: String) {
+        self.core.clipboard = Some(text);
+        self.core.clipboard_dirty = true;
+    }
+
+    /// Clipboard text as last offered by the seat, for a Paste command.
+    pub fn clipboard(&self) -> Option<String> {
+        self.core.clipboard.clone()
+    }
+
     /// Text of the current selection of the seat, for pasting.
     pub fn set_clipboard_contents(&mut self, text: Option<String>) {
         self.core.clipboard = text;
@@ -2828,6 +2839,20 @@ mod tests {
         key(&mut app, Keysym::ESCAPE, Modifiers::NONE, Instant::now());
         assert_eq!(app.popup_count(), 1);
         app.with_widget::<Probe, _>(first, |_, cx| cx.close_popup(cx.id()));
+        assert_eq!(app.popup_count(), 0);
+    }
+
+    #[test]
+    fn losing_the_window_focus_closes_popups() {
+        let l = log();
+        let (mut app, _, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        let t = Instant::now();
+        app.handle(Event::WindowFocus(true), t);
+        app.open_popup(Probe::new("p", &l), Placement::Center);
+        assert_eq!(app.popup_count(), 1);
+        // Another window got the keyboard, as when the compositor ignores
+        // the grab and the user clicks elsewhere.
+        app.handle(Event::WindowFocus(false), t);
         assert_eq!(app.popup_count(), 0);
     }
 

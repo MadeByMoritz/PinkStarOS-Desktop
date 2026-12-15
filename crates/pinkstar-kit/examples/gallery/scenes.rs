@@ -26,6 +26,26 @@ pub struct Scene {
 pub fn all() -> Vec<Scene> {
     vec![
         Scene {
+            name: "widgets",
+            size: Size::new(640.0, 560.0),
+            build: crate::extras::widgets,
+        },
+        Scene {
+            name: "viewer",
+            size: Size::new(720.0, 400.0),
+            build: crate::extras::viewer,
+        },
+        Scene {
+            name: "message",
+            size: Size::new(640.0, 400.0),
+            build: crate::extras::message,
+        },
+        Scene {
+            name: "about",
+            size: Size::new(640.0, 440.0),
+            build: crate::extras::about,
+        },
+        Scene {
             name: "controls",
             size: Size::new(640.0, 480.0),
             build: controls,

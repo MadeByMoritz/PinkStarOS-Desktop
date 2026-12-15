@@ -196,7 +196,7 @@ struct Preedit {
 }
 
 /// Colours of the well, by state.
-fn well(theme: &Theme, disabled: bool, read_only: bool) -> Rgba {
+pub(crate) fn well(theme: &Theme, disabled: bool, read_only: bool) -> Rgba {
     let pal = &theme.palette;
     if disabled {
         pal.field.mix(pal.window, 0.5)
@@ -208,7 +208,7 @@ fn well(theme: &Theme, disabled: bool, read_only: bool) -> Rgba {
 }
 
 /// Selection colour: pink while the field has the focus, graphite without.
-fn selection_color(theme: &Theme, focused: bool) -> Rgba {
+pub(crate) fn selection_color(theme: &Theme, focused: bool) -> Rgba {
     let pal = &theme.palette;
     if focused {
         pal.pink.mix(pal.pink_dark, 0.35)
@@ -236,7 +236,7 @@ fn paste_primary(buf: &mut EditBuffer, cx: &mut Cx<'_>, at: usize) -> bool {
     buf.insert(&text)
 }
 
-fn hover_ring(p: &mut Painter<'_>, r: Rect, hover: f32, focused: bool) {
+pub(crate) fn hover_ring(p: &mut Painter<'_>, r: Rect, hover: f32, focused: bool) {
     let theme = p.theme();
     if hover > 0.0 && !focused {
         let ring = theme.palette.outline_hover;
