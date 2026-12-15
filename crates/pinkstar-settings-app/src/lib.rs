@@ -14,9 +14,11 @@
 //! - [`backend`]: system state snapshots and the commands that change them.
 //! - [`model`]: pure logic (key bindings, TOML line editing, display
 //!   arrangement, avatar cropping, keyboard layouts, `passwd` dialogue).
+//! - [`ui`]: the window: sidebar, search and the pages.
 
 pub mod args;
 pub mod backend;
 pub mod catalog;
 pub mod files;
 pub mod model;
+pub mod ui;
