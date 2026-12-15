@@ -4,3 +4,4 @@
 pub mod chrome;
 pub mod icons;
 pub mod keys;
+pub mod view;
