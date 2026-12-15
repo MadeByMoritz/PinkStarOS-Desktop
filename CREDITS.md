@@ -19,6 +19,9 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [image](https://github.com/image-rs/image), [png](https://github.com/image-rs/image-png), [zune-jpeg](https://github.com/etemesi254/zune-image) | MIT OR Apache-2.0 | Bilder lesen und schreiben |
 | [xcursor-rs](https://github.com/esposm03/xcursor-rs) | MIT | Cursor-Themen |
 | [rustix](https://github.com/bytecodealliance/rustix) | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Systemaufrufe |
+| [zbus](https://github.com/z-galaxy/zbus) | MIT | D-Bus (Laufwerke über UDisks2) |
+| [libc](https://github.com/rust-lang/libc) | MIT OR Apache-2.0 | Benutzernamen und Ortszeit |
+| [resvg](https://github.com/linebender/resvg), [image-webp](https://github.com/image-rs/image-webp), [gif](https://github.com/image-rs/image-gif) | Apache-2.0 OR MIT, MIT OR Apache-2.0 | Vorschaubilder (SVG, WebP, GIF) |
 
 Zur Orientierung beim Aufbau des Compositors dienten der Beispiel-Compositor
 Anvil und das Tutorial Smallvil aus dem Smithay-Repo sowie die Compositoren

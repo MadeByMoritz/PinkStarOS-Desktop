@@ -175,6 +175,16 @@ impl MimeDb {
         {
             self.suffix.entry(ext.to_lowercase()).or_default().push(g);
         } else {
+            // Case-insensitive patterns are lowered once here instead of
+            // for every file name.
+            let g = if g.case_sensitive {
+                g
+            } else {
+                GlobRule {
+                    pattern: g.pattern.to_lowercase(),
+                    ..g
+                }
+            };
             self.complex.push(g);
         }
     }
@@ -219,7 +229,7 @@ impl MimeDb {
             idx += pos + 1;
         }
         for r in self.complex.iter().filter(|r| !r.case_sensitive) {
-            if glob_match(&r.pattern.to_lowercase(), &lower) {
+            if glob_match(&r.pattern, &lower) {
                 cands.push((r, r.pattern.len()));
             }
         }

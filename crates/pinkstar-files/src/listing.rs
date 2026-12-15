@@ -156,84 +156,59 @@ impl Default for SortSpec {
 /// Digit runs compare by numeric value ("file2" < "file10"), everything
 /// else case-insensitively by Unicode lowercase. Equal keys fall back to the
 /// raw name, so the order is total and stable across runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NaturalKey {
-    parts: Vec<Part>,
-    raw: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Part {
-    // Number without leading zeros, plus the count of leading zeros as a
-    // tie-breaker ("01" after "1").
-    Num(String, usize),
-    Text(String),
-}
+///
+/// The key is one flat byte string so that comparing two keys is a single
+/// `memcmp`: with 100k entries in random disk order, chasing pointers into
+/// many small strings per comparison costs more than the comparison itself.
+/// Layout per run: text as `0x02`, lowercase UTF-8, `0x00`; numbers as
+/// `0x01`, digit count (4 bytes big-endian), digits without leading zeros,
+/// count of leading zeros (4 bytes). A `0x00` and the raw name follow the
+/// runs. Since `0x00` is smaller than both markers, a key whose runs are a
+/// prefix of another's sorts first, as it should.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct NaturalKey(Vec<u8>);
 
 impl NaturalKey {
     /// Builds the key for a name.
     pub fn new(name: &str) -> Self {
-        let mut parts = Vec::new();
-        let mut chars = name.chars().peekable();
-        while let Some(&c) = chars.peek() {
-            if c.is_ascii_digit() {
-                let mut digits = String::new();
-                while let Some(&d) = chars.peek().filter(|d| d.is_ascii_digit()) {
-                    digits.push(d);
-                    chars.next();
-                }
-                let trimmed = digits.trim_start_matches('0');
-                let zeros = digits.len() - trimmed.len();
-                parts.push(Part::Num(trimmed.to_owned(), zeros));
+        let bytes = name.as_bytes();
+        let mut key = Vec::with_capacity(bytes.len() * 2 + 16);
+        let mut start = 0;
+        while start < bytes.len() {
+            let digit = bytes[start].is_ascii_digit();
+            // ASCII digits never occur inside a multi-byte UTF-8 sequence,
+            // so splitting at digit boundaries always lands on char
+            // boundaries.
+            let len = bytes[start..]
+                .iter()
+                .take_while(|b| b.is_ascii_digit() == digit)
+                .count();
+            let run = &name[start..start + len];
+            if digit {
+                let trimmed = run.trim_start_matches('0');
+                key.push(0x01);
+                key.extend_from_slice(
+                    &u32::try_from(trimmed.len())
+                        .unwrap_or(u32::MAX)
+                        .to_be_bytes(),
+                );
+                key.extend_from_slice(trimmed.as_bytes());
+                let zeros = run.len() - trimmed.len();
+                key.extend_from_slice(&u32::try_from(zeros).unwrap_or(u32::MAX).to_be_bytes());
             } else {
-                let mut text = String::new();
-                while let Some(&t) = chars.peek().filter(|t| !t.is_ascii_digit()) {
-                    text.extend(t.to_lowercase());
-                    chars.next();
+                key.push(0x02);
+                if run.is_ascii() {
+                    key.extend(run.bytes().map(|b| b.to_ascii_lowercase()));
+                } else {
+                    key.extend_from_slice(run.to_lowercase().as_bytes());
                 }
-                parts.push(Part::Text(text));
+                key.push(0x00);
             }
+            start += len;
         }
-        Self {
-            parts,
-            raw: name.to_owned(),
-        }
-    }
-}
-
-impl Ord for Part {
-    fn cmp(&self, other: &Self) -> Ordering {
-        match (self, other) {
-            (Part::Num(a, za), Part::Num(b, zb)) => a
-                .len()
-                .cmp(&b.len())
-                .then_with(|| a.cmp(b))
-                .then_with(|| za.cmp(zb)),
-            (Part::Text(a), Part::Text(b)) => a.cmp(b),
-            // Numbers sort before text, like "1.txt" before "a.txt".
-            (Part::Num(..), Part::Text(_)) => Ordering::Less,
-            (Part::Text(_), Part::Num(..)) => Ordering::Greater,
-        }
-    }
-}
-
-impl PartialOrd for Part {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for NaturalKey {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.parts
-            .cmp(&other.parts)
-            .then_with(|| self.raw.cmp(&other.raw))
-    }
-}
-
-impl PartialOrd for NaturalKey {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
+        key.push(0x00);
+        key.extend_from_slice(bytes);
+        Self(key)
     }
 }
 
@@ -242,17 +217,24 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     NaturalKey::new(a).cmp(&NaturalKey::new(b))
 }
 
-/// Sorts entries in place. Keys are computed once per entry, which keeps
-/// sorting 100k entries well below 100 ms.
+/// Sorts entries in place. Keys are computed once per entry.
 pub fn sort_files(files: &mut Vec<FileInfo>, spec: SortSpec) {
-    let mut keyed: Vec<(bool, NaturalKey, FileInfo)> = files
-        .drain(..)
+    // Sort a permutation instead of the entries themselves: a FileInfo is a
+    // few hundred bytes, and moving those around costs more than comparing.
+    let keys: Vec<(bool, NaturalKey)> = files
+        .iter()
         .map(|f| {
-            let dir = spec.dirs_first && f.is_dir_like();
-            (dir, NaturalKey::new(&f.display_name), f)
+            (
+                spec.dirs_first && f.is_dir_like(),
+                NaturalKey::new(&f.display_name),
+            )
         })
         .collect();
-    keyed.sort_by(|(da, ka, a), (db, kb, b)| {
+    let mut order: Vec<usize> = (0..files.len()).collect();
+    // The keys make the order total, so an unstable sort gives the same result.
+    order.sort_unstable_by(|&i, &j| {
+        let ((da, ka), (db, kb)) = (&keys[i], &keys[j]);
+        let (a, b) = (&files[i], &files[j]);
         let group = db.cmp(da);
         if group != Ordering::Equal {
             return group;
@@ -273,7 +255,8 @@ pub fn sort_files(files: &mut Vec<FileInfo>, spec: SortSpec) {
             ord
         }
     });
-    files.extend(keyed.into_iter().map(|(_, _, f)| f));
+    let mut slots: Vec<Option<FileInfo>> = files.drain(..).map(Some).collect();
+    files.extend(order.into_iter().filter_map(|i| slots[i].take()));
 }
 
 /// A name pattern for filters and search.

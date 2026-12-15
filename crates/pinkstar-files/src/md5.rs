@@ -34,10 +34,10 @@ pub fn digest(data: &[u8]) -> [u8; 16] {
         msg.push(0);
     }
     msg.extend_from_slice(&bit_len.to_le_bytes());
-    for chunk in msg.chunks_exact(64) {
+    for chunk in msg.as_chunks::<64>().0 {
         let mut m = [0u32; 16];
-        for (i, w) in chunk.chunks_exact(4).enumerate() {
-            m[i] = u32::from_le_bytes([w[0], w[1], w[2], w[3]]);
+        for (i, w) in chunk.as_chunks::<4>().0.iter().enumerate() {
+            m[i] = u32::from_le_bytes(*w);
         }
         let [mut a, mut b, mut c, mut d] = state;
         for i in 0..64 {
@@ -84,9 +84,14 @@ mod tests {
         assert_eq!(hex_digest(b""), "d41d8cd98f00b204e9800998ecf8427e");
         assert_eq!(hex_digest(b"a"), "0cc175b9c0f1b6a831c399e269772661");
         assert_eq!(hex_digest(b"abc"), "900150983cd24fb0d6963f7d28e17f72");
-        assert_eq!(hex_digest(b"message digest"), "f96b697d7cb7938d525a2f31aaf161d0");
         assert_eq!(
-            hex_digest(b"12345678901234567890123456789012345678901234567890123456789012345678901234567890"),
+            hex_digest(b"message digest"),
+            "f96b697d7cb7938d525a2f31aaf161d0"
+        );
+        assert_eq!(
+            hex_digest(
+                b"12345678901234567890123456789012345678901234567890123456789012345678901234567890"
+            ),
             "57edf4a22be3c955ac49da2e2107b67a"
         );
         // The example of the Thumbnail Managing Standard.

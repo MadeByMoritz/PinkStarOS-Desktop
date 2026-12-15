@@ -5,15 +5,41 @@
 /// bracket expressions (`[abc]`, `[a-z]`, `[!x]`). No special treatment of
 /// `/` or leading dots: MIME patterns only ever see a file name.
 pub fn glob_match(pattern: &str, name: &str) -> bool {
+    // MIME patterns and most file names are ASCII; matching their bytes
+    // directly avoids two allocations per call, which matters when a
+    // directory of 100k files is checked against every pattern.
+    if pattern.is_ascii() && name.is_ascii() {
+        return match_units(pattern.as_bytes(), name.as_bytes());
+    }
     let p: Vec<char> = pattern.chars().collect();
     let n: Vec<char> = name.chars().collect();
+    match_units(&p, &n)
+}
+
+trait Unit: Copy + PartialEq + PartialOrd {
+    fn ch(self) -> char;
+}
+
+impl Unit for u8 {
+    fn ch(self) -> char {
+        char::from(self)
+    }
+}
+
+impl Unit for char {
+    fn ch(self) -> char {
+        self
+    }
+}
+
+fn match_units<T: Unit>(p: &[T], n: &[T]) -> bool {
     // Iterative matcher with single-star backtracking: linear in practice
     // and immune to the exponential blowup of naive recursion.
     let (mut pi, mut ni) = (0usize, 0usize);
     let mut star: Option<(usize, usize)> = None;
     while ni < n.len() {
         if pi < p.len() {
-            match p[pi] {
+            match p[pi].ch() {
                 '*' => {
                     star = Some((pi, ni));
                     pi += 1;
@@ -25,13 +51,13 @@ pub fn glob_match(pattern: &str, name: &str) -> bool {
                     continue;
                 }
                 '[' => {
-                    if let Some((matched, next)) = match_class(&p, pi, n[ni]) {
+                    if let Some((matched, next)) = match_class(p, pi, n[ni]) {
                         if matched {
                             pi = next;
                             ni += 1;
                             continue;
                         }
-                    } else if n[ni] == '[' {
+                    } else if n[ni].ch() == '[' {
                         // An unterminated bracket is a literal character.
                         pi += 1;
                         ni += 1;
@@ -46,7 +72,7 @@ pub fn glob_match(pattern: &str, name: &str) -> bool {
                     }
                 }
                 c => {
-                    if c == n[ni] {
+                    if c == n[ni].ch() {
                         pi += 1;
                         ni += 1;
                         continue;
@@ -63,28 +89,30 @@ pub fn glob_match(pattern: &str, name: &str) -> bool {
             None => return false,
         }
     }
-    p[pi..].iter().all(|c| *c == '*')
+    p[pi..].iter().all(|c| c.ch() == '*')
 }
 
 /// Matches one character against the bracket expression starting at
 /// `p[start] == '['`. Returns the result and the index after `]`, or `None`
 /// if the bracket is not terminated.
-fn match_class(p: &[char], start: usize, c: char) -> Option<(bool, usize)> {
+fn match_class<T: Unit>(p: &[T], start: usize, c: T) -> Option<(bool, usize)> {
+    let c = c.ch();
     let mut i = start + 1;
-    let negate = matches!(p.get(i), Some('!' | '^'));
+    let negate = matches!(p.get(i).map(|u| u.ch()), Some('!' | '^'));
     if negate {
         i += 1;
     }
     let mut matched = false;
     let mut first = true;
     loop {
-        let ch = *p.get(i)?;
+        let ch = p.get(i)?.ch();
         if ch == ']' && !first {
             return Some((matched != negate, i + 1));
         }
         first = false;
-        if p.get(i + 1) == Some(&'-') && p.get(i + 2).is_some_and(|e| *e != ']') {
-            let end = p[i + 2];
+        if p.get(i + 1).map(|u| u.ch()) == Some('-') && p.get(i + 2).is_some_and(|e| e.ch() != ']')
+        {
+            let end = p[i + 2].ch();
             if ch <= c && c <= end {
                 matched = true;
             }
@@ -124,5 +152,7 @@ mod tests {
         assert!(glob_match("[]]", "]"));
         assert!(glob_match(&"*a".repeat(20), &"a".repeat(40)));
         assert!(!glob_match(&"*a".repeat(20), &"ab".repeat(10)));
+        assert!(glob_match("*.jpg", "größe.jpg"));
+        assert!(glob_match("gr??e.*", "größe.txt"));
     }
 }

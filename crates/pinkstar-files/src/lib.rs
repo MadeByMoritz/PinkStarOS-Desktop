@@ -17,11 +17,16 @@
 //! worker thread and cancels through a [`CancelToken`].
 
 pub mod cancel;
+pub mod drives;
 pub mod info;
 pub mod jobs;
 pub mod listing;
+mod md5;
+pub mod places;
+pub mod props;
 pub mod search;
 pub mod sys;
+pub mod thumbnails;
 pub mod trash;
 
 pub use cancel::CancelToken;

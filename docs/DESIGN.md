@@ -175,6 +175,10 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | png | 0.18.1 | MIT OR Apache-2.0 | Screenshots | Klein, reines Rust |
 | xcursor | 0.3.12 | MIT | Cursor-Themen | Liest Xcursor-Dateien, reines Rust |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | inotify, Prozesse | Ohnehin über Smithay im Baum |
+| zbus (Features `default-rt`, `proxy`) | 6.6.0 | MIT | UDisks2 in `pinkstar-files` | Blockierend über `zbus::block_on` im Worker-Thread des Aufrufers, ohne Tokio und ohne Server-Teil |
+| libc | 0.2.191 | MIT OR Apache-2.0 | Benutzer- und Gruppennamen über NSS, Ortszeit für `.trashinfo` | Ohnehin im Baum; nur `getpwuid_r`, `getgrgid_r`, `localtime_r`, `mktime`, für die es keine sichere Alternative gibt |
+| image (zusätzlich `gif`, `webp`, `bmp`) | 0.25.10 | MIT OR Apache-2.0 | Vorschaubilder im Dateimanager | Nur die Decoder der gängigen Rasterformate; SVG über das vorhandene resvg |
+| tempfile (nur Tests) | 3.27.0 | MIT OR Apache-2.0 | Test-Verzeichnisse | Ohnehin im Baum |
 
 Erlaubt sind nur MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0 und Unicode-Lizenzen.
 `cargo deny check` prüft das in der CI. Die Liste aller Lizenzen erzeugt
