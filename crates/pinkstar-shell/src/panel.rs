@@ -354,9 +354,7 @@ impl Panel {
         let tasks = app.add_child(root, TaskList::new());
         let search = app.add_child(
             root,
-            TextField::new("")
-                .placeholder("Suchen")
-                .width(SEARCH_WIDTH),
+            TextField::new("").placeholder("Suchen").width(SEARCH_WIDTH),
         );
         let orb = app.add_child(root, StartOrb::new());
         app.update_props(orb, |p| p.tooltip = Some("Startmenü".into()));
