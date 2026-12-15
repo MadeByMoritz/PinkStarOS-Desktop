@@ -196,3 +196,64 @@ erzeugte Testbilder mit Rauschen):
 Für die Ansicht in Fenstergröße lohnt das volle Dekodieren mit
 anschließendem Halbieren; die DCT-Skalierung von `jpeg-decoder` lohnt erst
 ab einem Viertel (Vorschaubilder, Filmstreifen).
+
+## Portal-Backend (`pinkstar-portal`)
+
+Zweck: `org.freedesktop.impl.portal.desktop.pinkstaros` für
+xdg-desktop-portal, damit Programme (auch Flatpaks) Dateidialoge,
+Einstellungen und Bildschirmfotos des Desktops nutzen.
+
+Schnittstellen unter `/org/freedesktop/portal/desktop`:
+
+- `FileChooser`: `OpenFile`, `SaveFile`, `SaveFiles` mit allen Optionen
+  (`accept_label`, `modal`, `multiple`, `directory`, `filters`,
+  `current_filter`, `choices`, `current_folder`, `current_name`,
+  `current_file`, `files`); Ergebnis `uris`, `choices`, `current_filter`,
+  `writable`.
+- `Settings` (Version 2): `ReadAll` mit Mustern (`org.freedesktop.*`),
+  `Read`, Signal `SettingChanged`. `org.freedesktop.appearance`:
+  `color-scheme` 1 (dunkel), `accent-color` aus `[appearance] accent`
+  (Pink), `contrast` 0, `reduced-motion` aus `animations`.
+  `org.gnome.desktop.interface`: Schriften und Cursor-Thema der
+  Designsprache, `text-scaling-factor` aus `font_scale`, `color-scheme`,
+  `enable-animations`, `icon-theme`. Änderungen an `desktop.toml` werden
+  über den Watcher von `pinkstar-settings` sofort gemeldet.
+- `Screenshot` (Version 2): ohne Rückfrage nur, wenn xdg-desktop-portal
+  die Erlaubnis gespeichert hat (`permission_store_checked`), sonst und
+  bei `interactive` entscheidet der Benutzer im Dialog. Aufnahme über den
+  IPC-Socket des Compositors nach `$XDG_PICTURES_DIR/Screenshots`, wie die
+  Druck-Taste (erste Ausgabe). `PickColor` über den Dialog.
+- `Access` (`AccessDialog`) und `Account` (`GetUserInformation`; Name aus
+  der Benutzerdatenbank, Bild aus AccountsService), beide nur mit
+  Zustimmung im Dialog.
+
+Ablauf: Jeder Dialog wird zu einer `DialogRequest` (mit `RequestInfo`:
+App-ID, `parent_window` als `Wayland(handle)`/`X11(id)`, modal) und geht
+mit einer `Reply` an das Trait `DialogFrontend`. Solange er offen ist,
+liegt unter dem Handle ein `org.freedesktop.impl.portal.Request`-Objekt;
+`Close` beendet den Dialog (`DialogFrontend::close`) und antwortet mit 2.
+Ohne Frontend, bei verworfener `Reply` oder falscher Antwortart kommt
+sofort Code 2 („other“), Abbruch durch den Benutzer ist Code 1. Die
+spätere Dialog-Oberfläche nutzt `channel_frontend()` (Warteschlange mit
+eventfd). Das ausgelieferte Programm `pinkstar-portal` läuft vorerst ohne
+Frontend: Einstellungen und erlaubte Bildschirmfotos funktionieren, alle
+Dialoge antworten mit 2 und die Programme greifen auf ihren eigenen
+Dialog zurück.
+
+Packaging (`packaging/portal/`): `pinkstaros.portal` nach
+`/usr/share/xdg-desktop-portal/portals/`, `pinkstaros-portals.conf`
+(Reihenfolge pinkstaros, dann gtk) nach `/usr/share/xdg-desktop-portal/`,
+die D-Bus-Service-Datei nach `/usr/share/dbus-1/services/`, die
+systemd-User-Unit nach `/usr/lib/systemd/user/`, das Programm nach
+`/usr/libexec/`. Die Sitzung setzt `XDG_CURRENT_DESKTOP=PinkStarOS`.
+
+Was die Oberfläche tun muss: `channel_frontend()` beim Start des
+Dialogprozesses an `ServiceConfig::frontend` geben, `FrontendEvents` in
+calloop einhängen, die Dialoge an das übergebene Elternfenster hängen
+(xdg-foreign für `Wayland`), mit `DialogResponse` antworten und bei
+`FrontendEvent::Close` den Dialog schließen.
+
+Prüfung: Tests auf einem privaten `dbus-daemon` mit Test-Frontend (alle
+Methoden, Optionen und Ergebnisse, `Close` während eines offenen Dialogs,
+Antwort 2 ohne Frontend, `SettingChanged` nach Schreiben von
+`desktop.toml`).
