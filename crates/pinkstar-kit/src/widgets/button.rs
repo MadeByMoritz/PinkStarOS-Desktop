@@ -22,6 +22,18 @@ pub enum ButtonKind {
     Toggle,
     /// Flat in tool bars until the pointer is over it.
     Tool,
+    /// A tool button that stays down while checked, for view switches.
+    ToolToggle,
+}
+
+impl ButtonKind {
+    fn is_tool(self) -> bool {
+        matches!(self, Self::Tool | Self::ToolToggle)
+    }
+
+    fn is_toggle(self) -> bool {
+        matches!(self, Self::Toggle | Self::ToolToggle)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -89,7 +101,7 @@ impl Button {
     }
 
     fn activate(&mut self, cx: &mut Cx<'_>) {
-        if self.kind == ButtonKind::Toggle {
+        if self.kind.is_toggle() {
             self.checked = !self.checked;
             cx.request_paint();
             cx.emit(ActionKind::Toggled(self.checked));
@@ -113,7 +125,7 @@ impl Widget for Button {
             (Some(_), false) => m.icon_small,
             (None, _) => 0.0,
         };
-        if self.kind == ButtonKind::Tool {
+        if self.kind.is_tool() {
             let pad = if text > 0.0 {
                 m.spacing
             } else {
@@ -131,13 +143,13 @@ impl Widget for Button {
         let (pal, m) = (&theme.palette, &theme.metrics);
         let r = cx.rect;
         let mut state = self.click.visual(cx.now, cx.disabled);
-        let checked = self.kind == ButtonKind::Toggle && self.checked;
+        let checked = self.kind.is_toggle() && self.checked;
         state.pressed |= checked;
-        let flat = self.kind == ButtonKind::Tool && state.hover <= 0.0 && !state.pressed;
+        let flat = self.kind.is_tool() && state.hover <= 0.0 && !state.pressed;
         let plastic = theme.plastic(PlasticKind::Button, state);
         if !flat {
             let mut look = plastic;
-            if self.kind == ButtonKind::Tool && !state.pressed {
+            if self.kind.is_tool() && !state.pressed {
                 // Tool buttons fade in from the bar instead of popping up.
                 let a = state.hover.clamp(0.0, 1.0);
                 look.top = look.top.fade(a);
@@ -223,7 +235,7 @@ impl Widget for Button {
     }
 
     fn focusable(&self) -> bool {
-        self.kind != ButtonKind::Tool
+        !self.kind.is_tool()
     }
 
     fn has_mnemonic(&self, c: char) -> bool {
@@ -318,6 +330,22 @@ mod tests {
         press(&mut app, pos, true);
         press(&mut app, pos, false);
         assert_eq!(app.widget::<Button>(b).map(Button::is_checked), Some(true));
+        assert_eq!(
+            app.take_actions().first().map(|a| a.kind.clone()),
+            Some(ActionKind::Toggled(true))
+        );
+    }
+
+    #[test]
+    fn tool_toggles_are_small_unfocusable_and_flip() {
+        let (mut app, b) = app_with(Button::tool("view-list").kind(ButtonKind::ToolToggle));
+        let r = app.rect(b).unwrap_or_default();
+        assert_eq!((r.w, r.h), (24.0, 24.0));
+        let pos = Point::new(10.0, 10.0);
+        press(&mut app, pos, true);
+        press(&mut app, pos, false);
+        assert_eq!(app.widget::<Button>(b).map(Button::is_checked), Some(true));
+        assert_eq!(app.focus(), None);
         assert_eq!(
             app.take_actions().first().map(|a| a.kind.clone()),
             Some(ActionKind::Toggled(true))
