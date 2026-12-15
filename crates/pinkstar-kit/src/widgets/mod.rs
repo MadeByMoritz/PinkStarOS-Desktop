@@ -23,6 +23,7 @@ pub mod model;
 pub mod scroll;
 pub mod slider;
 pub mod tooltip;
+pub mod tree;
 
 #[cfg(test)]
 pub(crate) mod testkit;
@@ -41,6 +42,7 @@ pub use model::{natural_cmp, ListModel, Selection, VecModel, VecRow};
 pub use scroll::{ScrollArea, ScrollPolicy, Scroller};
 pub use slider::{ProgressBar, Slider};
 pub use tooltip::Tooltip;
+pub use tree::{TreeItem, TreeView};
 
 /// Outcome of [`Clickable::event`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
