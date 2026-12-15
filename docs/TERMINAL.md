@@ -193,8 +193,10 @@ fehlten.
 `examples/bench.rs` (200x50, 10 000 Zeilen Scrollback, Stücke zu 64 KiB,
 CPU-Zeit des Threads, bester von drei Läufen). Gemessen auf einem Laptop mit
 8 Threads, während parallel andere Builds liefen (Last 12-16); auf einem
-freien Kern sind die Werte höher. callgrind zählt für die gemischte Ausgabe
-rund 40 Instruktionen pro Byte.
+freien Kern sind die Werte höher. callgrind zählt rund 21 Instruktionen pro
+Byte für reine Textzeilen (davon etwa 8 für das Schreiben der Zelle und 4 im
+Parser) und rund 50 für die gemischte Ausgabe, in der fast jedes Wort eine
+eigene Farbsequenz trägt.
 
 | Messung | Wert |
 |---|---|
