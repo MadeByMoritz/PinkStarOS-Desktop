@@ -63,6 +63,9 @@ pub enum Request {
         #[serde(default)]
         scroll: i32,
     },
+    /// Headless tests only: plug in or unplug the virtual output `name`
+    /// (`HEADLESS-1` to `HEADLESS-9`), like a monitor cable.
+    InjectHotplug { name: String },
     /// Reload `compositor.toml`.
     Reload,
     /// Leave the compositor cleanly.

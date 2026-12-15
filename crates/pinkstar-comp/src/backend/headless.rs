@@ -48,6 +48,11 @@ struct Surface {
 pub struct HeadlessData {
     renderer: Option<Renderers>,
     surfaces: HashMap<String, Surface>,
+    /// Output globals by name, for unplugging in tests.
+    globals: HashMap<String, smithay::reexports::wayland_server::backend::GlobalId>,
+    /// Size and scale of new outputs.
+    pub default_size: (i32, i32),
+    pub default_scale: f64,
 }
 
 fn gles() -> Result<GlesRenderer, String> {
@@ -92,6 +97,9 @@ impl HeadlessData {
         Self {
             renderer,
             surfaces: HashMap::new(),
+            globals: HashMap::new(),
+            default_size: (1920, 1080),
+            default_scale: 1.0,
         }
     }
 
@@ -115,7 +123,12 @@ pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
             serial_number: String::new(),
         },
     );
-    let _global = output.create_global::<Comp>(&comp.dh);
+    let global = output.create_global::<Comp>(&comp.dh);
+    if let Backend::Headless(data) = &mut comp.backend {
+        data.globals.insert(output.name(), global);
+        data.default_size = size;
+        data.default_scale = scale;
+    }
     let mode = OutputMode {
         size: size.into(),
         refresh: 60_000,
@@ -145,6 +158,29 @@ pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
         comp.shm_state.update_formats(shm);
     }
     comp.add_output(&output);
+}
+
+/// Tests: plug in (`name` not present) or unplug (present) a virtual
+/// output, like a monitor cable.
+pub fn hotplug(comp: &mut Comp, name: &str) -> Result<(), String> {
+    let Backend::Headless(data) = &mut comp.backend else {
+        return Err("output hotplug only works in the headless backend".into());
+    };
+    if let Some(global) = data.globals.remove(name) {
+        data.surfaces.remove(name);
+        let output = comp.output_by_name(name).ok_or("output not mapped")?;
+        comp.remove_output(&output);
+        comp.dh.remove_global::<Comp>(global);
+        return Ok(());
+    }
+    let number: u8 = name
+        .strip_prefix("HEADLESS-")
+        .and_then(|n| n.parse().ok())
+        .filter(|n| (1..=9).contains(n))
+        .ok_or("headless outputs are called HEADLESS-1 to HEADLESS-9")?;
+    let (size, scale) = (data.default_size, data.default_scale);
+    init(comp, number, size, scale);
+    Ok(())
 }
 
 fn take(comp: &mut Comp) -> Option<(Renderers, Option<Surface>)> {

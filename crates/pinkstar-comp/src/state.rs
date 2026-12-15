@@ -78,6 +78,10 @@ pub struct WinInfo {
     /// A Wayland window asked for attention (xdg-activation without the
     /// right to take the focus); cleared when it gets the focus.
     pub urgent: bool,
+    /// Where the window lived before its output was unplugged: output,
+    /// desktop index and floating rectangle. It goes back there when the
+    /// output returns, unless the user moved it to another output meanwhile.
+    pub home: Option<(String, usize, Option<Rect>)>,
 }
 
 impl WinInfo {

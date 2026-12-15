@@ -191,6 +191,7 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `cursor` | Xcursor-Themen und eingebauter Pfeil |
 | `ipc` | Socket-Server |
 | `backend::udev` | DRM/KMS mit GBM, GLES oder Pixman als Ersatz, libseat, libinput, Hotplug |
+| Mehrere Ausgaben (in `wm`) | Wird ein Bildschirm abgezogen, ziehen seine Fenster auf denselben Desktop des ersten verbleibenden; jedes merkt sich Ausgabe, Desktop und schwebende Lage. Kommt der Bildschirm zurück, kehren sie dorthin zurück, außer der Nutzer hat ein Fenster inzwischen selbst auf eine andere Ausgabe gelegt. Desktops (auch Kachelmodus) einer abgezogenen Ausgabe bleiben erhalten |
 | `backend::headless` | Offscreen-Ausgabe für Tests und Screenshots ohne Bildschirm |
 
 Die Schließen-Animation hält mit GLES und Pixman ein Bild des Fensters

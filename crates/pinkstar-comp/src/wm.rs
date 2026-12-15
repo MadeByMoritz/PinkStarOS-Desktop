@@ -250,6 +250,7 @@ impl Comp {
                 opacity: None,
                 shown_size: None,
                 urgent: false,
+                home: None,
             },
         );
         if let Some(output) = output {
@@ -816,6 +817,8 @@ impl Comp {
         if let Some(info) = self.windows.get_mut(&id) {
             info.output = target.to_owned();
             info.frame = None;
+            // Placed by the user: it stays here when an old output returns.
+            info.home = None;
         }
         self.active_output = Some(target.to_owned());
         self.relayout(&from);
@@ -1161,6 +1164,37 @@ impl Comp {
             }
             self.workspace(&name).active_mut().add(id, None, work, gap);
         }
+        // Windows that had to leave this output come back to their desktop.
+        let returning: Vec<(WinId, usize, Option<Rect>, String)> = self
+            .windows
+            .iter()
+            .filter_map(|(id, i)| match &i.home {
+                Some((home, desktop, floating)) if *home == name => {
+                    Some((*id, *desktop, *floating, i.output.clone()))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut left: Vec<String> = Vec::new();
+        for (id, desktop, floating, from) in returning {
+            if let Some(ws) = self.workspaces.get_mut(&from) {
+                ws.remove(id);
+            }
+            if let Some(d) = self.workspace(&name).desktop_mut(desktop) {
+                d.add(id, floating, work, gap);
+            }
+            if let Some(info) = self.windows.get_mut(&id) {
+                info.output = name.clone();
+                info.home = None;
+                info.frame = None;
+            }
+            if !left.contains(&from) {
+                left.push(from);
+            }
+        }
+        for from in left {
+            self.relayout(&from);
+        }
         info!(output = %name, scale, x, y, "output added");
         self.prepare_background(output);
         self.ipc_broadcast(Event::OutputAdded {
@@ -1190,6 +1224,10 @@ impl Comp {
             for (index, id, floating) in moved {
                 if let Some(info) = self.windows.get_mut(&id) {
                     info.output = target_name.clone();
+                    // Keep the first home when outputs go one after another.
+                    if info.home.is_none() {
+                        info.home = Some((name.clone(), index, floating));
+                    }
                 }
                 if let Some(d) = self.workspace(&target_name).desktop_mut(index) {
                     d.add(id, floating.map(|r| r.clamp_into(work)), work, gap);

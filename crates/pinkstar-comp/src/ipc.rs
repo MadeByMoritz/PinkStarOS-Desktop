@@ -303,6 +303,12 @@ impl Comp {
                 Ok(()) => Response::ok(None),
                 Err(e) => Response::error(e),
             },
+            Request::InjectHotplug { name } => {
+                match crate::backend::headless::hotplug(self, &name) {
+                    Ok(()) => Response::ok(None),
+                    Err(e) => Response::error(e),
+                }
+            }
             Request::Reload => {
                 self.reload_config();
                 Response::ok(None)
