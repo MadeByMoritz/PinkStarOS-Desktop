@@ -7,6 +7,91 @@ Das Projekt ist im Aufbau. Architektur, Crate-Wahl und Designsprache stehen in
 [docs/DESIGN.md](docs/DESIGN.md), Messwerte in
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
+## Bedienung
+
+Mod ist die Super-Taste. Alle Belegungen stehen in
+`~/.config/pinkstaros/compositor.toml` und greifen beim Speichern ohne Neustart.
+
+### Freier Modus und Kachelmodus
+
+Jeder Desktop startet im freien Modus: Fenster öffnen in ihrer Wunschgröße,
+überlappen und bleiben, wo man sie hinschiebt. `Mod+T` schaltet den Desktop in
+den Kachelmodus: Alle Fenster des Desktops, auch verdeckte und minimierte,
+werden nebeneinander angeordnet. Nochmal `Mod+T` stellt Positionen, Größen,
+Reihenfolge und den Minimiert-Zustand von vorher wieder her.
+
+### Tastatur
+
+| Tasten | Wirkung |
+|---|---|
+| `Mod+Enter` | Terminal öffnen |
+| `Mod+Q` | Fenster schließen |
+| `Mod+T` | Kachelmodus für diesen Desktop an/aus |
+| `Mod+F` | Vollbild an/aus |
+| `Mod+M` | Maximieren und wiederherstellen |
+| `Mod+N` | Minimieren |
+| `Mod+Shift+M` | Zuletzt minimiertes Fenster zurückholen |
+| `Mod+Shift+Leertaste` | Einzelnes Fenster schwebend an/aus (im Kachelmodus) |
+| `Mod+Pfeiltasten` | Fokus zum Nachbarfenster |
+| `Mod+Shift+Pfeiltasten` | Fenster in diese Richtung verschieben |
+| `Mod+Strg+Pfeiltasten` | Fenstergröße ändern |
+| `Mod+1` bis `Mod+9` | Zu Desktop 1 bis 9 wechseln |
+| `Mod+Shift+1` bis `9` | Aktives Fenster auf Desktop 1 bis 9 schieben |
+| `Mod+Bild auf` / `Mod+Bild ab` | Terminal deckender / durchsichtiger (5-%-Schritte, 40 bis 100 %) |
+| `Druck` | Screenshot des Bildschirms |
+| `Mod` allein | Startmenü (sendet das Signal; das Menü selbst ist in Arbeit) |
+| `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
+
+### Maus
+
+| Aktion | Wirkung |
+|---|---|
+| Titelleiste ziehen | Fenster verschieben; im Kachelmodus umsortieren, mit Vorschau |
+| Kante oder Ecke ziehen | Größe ändern; im Kachelmodus verschiebt das die Trennlinie |
+| Doppelklick auf die Titelleiste | Maximieren und wiederherstellen |
+| Knöpfe rechts in der Titelleiste | Minimieren, Maximieren, Schließen |
+| `Mod` + Linksziehen | Verschieben, egal wo im Fenster |
+| `Mod` + Rechtsziehen | Größe ändern, egal wo im Fenster |
+
+### Ein- und ausschalten
+
+In `compositor.toml`:
+
+| Einstellung | Bedeutung |
+|---|---|
+| `[animations] enabled = false` | Animationen aus |
+| `[layout] gaps = 8` | Abstand zwischen Kacheln in Pixeln |
+| `[terminal] opacity = 0.95` | Deckkraft neuer Terminal-Fenster (`1.0` = deckend) |
+| `[terminal] app_ids = [...]` | Programme, die als Terminal gelten |
+| `[terminal] command = ["foot"]` | Programm für `Mod+Enter` |
+| `[[output]]` mit `name`, `scale`, `x`, `y` | Skalierung und Anordnung pro Bildschirm |
+| `[keys]` | Tastenbelegung, eine Zeile pro Kombination |
+
+Eine Standard-Belegung schaltet man ab, indem man der Kombination die Aktion
+`"none"` gibt, zum Beispiel `"Super+t" = "none"`. Eine kaputte Datei
+führt zu Standardwerten und einer Warnung im Journal, nie zu einem schwarzen
+Bildschirm. Der Hintergrund wird in `background.toml` eingestellt.
+
+Aktionen für `[keys]`: `terminal`, `spawn <befehl>`, `close`, `fullscreen`,
+`maximize`, `minimize`, `unminimize`, `toggle-floating`, `toggle-tiling`,
+`keep-above`, `opacity <up|down>`, `focus|move|swap|resize <left|right|up|down>`,
+`focus-output|move-to-output <richtung>`, `desktop <1-9>`,
+`move-to-desktop <1-9>`, `screenshot`, `emit <name>`, `reload-config`, `quit`.
+
+### Kommandozeile
+
+`pinkstarctl` steuert den laufenden Compositor:
+
+    pinkstarctl state                    Bildschirme, Desktops und Fenster anzeigen
+    pinkstarctl action toggle-tiling     eine Aktion auslösen (alle Aktionen von oben)
+    pinkstarctl action desktop 2
+    pinkstarctl action window <id> activate|minimize|close
+    pinkstarctl action background-next   nächster Hintergrund
+    pinkstarctl screenshot bild.png      Screenshot speichern
+    pinkstarctl subscribe                Ereignisse mitlesen
+    pinkstarctl reload                   Config neu laden
+    pinkstarctl quit                     Compositor beenden
+
 ## Bauen
 
     cargo build --release
