@@ -1,1 +1,5 @@
-usr/bin/pinkstar-portal
+usr/bin/pinkstar-portal usr/libexec/
+packaging/portal/pinkstaros.portal usr/share/xdg-desktop-portal/portals/
+packaging/portal/pinkstaros-portals.conf usr/share/xdg-desktop-portal/
+packaging/portal/org.freedesktop.impl.portal.desktop.pinkstaros.service usr/share/dbus-1/services/
+packaging/portal/pinkstar-portal.service usr/lib/systemd/user/

@@ -27,6 +27,7 @@ STAGE = debian/tmp
 PACKAGES := $(shell dh_listpackages)
 LOGIN = $(filter pinkstaros-login,$(PACKAGES))
 FONTS = $(filter pinkstaros-fonts,$(PACKAGES))
+GTKQT = $(filter pinkstaros-theme-gtk-qt,$(PACKAGES))
 
 %:
 	dh $@
@@ -46,6 +47,9 @@ override_dh_auto_build:
 	# Icon and cursor themes from the SVG sources (writes dist/).
 	$(RELEASE)/xtask-assets icons
 	$(RELEASE)/xtask-assets cursors
+ifneq (,$(GTKQT))
+	$(RELEASE)/xtask-assets themes
+endif
 	# License texts of every crate in Cargo.lock, regenerated for this
 	# build; the copy in the repo is only compared.
 	cargo about generate --locked --offline --fail \

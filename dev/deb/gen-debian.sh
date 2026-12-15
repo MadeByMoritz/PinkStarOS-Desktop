@@ -119,6 +119,25 @@ while read -r pkg path name; do
     cp "$src/$path" "$deb/$name"
 done <"$data/copy-map"
 
+# packaging/themes/install.list ("<source> <absolute target>", a trailing
+# slash copies a directory) becomes the .install file of the theme package.
+# dh_install keeps file names, so source and target must share them.
+themes_list=$src/packaging/themes/install.list
+case " $built " in
+    *" pinkstaros-theme-gtk-qt "*)
+        grep -v '^[[:space:]]*\(#\|$\)' "$themes_list" | while read -r from to; do
+            from=${from%/}
+            to=${to%/}
+            to=${to#/}
+            if [ "$(basename "$from")" != "$(basename "$to")" ]; then
+                echo "install.list: $from -> /$to benennt um, das kann dh_install nicht" >&2
+                exit 1
+            fi
+            echo "$from $(dirname "$to")/"
+        done >"$deb/pinkstaros-theme-gtk-qt.install"
+        ;;
+esac
+
 # Binaries that no built package installs.
 for bin in $(cat "$deb/pinkstar-bins"); do
     [ "$bin" = xtask-assets ] && continue

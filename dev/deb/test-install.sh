@@ -96,6 +96,8 @@ check "greeterd-Dienst NICHT aktiviert, nicht gestartet" 'test "$(systemctl is-e
 check "kein display-manager.service" '! systemctl cat display-manager.service >/dev/null 2>&1'
 check "Manpages" 'for m in man1/pinkstar-comp.1 man1/pinkstarctl.1 man1/pinkstar-greeter-cli.1 man8/pinkstar-greeterd.8; do test -f /usr/share/man/$m.gz || exit 1; done'
 check "THIRD-PARTY-LICENSES und CREDITS in jedem Paket" 'for p in $(dpkg-query -W -f="\${Package}\n" "pinkstaros-*"); do test -f /usr/share/doc/$p/THIRD-PARTY-LICENSES.gz && ls /usr/share/doc/$p/CREDITS.md* >/dev/null && test -f /usr/share/doc/$p/copyright || { echo $p; exit 1; }; done'
+check "Portal: Binary in libexec, .portal, portals.conf, D-Bus- und User-Unit" 'test -x /usr/libexec/pinkstar-portal && test -f /usr/share/xdg-desktop-portal/portals/pinkstaros.portal && test -f /usr/share/xdg-desktop-portal/pinkstaros-portals.conf && test -f /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.pinkstaros.service && test -f /usr/lib/systemd/user/pinkstar-portal.service'
+check "GTK-/Qt-Themen und Konfiguration" 'test -d /usr/share/themes/PinkStarOS/gtk-3.0 && test -d /usr/share/themes/PinkStarOS/gtk-4.0 && test -f /etc/xdg/gtk-3.0/settings.ini && test -f /etc/xdg/Kvantum/kvantum.kvconfig && test -f /usr/lib/environment.d/60-pinkstaros-theme.conf && dpkg-query -W -f="\${Conffiles}" pinkstaros-theme-gtk-qt | grep -q /etc/xdg/gtk-3.0/settings.ini'
 check "45 Hintergründe" 'test "$(ls /usr/share/backgrounds/pinkstaros/*.jpg | wc -l)" = 45'
 check "Avatare" 'ls /usr/share/pinkstaros/avatars/*.png >/dev/null'
 
@@ -105,6 +107,8 @@ check "pinkstarctl --help" 'pinkstarctl --help | grep -q screenshot'
 check "pinkstar-greeter-cli startet (ohne Daemon: Verbindungsfehler)" 'pinkstar-greeter-cli --socket /nonexistent users 2>&1 | grep -q nonexistent'
 check "pinkstar-greeterd --help (Usage auf stderr)" 'pinkstar-greeterd --help 2>&1 | grep -q usage'
 check "greeterd Testmodus + CLI: Benutzerliste" 'useradd -m tester 2>/dev/null || true; runuser -u tester -- sh -c "pinkstar-greeterd --test-mode --socket /tmp/g.sock & p=\$!; sleep 1; pinkstar-greeter-cli --socket /tmp/g.sock users; r=\$?; kill \$p; exit \$r" | grep -q alice'
+
+check "Portal startet per D-Bus-Aktivierung und belegt seinen Namen" 'runuser -u tester -- dbus-run-session -- sh -c "dbus-send --session --print-reply --dest=org.freedesktop.impl.portal.desktop.pinkstaros /org/freedesktop/portal/desktop org.freedesktop.DBus.Peer.Ping && dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames | grep -q org.freedesktop.impl.portal.desktop.pinkstaros"'
 
 say "== Compositor headless (Pixman)"
 in_ct sh -c 'useradd -m tester 2>/dev/null || true; install -d -o tester -m 700 /run/user/tester'
@@ -118,7 +122,7 @@ check "IPC: pinkstarctl state gegen laufenden Compositor" 'runuser -u tester -- 
 say "== Themen und Schriften"
 check "x-cursor-theme zeigt auf PinkStarOS (Standard aus pinkstaros-defaults)" 'update-alternatives --query x-cursor-theme | grep -q "^Value: /usr/share/pinkstaros/defaults/cursor.theme" && grep -q "^Inherits=PinkStarOS" /usr/share/icons/default/index.theme && test -f /usr/share/icons/PinkStarOS/cursors/left_ptr'
 check "Icon-Thema mit Cache und index.theme" 'test -f /usr/share/icons/PinkStarOS/index.theme && test -f /usr/share/icons/PinkStarOS/icon-theme.cache && test -f /usr/share/icons/PinkStarOS/48x48/places/folder.png'
-check "GSettings-Standard icon-theme/cursor-theme" 'command -v gsettings >/dev/null || apt-get install -y -qq libglib2.0-bin >/dev/null; test "$(runuser -u tester -- gsettings get org.gnome.desktop.interface icon-theme)" = "'"'"'PinkStarOS'"'"'" && test "$(runuser -u tester -- gsettings get org.gnome.desktop.interface cursor-theme)" = "'"'"'PinkStarOS'"'"'"'
+check "GSettings-Standard gtk-theme/icon-theme/cursor-theme" 'command -v gsettings >/dev/null || apt-get install -y -qq libglib2.0-bin >/dev/null; for k in gtk-theme icon-theme cursor-theme; do test "$(runuser -u tester -- gsettings get org.gnome.desktop.interface $k)" = "'"'"'PinkStarOS'"'"'" || exit 1; done'
 check "fc-list zeigt Moritz Beat, Pulse, Code" 'fc-list | grep -q "Moritz Beat" && fc-list | grep -q "Moritz Pulse" && fc-list | grep -q "Moritz Code"'
 check "fc-match sans-serif -> Moritz Beat, monospace -> Moritz Code" 'fc-match sans-serif | grep -q "Moritz Beat" && fc-match monospace | grep -q "Moritz Code"'
 in_ct sh -c 'fc-list | grep -i moritz | sort' >"$OUT/fc-list.txt" 2>&1 || true

@@ -79,13 +79,13 @@ deren `.install` ergänzt werden.
 | `pinkstaros-theme-cursors` | `/usr/share/icons/PinkStarOS/cursors`, `cursor.theme`, Alternative `x-cursor-theme` (Priorität 30) | `bin:xtask-assets path:assets/cursors` |
 | `pinkstaros-backgrounds` | `/usr/share/backgrounds/pinkstaros/*.jpg` | `path:assets/backgrounds` |
 | `pinkstaros-fonts` | `/usr/share/fonts/truetype/pinkstaros/*.ttf`, fontconfig-Regel | `path:assets/fonts` |
-| `pinkstaros-defaults` | DNS, Zeit, Standard-Cursor, GSettings | Themen- und Schrift-Assets |
+| `pinkstaros-portal` | `/usr/libexec/pinkstar-portal`, `.portal`, `pinkstaros-portals.conf`, D-Bus-Aktivierung, systemd-User-Unit (aus `packaging/portal`) | `bin:pinkstar-portal path:packaging/portal` |
+| `pinkstaros-theme-gtk-qt` | GTK-3-/GTK-4-/Kvantum-Themen (`xtask-assets themes`), `/etc/xdg`-Einstellungen, GSettings-Override, `environment.d` (Liste aus `packaging/themes/install.list`) | `bin:xtask-assets path:packaging/themes/install.list` |
+| `pinkstaros-defaults` | DNS, Zeit, Standard-Cursor | `path:assets/cursors` |
 | `pinkstaros-desktop` | Metapaket | immer |
 | `pinkstaros-session` | `pinkstar-session` | `bin:pinkstar-session path:packaging/session` |
-| `pinkstaros-portal` | `pinkstar-portal` | `bin:pinkstar-portal path:packaging/portal` |
 | `pinkstaros-polkit-agent` | `pinkstar-polkit-agent` | `bin:pinkstar-polkit-agent` |
-| `pinkstaros-theme-gtk-qt` | GTK-/Qt-Themen | `path:packaging/themes` |
-| `pinkstaros-terminal`, `-files`, `-settings`, `-sysmon`, `-viewer`, `-calc`, `-shell` | je ein Programm | `bin:pinkstar-terminal`, `pinkstar-files`, `pinkstar-settings`, `pinkstar-sysmon`, `pinkstar-viewer`, `pinkstar-calc`, `pinkstar-shell` |
+| `pinkstaros-terminal`, `-files`, `-settings`, `-sysmon`, `-viewer`, `-calc`, `-shell`, `-lock` | je ein Programm | `bin:pinkstar-terminal`, `pinkstar-files`, `pinkstar-settings`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-shell`, `pinkstar-lock` |
 
 Die Session-Datei startet vorerst `pinkstar-comp` direkt. Sobald
 `pinkstaros-session` gebaut wird, gehört sie dorthin (`Exec=pinkstar-session`,
@@ -118,7 +118,7 @@ Debian-Dienste, die der Desktop über D-Bus anspricht: `network-manager`,
 `Recommends`: `bluez-obexd`, `foot` (Standard-Terminal von Super+Enter, bis
 `pinkstaros-terminal` existiert), `iio-sensor-proxy`, `libspa-0.2-bluetooth`,
 `pipewire-alsa`, `rtkit`, `switcheroo-control`, `systemd-resolved`,
-`xdg-desktop-portal-gtk` (Portal-Backend, bis `pinkstaros-portal` existiert),
+`xdg-desktop-portal-gtk` (Rückfall für Portale, die `pinkstaros-portal` nicht anbietet),
 `xdg-utils`. Alle Namen sind per `apt-cache policy` in trixie geprüft.
 
 Seat: `seatd` ist nicht nötig. `libseat1` (0.9.1) hängt von `seatd | logind`
@@ -137,7 +137,17 @@ Alles als Drop-in, überschreibbar:
 | `/usr/lib/systemd/resolved.conf.d/50-pinkstaros-dns.conf` | DNS over TLS (`DNSOverTLS=yes`, `Domains=~.`) über `85.121.53.68`/`2a06:a880:4:85c0::1` `#1.dns.frankfurt.moritzlabs.de` und `46.34.3.46`/`2a12:bec4:1821:13::a` `#2.dns.amsterdam.moritzlabs.de` | gleichnamige Datei in `/etc/systemd/resolved.conf.d/` (leer oder Link auf `/dev/null` schaltet ab) |
 | `/etc/chrony/sources.d/pinkstaros.sources` (Conffile) | `server 1.ntp.moritzlabs.de iburst`, `server 2.ntp.moritzlabs.de iburst`, `server nts.moritzlabs.de iburst nts` | Datei ändern oder löschen, `chronyc reload sources` |
 | Alternative `x-cursor-theme` → `/usr/share/pinkstaros/defaults/cursor.theme` (Priorität 95, über Adwaita mit 90) | Standard-Cursor PinkStarOS | `update-alternatives --config x-cursor-theme` |
-| `/usr/share/glib-2.0/schemas/90_pinkstaros-defaults.gschema.override` | GTK: Icon- und Cursor-Thema PinkStarOS, Moritz Beat/Code, dunkles Farbschema | `gsettings` oder höher nummerierte Override-Datei |
+
+Kvantum: In trixie ist `qt-style-kvantum` (1.1.4-3) das eigentliche Paket
+und enthält den Stil für Qt 5 und Qt 6; `qt5-style-kvantum` und
+`qt6-style-kvantum` sind nur Übergangspakete, die darauf verweisen.
+`pinkstaros-theme-gtk-qt` hängt deshalb von `qt-style-kvantum`,
+`qt5-gtk-platformtheme` und `qt6-gtk-platformtheme` ab.
+
+Die GSettings-Voreinstellungen (GTK-, Icon- und Cursor-Thema, Schriften,
+dunkles Farbschema) liefert `pinkstaros-theme-gtk-qt` mit
+`90_pinkstaros-theme.gschema.override` aus `packaging/themes`; eine zweite
+Override-Datei mit denselben Schlüsseln gibt es nicht.
 
 Die DNS-Adressen sind per A/AAAA-Abfrage ermittelt, gleich bei den
 autoritativen Nameservern (Cloudflare) und bei zwei öffentlichen Resolvern;
@@ -190,7 +200,7 @@ cargo-deny/cargo-about müssen vorab im Image liegen.
 Infos oder pedantischen Befunde. Zwei Infos sind mit Begründung überschrieben
 (`debian/*.lintian-overrides`):
 
-- `hardening-no-fortify-functions` (Compositor, Login): Rust erzeugt keine
+- `hardening-no-fortify-functions` (Compositor, Login, Portal): Rust erzeugt keine
   `*_chk`-Varianten der glibc-Funktionen; relro/now/PIE sind gesetzt
   (`RUSTFLAGS` aus `dpkg-buildflags`).
 - `font-in-non-font-package` (`pinkstaros-fonts`): der Name folgt dem
@@ -209,7 +219,7 @@ Am 15.12.2026 (Stand `origin/main` e561210) im Container:
 | `cargo build --release --workspace --locked` | ok, ohne Anpassung; `clang` ist nicht nötig |
 | `cargo clippy --workspace --all-targets -- -D warnings` | ok |
 | `cargo deny check` | ok |
-| `cargo test --workspace --no-fail-fast` | 526 von 527 bestanden; je Lauf scheitert gelegentlich ein anderer zeitabhängiger Test, genauso auf Ubuntu 24.04 (siehe unten), nicht wegen Debian 13 |
+| `cargo test --workspace --no-fail-fast` | Stand e561210: 526 von 527 (ein zeitabhängiger Test, auch auf Ubuntu 24.04); Stand b162aa6 mit den neuen Crates: 820 von 820 |
 
 Unregelmäßig fehlschlagende Tests (kein Debian-Thema):
 
@@ -237,6 +247,10 @@ Weitere Beobachtungen:
   geschrieben in `packaging/deb/man/`.
 - `pinkstar-comp --help | grep -q …` bricht mit „failed printing to stdout:
   Broken pipe“ ab (`println!` paniert, `panic = "abort"`).
+- `packaging/themes/60-pinkstaros-theme.conf` liegt in
+  `/usr/lib/environment.d/` und gilt damit für jede systemd-Benutzersitzung
+  des Rechners, auch GNOME oder KDE (`QT_STYLE_OVERRIDE=kvantum`,
+  `XCURSOR_THEME`). Vorschlag: nur in der PinkStarOS-Sitzung setzen.
 - `pinkstar-greeterd.service` verweist auf
   `file:///usr/share/doc/pinkstaros/LOGIN.md`; installiert ist
   `/usr/share/doc/pinkstaros-login/LOGIN.md` (unkomprimiert).
@@ -285,20 +299,22 @@ chronyd kann in einem unprivilegierten Container die Uhr nicht stellen und
 startet dort nicht; geprüft wird mit `chronyd -Q` (nur messen) einmal mit den
 Quellen des Pakets und einmal nur mit der NTS-Zeile.
 
-Ergebnis am 15.12.2026: alle 45 Prüfungen bestanden. Nach `purge` bleiben nur
+Ergebnis am 15.12.2026 (Stand b162aa6): alle 48 Prüfungen bestanden. Nach `purge` bleiben nur
 der Benutzer `pinkstar-greeter` mit `/var/lib/pinkstar-greeter` und die
 Testdateien des Testbenutzers.
 
 | Paket | .deb | installiert |
 |---|---|---|
-| `pinkstaros-compositor` (amd64) | 3,2 MiB | 11,1 MiB |
+| `pinkstaros-compositor` (amd64) | 3,3 MiB | 11,6 MiB |
 | `pinkstaros-login` (amd64) | 1,1 MiB | 4,1 MiB |
+| `pinkstaros-portal` (amd64) | 1,0 MiB | 3,2 MiB |
+| `pinkstaros-theme-gtk-qt` | 64 KiB | 0,8 MiB |
 | `pinkstaros-theme-icons` | 17,4 MiB | 32,6 MiB |
 | `pinkstaros-theme-cursors` | 0,3 MiB | 4,6 MiB |
 | `pinkstaros-backgrounds` | 23,3 MiB | 28,9 MiB |
 | `pinkstaros-fonts` | 0,2 MiB | 0,9 MiB |
-| `pinkstaros-defaults` | 25 KiB | 59 KiB |
+| `pinkstaros-defaults` | 25 KiB | 56 KiB |
 | `pinkstaros-desktop` | 24 KiB | 41 KiB |
 
 Ein frisches Debian 13 mit `pinkstaros-desktop` samt Empfehlungen belegt
-1,11 GiB (alle installierten Pakete im Container).
+1,25 GiB (alle installierten Pakete im Container).

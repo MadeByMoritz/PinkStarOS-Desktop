@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-viewer
+# requires: bin:pinkstar-imageview
 Package: pinkstaros-viewer
 Architecture: any
 Depends:
