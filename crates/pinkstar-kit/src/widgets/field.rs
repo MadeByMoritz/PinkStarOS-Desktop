@@ -21,6 +21,7 @@ use crate::widget::{
 use crate::widgets::edit::EditBuffer;
 use crate::widgets::menu::{Menu, MenuCommand, MenuItem};
 use crate::widgets::scroll::{ScrollPolicy, Scroller};
+use crate::widgets::wants_menu;
 
 /// Horizontal room between the well and the text.
 const PAD_X: f32 = 8.0;
@@ -185,11 +186,6 @@ fn run_command(buf: &mut EditBuffer, cx: &mut Cx<'_>, command: &str, read_only: 
         }
         _ => Keyed::Nothing,
     }
-}
-
-/// Whether a key asks for the context menu: the menu key or Shift+F10.
-fn wants_menu(k: &KeyEvent) -> bool {
-    k.keysym == Keysym::MENU || (k.keysym == Keysym::F10 && k.mods.shift)
 }
 
 /// Input method composition shown at the cursor.
@@ -556,7 +552,9 @@ impl Widget for TextField {
             WidgetEvent::Key(k) if k.pressed => {
                 if k.keysym.is_enter() && !k.mods.alt {
                     cx.emit(ActionKind::Submitted(self.buf.text().to_owned()));
-                    return Response::Handled;
+                    // Enter goes on to the dialog around the field, which
+                    // presses its default button.
+                    return Response::Ignored;
                 }
                 if wants_menu(&k) {
                     let r = cx.rect();

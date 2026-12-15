@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use crate::anim::Anim;
 use crate::app::Cx;
-use crate::event::{Keysym, MouseButton};
+use crate::event::{KeyEvent, Keysym, MouseButton};
 use crate::theme::VisualState;
 use crate::widget::{FocusReason, Response, WidgetEvent};
 
@@ -14,21 +14,30 @@ pub mod check;
 pub mod combo;
 pub mod edit;
 pub mod field;
+pub mod grid;
 pub mod label;
+pub mod list;
 pub mod menu;
 pub mod misc;
+pub mod model;
 pub mod scroll;
 pub mod slider;
 pub mod tooltip;
+
+#[cfg(test)]
+pub(crate) mod testkit;
 
 pub use button::{Button, ButtonKind};
 pub use check::{CheckBox, Radio, RadioGroup, Switch};
 pub use combo::ComboBox;
 pub use edit::EditBuffer;
 pub use field::{TextArea, TextField};
+pub use grid::IconGrid;
 pub use label::{Label, LabelStyle};
+pub use list::{Column, ListView};
 pub use menu::{Menu, MenuBar, MenuCommand, MenuItem};
 pub use misc::{GroupBox, Image, Separator, Spinner};
+pub use model::{natural_cmp, ListModel, Selection, VecModel, VecRow};
 pub use scroll::{ScrollArea, ScrollPolicy, Scroller};
 pub use slider::{ProgressBar, Slider};
 pub use tooltip::Tooltip;
@@ -171,4 +180,9 @@ impl Clickable {
         cx.request_paint();
         self.hover.running(now)
     }
+}
+
+/// Whether a key asks for the context menu: the menu key or Shift+F10.
+pub(crate) fn wants_menu(k: &KeyEvent) -> bool {
+    k.keysym == Keysym::MENU || (k.keysym == Keysym::F10 && k.mods.shift)
 }

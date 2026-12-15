@@ -159,6 +159,21 @@ pub(crate) struct Core {
     now: Instant,
 }
 
+/// Keys that move the focus or a cursor between items.
+fn is_navigation(k: Keysym) -> bool {
+    matches!(
+        k,
+        Keysym::UP
+            | Keysym::DOWN
+            | Keysym::LEFT
+            | Keysym::RIGHT
+            | Keysym::PAGE_UP
+            | Keysym::PAGE_DOWN
+            | Keysym::HOME
+            | Keysym::END
+    )
+}
+
 /// Device size of a logical surface size.
 fn device_size(size: Size, scale: f32) -> (u32, u32) {
     let w = (size.w * scale).ceil().max(1.0) as u32;
@@ -924,6 +939,14 @@ impl Core {
                 self.close_popup(menu);
             }
             return;
+        }
+        if is_navigation(key.keysym) && !self.focus_visible {
+            // Moving around with the keyboard reveals where the focus is,
+            // like the keyboard cues of the time.
+            self.focus_visible = true;
+            if let Some(f) = self.focus {
+                self.damage_widget(f);
+            }
         }
         let target = self.focus.or(self.root);
         if let Some(t) = target {

@@ -266,7 +266,7 @@ impl Default for Metrics {
             icon_small: 16.0,
             icon_large: 48.0,
             grid_cell_width: 96.0,
-            grid_cell_height: 88.0,
+            grid_cell_height: 96.0,
             wheel_step: 48.0,
             shadow: 4.0,
             spinner: 32.0,

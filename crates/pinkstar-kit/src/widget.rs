@@ -144,6 +144,18 @@ pub enum ActionKind {
     Expanded(usize, bool),
     /// Escape in a dialog.
     Cancelled,
+    /// A list header was clicked: sort by `column`. The application sorts
+    /// its model and calls `refresh`.
+    Sorted {
+        column: usize,
+        ascending: bool,
+    },
+    /// Right click or the menu key on a list, tree or grid; `pos` is in
+    /// window coordinates, `row` is the item under it, if any.
+    ContextMenu {
+        pos: Point,
+        row: Option<usize>,
+    },
 }
 
 /// Read-only state for painting one widget.
