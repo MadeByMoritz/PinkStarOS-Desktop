@@ -234,9 +234,10 @@ Compositor.
   ein hängender Client nichts blockiert). Die Titelleiste besteht aus einem
   breiten linken Teil (Symbol, Titel), der beim Resize nur zugeschnitten
   wird, und einem festen rechten Teil mit den Knöpfen.
-- Terminals (App-IDs aus `[terminal] app_ids`, Standard foot, footclient,
-  pinkstar-terminal) zeigen ihren Inhalt leicht durchsichtig, Standard 90 %.
-  Super+Bild auf/ab (Aktion `opacity up|down`) ändern das fokussierte
+- Terminals (App-IDs aus `[terminal] app_ids`, Standard komet, foot,
+  footclient, pinkstar-terminal) zeigen ihren Inhalt leicht durchsichtig,
+  Standard 90 %. Ist das Programm aus `[terminal] command` (Standard komet)
+  nicht installiert, startet foot. Super+Bild auf/ab (Aktion `opacity up|down`) ändern das fokussierte
   Terminal; der Wert gilt pro Fenster und wird als Standard für neue
   Terminals in `compositor.toml` gespeichert. Titelleiste und Rahmen bleiben
   deckend.

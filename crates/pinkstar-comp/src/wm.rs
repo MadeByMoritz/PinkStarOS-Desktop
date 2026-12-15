@@ -940,7 +940,10 @@ impl Comp {
         match action {
             Action::Spawn(args) => self.spawn(args),
             Action::Terminal => {
-                let cmd = self.config.terminal.command.clone();
+                let path = std::env::var_os("PATH");
+                let cmd = self.config.terminal.resolved_command(|program| {
+                    crate::config::program_installed(program, path.as_deref())
+                });
                 self.spawn(&cmd)
             }
             Action::Unminimize => {

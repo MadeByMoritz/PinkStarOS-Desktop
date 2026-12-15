@@ -62,15 +62,46 @@ pub struct TerminalConfig {
 impl Default for TerminalConfig {
     fn default() -> Self {
         Self {
-            command: vec!["foot".into()],
+            command: vec![DEFAULT_TERMINAL.into()],
             opacity: 0.9,
             app_ids: vec![
-                "foot".into(),
+                DEFAULT_TERMINAL.into(),
+                FALLBACK_TERMINAL.into(),
                 "footclient".into(),
                 "pinkstar-terminal".into(),
             ],
         }
     }
+}
+
+/// The desktop's own terminal, started by default.
+pub const DEFAULT_TERMINAL: &str = "komet";
+/// Started instead when the configured terminal is not installed, so the
+/// terminal shortcut never does nothing.
+pub const FALLBACK_TERMINAL: &str = "foot";
+
+impl TerminalConfig {
+    /// The command to start: the configured one, or the fallback terminal
+    /// when `installed` says its program cannot be found.
+    pub fn resolved_command(&self, installed: impl Fn(&str) -> bool) -> Vec<String> {
+        match self.command.first() {
+            Some(program) if installed(program) => self.command.clone(),
+            _ => vec![FALLBACK_TERMINAL.into()],
+        }
+    }
+}
+
+/// Whether `program` can be started: an executable file, looked up in the
+/// directories of `path` unless it names a path itself.
+pub fn program_installed(program: &str, path: Option<&std::ffi::OsStr>) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let executable = |file: &std::path::Path| {
+        std::fs::metadata(file).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    };
+    if program.contains('/') {
+        return executable(std::path::Path::new(program));
+    }
+    path.is_some_and(|dirs| std::env::split_paths(dirs).any(|dir| executable(&dir.join(program))))
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -608,7 +639,7 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         config.lock.command = LockConfig::default().command;
     }
     if config.terminal.command.is_empty() {
-        warnings.push("[terminal] command is empty, using foot".into());
+        warnings.push("[terminal] command is empty, using komet".into());
         config.terminal.command = TerminalConfig::default().command;
     }
     if !(OPACITY_RANGE.0..=OPACITY_RANGE.1).contains(&config.terminal.opacity) {
@@ -788,8 +819,44 @@ mod tests {
         );
         assert_eq!(config.layout.gaps, LayoutConfig::default().gaps);
         assert_eq!(config.cursor.size, 24);
-        assert_eq!(config.terminal.command, vec!["foot".to_owned()]);
+        assert_eq!(config.terminal.command, vec!["komet".to_owned()]);
         assert_eq!(warnings.len(), 3);
+    }
+
+    #[test]
+    fn terminal_falls_back_when_not_installed() {
+        let terminal = TerminalConfig::default();
+        assert!(terminal.app_ids.iter().any(|id| id == "komet"));
+        assert_eq!(
+            terminal.resolved_command(|_| true),
+            vec!["komet".to_owned()]
+        );
+        assert_eq!(
+            terminal.resolved_command(|_| false),
+            vec!["foot".to_owned()]
+        );
+        let custom = TerminalConfig {
+            command: vec!["xterm".into(), "-fa".into(), "Mono".into()],
+            ..TerminalConfig::default()
+        };
+        assert_eq!(custom.resolved_command(|p| p == "xterm"), custom.command);
+        assert_eq!(
+            custom.resolved_command(|p| p == "komet"),
+            vec!["foot".to_owned()]
+        );
+    }
+
+    #[test]
+    fn programs_are_found_in_the_search_path() {
+        let path = std::ffi::OsString::from("/nonexistent-dir:/bin:/usr/bin");
+        assert!(program_installed("sh", Some(&path)));
+        assert!(!program_installed(
+            "no-such-program-komet-test",
+            Some(&path)
+        ));
+        assert!(!program_installed("sh", None));
+        assert!(program_installed("/bin/sh", None));
+        assert!(!program_installed("/bin", None));
     }
 
     #[test]

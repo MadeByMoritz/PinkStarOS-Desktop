@@ -20,12 +20,14 @@ size = 24
 gaps = 8
 
 [terminal]
-command = ["foot"]
+# Komet ist das Terminal von PinkStarOS; ist das Programm nicht installiert,
+# startet stattdessen foot.
+command = ["komet"]
 # Deckkraft des Inhalts von Terminal-Fenstern (0.4 bis 1.0). Super+Bild auf
 # und Super+Bild ab ändern sie in Schritten von 5 % und speichern sie hier.
 opacity = 0.90
 # App-IDs, die als Terminal gelten.
-app_ids = ["foot", "footclient", "pinkstar-terminal"]
+app_ids = ["komet", "foot", "footclient", "pinkstar-terminal"]
 
 [lock]
 # Sperrprogramm (ext-session-lock-Client) für Super+L, Inaktivität und vor dem
