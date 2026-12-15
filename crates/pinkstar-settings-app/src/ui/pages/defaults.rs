@@ -2,6 +2,7 @@
 //! Which application opens web pages, mail, folders, text, pictures,
 //! music and video, and which terminal the desktop starts.
 
+use pinkstar_i18n::{mark, tr};
 use pinkstar_kit::widgets::ComboBox;
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 
@@ -18,7 +19,7 @@ fn section_of(kind: Kind) -> usize {
     }
 }
 
-const SECTIONS: [&str; 3] = ["Internet", "Arbeiten", "Medien"];
+const SECTIONS: [&str; 3] = [mark("Internet"), mark("Arbeiten"), mark("Medien")];
 
 struct Choice {
     kind: Kind,
@@ -34,14 +35,14 @@ pub struct DefaultApps {
 impl Page for DefaultApps {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         self.choices.clear();
-        let sections: Vec<WidgetId> = SECTIONS.iter().map(|t| b.section(page, t)).collect();
+        let sections: Vec<WidgetId> = SECTIONS.iter().map(|t| b.section(page, tr(t))).collect();
         let apps = cx.backend.apps();
         for (si, &section) in sections.iter().enumerate() {
             for kind in Kind::ALL.into_iter().filter(|k| section_of(*k) == si) {
                 let row = b.row(section, kind.key());
                 let candidates = apps.candidates(kind);
                 if candidates.is_empty() {
-                    b.hint(row, "Keine passende Anwendung installiert.");
+                    b.hint(row, tr("Kein passendes Programm installiert."));
                     continue;
                 }
                 let names: Vec<&str> = candidates.iter().map(|a| a.name.as_str()).collect();

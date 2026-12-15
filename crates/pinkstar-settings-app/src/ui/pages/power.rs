@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Battery, power profile and the idle times for locking and the screen.
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::layout::Axis;
 use pinkstar_kit::widgets::{ComboBox, Label, ProgressBar, Radio, RadioGroup};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
@@ -19,24 +20,30 @@ pub fn battery_text(b: &Battery) -> String {
     let left = |d: Option<std::time::Duration>| d.map(|d| format::duration(d.as_secs()));
     match b.state {
         BatteryState::Charging => match left(b.time_to_full) {
-            Some(t) => format!("{pct}, wird geladen, voll in {t}"),
-            None => format!("{pct}, wird geladen"),
+            Some(t) => tr!(
+                "{stand}, wird geladen, voll in {dauer}",
+                stand = pct,
+                dauer = t
+            ),
+            None => tr!("{stand}, wird geladen", stand = pct),
         },
         BatteryState::Discharging => match left(b.time_to_empty) {
-            Some(t) => format!("{pct}, reicht noch {t}"),
+            Some(t) => tr!("{stand}, reicht noch {dauer}", stand = pct, dauer = t),
             None => pct,
         },
-        BatteryState::Full => format!("{pct}, voll geladen"),
-        BatteryState::PendingCharge => format!("{pct}, angeschlossen, lädt gerade nicht"),
+        BatteryState::Full => tr!("{stand}, voll geladen", stand = pct),
+        BatteryState::PendingCharge => {
+            tr!("{stand}, angeschlossen, lädt gerade nicht", stand = pct)
+        }
         _ => pct,
     }
 }
 
 pub fn profile_label(p: &PowerProfile) -> String {
     match p {
-        PowerProfile::PowerSaver => "Energiesparen".into(),
-        PowerProfile::Balanced => "Ausgewogen".into(),
-        PowerProfile::Performance => "Leistung".into(),
+        PowerProfile::PowerSaver => tr("Energiesparen").into(),
+        PowerProfile::Balanced => tr("Ausgewogen").into(),
+        PowerProfile::Performance => tr("Leistung").into(),
         PowerProfile::Other(name) => name.clone(),
     }
 }
@@ -78,7 +85,7 @@ impl Page for Power {
         self.battery = None;
         self.profile = None;
 
-        let s = b.section(page, "Energie");
+        let s = b.section(page, tr("Energie"));
         let row = b.row(s, "power.battery");
         match &state.battery {
             Some(bat) => {
@@ -88,10 +95,10 @@ impl Page for Power {
                 self.battery = Some(b.add(row, Label::new(&battery_text(bat))));
             }
             None if state.upower.is_available() => {
-                b.hint(row, "Dieses Gerät hat keinen Akku.");
+                b.hint(row, tr("Dieses Gerät hat keinen Akku."));
             }
             None => {
-                b.hint(row, "Der Energiedienst (UPower) läuft nicht.");
+                b.hint(row, tr("Der Energiedienst (UPower) läuft nicht."));
             }
         }
 
@@ -99,7 +106,7 @@ impl Page for Power {
         if self.shape.1.is_empty() {
             b.hint(
                 row,
-                "Energieprofile sind auf diesem System nicht verfügbar.",
+                tr("Energieprofile sind auf diesem System nicht verfügbar."),
             );
         } else {
             let group = b.add(row, RadioGroup::new(Axis::Vertical));
@@ -121,7 +128,7 @@ impl Page for Power {
 
         let idle = cx.load::<DesktopSettings>().idle;
         let labels: Vec<String> = MINUTES.iter().map(|m| format::minutes(*m)).collect();
-        let s = b.section(page, "Bei Untätigkeit");
+        let s = b.section(page, tr("Bei Untätigkeit"));
         let row = b.row(s, "power.lock");
         self.lock = Some(b.add(
             row,
@@ -134,7 +141,7 @@ impl Page for Power {
         ));
         b.hint(
             row,
-            "Gezählt ab der letzten Eingabe mit Maus oder Tastatur.",
+            tr("Gezählt ab der letzten Eingabe mit Maus oder Tastatur."),
         );
     }
 

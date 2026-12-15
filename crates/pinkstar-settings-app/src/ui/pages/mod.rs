@@ -20,7 +20,7 @@ mod notifications;
 mod panel;
 mod power;
 mod sound;
-mod users;
+pub mod users;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -105,7 +105,10 @@ impl<'a> Ctx<'a> {
         match self.backend.files.update(change) {
             Ok(v) => Some(v),
             Err(e) => {
-                self.out.message = Some(format!("Nicht gespeichert: {e}"));
+                self.out.message = Some(pinkstar_i18n::tr!(
+                    "Nicht gespeichert: {fehler}",
+                    fehler = e
+                ));
                 None
             }
         }
@@ -179,7 +182,7 @@ pub fn create(category: Category) -> Box<dyn Page> {
         Category::Power => Box::new(power::Power::default()),
         Category::Notifications => Box::new(notifications::Notifications::default()),
         Category::DefaultApps => Box::new(defaults::DefaultApps::default()),
-        Category::About => Box::new(about::About),
+        Category::About => Box::new(about::About::default()),
     }
 }
 

@@ -2,30 +2,31 @@
 //! The window theme from the appearance settings, so accent, font size and
 //! animations show here the moment they are chosen.
 
+use pinkstar_i18n::mark;
 use pinkstar_kit::theme::{Rgba, Theme};
 use pinkstar_settings::{DesktopSettings, Rgb};
 
 /// The accent colours offered on the appearance page. Pink first: it is
 /// the default and the colour of the PinkStar.
 pub const ACCENTS: [(&str, Rgb); 10] = [
-    ("Pink", Rgb::new(0xFF, 0x3D, 0x81)),
-    ("Himbeere", Rgb::new(0xC1, 0x3A, 0x5C)),
-    ("Rot", Rgb::new(0xE5, 0x48, 0x4D)),
-    ("Orange", Rgb::new(0xF0, 0x8A, 0x24)),
-    ("Gelb", Rgb::new(0xE8, 0xB8, 0x20)),
-    ("Grün", Rgb::new(0x3D, 0xBE, 0x6E)),
-    ("Türkis", Rgb::new(0x1F, 0xB5, 0xB0)),
-    ("Blau", Rgb::new(0x3D, 0x8B, 0xFF)),
-    ("Violett", Rgb::new(0x9B, 0x5C, 0xFF)),
-    ("Graphit", Rgb::new(0x8A, 0x8A, 0x9A)),
+    (mark("Pink"), Rgb::new(0xFF, 0x3D, 0x81)),
+    (mark("Himbeere"), Rgb::new(0xC1, 0x3A, 0x5C)),
+    (mark("Rot"), Rgb::new(0xE5, 0x48, 0x4D)),
+    (mark("Orange"), Rgb::new(0xF0, 0x8A, 0x24)),
+    (mark("Gelb"), Rgb::new(0xE8, 0xB8, 0x20)),
+    (mark("Grün"), Rgb::new(0x3D, 0xBE, 0x6E)),
+    (mark("Türkis"), Rgb::new(0x1F, 0xB5, 0xB0)),
+    (mark("Blau"), Rgb::new(0x3D, 0x8B, 0xFF)),
+    (mark("Violett"), Rgb::new(0x9B, 0x5C, 0xFF)),
+    (mark("Graphit"), Rgb::new(0x8A, 0x8A, 0x9A)),
 ];
 
 /// Font sizes offered, as factor and label.
 pub const FONT_SCALES: [(f64, &str); 4] = [
-    (0.9, "Klein (90 %)"),
-    (1.0, "Normal (100 %)"),
-    (1.1, "Groß (110 %)"),
-    (1.25, "Sehr groß (125 %)"),
+    (0.9, mark("Klein (90 %)")),
+    (1.0, mark("Normal (100 %)")),
+    (1.1, mark("Groß (110 %)")),
+    (1.25, mark("Sehr groß (125 %)")),
 ];
 
 /// Index of the offered size closest to `scale`.

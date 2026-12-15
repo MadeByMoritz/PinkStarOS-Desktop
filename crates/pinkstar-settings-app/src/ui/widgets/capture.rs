@@ -7,6 +7,7 @@
 //! Combinations the compositor itself has bound never reach the window, so
 //! they cannot be recorded here; the page says so next to the field.
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::app::Cx;
 use pinkstar_kit::event::{KeyEvent, Keysym, Modifiers, MouseButton};
 use pinkstar_kit::geom::{Rect, Size};
@@ -92,16 +93,16 @@ fn held_label(m: Modifiers) -> String {
     let mut parts = Vec::new();
     for (on, name) in [
         (m.logo, "Super"),
-        (m.ctrl, "Strg"),
+        (m.ctrl, tr("Strg")),
         (m.alt, "Alt"),
-        (m.shift, "Umschalt"),
+        (m.shift, tr("Umschalt")),
     ] {
         if on {
             parts.push(name);
         }
     }
     if parts.is_empty() {
-        "Tastenkombination drücken …".to_owned()
+        tr("Tastenkombination drücken …").to_owned()
     } else {
         format!("{} + …", parts.join(" + "))
     }
@@ -163,15 +164,15 @@ impl Widget for KeyCapture {
             m.radius,
             if cx.disabled { pal.window } else { pal.field },
         );
-        let tr = Rect::new(r.x + 8.0, r.y, r.w - 16.0, r.h);
+        let area = Rect::new(r.x + 8.0, r.y, r.w - 16.0, r.h);
         let (text, color, font) = if self.recorder.is_some() {
             (held_label(self.held), pal.text, fonts.ui_bold)
         } else if self.text.is_empty() {
-            ("Aus".to_owned(), pal.text_dim, fonts.ui)
+            (tr("Aus").to_owned(), pal.text_dim, fonts.ui)
         } else {
             (self.text.clone(), pal.text, fonts.ui)
         };
-        p.text(tr, &text, font, color, Align::Start);
+        p.text(area, &text, font, color, Align::Start);
         if self.recorder.is_some() {
             // Recording shows as the accent rim, like a selection.
             p.outline(r, m.radius, pal.pink);

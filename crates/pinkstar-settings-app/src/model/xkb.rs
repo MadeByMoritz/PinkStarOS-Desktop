@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use pinkstar_i18n::{mark, tr};
+
 /// Where xkeyboard-config lists its layouts.
 pub const RULES_LIST: &str = "/usr/share/X11/xkb/rules/evdev.lst";
 
@@ -17,30 +19,30 @@ pub struct Layout {
 /// German names of the layouts people here use most; the rules list only
 /// has English ones.
 const GERMAN: &[(&str, &str)] = &[
-    ("de", "Deutsch"),
-    ("at", "Deutsch (Österreich)"),
-    ("ch", "Deutsch (Schweiz)"),
-    ("us", "Englisch (USA)"),
-    ("gb", "Englisch (Großbritannien)"),
-    ("fr", "Französisch"),
-    ("be", "Belgisch"),
-    ("nl", "Niederländisch"),
-    ("es", "Spanisch"),
-    ("pt", "Portugiesisch"),
-    ("it", "Italienisch"),
-    ("pl", "Polnisch"),
-    ("cz", "Tschechisch"),
-    ("sk", "Slowakisch"),
-    ("hu", "Ungarisch"),
-    ("dk", "Dänisch"),
-    ("se", "Schwedisch"),
-    ("no", "Norwegisch"),
-    ("fi", "Finnisch"),
-    ("tr", "Türkisch"),
-    ("gr", "Griechisch"),
-    ("ru", "Russisch"),
-    ("ua", "Ukrainisch"),
-    ("jp", "Japanisch"),
+    ("de", mark("Deutsch")),
+    ("at", mark("Deutsch (Österreich)")),
+    ("ch", mark("Deutsch (Schweiz)")),
+    ("us", mark("Englisch (USA)")),
+    ("gb", mark("Englisch (Großbritannien)")),
+    ("fr", mark("Französisch")),
+    ("be", mark("Belgisch")),
+    ("nl", mark("Niederländisch")),
+    ("es", mark("Spanisch")),
+    ("pt", mark("Portugiesisch")),
+    ("it", mark("Italienisch")),
+    ("pl", mark("Polnisch")),
+    ("cz", mark("Tschechisch")),
+    ("sk", mark("Slowakisch")),
+    ("hu", mark("Ungarisch")),
+    ("dk", mark("Dänisch")),
+    ("se", mark("Schwedisch")),
+    ("no", mark("Norwegisch")),
+    ("fi", mark("Finnisch")),
+    ("tr", mark("Türkisch")),
+    ("gr", mark("Griechisch")),
+    ("ru", mark("Russisch")),
+    ("ua", mark("Ukrainisch")),
+    ("jp", mark("Japanisch")),
 ];
 
 /// Parse the `! layout` and `! variant` sections of a rules list.
@@ -76,7 +78,7 @@ pub fn parse(text: &str) -> Vec<Layout> {
     }
     for l in &mut layouts {
         if let Some((_, de)) = GERMAN.iter().find(|(n, _)| *n == l.name) {
-            l.description = (*de).to_owned();
+            l.description = tr(de).to_owned();
         }
     }
     layouts.sort_by_key(|l| l.description.to_lowercase());
@@ -97,15 +99,18 @@ pub fn fallback() -> Vec<Layout> {
         .iter()
         .map(|(n, d)| Layout {
             name: (*n).to_owned(),
-            description: (*d).to_owned(),
+            description: tr(d).to_owned(),
             variants: Vec::new(),
         })
         .collect();
     if let Some(de) = v.iter_mut().find(|l| l.name == "de") {
         de.variants = vec![
-            ("nodeadkeys".into(), "Deutsch (ohne Akzenttasten)".into()),
-            ("neo".into(), "Deutsch (Neo 2)".into()),
-            ("mac".into(), "Deutsch (Macintosh)".into()),
+            (
+                "nodeadkeys".into(),
+                tr("Deutsch (ohne Akzenttasten)").into(),
+            ),
+            ("neo".into(), tr("Deutsch (Neo 2)").into()),
+            ("mac".into(), tr("Deutsch (Macintosh)").into()),
         ];
     }
     v.sort_by(|a, b| a.description.cmp(&b.description));

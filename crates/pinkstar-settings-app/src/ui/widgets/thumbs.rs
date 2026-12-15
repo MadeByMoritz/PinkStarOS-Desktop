@@ -34,6 +34,7 @@ pub struct ThumbGrid {
     selected: Option<usize>,
     hover: Option<usize>,
     columns: usize,
+    drops: bool,
 }
 
 /// How many cells of width `cell` fit into `width`.
@@ -80,7 +81,14 @@ impl ThumbGrid {
             selected: None,
             hover: None,
             columns: 1,
+            drops: false,
         }
+    }
+
+    /// Accept dropped files and report them as [`ActionKind::Dropped`].
+    pub fn accept_drops(mut self) -> Self {
+        self.drops = true;
+        self
     }
 
     pub fn selected(mut self, index: Option<usize>) -> Self {
@@ -233,6 +241,13 @@ impl Widget for ThumbGrid {
             WidgetEvent::FocusIn(_) | WidgetEvent::FocusOut => {
                 cx.request_paint();
                 Response::Ignored
+            }
+            // Files dragged from a file manager: the page decides what a
+            // dropped picture means.
+            WidgetEvent::DragMove(_) | WidgetEvent::DragLeave if self.drops => Response::Handled,
+            WidgetEvent::Drop { payload, .. } if self.drops => {
+                cx.emit(ActionKind::Dropped(payload, None));
+                Response::Handled
             }
             _ => Response::Ignored,
         }

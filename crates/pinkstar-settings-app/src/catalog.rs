@@ -4,6 +4,8 @@
 //! The labels of the form rows come from [`SETTINGS`], so the search finds
 //! exactly the words that are on screen.
 
+use pinkstar_i18n::{mark, tr};
+
 /// One page of the application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Category {
@@ -45,42 +47,43 @@ impl Category {
         Self::ALL.iter().position(|&c| c == self).unwrap_or(0)
     }
 
+    /// The name in the current language.
     pub fn title(self) -> &'static str {
         match self {
-            Category::Appearance => "Erscheinungsbild",
-            Category::Panel => "Leiste & Uhr",
-            Category::Keyboard => "Tastatur",
-            Category::Display => "Anzeige",
-            Category::Users => "Benutzer",
-            Category::Sound => "Ton",
-            Category::Network => "Netzwerk",
-            Category::Bluetooth => "Bluetooth",
-            Category::Mouse => "Maus & Touchpad",
-            Category::DateTime => "Datum & Zeit",
-            Category::Power => "Energie",
-            Category::Notifications => "Benachrichtigungen",
-            Category::DefaultApps => "Standardanwendungen",
-            Category::About => "Info",
+            Category::Appearance => tr("Aussehen und Hintergrund"),
+            Category::Panel => tr("Leiste und Uhr"),
+            Category::Keyboard => tr("Tastatur und Tastenkürzel"),
+            Category::Display => tr("Anzeige"),
+            Category::Users => tr("Benutzer"),
+            Category::Sound => tr("Ton"),
+            Category::Network => tr("Netzwerk und WLAN"),
+            Category::Bluetooth => tr("Bluetooth"),
+            Category::Mouse => tr("Maus und Touchpad"),
+            Category::DateTime => tr("Datum, Zeit und Sprache"),
+            Category::Power => tr("Energie"),
+            Category::Notifications => tr("Benachrichtigungen"),
+            Category::DefaultApps => tr("Standardprogramme"),
+            Category::About => tr("Über PinkStarOS"),
         }
     }
 
     /// One line under the page heading.
     pub fn description(self) -> &'static str {
         match self {
-            Category::Appearance => "Hintergrund, Akzentfarbe, Schrift und Bewegung.",
-            Category::Panel => "Lage und Höhe der Leiste, Darstellung der Uhr.",
-            Category::Keyboard => "Belegungen, Tastenwiederholung und Tastenkürzel.",
-            Category::Display => "Anordnung und Skalierung der Bildschirme.",
-            Category::Users => "Bild, Name und Passwort des Benutzerkontos.",
-            Category::Sound => "Geräte, Lautstärke und laufende Wiedergaben.",
-            Category::Network => "WLAN, kabelgebundene Verbindungen und Flugmodus.",
-            Category::Bluetooth => "Geräte suchen, koppeln und verbinden.",
-            Category::Mouse => "Zeigergeschwindigkeit, Scrollrichtung und Tippen.",
-            Category::DateTime => "Zeitzone, Zeitabgleich und Uhrformat.",
-            Category::Power => "Akku, Energieprofil, Sperren und Abschalten.",
-            Category::Notifications => "Nicht stören, Anzeigedauer und Anwendungen.",
-            Category::DefaultApps => "Welche Anwendung Dateien und Adressen öffnet.",
-            Category::About => "System, Version und Hardware.",
+            Category::Appearance => tr("Hintergrund, Akzentfarbe, Schriftgröße und Animationen."),
+            Category::Panel => tr("Lage und Höhe der Leiste, Darstellung der Uhr."),
+            Category::Keyboard => tr("Belegungen, Tastenwiederholung und Tastenkürzel."),
+            Category::Display => tr("Anordnung, Auflösung und Skalierung der Bildschirme."),
+            Category::Users => tr("Bild, Name und Passwort des Benutzerkontos."),
+            Category::Sound => tr("Geräte, Lautstärke und laufende Wiedergaben."),
+            Category::Network => tr("WLAN, kabelgebundene Verbindungen, VPN und Flugmodus."),
+            Category::Bluetooth => tr("Geräte suchen, koppeln und verbinden."),
+            Category::Mouse => tr("Zeigergeschwindigkeit, Scrollrichtung und Tippen."),
+            Category::DateTime => tr("Uhrzeit, Zeitzone, Sprache und Formate."),
+            Category::Power => tr("Akku, Energieprofil, Sperren und Abschalten."),
+            Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
+            Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
+            Category::About => tr("System, Version, Hardware und Lizenzen."),
         }
     }
 
@@ -106,7 +109,7 @@ impl Category {
     /// Name on the command line.
     pub fn slug(self) -> &'static str {
         match self {
-            Category::Appearance => "erscheinungsbild",
+            Category::Appearance => "aussehen",
             Category::Panel => "leiste",
             Category::Keyboard => "tastatur",
             Category::Display => "anzeige",
@@ -118,8 +121,8 @@ impl Category {
             Category::DateTime => "zeit",
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
-            Category::DefaultApps => "standardanwendungen",
-            Category::About => "info",
+            Category::DefaultApps => "standardprogramme",
+            Category::About => "ueber",
         }
     }
 
@@ -153,20 +156,20 @@ impl Category {
     /// Extra words the category is found by.
     fn keywords(self) -> &'static str {
         match self {
-            Category::Appearance => "design thema farbe hintergrund bild wallpaper",
-            Category::Panel => "taskleiste uhr leiste",
-            Category::Keyboard => "tasten layout kürzel shortcut",
-            Category::Display => "monitor bildschirm auflösung skalierung",
-            Category::Users => "konto avatar passwort name",
-            Category::Sound => "audio lautstärke lautsprecher mikrofon",
-            Category::Network => "wlan wifi internet ethernet lan flugmodus",
-            Category::Bluetooth => "kopfhörer headset funk",
-            Category::Mouse => "zeiger touchpad scrollen",
-            Category::DateTime => "uhr zeitzone ntp datum",
-            Category::Power => "akku batterie energiesparen bildschirmschoner",
-            Category::Notifications => "meldungen nicht stören",
-            Category::DefaultApps => "browser mail standard öffnen mit",
-            Category::About => "system version hardware über",
+            Category::Appearance => tr("design thema farbe hintergrund bild erscheinungsbild"),
+            Category::Panel => tr("taskleiste uhr leiste"),
+            Category::Keyboard => tr("tasten layout kürzel tastenkombination"),
+            Category::Display => tr("monitor bildschirm auflösung skalierung"),
+            Category::Users => tr("konto avatar passwort name"),
+            Category::Sound => tr("audio lautstärke lautsprecher mikrofon"),
+            Category::Network => tr("wlan wifi internet ethernet lan flugmodus vpn"),
+            Category::Bluetooth => tr("kopfhörer headset funk"),
+            Category::Mouse => tr("zeiger touchpad scrollen"),
+            Category::DateTime => tr("uhr zeitzone ntp datum sprache region format"),
+            Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
+            Category::Notifications => tr("meldungen nicht stören"),
+            Category::DefaultApps => tr("browser mail standard öffnen mit standardanwendungen"),
+            Category::About => tr("system version hardware info lizenz"),
         }
     }
 }
@@ -177,81 +180,92 @@ pub struct Setting {
     /// Stable name the page uses to register the row's control.
     pub key: &'static str,
     pub category: Category,
-    /// The row label on screen.
+    /// The row label on screen, in German; shown through `tr`.
     pub label: &'static str,
     /// Further words that find it.
     pub keywords: &'static str,
 }
 
 macro_rules! settings {
-    ($($key:literal, $cat:ident, $label:literal, $kw:literal;)*) => {
+    ($($key:literal, $cat:ident, $label:expr, $kw:expr;)*) => {
         &[$(Setting { key: $key, category: Category::$cat, label: $label, keywords: $kw },)*]
     };
 }
 
 pub const SETTINGS: &[Setting] = settings![
-    "bg.images", Appearance, "Hintergrundbild", "wallpaper motiv";
-    "bg.mode", Appearance, "Hintergrund", "wechseln rotation farbe verlauf";
-    "bg.fit", Appearance, "Anpassung", "füllen einpassen strecken kacheln";
-    "bg.color", Appearance, "Hintergrundfarbe", "farbe einfarbig";
-    "bg.color2", Appearance, "Verlaufsfarbe", "verlauf unten zweite farbe";
-    "look.accent", Appearance, "Akzentfarbe", "farbe pink auswahl fokus";
-    "look.animations", Appearance, "Animationen", "bewegung übergänge effekte";
-    "look.font_scale", Appearance, "Schriftgröße", "schrift text größe skalierung";
-    "panel.position", Panel, "Lage", "oben unten position";
-    "panel.height", Panel, "Höhe", "größe leiste";
-    "clock.24h", Panel, "24-Stunden-Format", "uhr am pm";
-    "clock.seconds", Panel, "Sekunden anzeigen", "uhr";
-    "clock.date", Panel, "Datum anzeigen", "uhr kalender";
-    "kb.layouts", Keyboard, "Belegungen", "layout sprache tastatur";
-    "kb.variant", Keyboard, "Variante", "layout nodeadkeys";
-    "kb.add", Keyboard, "Hinzufügen", "belegung layout";
-    "kb.delay", Keyboard, "Verzögerung", "wiederholung tastenwiederholung";
-    "kb.rate", Keyboard, "Geschwindigkeit", "wiederholung rate";
-    "kb.test", Keyboard, "Testfeld", "ausprobieren";
-    "kb.shortcuts", Keyboard, "Tastenkürzel", "shortcut kombination super";
-    "display.arrangement", Display, "Anordnung", "monitore position";
-    "display.scale", Display, "Skalierung", "zoom dpi hidpi";
-    "display.mode", Display, "Auflösung", "modus pixel";
-    "display.refresh", Display, "Bildwiederholrate", "hertz hz";
-    "user.avatar", Users, "Benutzerbild", "avatar foto bild";
-    "user.name", Users, "Vollständiger Name", "realname anzeigename";
-    "user.password", Users, "Passwort ändern", "kennwort";
-    "sound.output", Sound, "Ausgabegerät", "lautsprecher kopfhörer";
-    "sound.output_volume", Sound, "Lautstärke", "laut leise";
-    "sound.input", Sound, "Eingabegerät", "mikrofon";
-    "sound.input_volume", Sound, "Eingangspegel", "mikrofon empfindlichkeit";
-    "sound.streams", Sound, "Anwendungen", "wiedergabe streams";
-    "net.airplane", Network, "Flugmodus", "funk aus";
-    "net.wifi", Network, "WLAN", "wifi drahtlos";
-    "net.networks", Network, "Netzwerke", "wlan ssid verbinden";
-    "net.wired", Network, "Kabelgebunden", "ethernet lan";
-    "bt.power", Bluetooth, "Bluetooth", "funk";
-    "bt.devices", Bluetooth, "Geräte", "koppeln verbinden headset";
-    "mouse.speed", Mouse, "Zeigergeschwindigkeit", "maus beschleunigung";
-    "mouse.natural", Mouse, "Natürliches Scrollen", "scrollrichtung umkehren";
-    "mouse.tap", Mouse, "Tippen zum Klicken", "touchpad klicken";
-    "time.now", DateTime, "Aktuelle Zeit", "uhrzeit datum";
-    "time.zone", DateTime, "Zeitzone", "region ort";
-    "time.ntp", DateTime, "Automatisch stellen", "ntp zeitabgleich internet";
-    "time.24h", DateTime, "24-Stunden-Format", "uhr am pm";
-    "power.battery", Power, "Akku", "batterie ladung";
-    "power.profile", Power, "Energieprofil", "leistung energiesparen ausgewogen";
-    "power.lock", Power, "Sperren nach", "bildschirmsperre leerlauf";
-    "power.screen_off", Power, "Bildschirm aus nach", "abschalten leerlauf";
-    "notify.dnd", Notifications, "Nicht stören", "stumm ruhe";
-    "notify.timeout", Notifications, "Anzeigedauer", "sekunden dauer";
-    "notify.apps", Notifications, "Anwendungen", "pro anwendung";
-    "apps.browser", DefaultApps, "Webbrowser", "internet http";
-    "apps.mail", DefaultApps, "E-Mail", "mailto post";
-    "apps.files", DefaultApps, "Dateimanager", "ordner";
-    "apps.editor", DefaultApps, "Texteditor", "text";
-    "apps.images", DefaultApps, "Bilder", "foto bildbetrachter";
-    "apps.music", DefaultApps, "Musik", "audio";
-    "apps.video", DefaultApps, "Video", "film";
-    "apps.terminal", DefaultApps, "Terminal", "konsole shell";
-    "about.system", About, "System", "version os";
-    "about.hardware", About, "Hardware", "prozessor speicher";
+    "bg.mode", Appearance, mark("Füllung"), mark("hintergrund bild farbe verlauf einfarbig");
+    "bg.rotate", Appearance, mark("Motivwechsel"), mark("wechseln rotation anmeldung login");
+    "bg.images", Appearance, mark("Hintergrundbild"), mark("motiv bild");
+    "bg.custom", Appearance, mark("Eigenes Bild"), mark("datei pfad foto");
+    "bg.fit", Appearance, mark("Anpassung"), mark("füllen einpassen strecken kacheln");
+    "bg.color", Appearance, mark("Hintergrundfarbe"), mark("farbe einfarbig");
+    "bg.color2", Appearance, mark("Verlaufsfarbe"), mark("verlauf unten zweite farbe");
+    "look.accent", Appearance, mark("Akzentfarbe"), mark("farbe pink auswahl fokus");
+    "look.animations", Appearance, mark("Animationen"), mark("bewegung übergänge effekte");
+    "look.font_scale", Appearance, mark("Schriftgröße"), mark("schrift text größe skalierung");
+    "look.preview", Appearance, mark("Vorschau"), mark("fenster titelleiste");
+    "panel.position", Panel, mark("Lage"), mark("oben unten position");
+    "panel.height", Panel, mark("Höhe"), mark("größe leiste");
+    "clock.24h", Panel, mark("24-Stunden-Format"), mark("uhr am pm");
+    "clock.seconds", Panel, mark("Sekunden anzeigen"), mark("uhr");
+    "clock.date", Panel, mark("Datum anzeigen"), mark("uhr kalender");
+    "kb.layouts", Keyboard, mark("Belegungen"), mark("layout sprache tastatur");
+    "kb.variant", Keyboard, mark("Variante"), mark("layout nodeadkeys");
+    "kb.add", Keyboard, mark("Hinzufügen"), mark("belegung layout");
+    "kb.delay", Keyboard, mark("Verzögerung"), mark("wiederholung tastenwiederholung");
+    "kb.rate", Keyboard, mark("Geschwindigkeit"), mark("wiederholung rate");
+    "kb.test", Keyboard, mark("Testfeld"), mark("ausprobieren");
+    "kb.shortcuts", Keyboard, mark("Tastenkürzel"), mark("shortcut kombination super");
+    "display.arrangement", Display, mark("Anordnung"), mark("monitore position");
+    "display.scale", Display, mark("Skalierung"), mark("zoom dpi hidpi");
+    "display.mode", Display, mark("Auflösung"), mark("modus pixel");
+    "display.refresh", Display, mark("Bildwiederholrate"), mark("hertz hz");
+    "user.avatar", Users, mark("Benutzerbild"), mark("avatar foto bild");
+    "user.name", Users, mark("Vollständiger Name"), mark("realname anzeigename");
+    "user.password", Users, mark("Passwort ändern"), mark("kennwort");
+    "user.accounts", Users, mark("Alle Konten"), mark("benutzer liste konten");
+    "sound.output", Sound, mark("Ausgabegerät"), mark("lautsprecher kopfhörer");
+    "sound.output_volume", Sound, mark("Lautstärke"), mark("laut leise");
+    "sound.input", Sound, mark("Eingabegerät"), mark("mikrofon");
+    "sound.input_volume", Sound, mark("Eingangspegel"), mark("mikrofon empfindlichkeit");
+    "sound.streams", Sound, mark("Programme"), mark("wiedergabe streams anwendungen");
+    "net.airplane", Network, mark("Flugmodus"), mark("funk aus");
+    "net.wifi", Network, mark("WLAN"), mark("wifi drahtlos");
+    "net.networks", Network, mark("Netzwerke"), mark("wlan ssid verbinden");
+    "net.wired", Network, mark("Kabelgebunden"), mark("ethernet lan");
+    "net.vpn", Network, mark("VPN"), mark("tunnel wireguard");
+    "net.details", Network, mark("Verbindungsdetails"), mark("ip adresse gateway dns");
+    "bt.power", Bluetooth, mark("Bluetooth"), mark("funk");
+    "bt.devices", Bluetooth, mark("Geräte"), mark("koppeln verbinden headset");
+    "mouse.speed", Mouse, mark("Zeigergeschwindigkeit"), mark("maus beschleunigung");
+    "mouse.natural", Mouse, mark("Natürliches Scrollen"), mark("scrollrichtung umkehren");
+    "mouse.tap", Mouse, mark("Tippen zum Klicken"), mark("touchpad klicken");
+    "mouse.test", Mouse, mark("Testfeld"), mark("ausprobieren klick doppelklick");
+    "mouse.cursor_size", Mouse, mark("Zeigergröße"), mark("mauszeiger cursor größe");
+    "time.now", DateTime, mark("Aktuelle Zeit"), mark("uhrzeit datum");
+    "time.zone", DateTime, mark("Zeitzone"), mark("region ort");
+    "time.ntp", DateTime, mark("Automatisch stellen"), mark("ntp zeitabgleich internet");
+    "time.24h", DateTime, mark("24-Stunden-Format"), mark("uhr am pm");
+    "locale.language", DateTime, mark("Sprache"), mark("deutsch englisch language");
+    "locale.formats", DateTime, mark("Formate"), mark("region datum zahlen währung einheiten");
+    "power.battery", Power, mark("Akku"), mark("batterie ladung");
+    "power.profile", Power, mark("Energieprofil"), mark("leistung energiesparen ausgewogen");
+    "power.lock", Power, mark("Sperren nach"), mark("bildschirmsperre leerlauf");
+    "power.screen_off", Power, mark("Bildschirm aus nach"), mark("abschalten leerlauf");
+    "notify.dnd", Notifications, mark("Nicht stören"), mark("stumm ruhe");
+    "notify.timeout", Notifications, mark("Anzeigedauer"), mark("sekunden dauer");
+    "notify.apps", Notifications, mark("Programme"), mark("pro programm anwendung");
+    "apps.browser", DefaultApps, mark("Webbrowser"), mark("internet http");
+    "apps.mail", DefaultApps, mark("E-Mail"), mark("mailto post");
+    "apps.files", DefaultApps, mark("Dateimanager"), mark("ordner");
+    "apps.editor", DefaultApps, mark("Texteditor"), mark("text");
+    "apps.images", DefaultApps, mark("Bildbetrachter"), mark("foto bilder");
+    "apps.music", DefaultApps, mark("Musik"), mark("audio");
+    "apps.video", DefaultApps, mark("Videos"), mark("film video");
+    "apps.terminal", DefaultApps, mark("Terminal"), mark("konsole shell");
+    "about.system", About, mark("System"), mark("version os");
+    "about.hardware", About, mark("Gerät"), mark("hardware prozessor speicher grafik");
+    "about.license", About, mark("Lizenz"), mark("mol lizenzen rechtliches");
 ];
 
 /// The setting registered under `key`.
@@ -319,7 +333,12 @@ pub fn search(query: &str) -> Vec<Hit> {
         let mut settings: Vec<(u8, &'static Setting)> = SETTINGS
             .iter()
             .filter(|s| s.category == c)
-            .map(|s| (score(&q, s.label).max(score(&q, s.keywords).min(2)), s))
+            .map(|s| {
+                (
+                    score(&q, tr(s.label)).max(score(&q, tr(s.keywords)).min(2)),
+                    s,
+                )
+            })
             .filter(|(sc, _)| *sc > 0)
             .collect();
         if own == 0 && settings.is_empty() {
@@ -352,7 +371,10 @@ mod tests {
     fn arguments_accept_slugs_aliases_and_titles() {
         assert_eq!(Category::from_arg("ton"), Some(Category::Sound));
         assert_eq!(Category::from_arg("Network"), Some(Category::Network));
-        assert_eq!(Category::from_arg("Datum & Zeit"), Some(Category::DateTime));
+        assert_eq!(
+            Category::from_arg("Datum, Zeit und Sprache"),
+            Some(Category::DateTime)
+        );
         assert_eq!(Category::from_arg("leiste"), Some(Category::Panel));
         assert_eq!(Category::from_arg("nichts"), None);
         for c in Category::ALL {

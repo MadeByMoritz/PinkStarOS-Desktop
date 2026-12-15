@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Where the panel sits, how tall it is and what its clock shows.
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::layout::Axis;
 use pinkstar_kit::widgets::{Label, LabelStyle, Radio, RadioGroup, Slider, Switch};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
@@ -55,14 +56,14 @@ impl Panel {
 impl Page for Panel {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         let p = cx.load::<DesktopSettings>().panel;
-        let s = b.section(page, "Leiste");
+        let s = b.section(page, tr("Leiste"));
         self.preview = Some(b.add(s, PanelPreview::new(look(&p, cx.backend))));
 
         let row = b.row(s, "panel.position");
         let group = b.add(row, RadioGroup::new(Axis::Vertical));
         let top = p.position == PanelPosition::Top;
-        b.add(group, Radio::new("Unten").checked(!top));
-        b.add(group, Radio::new("Oben").checked(top));
+        b.add(group, Radio::new(tr("Unten")).checked(!top));
+        b.add(group, Radio::new(tr("Oben")).checked(top));
         b.app
             .with_widget::<RadioGroup, _>(group, |w, c| w.select(c, Some(usize::from(top))));
         self.position = Some(group);
@@ -77,7 +78,7 @@ impl Page for Panel {
         self.height = Some(slider);
         self.height_label = Some(b.add(line, Label::new(&px(p.height)).style(LabelStyle::Dim)));
 
-        let s = b.section(page, "Uhr");
+        let s = b.section(page, tr("Uhr"));
         let row = b.row(s, "clock.24h");
         self.h24 = Some(b.add(row, Switch::new("").on(p.clock_24h)));
         let row = b.row(s, "clock.seconds");

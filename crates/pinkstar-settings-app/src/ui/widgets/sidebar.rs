@@ -65,6 +65,11 @@ impl Sidebar {
         self
     }
 
+    pub fn set_placeholder(&mut self, cx: &mut Cx<'_>, text: &str) {
+        self.placeholder = text.to_owned();
+        cx.request_paint();
+    }
+
     pub fn selected(&self) -> Option<usize> {
         self.selected
     }
@@ -129,7 +134,7 @@ impl Sidebar {
 impl Widget for Sidebar {
     fn measure(&mut self, _cx: &mut Cx<'_>, avail: Size) -> Size {
         let h = 2.0 * INSET + self.items.len().max(1) as f32 * self.row_height();
-        Size::new(avail.w.min(220.0), h)
+        Size::new(avail.w.min(280.0), h)
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {

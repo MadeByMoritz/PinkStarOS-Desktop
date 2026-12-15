@@ -50,6 +50,26 @@ pub fn apply_key_edits(text: &str, edits: &[Edit]) -> String {
     doc.to_text()
 }
 
+/// Size of the pointer the compositor uses when the file says nothing.
+pub const DEFAULT_CURSOR_SIZE: u32 = 24;
+
+/// `[cursor] size` of the file.
+pub fn cursor_size(text: &str) -> u32 {
+    Document::parse(text)
+        .get("cursor", "size")
+        .and_then(|v| v.as_integer())
+        .and_then(|n| u32::try_from(n).ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(DEFAULT_CURSOR_SIZE)
+}
+
+/// `text` with `[cursor] size` set.
+pub fn set_cursor_size(text: &str, size: u32) -> String {
+    let mut doc = document(text);
+    doc.set("cursor", "size", &toml::Value::Integer(i64::from(size)));
+    doc.to_text()
+}
+
 /// `text` with scale and position of every output stored in its
 /// `[[output]]` element.
 pub fn write_outputs(text: &str, outputs: &[Output]) -> String {
@@ -72,6 +92,19 @@ pub fn write_outputs(text: &str, outputs: &[Output]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cursor_size_is_read_and_written_in_place() {
+        let text = "version = 2\n\n[cursor]\n# Thema\ntheme = \"\"\nsize = 24\n\n[keys]\n\"Super+t\" = \"terminal\"\n";
+        assert_eq!(cursor_size(text), 24);
+        assert_eq!(cursor_size(""), DEFAULT_CURSOR_SIZE);
+        assert_eq!(cursor_size("[cursor]\nsize = -3\n"), DEFAULT_CURSOR_SIZE);
+        let out = set_cursor_size(text, 48);
+        assert_eq!(cursor_size(&out), 48);
+        assert!(out.contains("# Thema\ntheme = \"\"\nsize = 48\n"));
+        assert!(out.contains("\"Super+t\" = \"terminal\""));
+        assert_eq!(cursor_size(&set_cursor_size("", 32)), 32);
+    }
     use crate::model::shortcuts;
 
     fn output(name: &str, x: i32, scale: f64) -> Output {

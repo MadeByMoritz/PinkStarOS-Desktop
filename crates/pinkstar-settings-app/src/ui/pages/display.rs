@@ -3,6 +3,7 @@
 //! "Anwenden" and go back by themselves unless they are kept within
 //! [`CONFIRM_SECONDS`], so a broken setup cannot lock anyone out.
 
+use pinkstar_i18n::{tr, trn};
 use pinkstar_kit::layout::{CrossAlign, Flex};
 use pinkstar_kit::widgets::{Button, ButtonKind, ComboBox, Label};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
@@ -15,8 +16,11 @@ use crate::ui::widgets::arrangement::Arrangement;
 pub const CONFIRM_SECONDS: u32 = 15;
 
 pub fn countdown_text(seconds: u32) -> String {
-    let unit = if seconds == 1 { "Sekunde" } else { "Sekunden" };
-    format!("Die neue Einstellung wird in {seconds} {unit} zurückgenommen, wenn sie nicht behalten wird.")
+    trn!(
+        "Die neue Einstellung wird in {n} Sekunde zurückgenommen, wenn sie nicht behalten wird.",
+        "Die neue Einstellung wird in {n} Sekunden zurückgenommen, wenn sie nicht behalten wird.",
+        seconds
+    )
 }
 
 fn output_title(o: &Output) -> String {
@@ -69,7 +73,7 @@ impl Display {
             set_text(
                 app,
                 id,
-                &o.refresh_label().unwrap_or_else(|| "Unbekannt".into()),
+                &o.refresh_label().unwrap_or_else(|| tr("Unbekannt").into()),
             );
         }
         let changed = self.draft != self.saved;
@@ -101,7 +105,7 @@ impl Display {
         match cx.backend.save_outputs(outputs) {
             Ok(()) => true,
             Err(e) => {
-                cx.note(format!("Nicht gespeichert: {e}"));
+                cx.note(tr!("Nicht gespeichert: {fehler}", fehler = e));
                 false
             }
         }
@@ -123,7 +127,7 @@ impl Display {
         if self.write(cx, &before) {
             self.saved = before.clone();
             self.draft = before;
-            cx.note("Die vorige Anzeige-Einstellung gilt wieder.");
+            cx.note(tr("Die vorige Einstellung der Bildschirme gilt wieder."));
         }
         self.show_draft(app);
     }
@@ -142,9 +146,9 @@ impl Page for Display {
             pending,
             ..Display::default()
         };
-        let s = b.section(page, "Anordnung");
+        let s = b.section(page, tr("Anordnung"));
         if self.draft.is_empty() {
-            b.hint(s, "Der Compositor meldet keine Bildschirme.");
+            b.hint(s, tr("Es ist kein Bildschirm gemeldet."));
             return;
         }
         let arrangement = b.add(s, Arrangement::new(self.draft.clone(), 0));
@@ -153,36 +157,39 @@ impl Page for Display {
         if self.draft.len() > 1 {
             b.hint(
                 s,
-                "Bildschirme an ihre Stelle ziehen, ein Klick wählt einen zum Einstellen aus.",
+                tr("Bildschirme an ihre Stelle ziehen; ein Klick wählt einen Bildschirm zum Einstellen aus."),
             );
         }
 
-        let s = b.section(page, "Bildschirm");
-        let (_, row) = b.row_with(s, "Name");
+        let s = b.section(page, tr("Bildschirm"));
+        let (_, row) = b.row_with(s, tr("Name"));
         self.title = Some(b.add(row, Label::new("")));
         let row = b.row(s, "display.scale");
         let labels: Vec<String> = SCALES.iter().map(|s| display::scale_label(*s)).collect();
         self.scale = Some(b.add(row, ComboBox::new(&labels).width(160.0)));
-        b.hint(row, "Größere Werte zeigen Text und Bedienelemente größer.");
+        b.hint(
+            row,
+            tr("Größere Werte zeigen Text und Bedienelemente größer."),
+        );
         let row = b.row(s, "display.mode");
         self.mode = Some(b.add(row, Label::new("")));
         let row = b.row(s, "display.refresh");
         self.refresh = Some(b.add(row, Label::new("")));
         b.hint(
             row,
-            "Auflösung und Bildwiederholrate wählt der Desktop selbst: die beste, die der Bildschirm meldet.",
+            tr("Auflösung und Bildwiederholrate wählt der Desktop selbst: jeweils die beste, die der Bildschirm meldet."),
         );
 
         let line = b.line(page);
-        self.apply = Some(b.add(line, Button::new("Anwenden").kind(ButtonKind::Default)));
-        self.discard = Some(b.add(line, Button::new("Verwerfen")));
+        self.apply = Some(b.add(line, Button::new(tr("Anwenden")).kind(ButtonKind::Default)));
+        self.discard = Some(b.add(line, Button::new(tr("Verwerfen"))));
         // The question gets its own wrapping line above the buttons, the
         // sentence is wider than narrow windows.
         let column = b.add(page, Flex::column().spacing(8.0).cross(CrossAlign::Stretch));
         let label = b.text(column, "");
         let line = b.line(column);
-        let keep = b.add(line, Button::new("Behalten").kind(ButtonKind::Default));
-        let revert = b.add(line, Button::new("Zurücknehmen"));
+        let keep = b.add(line, Button::new(tr("Behalten")).kind(ButtonKind::Default));
+        let revert = b.add(line, Button::new(tr("Zurücknehmen")));
         self.confirm = Some(Confirm {
             line: column,
             label,
@@ -272,6 +279,7 @@ mod tests {
     fn the_countdown_counts_in_words() {
         assert!(countdown_text(15).contains("15 Sekunden"));
         assert!(countdown_text(1).contains("1 Sekunde "));
+        assert!(!countdown_text(1).contains("{n}"));
     }
 
     #[test]

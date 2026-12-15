@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use pinkstar_i18n::tr;
 use pinkstar_settings::atomic::write_atomic;
 use pinkstar_settings::{SettingsFile, Store};
 
@@ -85,7 +86,7 @@ impl Files {
         match &self.inner {
             Inner::Disk(store) => store
                 .save(value)
-                .map_err(|e| format!("{} nicht gespeichert: {e}", F::SCHEMA.file_name)),
+                .map_err(|e| tr!("{datei}: {fehler}", datei = F::SCHEMA.file_name, fehler = e)),
             Inner::Memory { values, .. } => {
                 values
                     .borrow_mut()
@@ -127,11 +128,11 @@ impl Files {
     pub fn write_text(&self, file: TextFile, text: &str) -> Result<(), String> {
         match &self.inner {
             Inner::Disk(_) => {
-                let path = self
-                    .text_path(file)
-                    .ok_or_else(|| format!("{} hat keinen Ort", file.file_name()))?;
+                let path = self.text_path(file).ok_or_else(|| {
+                    tr!("{datei} hat keinen Speicherort.", datei = file.file_name())
+                })?;
                 write_atomic(&path, text.as_bytes())
-                    .map_err(|e| format!("{} nicht gespeichert: {e}", file.file_name()))
+                    .map_err(|e| tr!("{datei}: {fehler}", datei = file.file_name(), fehler = e))
             }
             Inner::Memory { texts, .. } => {
                 texts.borrow_mut().insert(file, text.to_owned());

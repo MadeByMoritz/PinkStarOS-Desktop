@@ -13,7 +13,7 @@
 //! - [`files`]: reading and writing the settings files (disk or memory).
 //! - [`backend`]: system state snapshots and the commands that change them.
 //! - [`model`]: pure logic (key bindings, TOML line editing, display
-//!   arrangement, avatar cropping, keyboard layouts, `passwd` dialogue).
+//!   arrangement, avatar cropping, keyboard layouts, password checks).
 //! - [`ui`]: the window: sidebar, search and the pages.
 
 pub mod args;
@@ -25,3 +25,12 @@ pub mod ui;
 
 /// The English texts; the German ones are the source.
 pub const CATALOG_EN: &str = include_str!("../i18n/en.toml");
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn english_catalog_is_complete() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        pinkstar_i18n::check::assert_complete(&src, super::CATALOG_EN);
+    }
+}

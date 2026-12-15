@@ -2,6 +2,7 @@
 //! Bluetooth on and off, the known devices and the search for new ones.
 //! Codes for pairing are asked by the panel's Bluetooth agent.
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::layout::Spacer;
 use pinkstar_kit::widgets::{Button, ButtonKind, Column, ListView, Switch, VecModel, VecRow};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
@@ -27,11 +28,11 @@ pub fn ordered(devices: &[Device]) -> Vec<Device> {
 
 fn status(d: &Device) -> &'static str {
     if d.connected {
-        "Verbunden"
+        tr("Verbunden")
     } else if d.paired {
-        "Gekoppelt"
+        tr("Gekoppelt")
     } else {
-        "Nicht gekoppelt"
+        tr("Nicht gekoppelt")
     }
 }
 
@@ -141,36 +142,39 @@ impl Page for Bluetooth {
             ..Bluetooth::default()
         };
         let Some(adapter) = s.adapters.first().filter(|_| s.available.is_available()) else {
-            let sec = b.section(page, "Bluetooth");
+            let sec = b.section(page, tr("Bluetooth"));
             b.hint(
                 sec,
-                "Kein Bluetooth-Adapter gefunden, oder der Bluetooth-Dienst läuft nicht.",
+                tr("Kein Bluetooth-Adapter gefunden, oder der Bluetooth-Dienst läuft nicht."),
             );
             return;
         };
-        let sec = b.section(page, "Bluetooth");
+        let sec = b.section(page, tr("Bluetooth"));
         let row = b.row(sec, "bt.power");
         self.power = Some(b.add(row, Switch::new("").on(s.powered())));
         if !adapter.name.is_empty() {
             b.hint(
                 row,
-                &format!("Andere Geräte sehen diesen Rechner als „{}“.", adapter.name),
+                &tr!(
+                    "Andere Geräte sehen diesen Rechner als „{name}“.",
+                    name = adapter.name
+                ),
             );
         }
 
-        let sec = b.section(page, "Geräte");
+        let sec = b.section(page, tr("Geräte"));
         let placeholder = if s.powered() {
-            "Keine Geräte bekannt. „Suchen“ findet Geräte in der Nähe."
+            tr("Kein Gerät bekannt. „Suchen“ findet Geräte in der Nähe.")
         } else {
-            "Bluetooth ist ausgeschaltet."
+            tr("Bluetooth ist ausgeschaltet.")
         };
         let list = b.add(
             sec,
             ListView::new(VecModel::new(rows(&self.devices)))
                 .columns(vec![
-                    Column::new("Gerät", 264.0),
-                    Column::new("Status", 144.0),
-                    Column::new("Akku", 72.0),
+                    Column::new(tr("Gerät"), 264.0),
+                    Column::new(tr("Status"), 144.0),
+                    Column::new(tr("Akku"), 72.0),
                 ])
                 .placeholder(placeholder),
         );
@@ -183,15 +187,15 @@ impl Page for Bluetooth {
         b.mark("bt.devices", list);
         self.list = Some(list);
         let line = b.line(sec);
-        self.pair = Some(b.add(line, Button::new("Koppeln")));
-        self.connect = Some(b.add(line, Button::new("Verbinden")));
-        self.disconnect = Some(b.add(line, Button::new("Trennen")));
-        self.remove = Some(b.add(line, Button::new("Entfernen")));
+        self.pair = Some(b.add(line, Button::new(tr("Koppeln"))));
+        self.connect = Some(b.add(line, Button::new(tr("Verbinden"))));
+        self.disconnect = Some(b.add(line, Button::new(tr("Trennen"))));
+        self.remove = Some(b.add(line, Button::new(tr("Entfernen"))));
         b.add(line, Spacer::flexible());
-        self.search = Some(b.add(line, Button::new("Suchen").kind(ButtonKind::Toggle)));
+        self.search = Some(b.add(line, Button::new(tr("Suchen")).kind(ButtonKind::Toggle)));
         b.hint(
             sec,
-            "Verlangt ein Gerät beim Koppeln einen Code, fragt die Leiste danach.",
+            tr("Verlangt ein Gerät beim Koppeln einen Code, fragt die Leiste danach."),
         );
         self.update_buttons(b.app, s);
     }

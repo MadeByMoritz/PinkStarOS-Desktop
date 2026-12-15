@@ -70,7 +70,7 @@ impl<'a> Builder<'a> {
 
     /// The row of the searchable setting `key`.
     pub fn row(&mut self, section: WidgetId, key: &'static str) -> WidgetId {
-        let label = catalog::setting(key).map_or(key, |s| s.label);
+        let label = catalog::setting(key).map_or(key, |s| pinkstar_i18n::tr(s.label));
         let (row, content) = self.row_with(section, label);
         self.marks.push((key, row));
         content

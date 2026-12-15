@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! German texts for numbers, durations and clock previews.
+//! Texts for numbers, durations and clock previews in the user's language.
+
+use pinkstar_i18n::{mark, tr, trn, Language};
 
 /// `0.64` as "64 %".
 pub fn percent(fraction: f64) -> String {
@@ -12,31 +14,25 @@ pub fn duration(seconds: u64) -> String {
     let minutes = seconds.div_ceil(60);
     let (h, m) = (minutes / 60, minutes % 60);
     match (h, m) {
-        (0, 0) => "unter 1 Min.".into(),
-        (0, m) => format!("{m} Min."),
-        (h, 0) => format!("{h} Std."),
-        (h, m) => format!("{h} Std. {m} Min."),
+        (0, 0) => tr("unter 1 Min.").into(),
+        (0, m) => tr!("{m} Min.", m = m),
+        (h, 0) => tr!("{h} Std.", h = h),
+        (h, m) => tr!("{h} Std. {m} Min.", h = h, m = m),
     }
 }
 
 /// Labels for the idle choices; 0 means never.
 pub fn minutes(m: u32) -> String {
     match m {
-        0 => "Nie".into(),
-        1 => "1 Minute".into(),
-        60 => "1 Stunde".into(),
-        m if m % 60 == 0 => format!("{} Stunden", m / 60),
-        m => format!("{m} Minuten"),
+        0 => tr("Nie").into(),
+        m if m % 60 == 0 => trn!("{n} Stunde", "{n} Stunden", m / 60),
+        m => trn!("{n} Minute", "{n} Minuten", m),
     }
 }
 
 /// Labels for the notification duration.
 pub fn seconds(s: u32) -> String {
-    if s == 1 {
-        "1 Sekunde".into()
-    } else {
-        format!("{s} Sekunden")
-    }
+    trn!("{n} Sekunde", "{n} Sekunden", s)
 }
 
 /// How the panel clock looks with the given switches.
@@ -62,20 +58,28 @@ pub fn clock(hour: u32, minute: u32, second: u32, h24: bool, with_seconds: bool)
     }
 }
 
-const WEEKDAYS: [&str; 7] = ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."];
+const WEEKDAYS: [&str; 7] = [
+    mark("Mo."),
+    mark("Di."),
+    mark("Mi."),
+    mark("Do."),
+    mark("Fr."),
+    mark("Sa."),
+    mark("So."),
+];
 const MONTHS: [&str; 12] = [
-    "Januar",
-    "Februar",
-    "März",
-    "April",
-    "Mai",
-    "Juni",
-    "Juli",
-    "August",
-    "September",
-    "Oktober",
-    "November",
-    "Dezember",
+    mark("Januar"),
+    mark("Februar"),
+    mark("März"),
+    mark("April"),
+    mark("Mai"),
+    mark("Juni"),
+    mark("Juli"),
+    mark("August"),
+    mark("September"),
+    mark("Oktober"),
+    mark("November"),
+    mark("Dezember"),
 ];
 
 /// The civil date of a day count since 1970-01-01.
@@ -104,13 +108,24 @@ pub fn date(local_seconds: i64) -> String {
         .get(month.saturating_sub(1) as usize)
         .copied()
         .unwrap_or_default();
-    format!("{wd}, {day}. {mn} {year}")
+    tr!(
+        "{wochentag}, {tag}. {monat} {jahr}",
+        wochentag = tr(wd),
+        tag = day,
+        monat = tr(mn),
+        jahr = year
+    )
 }
 
 /// The short date of the panel clock: `14.05.2025`.
 pub fn short_date(local_seconds: i64) -> String {
     let (year, month, day) = civil(local_seconds.div_euclid(86_400));
-    format!("{day:02}.{month:02}.{year}")
+    tr!(
+        "{tag}.{monat}.{jahr}",
+        tag = format!("{day:02}"),
+        monat = format!("{month:02}"),
+        jahr = year
+    )
 }
 
 /// Hours, minutes and seconds of local seconds since the epoch.
@@ -119,7 +134,15 @@ pub fn time_of_day(local_seconds: i64) -> (u32, u32, u32) {
     (s / 3600, s / 60 % 60, s % 60)
 }
 
-/// Memory and disk sizes with a German decimal comma: "7,6 GiB".
+/// The decimal separator of the user's language.
+pub fn decimal(text: &str) -> String {
+    match pinkstar_i18n::language() {
+        Language::German => text.replace('.', ","),
+        Language::English => text.to_owned(),
+    }
+}
+
+/// Memory and disk sizes: "7,6 GiB" in German, "7.6 GiB" in English.
 pub fn bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
     let mut value = n as f64;
@@ -132,7 +155,7 @@ pub fn bytes(n: u64) -> String {
     if unit == 0 {
         format!("{n} {name}")
     } else {
-        format!("{value:.1} {name}").replace('.', ",")
+        decimal(&format!("{value:.1} {name}"))
     }
 }
 

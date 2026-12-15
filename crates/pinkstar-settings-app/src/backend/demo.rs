@@ -8,7 +8,8 @@ use std::time::Duration;
 use pinkstar_system::audio::{AudioDevice, AudioState, AudioStream, Direction};
 use pinkstar_system::bluetooth::{self, Adapter, BluetoothState};
 use pinkstar_system::network::{
-    AccessPoint, Device, DeviceKind, DeviceState, NetworkState, SavedConnection, Security,
+    AccessPoint, ActiveConnection, ActiveState, Device, DeviceKind, DeviceState, IpConfig,
+    NetworkState, SavedConnection, Security,
 };
 use pinkstar_system::power::{Battery, BatteryState, PowerProfile, PowerState};
 use pinkstar_system::time::TimeState;
@@ -18,12 +19,14 @@ use super::about::About;
 use super::accounts::{Avatar, User};
 use super::apps::Apps;
 use super::describe_connector;
+use super::locale::LocaleState;
 use super::Snapshot;
 use crate::model::defaults::{App, Kind};
 use crate::model::display::Output;
 
 const WIFI: &str = "/demo/wifi";
 const WIRED: &str = "/demo/wired";
+const VPN: &str = "/demo/saved/vpn";
 
 fn ap(n: usize, ssid: &str, strength: u8, security: Security, known: bool) -> AccessPoint {
     AccessPoint {
@@ -68,7 +71,11 @@ fn network() -> NetworkState {
         hw_address: "02:00:00:00:00:01".into(),
         speed: 0,
         active_connection: Some("/demo/active/1".into()),
-        ip4: None,
+        ip4: Some(IpConfig {
+            addresses: vec![("192.168.178.42".into(), 24)],
+            gateway: Some("192.168.178.1".into()),
+            dns: vec!["192.168.178.1".into(), "9.9.9.9".into()],
+        }),
         ip6: None,
         access_points: aps,
         last_scan: 0,
@@ -93,7 +100,17 @@ fn network() -> NetworkState {
         wireless_enabled: true,
         wireless_hardware_enabled: true,
         devices: vec![wifi, wired],
-        saved_connections: vec![saved("Sternwarte"), saved("Gartenlaube")],
+        saved_connections: vec![
+            saved("Sternwarte"),
+            saved("Gartenlaube"),
+            SavedConnection {
+                path: VPN.into(),
+                id: "Büro-VPN".into(),
+                uuid: "demo-vpn".into(),
+                kind: "wireguard".into(),
+                ..SavedConnection::default()
+            },
+        ],
         ..NetworkState::default()
     }
 }
@@ -268,23 +285,55 @@ pub fn snapshot() -> Snapshot {
             ..TimeState::default()
         },
         outputs: outputs(),
-        user: User {
-            login: "kim".into(),
-            real_name: "Kim Beispiel".into(),
-            avatar: Avatar::Builtin("planet"),
-        },
+        user: user(),
+        users: users(),
+        locale: locale(),
+        locale_loaded: true,
         about: About {
             system: "PinkStarOS (Debian 13)".into(),
-            desktop: format!("PinkStarOS Desktop {}", env!("CARGO_PKG_VERSION")),
+            desktop: env!("CARGO_PKG_VERSION").into(),
             kernel: "Linux 6.12".into(),
             device: "Beispiel-Notebook".into(),
             cpu: "Beispiel-Prozessor".into(),
+            graphics: "Beispiel-Grafik".into(),
             cores: 8,
             memory: 16 * 1024 * 1024 * 1024,
             disk_total: 512 * 1000 * 1000 * 1000,
             disk_free: 318 * 1000 * 1000 * 1000,
         },
     }
+}
+
+fn user() -> User {
+    User {
+        login: "kim".into(),
+        real_name: "Kim Beispiel".into(),
+        avatar: Avatar::Builtin("planet"),
+    }
+}
+
+pub fn locale() -> LocaleState {
+    LocaleState {
+        available: true,
+        entries: vec!["LANG=de_DE.UTF-8".into()],
+    }
+}
+
+/// The accounts of the demo machine.
+pub fn users() -> Vec<User> {
+    vec![
+        user(),
+        User {
+            login: "robin".into(),
+            real_name: "Robin Muster".into(),
+            avatar: Avatar::Builtin("cat"),
+        },
+        User {
+            login: "gast".into(),
+            real_name: String::new(),
+            avatar: Avatar::Builtin("star"),
+        },
+    ]
 }
 
 fn app(id: &str, name: &str, icon: &str, categories: &[&str], types: &[&str]) -> App {
@@ -361,8 +410,8 @@ pub fn apps() -> Apps {
             &["video/mp4", "video/webm"],
         ),
         app(
-            "terminal.desktop",
-            "Terminal",
+            "komet.desktop",
+            "Komet",
             "utilities-terminal",
             &["System", "TerminalEmulator"],
             &[],
@@ -402,6 +451,22 @@ pub fn set_wifi(snap: &mut Snapshot, on: bool) {
                 d.access_points.iter_mut().for_each(|a| a.connected = false);
             }
         }
+    }
+}
+
+pub fn set_vpn(snap: &mut Snapshot, connection: &str, on: bool) {
+    let active = &mut snap.network.active_connections;
+    active.retain(|a| a.connection != connection);
+    if on {
+        active.push(ActiveConnection {
+            path: "/demo/active/vpn".into(),
+            connection: connection.to_owned(),
+            id: "Büro-VPN".into(),
+            kind: "wireguard".into(),
+            state: ActiveState::Activated,
+            vpn: true,
+            ..ActiveConnection::default()
+        });
     }
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Output and input device, their volume, and the volume per application.
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::widgets::{CheckBox, ComboBox, Label, LabelStyle, Slider};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_system::audio::{AudioDevice, AudioState, Direction};
@@ -41,7 +42,7 @@ impl Volume {
             Label::new(&format::percent(volume)).style(LabelStyle::Dim),
         );
         min_width(b.app, percent, PERCENT_WIDTH);
-        let mute = b.add(line, CheckBox::new("Stumm").checked(muted));
+        let mute = b.add(line, CheckBox::new(tr("Stumm")).checked(muted));
         Volume {
             slider,
             percent,
@@ -156,34 +157,34 @@ impl Page for Sound {
             ..Sound::default()
         };
         if !a.available.is_available() {
-            let s = b.section(page, "Ton");
+            let s = b.section(page, tr("Ton"));
             b.hint(
                 s,
-                "Kein Tondienst erreichbar. Ohne PipeWire oder PulseAudio lässt sich hier nichts einstellen.",
+                tr("Kein Tondienst erreichbar. Ohne PipeWire oder PulseAudio lässt sich hier nichts einstellen."),
             );
             return;
         }
-        let s = b.section(page, "Ausgabe");
+        let s = b.section(page, tr("Ausgabe"));
         self.output = build_side(
             b,
             s,
             ("sound.output", "sound.output_volume"),
             &a.sinks,
-            "Kein Ausgabegerät gefunden.",
+            tr("Kein Ausgabegerät gefunden."),
         );
-        let s = b.section(page, "Eingabe");
+        let s = b.section(page, tr("Eingabe"));
         self.input = build_side(
             b,
             s,
             ("sound.input", "sound.input_volume"),
             &a.sources,
-            "Kein Mikrofon gefunden.",
+            tr("Kein Eingabegerät gefunden."),
         );
 
-        let s = b.section(page, "Wiedergabe");
+        let s = b.section(page, tr("Wiedergabe"));
         if a.playback.is_empty() {
             let row = b.row(s, "sound.streams");
-            b.hint(row, "Gerade gibt keine Anwendung Ton wieder.");
+            b.hint(row, tr("Gerade gibt kein Programm Ton wieder."));
             return;
         }
         for (i, stream) in a.playback.iter().enumerate() {

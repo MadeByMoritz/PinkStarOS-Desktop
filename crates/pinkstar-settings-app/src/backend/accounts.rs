@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use image::RgbaImage;
 use pinkstar_auth::users::{self, accounts::AccountsService};
+use pinkstar_i18n::tr;
 
 use super::thumbs;
 
@@ -69,13 +70,34 @@ pub fn complete(mut user: User) -> User {
     user
 }
 
-fn german(e: &str) -> String {
+/// Everyone who can sign in, from AccountsService or, without it, the
+/// password database.
+pub fn list() -> Vec<User> {
+    let (accounts, _) = users::login_users();
+    accounts
+        .into_iter()
+        .map(|a| {
+            let picture = a
+                .icon_file
+                .as_deref()
+                .and_then(|p| thumbs::avatar(p).ok())
+                .map(|img| Avatar::Picture(Arc::new(img)));
+            User {
+                avatar: picture.unwrap_or(Avatar::Builtin(a.default_avatar())),
+                real_name: a.real_name,
+                login: a.name,
+            }
+        })
+        .collect()
+}
+
+fn explain(e: &str) -> String {
     if e.contains("PermissionDenied") || e.contains("NotAuthorized") {
-        "Keine Berechtigung.".to_owned()
+        tr("Die Berechtigung fehlt.").to_owned()
     } else if e.contains("ServiceUnknown") || e.contains("NameHasNoOwner") {
-        "Der Kontodienst läuft nicht.".to_owned()
+        tr("Der Kontodienst des Systems läuft nicht.").to_owned()
     } else {
-        format!("Kontodienst: {e}")
+        tr!("Kontodienst: {fehler}", fehler = e)
     }
 }
 
@@ -89,7 +111,7 @@ pub fn set_real_name(login: &str, name: &str) -> Result<(), String> {
         let () = user.call("SetRealName", &(name,)).await?;
         Ok::<(), zbus::Error>(())
     });
-    call.map_err(|e| german(&e.to_string()))
+    call.map_err(|e| explain(&e.to_string()))
 }
 
 /// Store `png` as the picture of `login`. AccountsService copies the file,
@@ -98,10 +120,10 @@ pub fn set_picture(login: &str, png: &[u8], cache: &Path) -> Result<(), String> 
     let file = cache.join("avatar.png");
     std::fs::create_dir_all(cache)
         .and_then(|()| std::fs::write(&file, png))
-        .map_err(|e| format!("Bild nicht gespeichert: {e}"))?;
+        .map_err(|e| e.to_string())?;
     AccountsService::connect()
         .and_then(|a| a.set_icon_file(login, &file))
-        .map_err(|e| german(&e.to_string()))
+        .map_err(|e| explain(&e.to_string()))
 }
 
 #[cfg(test)]
@@ -121,12 +143,12 @@ mod tests {
     }
 
     #[test]
-    fn errors_read_german() {
+    fn errors_are_explained() {
         assert_eq!(
-            german("org.freedesktop.Accounts.Error.PermissionDenied: no"),
-            "Keine Berechtigung."
+            explain("org.freedesktop.Accounts.Error.PermissionDenied: no"),
+            "Die Berechtigung fehlt."
         );
-        assert!(german("boom").starts_with("Kontodienst"));
+        assert!(explain("boom").starts_with("Kontodienst"));
     }
 
     #[test]

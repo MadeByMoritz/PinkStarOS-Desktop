@@ -1,23 +1,35 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! The clock, the time zone, time synchronisation and the clock format.
 
+use pinkstar_i18n::{mark, tr};
 use std::rc::Rc;
 
 use pinkstar_kit::widgets::{
-    Button, Column, Label, LabelStyle, ListView, Switch, TextField, VecModel, VecRow,
+    Button, Column, ComboBox, Label, LabelStyle, ListView, Switch, TextField, VecModel, VecRow,
 };
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
-use pinkstar_settings::DesktopSettings;
+use pinkstar_settings::{DesktopSettings, Language};
 use pinkstar_system::time::{TimeState, TimeZone};
 
 use super::{
-    list_current, list_height, select_row, set_disabled, set_on, set_rows, set_text, Ctx, Page,
+    list_current, list_height, select_row, set_choice, set_disabled, set_hidden, set_on, set_rows,
+    set_text, Ctx, Page,
 };
+use crate::backend::{Done, Job};
 use crate::catalog::fold;
 use crate::model::format;
+use crate::model::locale::{self, REGIONS};
 use crate::ui::form::Builder;
 
 const ZONE_ROWS: usize = 6;
+
+/// The languages of the desktop. Their own names are not translated, so
+/// everyone finds theirs.
+const LANGUAGES: [(Language, &str); 3] = [
+    (Language::System, mark("Wie das System")),
+    (Language::De, "Deutsch"),
+    (Language::En, "English"),
+];
 
 /// The zones whose name, remark or country code contain `query`, as
 /// indices into `zones`.
@@ -51,13 +63,13 @@ fn rows(zones: &[TimeZone], shown: &[usize]) -> Vec<VecRow> {
 
 fn sync_text(t: &TimeState) -> &'static str {
     if !t.can_ntp {
-        "Auf diesem System ist kein Zeitabgleich eingerichtet."
+        tr("Auf diesem System ist kein Zeitabgleich eingerichtet.")
     } else if t.ntp && t.ntp_synchronized {
-        "Die Uhr ist mit Zeitservern im Internet abgeglichen."
+        tr("Die Uhr ist mit Zeitservern im Internet abgeglichen.")
     } else if t.ntp {
-        "Die Uhr ist noch nicht abgeglichen."
+        tr("Die Uhr ist noch nicht abgeglichen.")
     } else {
-        "Die Uhr läuft ohne Abgleich."
+        tr("Die Uhr läuft ohne Abgleich.")
     }
 }
 
@@ -76,6 +88,9 @@ pub struct DateTime {
     apply: Option<WidgetId>,
     list: Option<WidgetId>,
     available: bool,
+    language: Option<WidgetId>,
+    formats: Option<WidgetId>,
+    locale_note: Option<WidgetId>,
 }
 
 impl DateTime {
@@ -94,7 +109,7 @@ impl DateTime {
     fn zone_text(cx: &Ctx<'_>) -> String {
         let t = &cx.backend.snap.time;
         if t.timezone.is_empty() {
-            return "Unbekannt".into();
+            return tr("Unbekannt").into();
         }
         format!(
             "{} ({})",
@@ -144,6 +159,109 @@ impl DateTime {
     }
 }
 
+impl DateTime {
+    fn inline(app: &mut App, id: Option<WidgetId>, text: &str) {
+        if let Some(id) = id {
+            set_text(app, id, text);
+            set_hidden(app, id, text.is_empty());
+        }
+    }
+
+    fn build_locale(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
+        let s = b.section(page, tr("Sprache und Region"));
+        let row = b.row(s, "locale.language");
+        let current = cx.load::<DesktopSettings>().locale.language;
+        let names: Vec<&str> = LANGUAGES.iter().map(|l| tr(l.1)).collect();
+        let index = LANGUAGES.iter().position(|l| l.0 == current).unwrap_or(0);
+        self.language = Some(b.add(row, ComboBox::new(&names).selected(index).width(240.0)));
+        b.hint(
+            row,
+            tr("Gilt sofort für alle Programme von PinkStarOS. Fremde Programme folgen der Sprache des Systems, die mit umgestellt wird."),
+        );
+
+        let row = b.row(s, "locale.formats");
+        let regions: Vec<String> = REGIONS
+            .iter()
+            .map(|(code, name)| format!("{} ({code})", tr(name)))
+            .collect();
+        let formats = b.add(row, ComboBox::new(&regions).width(240.0));
+        self.formats = Some(formats);
+        b.hint(
+            row,
+            tr("Schreibweise von Datum, Zahlen, Währung und Maßen in fremden Programmen."),
+        );
+        let note = b.hint(row, "");
+        set_hidden(b.app, note, true);
+        self.locale_note = Some(note);
+        self.show_locale(b.app, cx);
+        if !cx.backend.snap.locale_loaded {
+            cx.out.jobs.push(Job::LoadLocale);
+        }
+    }
+
+    /// Shows the formats the system uses; without the locale service the
+    /// choice is greyed out.
+    fn show_locale(&self, app: &mut App, cx: &Ctx<'_>) {
+        let state = &cx.backend.snap.locale;
+        if let Some(id) = self.formats {
+            set_disabled(app, id, !state.available);
+            let index = locale::formats_code(&state.entries).and_then(locale::region_index);
+            set_choice(app, id, index);
+        }
+        if cx.backend.snap.locale_loaded && !state.available {
+            Self::inline(
+                app,
+                self.locale_note,
+                tr("Der Sprachdienst des Systems antwortet nicht; fremde Programme behalten ihre Sprache und ihre Formate."),
+            );
+        }
+    }
+
+    /// Sends new assignments to the system, unless a locale is missing.
+    fn set_system(
+        &self,
+        app: &mut App,
+        cx: &mut Ctx<'_>,
+        language: Option<&str>,
+        formats: Option<&str>,
+    ) {
+        let state = &cx.backend.snap.locale;
+        if !state.available {
+            return;
+        }
+        for code in language.iter().chain(formats.iter()) {
+            let name = locale::locale_name(code);
+            if !cx.backend.has_locale(&name) {
+                Self::inline(
+                    app,
+                    self.locale_note,
+                    &tr!(
+                        "{name} ist auf diesem System nicht eingerichtet; fremde Programme bleiben unverändert.",
+                        name = name
+                    ),
+                );
+                return;
+            }
+        }
+        let entries = locale::assign(&state.entries, language, formats);
+        if entries != state.entries {
+            cx.out.jobs.push(Job::SetLocale(entries));
+        }
+    }
+
+    fn set_language(&mut self, app: &mut App, cx: &mut Ctx<'_>, language: Language) {
+        Self::inline(app, self.locale_note, "");
+        self.set_system(app, cx, locale::system_locale(language), None);
+        // Last: this rebuilds the window in the new language.
+        cx.save_desktop(|d| d.locale.language = language);
+    }
+
+    fn set_formats(&mut self, app: &mut App, cx: &mut Ctx<'_>, code: &str) {
+        Self::inline(app, self.locale_note, "");
+        self.set_system(app, cx, None, Some(code));
+    }
+}
+
 impl Page for DateTime {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         let t = cx.backend.snap.time.clone();
@@ -151,7 +269,7 @@ impl Page for DateTime {
             available: t.timedate.is_available(),
             ..DateTime::default()
         };
-        let s = b.section(page, "Uhr");
+        let s = b.section(page, tr("Uhr"));
         let row = b.row(s, "time.now");
         self.time = Some(b.add(row, Label::new("").style(LabelStyle::Heading)));
         self.date = Some(b.add(row, Label::new("").style(LabelStyle::Dim)));
@@ -166,15 +284,17 @@ impl Page for DateTime {
         let row = b.row(s, "time.24h");
         let h24 = cx.load::<DesktopSettings>().panel.clock_24h;
         self.h24 = Some(b.add(row, Switch::new("").on(h24)));
-        b.hint(row, "Gilt auch für die Uhr in der Leiste.");
+        b.hint(row, tr("Gilt auch für die Uhr in der Leiste."));
 
-        let s = b.section(page, "Zeitzone");
+        self.build_locale(b, page, cx);
+
+        let s = b.section(page, tr("Zeitzone"));
         let row = b.row(s, "time.zone");
         self.zone = Some(b.add(row, Label::new(&Self::zone_text(cx))));
         if !self.available {
             b.hint(
                 row,
-                "Der Zeitdienst des Systems antwortet nicht, deshalb lässt sich die Zeitzone nicht ändern.",
+                tr("Der Zeitdienst des Systems antwortet nicht, deshalb lässt sich die Zeitzone nicht ändern."),
             );
             return;
         }
@@ -184,19 +304,19 @@ impl Page for DateTime {
             b.add(
                 line,
                 TextField::new("")
-                    .placeholder("Stadt oder Region")
+                    .placeholder(tr("Stadt oder Region"))
                     .width(240.0),
             ),
         );
-        self.apply = Some(b.add(line, Button::new("Übernehmen")));
+        self.apply = Some(b.add(line, Button::new(tr("Übernehmen"))));
         let list = b.add(
             row,
             ListView::new(VecModel::new(Vec::new()))
                 .columns(vec![
-                    Column::new("Zeitzone", 224.0),
-                    Column::new("Bemerkung", 192.0),
+                    Column::new(tr("Zeitzone"), 224.0),
+                    Column::new(tr("Bemerkung"), 192.0),
                 ])
-                .placeholder("Keine passende Zeitzone."),
+                .placeholder(tr("Keine passende Zeitzone.")),
         );
         list_height(b.app, list, ZONE_ROWS, true);
         self.list = Some(list);
@@ -204,7 +324,7 @@ impl Page for DateTime {
         self.apply_filter(b.app, cx, "");
         b.hint(
             row,
-            "Das Ändern der Zeitzone fragt nach dem Passwort eines Administrators.",
+            tr("Das Ändern der Zeitzone fragt nach dem Passwort eines Administrators."),
         );
     }
 
@@ -219,6 +339,16 @@ impl Page for DateTime {
                 cx.save::<DesktopSettings>(|d| d.panel.clock_24h = *on);
                 self.show_clock(app, cx);
             }
+            ActionKind::Selected(Some(i)) if src == self.language => {
+                if let Some(&(language, _)) = LANGUAGES.get(*i) {
+                    self.set_language(app, cx, language);
+                }
+            }
+            ActionKind::Selected(Some(i)) if src == self.formats => {
+                if let Some(&(code, _)) = REGIONS.get(*i) {
+                    self.set_formats(app, cx, code);
+                }
+            }
             ActionKind::TextChanged(q) if src == self.filter => {
                 let q = q.clone();
                 self.apply_filter(app, cx, &q);
@@ -232,12 +362,27 @@ impl Page for DateTime {
         true
     }
 
+    fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
+        if let Done::LocaleSet(result) = done {
+            match result {
+                Ok(_) => Self::inline(
+                    app,
+                    self.locale_note,
+                    tr("Fremde Programme übernehmen die Änderung bei der nächsten Anmeldung."),
+                ),
+                Err(e) => Self::inline(app, self.locale_note, e),
+            }
+            self.show_locale(app, cx);
+        }
+    }
+
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         let t = cx.backend.snap.time.clone();
         if t.timedate.is_available() != self.available {
             cx.out.rebuild = true;
             return;
         }
+        self.show_locale(app, cx);
         if let Some(id) = self.ntp {
             set_on(app, id, t.ntp);
         }

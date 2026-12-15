@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::widgets::{
     Button, Column, ComboBox, Label, LabelStyle, ListView, Slider, TextField, VecModel, VecRow,
 };
@@ -88,12 +89,23 @@ fn ms(v: u32) -> String {
 }
 
 fn per_second(v: u32) -> String {
-    format!("{v} pro Sekunde")
+    tr!("{n} pro Sekunde", n = v)
 }
 
+/// The list rows; the topic stands only in the first row of its block,
+/// which reads as a grouped list.
 fn shortcut_rows(rows: &[Row]) -> Vec<VecRow> {
+    let mut last = None;
     rows.iter()
-        .map(|r| VecRow::new(&[r.label.clone(), r.combo_label()]).dimmed(r.combos.is_empty()))
+        .map(|r| {
+            let topic = if last == Some(r.group) {
+                String::new()
+            } else {
+                r.group.title().to_owned()
+            };
+            last = Some(r.group);
+            VecRow::new(&[topic, r.label.clone(), r.combo_label()]).dimmed(r.combos.is_empty())
+        })
         .collect()
 }
 
@@ -118,6 +130,7 @@ pub struct Keyboard {
     capture: Option<WidgetId>,
     reset: Option<WidgetId>,
     disable: Option<WidgetId>,
+    reset_all: Option<WidgetId>,
 }
 
 impl Keyboard {
@@ -157,7 +170,7 @@ impl Keyboard {
         let name = k.layouts.get(i).cloned().unwrap_or_default();
         let current = variant(k, i).to_owned();
         let layout = self.known().iter().find(|l| l.name == name).cloned();
-        let mut labels = vec!["Standard".to_owned()];
+        let mut labels = vec![tr("Standard").to_owned()];
         self.variants = vec![String::new()];
         if let Some(l) = layout {
             for (v, d) in &l.variants {
@@ -208,6 +221,9 @@ impl Keyboard {
         if let Some(id) = self.disable {
             set_disabled(app, id, row.as_ref().is_none_or(|r| r.combos.is_empty()));
         }
+        if let Some(id) = self.reset_all {
+            set_disabled(app, id, self.rows.iter().all(|r| r.is_default));
+        }
     }
 
     /// Writes shortcut edits and shows the result.
@@ -216,7 +232,7 @@ impl Keyboard {
             return;
         }
         if let Err(e) = cx.backend.edit_keys(edits) {
-            cx.note(format!("Nicht gespeichert: {e}"));
+            cx.note(tr!("Nicht gespeichert: {fehler}", fehler = e));
         }
         self.file = cx.backend.key_bindings();
         self.rows = shortcuts::rows(&self.file);
@@ -246,31 +262,31 @@ impl Keyboard {
         let edits = shortcuts::assign(&self.file, &row.action, &combo);
         self.edit(app, cx, &edits);
         if let Some(other) = taken {
-            cx.note(format!(
-                "{} gehörte zu „{}“ und gilt jetzt für „{}“.",
-                combo.label(),
-                shortcuts::action_label(&other),
-                row.label
+            cx.note(tr!(
+                "{kombination} gehörte zu „{alt}“ und gilt jetzt für „{neu}“.",
+                kombination = combo.label(),
+                alt = shortcuts::action_label(&other),
+                neu = row.label
             ));
         }
     }
 
     fn build_layouts(&mut self, b: &mut Builder<'_>, page: WidgetId, k: &KeyboardSettings) {
-        let s = b.section(page, "Belegung");
+        let s = b.section(page, tr("Belegung"));
         let row = b.row(s, "kb.layouts");
         let list = b.add(
             row,
-            ListView::new(VecModel::new(self.layout_rows(k))).placeholder("Keine Belegung."),
+            ListView::new(VecModel::new(self.layout_rows(k))).placeholder(tr("Keine Belegung")),
         );
         min_width(b.app, list, WIDE);
         self.list = Some(list);
         let line = b.line(row);
-        self.first = Some(b.add(line, Button::new("Als Erste verwenden")));
-        self.remove = Some(b.add(line, Button::new("Entfernen")));
-        b.hint(row, "Die erste Belegung gilt nach der Anmeldung.");
+        self.first = Some(b.add(line, Button::new(tr("Als erste verwenden"))));
+        self.remove = Some(b.add(line, Button::new(tr("Entfernen"))));
+        b.hint(row, tr("Die erste Belegung gilt nach der Anmeldung."));
 
         let row = b.row(s, "kb.variant");
-        let variant = b.add(row, ComboBox::new(&["Standard"]).width(WIDE));
+        let variant = b.add(row, ComboBox::new(&[tr("Standard")]).width(WIDE));
         self.variant = Some(variant);
 
         let row = b.row(s, "kb.add");
@@ -286,12 +302,12 @@ impl Keyboard {
             .position(|l| l.name == "de")
             .unwrap_or(0);
         self.add_choice = Some(b.add(line, ComboBox::new(&names).selected(de).width(WIDE)));
-        self.add = Some(b.add(line, Button::new("Hinzufügen")));
+        self.add = Some(b.add(line, Button::new(tr("Hinzufügen"))));
         self.show_layouts(b.app, k, 0);
     }
 
     fn build_repeat(&mut self, b: &mut Builder<'_>, page: WidgetId, k: &KeyboardSettings) {
-        let s = b.section(page, "Tastenwiederholung");
+        let s = b.section(page, tr("Tastenwiederholung"));
         let row = b.row(s, "kb.delay");
         let line = b.line(row);
         let delay = b.add(
@@ -320,18 +336,19 @@ impl Keyboard {
         b.add(
             row,
             TextField::new("")
-                .placeholder("Zum Ausprobieren hier tippen")
+                .placeholder(tr("Zum Ausprobieren hier tippen"))
                 .width(WIDE),
         );
     }
 
     fn build_shortcuts(&mut self, b: &mut Builder<'_>, page: WidgetId, k: &KeyboardSettings) {
-        let s = b.section(page, "Tastenkürzel");
+        let s = b.section(page, tr("Tastenkürzel"));
         let list = b.add(
             s,
             ListView::new(VecModel::new(shortcut_rows(&self.rows))).columns(vec![
-                Column::new("Aktion", 288.0),
-                Column::new("Kürzel", 256.0),
+                Column::new(tr("Bereich"), 168.0),
+                Column::new(tr("Aktion"), 232.0),
+                Column::new(tr("Tastenkürzel"), 200.0),
             ]),
         );
         list_height(b.app, list, SHORTCUT_ROWS, true);
@@ -340,11 +357,12 @@ impl Keyboard {
         let line = b.line(s);
         let layout = k.layouts.first().map_or("de", String::as_str);
         self.capture = Some(b.add(line, KeyCapture::new("", layout)));
-        self.reset = Some(b.add(line, Button::new("Zurücksetzen")));
-        self.disable = Some(b.add(line, Button::new("Abschalten")));
+        self.reset = Some(b.add(line, Button::new(tr("Zurücksetzen"))));
+        self.disable = Some(b.add(line, Button::new(tr("Abschalten"))));
+        self.reset_all = Some(b.add(line, Button::new(tr("Alle zurücksetzen"))));
         b.hint(
             s,
-            "Aktion wählen, ins Feld klicken und die neue Kombination drücken. Kombinationen, die schon eine Aktion haben, fängt der Desktop ab; sie zuerst dort abschalten.",
+            tr("Aktion wählen, ins Feld klicken und die neue Tastenkombination drücken. Eine Tastenkombination, die schon zu einer anderen Aktion gehört, wechselt zur gewählten Aktion; die Statuszeile nennt die Aktion, die sie verliert. Änderungen gelten sofort."),
         );
         select_row(b.app, list, Some(0));
         self.show_shortcut(b.app);
@@ -410,7 +428,7 @@ impl Page for Keyboard {
                     self.show_layouts(app, &s.keyboard, last);
                 }
                 if !added {
-                    cx.note("Diese Belegung ist schon in der Liste.");
+                    cx.note(tr("Diese Belegung steht schon in der Liste."));
                 }
             }
             ActionKind::ValueChanged(v) if src == self.delay => {
@@ -443,6 +461,11 @@ impl Page for Keyboard {
                     let edits = shortcuts::reset(&self.file, &row.action);
                     self.edit(app, cx, &edits);
                 }
+            }
+            ActionKind::Clicked if src == self.reset_all => {
+                let edits = shortcuts::reset_all(&self.file);
+                self.edit(app, cx, &edits);
+                cx.note(tr("Alle Tastenkürzel entsprechen wieder dem Standard."));
             }
             ActionKind::Clicked if src == self.disable => {
                 if let Some(row) = self.selected_row(app).cloned() {
@@ -508,6 +531,10 @@ mod tests {
         let file = vec![("Super+Return".to_owned(), "none".to_owned())];
         let rows = shortcuts::rows(&file);
         let vr = shortcut_rows(&rows);
-        assert_eq!(vr[0], VecRow::new(&["Terminal öffnen", "Aus"]).dimmed(true));
+        assert_eq!(
+            vr[0],
+            VecRow::new(&["Programme", "Terminal öffnen", "Aus"]).dimmed(true)
+        );
+        assert_eq!(vr[1].cells.first().map(String::as_str), Some(""));
     }
 }

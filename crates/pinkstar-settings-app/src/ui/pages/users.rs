@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! The account of the signed-in user: picture, full name and password.
-//! Everything is written through AccountsService and `passwd` on the
-//! worker, so a slow system service never blocks the window.
+//! Everything is written through AccountsService on the worker (the
+//! current password is checked by PAM first), so a slow system service
+//! never blocks the window.
 
+use pinkstar_i18n::tr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -10,13 +12,15 @@ use image::RgbaImage;
 use pinkstar_auth::users::AVATARS;
 use pinkstar_kit::geom::{Insets, Size};
 use pinkstar_kit::layout::{CrossAlign, Flex, Surface};
-use pinkstar_kit::widgets::{Button, ButtonKind, Image, Label, LabelStyle, TextField};
+use pinkstar_kit::widgets::{Button, ButtonKind, Image, Label, LabelStyle, ProgressBar, TextField};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 
 use super::{set_disabled, set_hidden, set_text, to_image, to_pixmap, Ctx, Page};
-use crate::backend::accounts::Avatar;
+use crate::backend::accounts::{Avatar, User};
 use crate::backend::{Done, Job};
 use crate::model::crop::{self, AVATAR_SIZE};
+use crate::model::password::{self, Strength};
+use crate::model::picture;
 use crate::ui::form::Builder;
 use crate::ui::widgets::crop::CropView;
 use crate::ui::widgets::thumbs::{Cell, ThumbGrid};
@@ -25,35 +29,44 @@ use crate::ui::widgets::thumbs::{Cell, ThumbGrid};
 const HEAD: f32 = 96.0;
 /// Logical edge of a picture to choose from.
 const CELL: Size = Size::new(64.0, 64.0);
-/// Logical edge of the window onto a photo being cut.
-const CROP_SIDE: f32 = 192.0;
+/// Longest logical edge of a photo being cut.
+const CROP_SIDE: f32 = 280.0;
 /// Width of the text fields.
 const FIELD: f32 = 240.0;
+/// Logical edge of a picture in the list of accounts.
+const LIST_AVATAR: f32 = 40.0;
 
 pub fn avatar_icon(name: &str) -> String {
     format!("avatar-{name}")
+}
+
+/// The bundled avatars as SVG, in the order of [`AVATARS`]. The icon theme
+/// does not carry them: the login screen reads them from its own folder.
+const AVATAR_ART: [&str; 8] = [
+    include_str!("../../../../../assets/icons/avatars/cat.svg"),
+    include_str!("../../../../../assets/icons/avatars/flower.svg"),
+    include_str!("../../../../../assets/icons/avatars/heart.svg"),
+    include_str!("../../../../../assets/icons/avatars/lightning.svg"),
+    include_str!("../../../../../assets/icons/avatars/planet.svg"),
+    include_str!("../../../../../assets/icons/avatars/rocket.svg"),
+    include_str!("../../../../../assets/icons/avatars/star.svg"),
+    include_str!("../../../../../assets/icons/avatars/wave.svg"),
+];
+
+/// Makes the bundled avatars known to the icons of `app`.
+pub fn register_avatars(app: &mut App) {
+    for (name, svg) in AVATARS.iter().zip(AVATAR_ART) {
+        app.resources().icons.register(&avatar_icon(name), svg);
+    }
 }
 
 /// Why a full name cannot be stored: the password database separates its
 /// fields with colons and the parts of the name field with commas.
 pub fn name_problem(name: &str) -> Option<&'static str> {
     if name.contains([':', ',']) || name.chars().any(char::is_control) {
-        Some("Der Name darf keine Doppelpunkte, Kommas oder Steuerzeichen enthalten.")
-    } else {
-        None
-    }
-}
-
-/// What is wrong with the password fields, checked before `passwd` runs.
-pub fn password_problem(current: &str, new: &str, repeat: &str) -> Option<&'static str> {
-    if current.is_empty() {
-        Some("Bitte das aktuelle Passwort eingeben.")
-    } else if new.is_empty() {
-        Some("Bitte ein neues Passwort eingeben.")
-    } else if new != repeat {
-        Some("Die neuen Passwörter stimmen nicht überein.")
-    } else if new == current {
-        Some("Das neue Passwort ist dasselbe wie das aktuelle.")
+        Some(tr(
+            "Der Name darf keine Doppelpunkte, Kommas oder Steuerzeichen enthalten.",
+        ))
     } else {
         None
     }
@@ -68,13 +81,22 @@ fn cell_of(avatar: &Avatar) -> Option<usize> {
     }
 }
 
-fn head_image(avatar: &Avatar) -> Image {
-    let fallback = || Image::icon(&avatar_icon(AVATARS[0]), HEAD);
+fn avatar_image(avatar: &Avatar, side: f32) -> Image {
+    let fallback = || Image::icon(&avatar_icon(AVATARS[0]), side);
     match avatar {
-        Avatar::Builtin(name) => Image::icon(&avatar_icon(name), HEAD),
+        Avatar::Builtin(name) => Image::icon(&avatar_icon(name), side),
         Avatar::Picture(img) => {
-            to_pixmap(img).map_or_else(fallback, |p| Image::pixmap(p, Size::new(HEAD, HEAD)))
+            to_pixmap(img).map_or_else(fallback, |p| Image::pixmap(p, Size::new(side, side)))
         }
+    }
+}
+
+/// The line under a name in the list of accounts.
+fn account_detail(user: &User, current: &str) -> String {
+    if user.login == current {
+        tr!("{name} · angemeldet", name = user.login)
+    } else {
+        user.login.clone()
     }
 }
 
@@ -98,6 +120,11 @@ struct Passwords {
     new: WidgetId,
     repeat: WidgetId,
     change: WidgetId,
+    /// How strong the new password is.
+    meter: WidgetId,
+    strength: WidgetId,
+    /// What is wrong, right where it is typed.
+    note: WidgetId,
 }
 
 #[derive(Default)]
@@ -106,7 +133,13 @@ pub struct Users {
     files: Vec<PathBuf>,
     head: Option<WidgetId>,
     title: Option<WidgetId>,
+    /// The column listing every account.
+    accounts: Option<WidgetId>,
     grid: Option<WidgetId>,
+    file: Option<WidgetId>,
+    open_file: Option<WidgetId>,
+    picture_note: Option<WidgetId>,
+    name_note: Option<WidgetId>,
     crop: Option<CropArea>,
     view: Option<WidgetId>,
     cutting: Option<Cutting>,
@@ -127,10 +160,94 @@ impl Users {
             for child in app.children(slot).to_vec() {
                 app.remove(child);
             }
-            app.add_child(slot, head_image(&user.avatar));
+            app.add_child(slot, avatar_image(&user.avatar, HEAD));
         }
         if let Some(id) = self.title {
             set_text(app, id, user.display_name());
+        }
+    }
+
+    /// Fills the list of accounts; the signed-in user comes first.
+    fn show_accounts(&self, app: &mut App, cx: &Ctx<'_>) {
+        let Some(column) = self.accounts else {
+            return;
+        };
+        for child in app.children(column).to_vec() {
+            app.remove(child);
+        }
+        let me = &cx.backend.snap.user;
+        let mut users: Vec<User> = cx
+            .backend
+            .snap
+            .users
+            .iter()
+            .filter(|u| u.login != me.login)
+            .cloned()
+            .collect();
+        users.insert(0, me.clone());
+        for user in &users {
+            let line = app.add_child(column, Flex::row().spacing(12.0).cross(CrossAlign::Center));
+            app.add_child(line, avatar_image(&user.avatar, LIST_AVATAR));
+            let names = app.add_child(line, Flex::column().spacing(2.0));
+            app.add_child(names, Label::new(user.display_name()));
+            app.add_child(
+                names,
+                Label::new(&account_detail(user, &me.login)).style(LabelStyle::Dim),
+            );
+        }
+    }
+
+    fn inline(app: &mut App, id: Option<WidgetId>, text: &str) {
+        if let Some(id) = id {
+            set_text(app, id, text);
+            set_hidden(app, id, text.is_empty());
+        }
+    }
+
+    /// Opens a typed or dropped picture file for cutting.
+    fn open_picture(&mut self, app: &mut App, cx: &mut Ctx<'_>, input: &str) {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        let path = match picture::path(input, home.as_deref()) {
+            Ok(p) if p.is_file() => p,
+            Ok(_) => {
+                Self::inline(app, self.picture_note, tr("Diese Datei gibt es nicht."));
+                return;
+            }
+            Err(problem) => {
+                let text = match problem {
+                    picture::Problem::Empty => tr("Pfad zu einem Bild eingeben."),
+                    picture::Problem::Relative => tr("Der Pfad muss mit / oder ~/ beginnen."),
+                    picture::Problem::Format => {
+                        tr("Nur PNG- und JPEG-Bilder lassen sich verwenden.")
+                    }
+                };
+                Self::inline(app, self.picture_note, text);
+                return;
+            }
+        };
+        Self::inline(app, self.picture_note, "");
+        self.close_crop(app);
+        cx.out.jobs.push(Job::CropSource(path.clone()));
+        self.cutting = Some(Cutting { path, source: None });
+    }
+
+    fn show_strength(&self, app: &mut App, cx: &Ctx<'_>) {
+        let Some(p) = self.passwords else {
+            return;
+        };
+        let new = app
+            .widget::<TextField>(p.new)
+            .map(|w| w.text().to_owned())
+            .unwrap_or_default();
+        let rating: Option<Strength> =
+            (!new.is_empty()).then(|| password::strength(&new, &cx.backend.snap.user.login));
+        set_hidden(app, p.meter, rating.is_none());
+        set_hidden(app, p.strength, rating.is_none());
+        if let Some(r) = rating {
+            app.with_widget::<ProgressBar, _>(p.meter, |w, wcx| {
+                w.set_value(wcx, Some(r.fraction()));
+            });
+            set_text(app, p.strength, r.hint());
         }
     }
 
@@ -165,7 +282,7 @@ impl Users {
                 });
                 self.saving = Some(avatar);
             }
-            Err(e) => cx.note(format!("Benutzerbild nicht gespeichert: {e}")),
+            Err(e) => cx.note(tr!("Benutzerbild nicht gespeichert: {fehler}", fehler = e)),
         }
     }
 
@@ -179,7 +296,7 @@ impl Users {
                 .and_then(to_image);
             match image {
                 Some(img) => self.save_picture(cx, Avatar::Builtin(name), &img),
-                None => cx.note("Das Bild ist nicht verfügbar."),
+                None => cx.note(tr("Das Bild ist nicht verfügbar.")),
             }
         } else if let Some(path) = self.files.get(index - AVATARS.len()) {
             cx.out.jobs.push(Job::CropSource(path.clone()));
@@ -235,9 +352,10 @@ impl Users {
             return;
         }
         if let Some(problem) = name_problem(&name) {
-            cx.note(problem);
+            Self::inline(app, self.name_note, problem);
             return;
         }
+        Self::inline(app, self.name_note, "");
         cx.out.jobs.push(Job::RealName {
             login: cx.backend.snap.user.login.clone(),
             name: name.clone(),
@@ -271,11 +389,17 @@ impl Users {
         if self.changing {
             return;
         }
-        if let Some(problem) = password_problem(&current, &new, &repeat) {
-            cx.note(problem);
+        let note = self.passwords.map(|p| p.note);
+        if let Some(problem) = password::problem(&current, &new, &repeat) {
+            Self::inline(app, note, problem);
             return;
         }
-        cx.out.jobs.push(Job::Password { current, new });
+        Self::inline(app, note, tr("Das Passwort wird geändert …"));
+        cx.out.jobs.push(Job::Password {
+            login: cx.backend.snap.user.login.clone(),
+            current,
+            new,
+        });
         self.changing = true;
         self.lock_passwords(app);
     }
@@ -288,8 +412,9 @@ impl Page for Users {
             ..Users::default()
         };
         let user = cx.backend.snap.user.clone();
+        register_avatars(b.app);
 
-        let s = b.section(page, "Konto");
+        let s = b.section(page, tr("Konto"));
         let head = b.add(s, Flex::row().spacing(16.0).cross(CrossAlign::Center));
         let frame = b.add(
             head,
@@ -302,7 +427,7 @@ impl Page for Users {
         self.title = Some(b.add(names, Label::new("").style(LabelStyle::Heading)));
         b.add(
             names,
-            Label::new(&format!("Anmeldename: {}", user.login)).style(LabelStyle::Dim),
+            Label::new(&tr!("Anmeldename: {name}", name = user.login)).style(LabelStyle::Dim),
         );
         self.show_head(b.app, cx);
 
@@ -327,27 +452,47 @@ impl Page for Users {
             icon: Some("image-x-generic".into()),
             picture: cx.pictures.get(p),
         }));
-        self.grid = Some(b.add(
-            row,
-            ThumbGrid::new(cells, CELL, false).selected(cell_of(&user.avatar)),
-        ));
+        self.grid = Some(
+            b.add(
+                row,
+                ThumbGrid::new(cells, CELL, false)
+                    .selected(cell_of(&user.avatar))
+                    .accept_drops(),
+            ),
+        );
         let missing = cx.pictures.missing(&self.files);
         if !missing.is_empty() {
             cx.out.jobs.push(Job::Squares(missing));
         }
         b.hint(
             row,
-            "Eigene Fotos kommen aus dem Ordner Bilder; ein Klick öffnet den Zuschnitt.",
+            tr("Fotos aus dem Ordner „Bilder“ stehen hinter den mitgelieferten Bildern; ein Klick öffnet den Zuschnitt."),
         );
+        let line = b.line(row);
+        self.file = Some(
+            b.add(
+                line,
+                TextField::new("")
+                    .placeholder(tr("Pfad eingeben oder Bild auf das Raster ziehen"))
+                    .width(FIELD + 80.0),
+            ),
+        );
+        self.open_file = Some(b.add(line, Button::new(tr("Öffnen"))));
+        let note = b.hint(row, "");
+        set_hidden(b.app, note, true);
+        self.picture_note = Some(note);
         let column = b.add(row, Flex::column().spacing(8.0).cross(CrossAlign::Start));
         let slot = b.add(column, Flex::row());
         b.hint(
             column,
-            "Ziehen verschiebt das Foto, das Mausrad vergrößert.",
+            tr("Der Rahmen zeigt den Ausschnitt: Ziehen verschiebt ihn, das Mausrad oder + und - ändern seine Größe."),
         );
         let line = b.line(column);
-        let apply = b.add(line, Button::new("Übernehmen").kind(ButtonKind::Default));
-        let cancel = b.add(line, Button::new("Abbrechen"));
+        let apply = b.add(
+            line,
+            Button::new(tr("Übernehmen")).kind(ButtonKind::Default),
+        );
+        let cancel = b.add(line, Button::new(tr("Abbrechen")));
         b.app.update_props(column, |p| p.hidden = true);
         self.crop = Some(CropArea {
             column,
@@ -362,15 +507,18 @@ impl Page for Users {
             b.add(
                 line,
                 TextField::new(&user.real_name)
-                    .placeholder("Vor- und Nachname")
+                    .placeholder(tr("Vor- und Nachname"))
                     .width(FIELD),
             ),
         );
-        self.save_name = Some(b.add(line, Button::new("Speichern")));
-        b.hint(row, "Erscheint bei der Anmeldung und im Startmenü.");
+        self.save_name = Some(b.add(line, Button::new(tr("Speichern"))));
+        b.hint(row, tr("Erscheint bei der Anmeldung und im Startmenü."));
+        let note = b.hint(row, "");
+        set_hidden(b.app, note, true);
+        self.name_note = Some(note);
         self.update_save_name(b.app, cx);
 
-        let s = b.section(page, "Passwort");
+        let s = b.section(page, tr("Passwort"));
         let row = b.row(s, "user.password");
         let fields = b.add(row, Flex::column().spacing(8.0));
         let field = |b: &mut Builder<'_>, placeholder: &str| {
@@ -382,20 +530,42 @@ impl Page for Users {
                     .width(FIELD),
             )
         };
-        let current = field(b, "Aktuelles Passwort");
-        let new = field(b, "Neues Passwort");
-        let repeat = field(b, "Neues Passwort wiederholen");
+        let current = field(b, tr("Aktuelles Passwort"));
+        let new = field(b, tr("Neues Passwort"));
+        let meter = b.add(fields, ProgressBar::new(Some(0.0)));
+        b.app.update_props(meter, |p| {
+            p.min.w = FIELD;
+            p.max.w = FIELD;
+            p.hidden = true;
+        });
+        let strength = b.hint(fields, "");
+        set_hidden(b.app, strength, true);
+        let repeat = field(b, tr("Neues Passwort wiederholen"));
+        let note = b.text(fields, "");
+        set_hidden(b.app, note, true);
         let change = b.add(
             fields,
-            Button::new("Passwort ändern").kind(ButtonKind::Default),
+            Button::new(tr("Passwort ändern")).kind(ButtonKind::Default),
         );
-        b.hint(row, "Gilt für die Anmeldung und die Bildschirmsperre.");
+        b.hint(row, tr("Gilt für die Anmeldung und die Bildschirmsperre."));
         self.passwords = Some(Passwords {
             current,
             new,
             repeat,
             change,
+            meter,
+            strength,
+            note,
         });
+
+        let s = b.section(page, tr("Alle Konten"));
+        let column = b.add(s, Flex::column().spacing(12.0));
+        b.mark("user.accounts", column);
+        self.accounts = Some(column);
+        self.show_accounts(b.app, cx);
+        if cx.backend.snap.users.is_empty() {
+            cx.out.jobs.push(Job::LoadUsers);
+        }
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
@@ -409,7 +579,38 @@ impl Page for Users {
                 self.close_crop(app);
                 self.reselect(app, cx);
             }
-            ActionKind::TextChanged(_) if src == self.name => self.update_save_name(app, cx),
+            ActionKind::Dropped(payload, _) if src == self.grid => {
+                let input = payload.data.clone();
+                self.open_picture(app, cx, &input);
+            }
+            ActionKind::Submitted(text) if src == self.file => {
+                let text = text.clone();
+                self.open_picture(app, cx, &text);
+            }
+            ActionKind::TextChanged(_) if src == self.file => {
+                Self::inline(app, self.picture_note, "");
+            }
+            ActionKind::Clicked if src == self.open_file => {
+                let text = self
+                    .file
+                    .and_then(|id| app.widget::<TextField>(id))
+                    .map(|f| f.text().to_owned())
+                    .unwrap_or_default();
+                self.open_picture(app, cx, &text);
+            }
+            ActionKind::TextChanged(_) if src == pw.map(|p| p.new) => {
+                self.show_strength(app, cx);
+                Self::inline(app, pw.map(|p| p.note), "");
+            }
+            ActionKind::TextChanged(_)
+                if src == pw.map(|p| p.current) || src == pw.map(|p| p.repeat) =>
+            {
+                Self::inline(app, pw.map(|p| p.note), "");
+            }
+            ActionKind::TextChanged(_) if src == self.name => {
+                Self::inline(app, self.name_note, "");
+                self.update_save_name(app, cx);
+            }
             ActionKind::Submitted(_) if src == self.name => self.save_name(app, cx),
             ActionKind::Clicked if src == self.save_name => self.save_name(app, cx),
             ActionKind::Submitted(_) if src == pw.map(|p| p.current) => {
@@ -431,6 +632,7 @@ impl Page for Users {
         // The account arrives completed from AccountsService after the
         // first frame; only the parts that show it change.
         self.show_head(app, cx);
+        self.show_accounts(app, cx);
         if self.naming.is_none() {
             let name = cx.backend.snap.user.real_name.clone();
             if let Some(id) = self.name {
@@ -466,7 +668,11 @@ impl Page for Users {
                     Ok(img) => self.open_crop(app, img.clone()),
                     Err(e) => {
                         self.cutting = None;
-                        cx.note(format!("Das Foto lässt sich nicht öffnen: {e}"));
+                        Self::inline(
+                            app,
+                            self.picture_note,
+                            &tr!("Das Bild lässt sich nicht öffnen: {fehler}", fehler = e),
+                        );
                         self.reselect(app, cx);
                     }
                 }
@@ -477,11 +683,11 @@ impl Page for Users {
                     (Ok(()), Some(avatar)) => {
                         cx.backend.snap.user.avatar = avatar;
                         self.show_head(app, cx);
-                        cx.note("Das Benutzerbild ist gespeichert.");
+                        cx.note(tr("Das Benutzerbild ist gespeichert."));
                     }
                     (Ok(()), None) => {}
                     (Err(e), _) => {
-                        cx.note(format!("Benutzerbild nicht gespeichert: {e}"));
+                        cx.note(tr!("Benutzerbild nicht gespeichert: {fehler}", fehler = e));
                         self.reselect(app, cx);
                     }
                 }
@@ -492,23 +698,32 @@ impl Page for Users {
                     (Ok(()), Some(name)) => {
                         cx.backend.snap.user.real_name = name;
                         self.show_head(app, cx);
-                        cx.note("Der Name ist gespeichert.");
+                        cx.note(tr("Der Name ist gespeichert."));
                     }
                     (Ok(()), None) => {}
-                    (Err(e), _) => cx.note(format!("Name nicht gespeichert: {e}")),
+                    (Err(e), _) => Self::inline(
+                        app,
+                        self.name_note,
+                        &tr!("Name nicht gespeichert: {fehler}", fehler = e),
+                    ),
                 }
                 self.update_save_name(app, cx);
             }
             Done::Password(outcome) => {
                 self.changing = false;
                 self.lock_passwords(app);
-                cx.note(outcome.message());
+                let note = self.passwords.map(|p| p.note);
                 if outcome.is_success() {
                     if let Some(p) = self.passwords {
                         for id in [p.current, p.new, p.repeat] {
                             app.with_widget::<TextField, _>(id, |w, wcx| w.set_text(wcx, ""));
                         }
                     }
+                    self.show_strength(app, cx);
+                    Self::inline(app, note, "");
+                    cx.note(outcome.message());
+                } else {
+                    Self::inline(app, note, &outcome.message());
                 }
             }
             _ => {}
@@ -530,15 +745,14 @@ mod tests {
     }
 
     #[test]
-    fn passwords_are_checked_before_passwd_runs() {
-        assert!(password_problem("", "neu", "neu").is_some());
-        assert!(password_problem("alt", "", "").is_some());
-        assert_eq!(
-            password_problem("alt", "neu", "neu2"),
-            Some("Die neuen Passwörter stimmen nicht überein.")
-        );
-        assert!(password_problem("alt", "alt", "alt").is_some());
-        assert!(password_problem("alt", "neu", "neu").is_none());
+    fn the_signed_in_account_is_marked() {
+        let u = User {
+            login: "kim".into(),
+            real_name: "Kim".into(),
+            avatar: Avatar::Builtin(AVATARS[0]),
+        };
+        assert_eq!(account_detail(&u, "kim"), "kim · angemeldet");
+        assert_eq!(account_detail(&u, "robin"), "kim");
     }
 
     #[test]

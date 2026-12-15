@@ -2,6 +2,7 @@
 //! Do not disturb, how long notifications stay and which applications may
 //! show them.
 
+use pinkstar_i18n::tr;
 use std::collections::BTreeSet;
 
 use pinkstar_kit::widgets::{Column, ComboBox, ListView, Switch, VecModel, VecRow};
@@ -50,7 +51,7 @@ impl Notifications {
             .iter()
             .map(|e| {
                 let muted = self.muted.contains(&e.id);
-                let state = if muted { "Stumm" } else { "Erlaubt" };
+                let state = if muted { tr("Stumm") } else { tr("Erlaubt") };
                 let row = VecRow::new(&[e.name.as_str(), state]).dimmed(muted);
                 match &e.icon {
                     Some(icon) => row.icon(icon),
@@ -97,12 +98,12 @@ impl Notifications {
 impl Page for Notifications {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         let n = cx.load::<DesktopSettings>().notifications;
-        let s = b.section(page, "Benachrichtigungen");
+        let s = b.section(page, tr("Benachrichtigungen"));
         let row = b.row(s, "notify.dnd");
         self.dnd = Some(b.add(row, Switch::new("").on(n.do_not_disturb)));
         b.hint(
             row,
-            "Neue Benachrichtigungen landen still in der Liste der Leiste.",
+            tr("Neue Benachrichtigungen landen still in der Liste der Leiste."),
         );
         let row = b.row(s, "notify.timeout");
         let labels: Vec<String> = TIMEOUTS.iter().map(|s| format::seconds(*s)).collect();
@@ -126,20 +127,20 @@ impl Page for Notifications {
         self.entries = entries;
         self.muted = cx.backend.muted_apps();
 
-        let s = b.section(page, "Anwendungen");
+        let s = b.section(page, tr("Programme"));
         let row = b.row(s, "notify.apps");
         let list = b.add(
             row,
             ListView::new(VecModel::new(self.rows()))
                 .columns(vec![
-                    Column::new("Anwendung", 280.0),
-                    Column::new("Benachrichtigungen", 160.0),
+                    Column::new(tr("Programm"), 280.0),
+                    Column::new(tr("Benachrichtigungen"), 160.0),
                 ])
-                .placeholder("Keine Anwendungen gefunden"),
+                .placeholder(tr("Kein Programm gefunden")),
         );
         list_height(b.app, list, 7, true);
         self.list = Some(list);
-        let allow = b.add(row, Switch::new("Darf Benachrichtigungen zeigen"));
+        let allow = b.add(row, Switch::new(tr("Darf Benachrichtigungen zeigen")));
         b.app.update_props(allow, |p| p.disabled = true);
         self.allow = Some(allow);
     }

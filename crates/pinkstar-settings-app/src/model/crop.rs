@@ -66,6 +66,79 @@ impl Crop {
     }
 }
 
+/// A corner of the cut, named by where it sits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Corner {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl Corner {
+    pub const ALL: [Corner; 4] = [
+        Corner::TopLeft,
+        Corner::TopRight,
+        Corner::BottomLeft,
+        Corner::BottomRight,
+    ];
+
+    fn is_left(self) -> bool {
+        matches!(self, Corner::TopLeft | Corner::BottomLeft)
+    }
+
+    fn is_top(self) -> bool {
+        matches!(self, Corner::TopLeft | Corner::TopRight)
+    }
+}
+
+impl Crop {
+    /// Where `corner` is, in image pixels.
+    pub fn corner(self, corner: Corner) -> (f64, f64) {
+        (
+            if corner.is_left() {
+                self.x
+            } else {
+                self.x + self.side
+            },
+            if corner.is_top() {
+                self.y
+            } else {
+                self.y + self.side
+            },
+        )
+    }
+
+    /// The cut after `corner` was dragged to `(px, py)`: the opposite
+    /// corner stays where it is, the square follows the pointer as far as
+    /// the image and the minimum size allow.
+    pub fn with_corner(self, corner: Corner, px: f64, py: f64, w: u32, h: u32) -> Crop {
+        let (w, h) = (f64::from(w), f64::from(h));
+        // The fixed corner and the room from it towards the dragged one.
+        let ax = if corner.is_left() {
+            self.x + self.side
+        } else {
+            self.x
+        };
+        let ay = if corner.is_top() {
+            self.y + self.side
+        } else {
+            self.y
+        };
+        let room_x = if corner.is_left() { ax } else { w - ax };
+        let room_y = if corner.is_top() { ay } else { h - ay };
+        let dx = if corner.is_left() { ax - px } else { px - ax };
+        let dy = if corner.is_top() { ay - py } else { py - ay };
+        let most = room_x.min(room_y).max(1.0);
+        let side = dx.max(dy).clamp(MIN_SIDE.min(most), most);
+        Crop {
+            x: if corner.is_left() { ax - side } else { ax },
+            y: if corner.is_top() { ay - side } else { ay },
+            side,
+        }
+    }
+}
+
 /// The cut, resampled to `size` × `size`.
 pub fn render(image: &RgbaImage, crop: Crop, size: u32) -> RgbaImage {
     let c = crop.clamped(image.width(), image.height());
@@ -96,6 +169,29 @@ pub fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dragging_a_corner_keeps_the_opposite_one() {
+        let c = Crop {
+            x: 100.0,
+            y: 50.0,
+            side: 100.0,
+        };
+        // Bottom right outwards: the larger distance wins, top left stays.
+        let d = c.with_corner(Corner::BottomRight, 260.0, 180.0, 400, 300);
+        assert_eq!((d.x, d.y, d.side), (100.0, 50.0, 160.0));
+        // Top left inwards.
+        let d = c.with_corner(Corner::TopLeft, 150.0, 120.0, 400, 300);
+        assert_eq!(d.corner(Corner::BottomRight), (200.0, 150.0));
+        assert_eq!(d.side, 50.0);
+        // Never beyond the image: from (100, 150) upwards there are 150 px.
+        let d = c.with_corner(Corner::TopRight, 900.0, -500.0, 400, 300);
+        assert_eq!((d.x, d.y, d.side), (100.0, 0.0, 150.0));
+        // Never smaller than the minimum, even past the fixed corner.
+        let d = c.with_corner(Corner::BottomLeft, 500.0, 0.0, 400, 300);
+        assert_eq!(d.side, MIN_SIDE);
+        assert_eq!(d.corner(Corner::TopRight), (200.0, 50.0));
+    }
 
     #[test]
     fn initial_cut_is_the_centred_square() {

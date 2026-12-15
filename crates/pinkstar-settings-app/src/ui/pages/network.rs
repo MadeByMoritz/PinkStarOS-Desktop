@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Airplane mode, the Wi-Fi networks in reach and the wired connections.
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::layout::Spacer;
 use pinkstar_kit::widgets::{
     Button, ButtonKind, Column, Label, ListView, Switch, TextField, VecModel, VecRow,
@@ -11,8 +12,8 @@ use pinkstar_system::network::{
 };
 
 use super::{
-    list_current, list_height, select_row, set_disabled, set_hidden, set_on, set_rows, set_text,
-    Ctx, Page,
+    ellipsize, list_current, list_height, select_row, set_disabled, set_hidden, set_on, set_rows,
+    set_text, Ctx, Page,
 };
 use crate::ui::form::Builder;
 
@@ -34,12 +35,12 @@ pub fn signal_icon(strength: u8) -> &'static str {
 
 pub fn security_label(s: Security) -> &'static str {
     match s {
-        Security::Open => "Offen",
-        Security::Owe => "Offen, verschlüsselt",
+        Security::Open => tr("Offen"),
+        Security::Owe => tr("Offen, verschlüsselt"),
         Security::Wep => "WEP",
         Security::WpaPersonal => "WPA2",
         Security::Wpa3Personal => "WPA3",
-        Security::Enterprise => "WPA2 Enterprise",
+        Security::Enterprise => tr("WPA2 Enterprise"),
     }
 }
 
@@ -48,13 +49,13 @@ pub fn security_label(s: Security) -> &'static str {
 pub fn password_problem(security: Security, password: &str) -> Option<&'static str> {
     let n = password.chars().count();
     match security {
-        Security::WpaPersonal | Security::Wpa3Personal if n < WPA_MIN => {
-            Some("Das Passwort ist zu kurz, WLAN-Passwörter haben mindestens 8 Zeichen.")
-        }
-        Security::WpaPersonal | Security::Wpa3Personal if n > WPA_MAX => {
-            Some("Das Passwort ist zu lang, WLAN-Passwörter haben höchstens 63 Zeichen.")
-        }
-        _ if n == 0 => Some("Bitte das Passwort eingeben."),
+        Security::WpaPersonal | Security::Wpa3Personal if n < WPA_MIN => Some(tr(
+            "Das Passwort ist zu kurz: WLAN-Passwörter haben mindestens 8 Zeichen.",
+        )),
+        Security::WpaPersonal | Security::Wpa3Personal if n > WPA_MAX => Some(tr(
+            "Das Passwort ist zu lang: WLAN-Passwörter haben höchstens 63 Zeichen.",
+        )),
+        _ if n == 0 => Some(tr("Passwort eingeben.")),
         _ => None,
     }
 }
@@ -74,12 +75,12 @@ fn status(n: &NetworkState, w: &WifiNetwork) -> &'static str {
     let state = device_of(n, &w.device).map_or(DeviceState::Unknown, |d| d.state);
     if w.access_point.connected {
         if busy(state) {
-            "Verbindet …"
+            tr("Verbindet …")
         } else {
-            "Verbunden"
+            tr("Verbunden")
         }
     } else if w.access_point.known {
-        "Gespeichert"
+        tr("Gespeichert")
     } else {
         ""
     }
@@ -106,16 +107,16 @@ fn rows(n: &NetworkState, networks: &[WifiNetwork]) -> Vec<VecRow> {
 pub fn wired_status(d: &Device) -> String {
     let base = match d.state {
         DeviceState::Activated if d.speed > 0 => {
-            return format!("Verbunden mit {} Mbit/s", d.speed);
+            return tr!("Verbunden mit {n} Mbit/s", n = d.speed);
         }
-        DeviceState::Activated => "Verbunden",
-        DeviceState::Unavailable => "Kein Kabel eingesteckt",
-        DeviceState::Disconnected => "Getrennt",
-        DeviceState::Connecting | DeviceState::NeedAuth => "Verbindet …",
-        DeviceState::Deactivating => "Trennt …",
-        DeviceState::Unmanaged => "Nicht von NetworkManager verwaltet",
-        DeviceState::Failed => "Verbindung fehlgeschlagen",
-        DeviceState::Unknown => "Unbekannt",
+        DeviceState::Activated => tr("Verbunden"),
+        DeviceState::Unavailable => tr("Kein Kabel eingesteckt"),
+        DeviceState::Disconnected => tr("Getrennt"),
+        DeviceState::Connecting | DeviceState::NeedAuth => tr("Verbindet …"),
+        DeviceState::Deactivating => tr("Trennt …"),
+        DeviceState::Unmanaged => tr("Nicht von NetworkManager verwaltet"),
+        DeviceState::Failed => tr("Verbindung fehlgeschlagen"),
+        DeviceState::Unknown => tr("Unbekannt"),
     };
     base.to_owned()
 }
@@ -124,7 +125,13 @@ fn wired_address(d: &Device) -> String {
     d.ip4
         .as_ref()
         .and_then(|ip| ip.addresses.first())
-        .map(|(addr, prefix)| format!("IPv4-Adresse {addr}/{prefix}"))
+        .map(|(addr, prefix)| {
+            tr!(
+                "IPv4-Adresse {adresse}/{praefix}",
+                adresse = addr,
+                praefix = prefix
+            )
+        })
         .unwrap_or_default()
 }
 
@@ -140,6 +147,55 @@ struct Shape {
     wifi_on: bool,
     hardware: bool,
     wired: Vec<String>,
+    /// Interface and address lines of the connected devices.
+    details: Vec<(String, Vec<String>)>,
+    /// Saved VPN profiles: path, name, active.
+    vpns: Vec<(String, String, bool)>,
+}
+
+/// Whether a saved profile is a VPN.
+fn is_vpn(kind: &str) -> bool {
+    matches!(kind, "vpn" | "wireguard")
+}
+
+/// Address, gateway and DNS servers of every device that has them.
+pub fn details(n: &NetworkState) -> Vec<(String, Vec<String>)> {
+    n.devices
+        .iter()
+        .filter_map(|d| {
+            let ip = d.ip4.as_ref()?;
+            let mut lines = Vec::new();
+            if let Some((addr, prefix)) = ip.addresses.first() {
+                lines.push(tr!(
+                    "IPv4-Adresse {adresse}/{praefix}",
+                    adresse = addr,
+                    praefix = prefix
+                ));
+            }
+            if let Some(gateway) = &ip.gateway {
+                lines.push(tr!("Gateway {adresse}", adresse = gateway));
+            }
+            if !ip.dns.is_empty() {
+                lines.push(tr!("DNS-Server {liste}", liste = ip.dns.join(", ")));
+            }
+            if !d.hw_address.is_empty() {
+                lines.push(tr!("Geräteadresse {adresse}", adresse = d.hw_address));
+            }
+            (!lines.is_empty()).then(|| (d.interface.clone(), lines))
+        })
+        .collect()
+}
+
+/// The saved VPN profiles with whether they are up.
+pub fn vpns(n: &NetworkState) -> Vec<(String, String, bool)> {
+    n.saved_connections
+        .iter()
+        .filter(|c| is_vpn(&c.kind))
+        .map(|c| {
+            let active = n.active_connections.iter().any(|a| a.connection == c.path);
+            (c.path.clone(), c.id.clone(), active)
+        })
+        .collect()
 }
 
 fn shape(n: &NetworkState) -> Shape {
@@ -154,6 +210,8 @@ fn shape(n: &NetworkState) -> Shape {
             .filter(|d| d.kind == DeviceKind::Ethernet)
             .map(|d| d.path.clone())
             .collect(),
+        details: details(n),
+        vpns: vpns(n),
     }
 }
 
@@ -183,6 +241,8 @@ pub struct Network {
     asking: Option<WifiNetwork>,
     /// Status labels of wired devices by device path.
     wired: Vec<(String, WidgetId, WidgetId)>,
+    /// Switches of the VPN profiles by profile path.
+    vpns: Vec<(String, WidgetId)>,
 }
 
 impl Network {
@@ -227,17 +287,26 @@ impl Network {
         if ap.known || !ap.security.needs_password() {
             let now = cx.backend.connect_wifi(&w.device, &ap.path, None);
             cx.changed(now);
-            cx.note(format!("Verbinde mit „{}“ …", ap.ssid));
+            cx.note(tr!(
+                "Verbindung mit „{name}“ wird aufgebaut …",
+                name = ap.ssid
+            ));
             return;
         }
         if ap.security == Security::Enterprise {
-            cx.note("Netze mit Firmenanmeldung (802.1X) lassen sich hier nicht einrichten.");
+            cx.note(tr(
+                "Netzwerke mit Firmenanmeldung (802.1X) lassen sich hier nicht einrichten.",
+            ));
             return;
         }
         let Some(ask) = self.ask else {
             return;
         };
-        set_text(app, ask.label, &format!("Passwort für „{}“", ap.ssid));
+        set_text(
+            app,
+            ask.label,
+            &tr!("Passwort für „{name}“", name = ap.ssid),
+        );
         app.with_widget::<TextField, _>(ask.field, |f, c| f.set_text(c, ""));
         set_hidden(app, ask.line, false);
         app.set_focus(Some(ask.field));
@@ -268,26 +337,29 @@ impl Network {
             .backend
             .connect_wifi(&w.device, &w.access_point.path, Some(password));
         cx.changed(now);
-        cx.note(format!("Verbinde mit „{}“ …", w.access_point.ssid));
+        cx.note(tr!(
+            "Verbindung mit „{name}“ wird aufgebaut …",
+            name = w.access_point.ssid
+        ));
         self.close_ask(app);
     }
 
     fn build_wifi(&mut self, b: &mut Builder<'_>, page: WidgetId, n: &NetworkState) {
-        let s = b.section(page, "WLAN-Netze");
+        let s = b.section(page, tr("WLAN-Netzwerke"));
         self.networks = n.wifi_networks();
         let placeholder = if n.wireless_enabled {
-            "Keine Netze in Reichweite."
+            tr("Kein Netzwerk in Reichweite.")
         } else {
-            "WLAN ist ausgeschaltet."
+            tr("WLAN ist ausgeschaltet.")
         };
         let list = b.add(
             s,
             ListView::new(VecModel::new(rows(n, &self.networks)))
                 .columns(vec![
-                    Column::new("Netz", 232.0),
-                    Column::new("Status", 112.0),
-                    Column::new("Signal", 72.0),
-                    Column::new("Sicherheit", 128.0),
+                    Column::new(tr("Netzwerk"), 232.0),
+                    Column::new(tr("Status"), 112.0),
+                    Column::new(tr("Signal"), 72.0),
+                    Column::new(tr("Sicherheit"), 128.0),
                 ])
                 .placeholder(placeholder),
         );
@@ -296,17 +368,17 @@ impl Network {
         self.list = Some(list);
 
         let line = b.line(s);
-        self.connect = Some(b.add(line, Button::new("Verbinden")));
-        self.disconnect = Some(b.add(line, Button::new("Trennen")));
-        self.forget = Some(b.add(line, Button::new("Vergessen")));
+        self.connect = Some(b.add(line, Button::new(tr("Verbinden"))));
+        self.disconnect = Some(b.add(line, Button::new(tr("Trennen"))));
+        self.forget = Some(b.add(line, Button::new(tr("Vergessen"))));
         b.add(line, Spacer::flexible());
-        self.scan = Some(b.add(line, Button::new("Neu suchen")));
+        self.scan = Some(b.add(line, Button::new(tr("Neu suchen"))));
 
         let line = b.line(s);
-        let label = b.add(line, Label::new("Passwort"));
+        let label = b.add(line, Label::new(tr("Passwort")));
         let field = b.add(line, TextField::new("").password(true).width(240.0));
-        let ok = b.add(line, Button::new("Verbinden").kind(ButtonKind::Default));
-        let cancel = b.add(line, Button::new("Abbrechen"));
+        let ok = b.add(line, Button::new(tr("Verbinden")).kind(ButtonKind::Default));
+        let cancel = b.add(line, Button::new(tr("Abbrechen")));
         set_hidden(b.app, line, true);
         self.ask = Some(Ask {
             line,
@@ -327,23 +399,23 @@ impl Page for Network {
             ..Network::default()
         };
         if !n.available.is_available() {
-            let s = b.section(page, "Netzwerk");
+            let s = b.section(page, tr("Netzwerk"));
             b.hint(
                 s,
-                "NetworkManager läuft nicht, deshalb lassen sich Verbindungen hier nicht verwalten.",
+                tr("NetworkManager läuft nicht, deshalb lassen sich Verbindungen hier nicht verwalten."),
             );
             return;
         }
-        let s = b.section(page, "Funk");
+        let s = b.section(page, tr("Funk"));
         let row = b.row(s, "net.airplane");
         self.airplane = Some(b.add(row, Switch::new("").on(n.airplane_mode())));
-        b.hint(row, "Schaltet WLAN und Mobilfunk ab.");
+        b.hint(row, tr("Schaltet WLAN und Mobilfunk ab."));
         if self.shape.wifi {
             let row = b.row(s, "net.wifi");
             let wifi = b.add(row, Switch::new("").on(n.wireless_enabled));
             if !n.wireless_hardware_enabled {
                 set_disabled(b.app, wifi, true);
-                b.hint(row, "Der Funkschalter am Gerät ist aus.");
+                b.hint(row, tr("Der Funkschalter am Gerät ist aus."));
             }
             self.wifi = Some(wifi);
             self.build_wifi(b, page, n);
@@ -355,7 +427,7 @@ impl Page for Network {
             .filter(|d| d.kind == DeviceKind::Ethernet)
             .collect();
         if !wired.is_empty() {
-            let s = b.section(page, "Kabelgebunden");
+            let s = b.section(page, tr("Kabelgebunden"));
             for (i, d) in wired.iter().enumerate() {
                 let content = if i == 0 {
                     b.row(s, "net.wired")
@@ -368,11 +440,45 @@ impl Page for Network {
                 self.wired.push((d.path.clone(), state, address));
             }
         }
+
+        let s = b.section(page, tr("VPN"));
+        if self.shape.vpns.is_empty() {
+            let row = b.row(s, "net.vpn");
+            b.hint(row, tr("Keine VPN-Verbindung eingerichtet."));
+        }
+        for (i, (path, name, active)) in self.shape.vpns.clone().into_iter().enumerate() {
+            let (row, content) = b.row_with(s, &ellipsize(&name, 24));
+            if i == 0 {
+                b.mark("net.vpn", row);
+            }
+            let switch = b.add(content, Switch::new("").on(active));
+            self.vpns.push((path, switch));
+        }
+
+        if !self.shape.details.is_empty() {
+            let s = b.section(page, tr("Verbindungsdetails"));
+            for (i, (interface, lines)) in self.shape.details.clone().into_iter().enumerate() {
+                let (row, content) = b.row_with(s, &interface);
+                if i == 0 {
+                    b.mark("net.details", row);
+                }
+                for line in lines {
+                    b.text(content, &line);
+                }
+            }
+        }
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         let src = Some(a.source);
         let ask = self.ask;
+        if let ActionKind::Toggled(on) = &a.kind {
+            if let Some((path, _)) = self.vpns.iter().find(|(_, id)| Some(*id) == src) {
+                let now = cx.backend.set_vpn(path, *on);
+                cx.changed(now);
+                return true;
+            }
+        }
         match &a.kind {
             ActionKind::Toggled(on) if src == self.airplane => {
                 let now = cx.backend.set_airplane(*on);
@@ -423,7 +529,7 @@ impl Page for Network {
                     let now = cx.backend.scan(&d);
                     cx.changed(now);
                 }
-                cx.note("Suche nach Netzen …");
+                cx.note(tr("Netzwerke werden gesucht …"));
             }
             ActionKind::Submitted(_) if src == ask.map(|a| a.field) => self.submit(app, cx),
             ActionKind::Clicked if src == ask.map(|a| a.ok) => self.submit(app, cx),
@@ -473,6 +579,23 @@ impl Page for Network {
 mod tests {
     use super::*;
     use crate::backend::demo;
+
+    #[test]
+    fn details_and_vpn_profiles_come_from_the_state() {
+        let mut snap = demo::snapshot();
+        let d = details(&snap.network);
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].0, "wlan0");
+        assert!(d[0].1.iter().any(|l| l.contains("192.168.178.42/24")));
+        assert!(d[0].1.iter().any(|l| l.starts_with("DNS-Server")));
+        let v = vpns(&snap.network);
+        assert_eq!(v.len(), 1);
+        assert!(!v[0].2);
+        demo::set_vpn(&mut snap, &v[0].0, true);
+        assert!(vpns(&snap.network)[0].2);
+        demo::set_vpn(&mut snap, &v[0].0, false);
+        assert!(!vpns(&snap.network)[0].2);
+    }
 
     #[test]
     fn signal_bars_follow_strength() {

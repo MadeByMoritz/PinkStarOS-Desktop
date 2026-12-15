@@ -5,7 +5,7 @@
 //! system a command starts an action of `pinkstar-system` and the new state
 //! arrives later as an event; in demo mode the command changes the snapshot
 //! itself and returns the category to redraw at once. Anything that blocks
-//! (decoding pictures, AccountsService, `passwd`) is a [`Job`] for the
+//! (decoding pictures, AccountsService, PAM) is a [`Job`] for the
 //! worker thread.
 
 pub mod about;
@@ -14,6 +14,8 @@ pub mod apps;
 pub mod clock;
 pub mod compositor;
 pub mod demo;
+pub mod locale;
+pub mod password;
 pub mod thumbs;
 
 use std::collections::HashMap;
@@ -21,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use image::RgbaImage;
+use pinkstar_i18n::{mark, tr};
 use pinkstar_ipc::client::Client;
 use pinkstar_ipc::{Request, StateData};
 use pinkstar_settings::background::{self, Catalog};
@@ -37,12 +40,13 @@ use crate::catalog::Category;
 use crate::files::{Files, TextFile};
 use crate::model::defaults::Kind;
 use crate::model::display::Output;
-use crate::model::passwd::{self, Outcome};
+use crate::model::password::Outcome;
 use crate::model::shortcuts::Edit;
 use crate::model::xkb::{self, Layout};
 use about::About;
 use accounts::User;
 use apps::Apps;
+use locale::LocaleState;
 
 /// Longest edge a picture keeps for cropping; more only costs memory.
 const CROP_SOURCE_MAX: u32 = 1024;
@@ -59,6 +63,12 @@ pub struct Snapshot {
     pub time: TimeState,
     pub outputs: Vec<Output>,
     pub user: User,
+    /// Everyone who can sign in, the current user included.
+    pub users: Vec<User>,
+    /// The system locale; unavailable until the worker asked for it.
+    pub locale: LocaleState,
+    /// Whether [`Snapshot::locale`] was asked for yet.
+    pub locale_loaded: bool,
     pub about: About,
 }
 
@@ -99,10 +109,10 @@ pub struct Backend {
 pub fn describe_connector(name: &str) -> String {
     let kind = name.split('-').next().unwrap_or(name);
     match kind {
-        "eDP" | "LVDS" | "DSI" => "Eingebauter Bildschirm".into(),
-        "HDMI" => format!("HDMI-Bildschirm ({name})"),
-        "DP" => format!("DisplayPort-Bildschirm ({name})"),
-        "DVI" | "VGA" => format!("Bildschirm ({name})"),
+        "eDP" | "LVDS" | "DSI" => tr("Eingebauter Bildschirm").into(),
+        "HDMI" => tr!("HDMI-Bildschirm ({name})", name = name),
+        "DP" => tr!("DisplayPort-Bildschirm ({name})", name = name),
+        "DVI" | "VGA" => tr!("Bildschirm ({name})", name = name),
         _ => name.to_owned(),
     }
 }
@@ -176,6 +186,9 @@ impl Backend {
                 .unwrap_or_default(),
             outputs: outputs_from_ipc(),
             user: accounts::from_passwd(),
+            users: Vec::new(),
+            locale: LocaleState::default(),
+            locale_loaded: false,
             about: about::load(),
         };
         let backend = Backend {
@@ -215,6 +228,16 @@ impl Backend {
             backgrounds: None,
             frozen_clock: None,
         }
+    }
+
+    /// Whether the system can load `locale`; the demo system has them all.
+    pub fn has_locale(&self, locale: &str) -> bool {
+        self.is_demo() || locale::generated(locale)
+    }
+
+    /// Forgets texts cached in the old language.
+    pub fn language_changed(&mut self) {
+        self.layouts = None;
     }
 
     pub fn is_demo(&self) -> bool {
@@ -352,7 +375,7 @@ impl Backend {
         let p = profile.clone();
         self.act(
             Category::Power,
-            "Energieprofil",
+            mark("Energieprofil"),
             |s| s.power().set_profile(p),
             |snap| snap.power.active_profile = Some(profile),
         )
@@ -361,7 +384,7 @@ impl Backend {
     pub fn set_wifi(&mut self, on: bool) -> Option<Category> {
         self.act(
             Category::Network,
-            "WLAN",
+            mark("WLAN"),
             |s| s.network().set_wireless_enabled(on),
             |snap| demo::set_wifi(snap, on),
         )
@@ -370,7 +393,7 @@ impl Backend {
     pub fn set_airplane(&mut self, on: bool) -> Option<Category> {
         self.act(
             Category::Network,
-            "Flugmodus",
+            mark("Flugmodus"),
             |s| s.network().set_airplane_mode(on),
             |snap| {
                 demo::set_wifi(snap, !on);
@@ -382,7 +405,7 @@ impl Backend {
     pub fn scan(&mut self, device: &str) -> Option<Category> {
         self.act(
             Category::Network,
-            "Netzwerksuche",
+            mark("Netzwerksuche"),
             |s| s.network().request_scan(device),
             |_| {},
         )
@@ -396,7 +419,7 @@ impl Backend {
     ) -> Option<Category> {
         self.act(
             Category::Network,
-            "Verbinden",
+            mark("Verbinden"),
             |s| s.network().connect_wifi(device, access_point, password),
             |snap| demo::connect(snap, access_point),
         )
@@ -405,7 +428,7 @@ impl Backend {
     pub fn disconnect(&mut self, device: &str) -> Option<Category> {
         self.act(
             Category::Network,
-            "Trennen",
+            mark("Trennen"),
             |s| s.network().disconnect_device(device),
             |snap| demo::disconnect(snap, device),
         )
@@ -414,16 +437,36 @@ impl Backend {
     pub fn forget(&mut self, connection: &str) -> Option<Category> {
         self.act(
             Category::Network,
-            "Netzwerk vergessen",
+            mark("Netzwerk vergessen"),
             |s| s.network().delete_connection(connection),
             |snap| demo::forget(snap, connection),
+        )
+    }
+
+    /// Brings the VPN profile `connection` up or down.
+    pub fn set_vpn(&mut self, connection: &str, on: bool) -> Option<Category> {
+        let active = self
+            .snap
+            .network
+            .active_connections
+            .iter()
+            .find(|a| a.connection == connection)
+            .map(|a| a.path.clone());
+        self.act(
+            Category::Network,
+            mark("VPN"),
+            |s| match (on, &active) {
+                (false, Some(path)) => s.network().deactivate(path),
+                _ => s.network().activate(connection, None),
+            },
+            |snap| demo::set_vpn(snap, connection, on),
         )
     }
 
     pub fn bt_power(&mut self, adapter: &str, on: bool) -> Option<Category> {
         self.act(
             Category::Bluetooth,
-            "Bluetooth",
+            mark("Bluetooth"),
             |s| s.bluetooth().set_powered(adapter, on),
             |snap| {
                 for a in &mut snap.bluetooth.adapters {
@@ -440,7 +483,7 @@ impl Backend {
     pub fn bt_discover(&mut self, adapter: &str, on: bool) -> Option<Category> {
         self.act(
             Category::Bluetooth,
-            "Gerätesuche",
+            mark("Gerätesuche"),
             |s| {
                 if on {
                     s.bluetooth().start_discovery(adapter)
@@ -459,7 +502,7 @@ impl Backend {
     pub fn bt_pair(&mut self, device: &str) -> Option<Category> {
         self.act(
             Category::Bluetooth,
-            "Koppeln",
+            mark("Koppeln"),
             |s| s.bluetooth().pair(device),
             |snap| demo::bt_device(snap, device, |d| d.paired = true),
         )
@@ -468,7 +511,11 @@ impl Backend {
     pub fn bt_connect(&mut self, device: &str, on: bool) -> Option<Category> {
         self.act(
             Category::Bluetooth,
-            if on { "Verbinden" } else { "Trennen" },
+            if on {
+                mark("Verbinden")
+            } else {
+                mark("Trennen")
+            },
             |s| {
                 if on {
                     s.bluetooth().connect(device)
@@ -483,7 +530,7 @@ impl Backend {
     pub fn bt_remove(&mut self, device: &str) -> Option<Category> {
         self.act(
             Category::Bluetooth,
-            "Entfernen",
+            mark("Entfernen"),
             |s| s.bluetooth().remove(device),
             |snap| snap.bluetooth.devices.retain(|d| d.path != device),
         )
@@ -492,7 +539,7 @@ impl Backend {
     pub fn set_volume(&mut self, dir: Direction, index: u32, volume: f64) -> Option<Category> {
         self.act(
             Category::Sound,
-            "Lautstärke",
+            mark("Lautstärke"),
             |s| s.audio().set_volume(dir, index, volume),
             |snap| demo::device(snap, dir, index, |d| d.volume = volume),
         )
@@ -501,7 +548,7 @@ impl Backend {
     pub fn set_mute(&mut self, dir: Direction, index: u32, mute: bool) -> Option<Category> {
         self.act(
             Category::Sound,
-            "Stummschalten",
+            mark("Stummschalten"),
             |s| s.audio().set_mute(dir, index, mute),
             |snap| demo::device(snap, dir, index, |d| d.muted = mute),
         )
@@ -510,7 +557,7 @@ impl Backend {
     pub fn set_default_device(&mut self, dir: Direction, name: &str) -> Option<Category> {
         self.act(
             Category::Sound,
-            "Gerätewahl",
+            mark("Gerätewahl"),
             |s| s.audio().set_default(dir, name),
             |snap| demo::set_default(&mut snap.audio, dir, name),
         )
@@ -519,7 +566,7 @@ impl Backend {
     pub fn set_stream_volume(&mut self, index: u32, volume: f64) -> Option<Category> {
         self.act(
             Category::Sound,
-            "Lautstärke",
+            mark("Lautstärke"),
             |s| {
                 s.audio()
                     .set_stream_volume(Direction::Output, index, volume)
@@ -531,7 +578,7 @@ impl Backend {
     pub fn set_stream_mute(&mut self, index: u32, mute: bool) -> Option<Category> {
         self.act(
             Category::Sound,
-            "Stummschalten",
+            mark("Stummschalten"),
             |s| s.audio().set_stream_mute(Direction::Output, index, mute),
             |snap| demo::stream(snap, index, |s| s.muted = mute),
         )
@@ -540,7 +587,7 @@ impl Backend {
     pub fn set_timezone(&mut self, zone: &str) -> Option<Category> {
         self.act(
             Category::DateTime,
-            "Zeitzone",
+            mark("Zeitzone"),
             |s| s.time().set_timezone(zone),
             |snap| snap.time.timezone = zone.to_owned(),
         )
@@ -549,7 +596,7 @@ impl Backend {
     pub fn set_ntp(&mut self, on: bool) -> Option<Category> {
         self.act(
             Category::DateTime,
-            "Automatische Zeit",
+            mark("Automatische Zeit"),
             |s| s.time().set_ntp(on),
             |snap| {
                 snap.time.ntp = on;
@@ -593,7 +640,7 @@ impl Backend {
                     category: None,
                     message: result
                         .err()
-                        .map(|e| format!("{}: {e}", label.unwrap_or("Aktion"))),
+                        .map(|e| format!("{}: {e}", tr(label.unwrap_or(mark("Aktion"))))),
                 };
             }
             _ => return Update::default(),
@@ -624,6 +671,19 @@ impl Backend {
         )?;
         self.snap.outputs = outputs.to_vec();
         Ok(())
+    }
+
+    /// The pointer size from `compositor.toml`.
+    pub fn cursor_size(&self) -> u32 {
+        compositor::cursor_size(&self.files.text(TextFile::Compositor))
+    }
+
+    pub fn set_cursor_size(&mut self, size: u32) -> Result<(), String> {
+        let text = self.files.text(TextFile::Compositor);
+        self.files.write_text(
+            TextFile::Compositor,
+            &compositor::set_cursor_size(&text, size),
+        )
     }
 
     /// The `[keys]` table of `compositor.toml`.
@@ -673,7 +733,13 @@ pub enum Job {
     CropSource(PathBuf),
     /// Full name and picture from AccountsService.
     LoadUser(User),
+    /// The accounts that can sign in.
+    LoadUsers,
+    LoadLocale,
+    /// New assignments for the system locale.
+    SetLocale(Vec<String>),
     Password {
+        login: String,
         current: String,
         new: String,
     },
@@ -695,6 +761,10 @@ pub enum Done {
     Square(PathBuf, Result<RgbaImage, String>),
     CropSource(PathBuf, Result<RgbaImage, String>),
     User(User),
+    Users(Vec<User>),
+    Locale(LocaleState),
+    /// The assignments in effect after a change, or why it failed.
+    LocaleSet(Result<Vec<String>, String>),
     Password(Outcome),
     RealName(Result<(), String>),
     Picture(Result<(), String>),
@@ -746,8 +816,20 @@ impl Runner {
             }
             Job::LoadUser(user) if self.demo => emit(Done::User(user)),
             Job::LoadUser(user) => emit(Done::User(accounts::complete(user))),
-            Job::Password { .. } if self.demo => emit(Done::Password(Outcome::Changed)),
-            Job::Password { current, new } => emit(Done::Password(passwd::run(&current, &new))),
+            Job::LoadLocale if self.demo => emit(Done::Locale(demo::locale())),
+            Job::LoadLocale => emit(Done::Locale(locale::load())),
+            Job::SetLocale(entries) if self.demo => emit(Done::LocaleSet(Ok(entries))),
+            Job::SetLocale(entries) => emit(Done::LocaleSet(locale::set(entries))),
+            Job::LoadUsers if self.demo => emit(Done::Users(demo::users())),
+            Job::LoadUsers => emit(Done::Users(accounts::list())),
+            Job::Password { current, .. } if self.demo => {
+                emit(Done::Password(password::change_demo(&current)));
+            }
+            Job::Password {
+                login,
+                current,
+                new,
+            } => emit(Done::Password(password::change(&login, &current, &new))),
             Job::RealName { .. } if self.demo => emit(Done::RealName(Ok(()))),
             Job::RealName { login, name } => {
                 emit(Done::RealName(accounts::set_real_name(&login, &name)));
@@ -756,7 +838,7 @@ impl Runner {
             Job::Picture { login, png } => {
                 let result = match &self.cache {
                     Some(dir) => accounts::set_picture(&login, &png, dir),
-                    None => Err("Kein Zwischenspeicher für das Bild".into()),
+                    None => Err(tr("Für das Bild fehlt der Zwischenspeicher.").into()),
                 };
                 emit(Done::Picture(result));
             }
@@ -796,7 +878,8 @@ mod tests {
         let mut out = Vec::new();
         b.runner().run(
             Job::Password {
-                current: "a".into(),
+                login: "kim".into(),
+                current: "demo".into(),
                 new: "b".into(),
             },
             &mut |d| out.push(d),

@@ -37,7 +37,7 @@ pub const APP_ID: &str = "pinkstaros-settings";
 
 const SIZE: Size = Size::new(920.0, 640.0);
 const MIN_SIZE: Size = Size::new(720.0, 480.0);
-const SIDEBAR_WIDTH: f32 = 236.0;
+const SIDEBAR_WIDTH: f32 = 272.0;
 /// How long a note stays in the status line.
 const NOTE_TIME: Duration = Duration::from_secs(8);
 /// Rounds of effects handled for one happening; a page that keeps asking
@@ -49,6 +49,9 @@ const CMD_QUIT: &str = "quit";
 
 #[derive(Debug, Clone, Copy)]
 struct Ids {
+    /// Holds the search field, which is replaced when the language
+    /// changes: its hint is fixed when it is built.
+    search_slot: WidgetId,
     search: WidgetId,
     sidebar: WidgetId,
     heading: WidgetId,
@@ -75,8 +78,11 @@ struct Shell {
     tick: Option<SourceId>,
     in_tick: bool,
     note: Option<SourceId>,
-    /// The language forced on the command line.
+    /// The language forced on the command line; a choice made in the
+    /// window replaces it.
     language: Option<pinkstar_i18n::Language>,
+    /// The language setting last seen in `desktop.toml`.
+    stored_language: pinkstar_settings::Language,
 }
 
 type Shared = Rc<RefCell<Shell>>;
@@ -112,11 +118,18 @@ impl Shell {
     /// language changed, which asks for new texts everywhere.
     fn apply_desktop(&mut self, rt: &mut Runtime) -> bool {
         let desktop = self.backend.files.load::<DesktopSettings>();
+        if desktop.locale.language != self.stored_language {
+            self.stored_language = desktop.locale.language;
+            self.language = None;
+        }
         let language = self
             .language
             .unwrap_or_else(|| pinkstar_i18n::resolve_from_env(desktop.locale.language.as_str()));
         let changed = language != pinkstar_i18n::language();
         pinkstar_i18n::set_language(language);
+        if changed {
+            self.backend.language_changed();
+        }
         let theme = theme_for(&desktop);
         if *rt.theme() != theme {
             rt.set_theme(theme);
@@ -134,7 +147,12 @@ impl Shell {
         let Some(app) = rt.ui(self.window) else {
             return;
         };
-        app.with_widget::<Sidebar, _>(ids.sidebar, |w, cx| w.set_items(cx, list, selected));
+        app.remove(ids.search);
+        self.ids.search = app.add_child(ids.search_slot, search_field(&self.query));
+        app.with_widget::<Sidebar, _>(ids.sidebar, |w, cx| {
+            w.set_placeholder(cx, tr("Keine Treffer"));
+            w.set_items(cx, list, selected);
+        });
         pages::set_text(app, ids.heading, category.title());
         pages::set_text(app, ids.description, category.description());
     }
@@ -388,6 +406,26 @@ impl Shell {
                 }
                 self.pictures.insert(path.clone(), picture);
             }
+            Done::Users(users) => {
+                self.backend.snap.users = users.clone();
+                if self.category == Category::Users {
+                    let fx = self.with_page(rt, |p, app, cx| p.refresh(app, cx));
+                    self.settle(rt, me, fx);
+                }
+                return;
+            }
+            Done::Locale(state) => {
+                self.backend.snap.locale = state.clone();
+                self.backend.snap.locale_loaded = true;
+                if self.category == Category::DateTime {
+                    let fx = self.with_page(rt, |p, app, cx| p.refresh(app, cx));
+                    self.settle(rt, me, fx);
+                }
+                return;
+            }
+            Done::LocaleSet(Ok(entries)) => {
+                self.backend.snap.locale.entries = entries.clone();
+            }
             Done::User(user) => {
                 let changed = self.backend.snap.user != *user;
                 self.backend.snap.user = user.clone();
@@ -433,6 +471,10 @@ impl Shell {
     }
 }
 
+fn search_field(query: &str) -> TextField {
+    TextField::new(query).placeholder(tr("Suchen"))
+}
+
 /// The widgets around the page.
 fn build_chrome(app: &mut App, category: Category) -> Ids {
     let root = app.add(
@@ -458,7 +500,8 @@ fn build_chrome(app: &mut App, category: Category) -> Ids {
         p.min.w = SIDEBAR_WIDTH;
         p.max.w = SIDEBAR_WIDTH;
     });
-    let search = app.add_child(left, TextField::new("").placeholder(tr("Suchen")));
+    let search_slot = app.add_child(left, Flex::column().cross(CrossAlign::Stretch));
+    let search = app.add_child(search_slot, search_field(""));
     let list = app.add_child(left, ScrollArea::vertical());
     app.update_props(list, |p| p.flex = 1.0);
     let hits = catalog::search("");
@@ -507,6 +550,7 @@ fn build_chrome(app: &mut App, category: Category) -> Ids {
     app.update_props(bar, |p| p.min.h = row_height);
     app.set_root(root);
     Ids {
+        search_slot,
         search,
         sidebar,
         heading,
@@ -587,6 +631,7 @@ pub fn open(
         in_tick: false,
         note: None,
         language,
+        stored_language: desktop.locale.language,
     }));
 
     // Blocking work runs on one worker in the order it was asked for.

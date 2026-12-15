@@ -8,6 +8,8 @@
 //! switched off with `none`, while a combination the user added is simply
 //! deleted again.
 
+use pinkstar_i18n::tr;
+
 use super::keys;
 
 /// A key combination, compared by meaning rather than spelling.
@@ -25,7 +27,7 @@ impl Combo {
     pub fn parse(text: &str) -> Result<Combo, String> {
         let parts: Vec<&str> = text.split('+').map(str::trim).collect();
         let Some((key, mods)) = parts.split_last() else {
-            return Err("leere Tastenkombination".into());
+            return Err(tr("Die Tastenkombination ist leer.").into());
         };
         let mut c = Combo {
             logo: false,
@@ -40,18 +42,20 @@ impl Combo {
                 "ctrl" | "control" => c.ctrl = true,
                 "alt" => c.alt = true,
                 "shift" => c.shift = true,
-                other => return Err(format!("unbekannte Zusatztaste {other}")),
+                other => return Err(tr!("Unbekannte Zusatztaste „{name}“.", name = other)),
             }
         }
         if key.is_empty() {
-            return Err("Taste fehlt".into());
+            return Err(tr("Der Tastenkombination fehlt die Taste.").into());
         }
         c.key = if matches!(
             key.to_ascii_lowercase().as_str(),
             "super" | "mod" | "logo" | "win"
         ) {
             if !mods.is_empty() {
-                return Err("Super allein lässt sich nicht kombinieren".into());
+                return Err(
+                    tr("Super allein lässt sich nicht mit Zusatztasten kombinieren.").into(),
+                );
             }
             "Super".to_owned()
         } else {
@@ -86,14 +90,14 @@ impl Combo {
     /// The spelling shown to the user.
     pub fn label(&self) -> String {
         if self.is_tap() {
-            return "Super (antippen)".to_owned();
+            return tr("Super (antippen)").to_owned();
         }
         let mut parts: Vec<String> = Vec::new();
         for (on, name) in [
             (self.logo, "Super"),
-            (self.ctrl, "Strg"),
+            (self.ctrl, tr("Strg")),
             (self.alt, "Alt"),
-            (self.shift, "Umschalt"),
+            (self.shift, tr("Umschalt")),
         ] {
             if on {
                 parts.push(name.to_owned());
@@ -104,7 +108,10 @@ impl Combo {
     }
 }
 
-/// The compositor's built-in bindings, in its order.
+/// The compositor's built-in bindings, in its order: a copy of
+/// `default_binding_text` in `crates/pinkstar-comp/src/config.rs`, which a
+/// test compares against that file. The compositor itself is too heavy to
+/// link into a settings window.
 pub fn defaults() -> Vec<(String, String)> {
     let mut list: Vec<(String, String)> = [
         ("Super+Return", "terminal"),
@@ -122,6 +129,15 @@ pub fn defaults() -> Vec<(String, String)> {
         ("Super", "emit start-menu-toggle"),
         ("Super+Shift+space", "toggle-floating"),
         ("Print", "screenshot"),
+        ("Super+Print", "screenshot-window"),
+        ("Shift+Print", "screenshot-area"),
+        ("Super+l", "lock"),
+        ("XF86AudioRaiseVolume", "emit volume-up"),
+        ("XF86AudioLowerVolume", "emit volume-down"),
+        ("XF86AudioMute", "emit volume-mute"),
+        ("XF86AudioMicMute", "emit mic-mute"),
+        ("XF86MonBrightnessUp", "emit brightness-up"),
+        ("XF86MonBrightnessDown", "emit brightness-down"),
     ]
     .into_iter()
     .map(|(a, b)| (a.to_owned(), b.to_owned()))
@@ -143,36 +159,113 @@ pub fn defaults() -> Vec<(String, String)> {
     list
 }
 
-/// German name of an action, the raw text for unknown ones.
-pub fn action_label(action: &str) -> String {
-    let dir = |d: &str| match d {
-        "left" => "links",
-        "right" => "rechts",
-        "up" => "oben",
-        "down" => "unten",
-        _ => "",
-    };
+/// The topics the shortcut list is sorted by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Group {
+    Programs,
+    Windows,
+    Desktops,
+    Screen,
+    Media,
+    Other,
+}
+
+impl Group {
+    pub fn title(self) -> &'static str {
+        match self {
+            Group::Programs => tr("Programme"),
+            Group::Windows => tr("Fenster"),
+            Group::Desktops => tr("Arbeitsflächen"),
+            Group::Screen => tr("Bildschirm und Sitzung"),
+            Group::Media => tr("Ton und Helligkeit"),
+            Group::Other => tr("Weitere"),
+        }
+    }
+}
+
+/// The topic of an action.
+pub fn group(action: &str) -> Group {
     let words: Vec<&str> = action.split_whitespace().collect();
     match words.as_slice() {
-        ["terminal"] => "Terminal öffnen".into(),
-        ["close"] => "Fenster schließen".into(),
-        ["fullscreen"] => "Vollbild".into(),
-        ["maximize"] => "Maximieren".into(),
-        ["minimize"] => "Minimieren".into(),
-        ["unminimize"] => "Minimierte zurückholen".into(),
-        ["toggle-tiling"] => "Kacheln ein/aus".into(),
-        ["toggle-floating"] => "Schwebend ein/aus".into(),
-        ["opacity", "up"] => "Deckkraft erhöhen".into(),
-        ["opacity", "down"] => "Deckkraft verringern".into(),
-        ["emit", "start-menu-toggle"] => "Startmenü".into(),
-        ["screenshot"] => "Bildschirmfoto".into(),
-        ["focus", d] if !dir(d).is_empty() => format!("Fokus nach {}", dir(d)),
-        ["move", d] if !dir(d).is_empty() => format!("Fenster nach {}", dir(d)),
-        ["resize", d] if !dir(d).is_empty() => format!("Größe nach {}", dir(d)),
-        ["desktop", n] => format!("Arbeitsfläche {n}"),
-        ["move-to-desktop", n] => format!("Auf Arbeitsfläche {n}"),
-        _ => action.to_owned(),
+        ["terminal"] | ["spawn", ..] | ["emit", "start-menu-toggle"] => Group::Programs,
+        ["close" | "fullscreen" | "maximize" | "minimize" | "unminimize" | "toggle-tiling"
+        | "toggle-floating" | "keep-above" | "activate"]
+        | ["opacity" | "focus" | "move" | "swap" | "resize", _] => Group::Windows,
+        ["desktop" | "move-to-desktop", _] => Group::Desktops,
+        ["screenshot" | "screenshot-window" | "screenshot-area" | "lock" | "screen-off"
+        | "logout"]
+        | ["focus-output" | "move-to-output", _] => Group::Screen,
+        ["emit", "volume-up" | "volume-down" | "volume-mute" | "mic-mute" | "brightness-up"
+        | "brightness-down"] => Group::Media,
+        _ => Group::Other,
     }
+}
+
+fn direction(word: &str) -> Option<&'static str> {
+    Some(match word {
+        "left" => tr("links"),
+        "right" => tr("rechts"),
+        "up" => tr("oben"),
+        "down" => tr("unten"),
+        _ => return None,
+    })
+}
+
+/// Name of an action in the user's language, the raw text for unknown ones.
+pub fn action_label(action: &str) -> String {
+    let words: Vec<&str> = action.split_whitespace().collect();
+    let fixed = match words.as_slice() {
+        ["terminal"] => tr("Terminal öffnen"),
+        ["close"] => tr("Fenster schließen"),
+        ["fullscreen"] => tr("Vollbild ein/aus"),
+        ["maximize"] => tr("Fenster maximieren"),
+        ["minimize"] => tr("Fenster minimieren"),
+        ["unminimize"] => tr("Minimiertes Fenster zurückholen"),
+        ["toggle-tiling"] => tr("Kachelmodus ein/aus"),
+        ["toggle-floating"] => tr("Fenster schwebend ein/aus"),
+        ["keep-above"] => tr("Fenster im Vordergrund halten"),
+        ["opacity", "up"] => tr("Deckkraft von Komet erhöhen"),
+        ["opacity", "down"] => tr("Deckkraft von Komet verringern"),
+        ["emit", "start-menu-toggle"] => tr("Startmenü öffnen"),
+        ["screenshot"] => tr("Bildschirmfoto"),
+        ["screenshot-window"] => tr("Bildschirmfoto des Fensters"),
+        ["screenshot-area"] => tr("Bildschirmfoto eines Bereichs"),
+        ["lock"] => tr("Bildschirm sperren"),
+        ["screen-off"] => tr("Bildschirm ausschalten"),
+        ["logout"] => tr("Abmelden"),
+        ["emit", "volume-up"] => tr("Lautstärke erhöhen"),
+        ["emit", "volume-down"] => tr("Lautstärke verringern"),
+        ["emit", "volume-mute"] => tr("Ton stummschalten"),
+        ["emit", "mic-mute"] => tr("Mikrofon stummschalten"),
+        ["emit", "brightness-up"] => tr("Helligkeit erhöhen"),
+        ["emit", "brightness-down"] => tr("Helligkeit verringern"),
+        ["reload-config"] => tr("Einstellungen des Compositors neu laden"),
+        ["quit"] => tr("Compositor beenden"),
+        _ => "",
+    };
+    if !fixed.is_empty() {
+        return fixed.to_owned();
+    }
+    match words.as_slice() {
+        ["focus", d] => direction(d).map(|r| tr!("Fokus nach {richtung}", richtung = r)),
+        ["move", d] => direction(d).map(|r| tr!("Fenster nach {richtung} schieben", richtung = r)),
+        ["swap", d] => direction(d).map(|r| tr!("Fenster nach {richtung} tauschen", richtung = r)),
+        ["resize", d] => direction(d).map(|r| tr!("Größe nach {richtung} ändern", richtung = r)),
+        ["focus-output", d] => {
+            direction(d).map(|r| tr!("Fokus auf den Bildschirm {richtung}", richtung = r))
+        }
+        ["move-to-output", d] => {
+            direction(d).map(|r| tr!("Fenster auf den Bildschirm {richtung}", richtung = r))
+        }
+        ["desktop", n] => Some(tr!("Arbeitsfläche {n}", n = n)),
+        ["move-to-desktop", n] => Some(tr!("Fenster auf Arbeitsfläche {n}", n = n)),
+        ["vt", n] => Some(tr!("Konsole {n}", n = n)),
+        ["spawn", command @ ..] if !command.is_empty() => {
+            Some(tr!("„{befehl}“ starten", befehl = command.join(" ")))
+        }
+        _ => None,
+    }
+    .unwrap_or_else(|| action.to_owned())
 }
 
 /// The value that removes a binding.
@@ -197,6 +290,7 @@ pub fn effective(file: &[(String, String)]) -> Vec<(Combo, String)> {
 /// One line of the shortcut list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
+    pub group: Group,
     pub action: String,
     pub label: String,
     pub combos: Vec<Combo>,
@@ -207,7 +301,7 @@ pub struct Row {
 impl Row {
     pub fn combo_label(&self) -> String {
         if self.combos.is_empty() {
-            "Aus".to_owned()
+            tr("Aus").to_owned()
         } else {
             self.combos
                 .iter()
@@ -237,6 +331,8 @@ pub fn rows(file: &[(String, String)]) -> Vec<Row> {
             actions.push(a);
         }
     }
+    // Stable: within a topic the compositor's order stays.
+    actions.sort_by_key(|a| group(a));
     actions
         .into_iter()
         .map(|action| {
@@ -250,6 +346,7 @@ pub fn rows(file: &[(String, String)]) -> Vec<Row> {
             want.sort_by_key(Combo::to_config);
             have.sort_by_key(Combo::to_config);
             Row {
+                group: group(&action),
                 label: action_label(&action),
                 is_default: want == have,
                 combos,
@@ -325,6 +422,15 @@ pub fn reset(file: &[(String, String)], action: &str) -> Vec<Edit> {
     edits
 }
 
+/// Back to the built-in shortcuts of every action: all entries of the
+/// file go.
+pub fn reset_all(file: &[(String, String)]) -> Vec<Edit> {
+    file.iter()
+        .filter_map(|(c, _)| Combo::parse(c).ok())
+        .map(|combo| Edit { combo, value: None })
+        .collect()
+}
+
 /// No shortcut for `action`.
 pub fn disable(file: &[(String, String)], action: &str) -> Vec<Edit> {
     effective(file)
@@ -391,7 +497,10 @@ mod tests {
         assert!(Combo::parse("Ctrl+Super").is_err());
         assert!(Combo::parse("Hyper+a").is_err());
         assert!(Combo::parse("Super+").is_err());
-        assert_eq!(combo("Super+Ctrl+Left").label(), "Super + Strg + Links");
+        assert_eq!(
+            combo("Super+Ctrl+Left").label(),
+            "Super + Strg + Pfeil links"
+        );
     }
 
     #[test]
@@ -403,7 +512,95 @@ mod tests {
         assert!(rows.iter().all(|r| r.is_default && !r.combos.is_empty()));
         assert_eq!(row(&rows, "close").combos.len(), 2);
         assert_eq!(row(&rows, "terminal").label, "Terminal öffnen");
-        assert_eq!(row(&rows, "move-to-desktop 3").label, "Auf Arbeitsfläche 3");
+        assert_eq!(
+            row(&rows, "move-to-desktop 3").label,
+            "Fenster auf Arbeitsfläche 3"
+        );
+        assert_eq!(row(&rows, "lock").combos, [combo("Super+l")]);
+        assert_eq!(row(&rows, "emit volume-up").label, "Lautstärke erhöhen");
+    }
+
+    /// The literal pairs and the two loops of `default_binding_text`.
+    fn compositor_defaults(source: &str) -> Vec<(String, String)> {
+        let start = source
+            .find("pub fn default_binding_text")
+            .unwrap_or_else(|| panic!("default_binding_text fehlt"));
+        let body = &source[start..];
+        let end = body.find("\n}\n").unwrap_or(body.len());
+        let body = &body[..end];
+        let pairs = |text: &str| -> Vec<(String, String)> {
+            let mut out = Vec::new();
+            for line in text.lines() {
+                let quoted: Vec<&str> = line.trim().split('"').collect();
+                if line.trim().starts_with("(\"") && quoted.len() >= 5 {
+                    out.push((quoted[1].to_owned(), quoted[3].to_owned()));
+                }
+            }
+            out
+        };
+        let loops = body.find("for (key, dir)").unwrap_or(body.len());
+        let mut list = pairs(&body[..loops]);
+        let dirs = pairs(&body[loops..]);
+        assert_eq!(dirs.len(), 4, "direction table changed");
+        let rest = &body[loops..];
+        for (key, dir) in dirs {
+            for (mods, action) in [
+                ("Super", "focus"),
+                ("Super+Shift", "move"),
+                ("Super+Ctrl", "resize"),
+            ] {
+                assert!(
+                    rest.contains(&format!(
+                        "format!(\"{mods}+{{key}}\"), format!(\"{action} {{dir}}\")"
+                    )),
+                    "{mods} {action}"
+                );
+                list.push((format!("{mods}+{key}"), format!("{action} {dir}")));
+            }
+        }
+        assert!(rest.contains("for n in 1..=9"));
+        assert!(rest.contains("format!(\"Super+{n}\"), format!(\"desktop {n}\")"));
+        assert!(rest.contains("format!(\"Super+Shift+{n}\"), format!(\"move-to-desktop {n}\")"));
+        for n in 1..=9 {
+            list.push((format!("Super+{n}"), format!("desktop {n}")));
+            list.push((format!("Super+Shift+{n}"), format!("move-to-desktop {n}")));
+        }
+        list
+    }
+
+    #[test]
+    fn defaults_match_the_compositor_source() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pinkstar-comp/src/config.rs");
+        let source = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(defaults(), compositor_defaults(&source));
+    }
+
+    #[test]
+    fn actions_are_sorted_by_topic() {
+        let rows = rows(&file(&[("Super+e", "spawn pinkstar-files")]));
+        let groups: Vec<Group> = rows.iter().map(|r| r.group).collect();
+        let mut sorted = groups.clone();
+        sorted.sort();
+        assert_eq!(groups, sorted);
+        assert_eq!(group("terminal"), Group::Programs);
+        assert_eq!(group("opacity up"), Group::Windows);
+        assert_eq!(group("move-to-desktop 4"), Group::Desktops);
+        assert_eq!(group("screenshot-area"), Group::Screen);
+        assert_eq!(group("emit mic-mute"), Group::Media);
+        assert_eq!(group("emit files"), Group::Other);
+        assert_eq!(
+            row(&rows, "spawn pinkstar-files").label,
+            "„pinkstar-files“ starten"
+        );
+        assert_eq!(action_label("emit files"), "emit files");
+    }
+
+    #[test]
+    fn resetting_everything_empties_the_table() {
+        let f = file(&[("Super+q", "none"), ("Super+x", "close"), ("kaputt+", "x")]);
+        let f = after(&f, &reset_all(&f));
+        assert_eq!(f, file(&[("kaputt+", "x")]));
     }
 
     #[test]

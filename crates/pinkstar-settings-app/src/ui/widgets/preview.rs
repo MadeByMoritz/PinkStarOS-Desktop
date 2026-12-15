@@ -2,6 +2,7 @@
 //! A cut-out of the screen with the panel at its real height: start
 //! button, two windows, tray and the clock as the panel will show it.
 
+use pinkstar_i18n::tr;
 use pinkstar_kit::app::Cx;
 use pinkstar_kit::geom::{Point, Rect, Size};
 use pinkstar_kit::painter::{Align, Fill, Painter};
@@ -82,8 +83,8 @@ impl Widget for PanelPreview {
         let normal = theme.plastic(PlasticKind::Button, VisualState::default());
         let mut x = bar.x + 2.0 * pad + inner_h + 4.0;
         for (icon, title, active) in [
-            ("system-file-manager", "Dateien", true),
-            ("utilities-terminal", "Terminal", false),
+            ("system-file-manager", tr("Dateien"), true),
+            ("utilities-terminal", "Komet", false),
         ] {
             let b = Rect::new(x, bar.y + pad, 136.0, inner_h);
             let look = if active {
@@ -101,8 +102,8 @@ impl Widget for PanelPreview {
             let side = (inner_h - 8.0).clamp(12.0, 24.0).floor();
             let ir = Rect::new(b.x + 6.0, b.y + ((b.h - side) / 2.0).round(), side, side);
             p.icon(ir, icon, 1.0);
-            let tr = Rect::new(ir.right() + 6.0, b.y, b.right() - ir.right() - 12.0, b.h);
-            p.text(tr, title, fonts.ui, look.text, Align::Start);
+            let text = Rect::new(ir.right() + 6.0, b.y, b.right() - ir.right() - 12.0, b.h);
+            p.text(text, title, fonts.ui, look.text, Align::Start);
             x = b.right() + 4.0;
         }
 

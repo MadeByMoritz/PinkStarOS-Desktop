@@ -8,4 +8,6 @@ pub mod preview;
 pub mod row;
 pub mod sidebar;
 pub mod swatches;
+pub mod testarea;
 pub mod thumbs;
+pub mod titlebar;
