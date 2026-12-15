@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use pinkstar_kit::geom::Size;
 use pinkstar_kit::theme::Theme;
 use pinkstar_kit::tiny_skia::Pixmap;
 use pinkstar_kit::App;
@@ -23,14 +22,7 @@ use pinkstar_kit::App;
 /// Scales every preview is rendered at.
 const SCALES: [f32; 3] = [1.0, 1.5, 2.0];
 
-/// A window sized scene that builds its widget tree and plays its input.
-pub struct Scene {
-    pub name: &'static str,
-    pub size: Size,
-    /// Builds the tree and feeds scripted input; time starts at the given
-    /// instant.
-    pub build: fn(&mut App, Instant),
-}
+pub use scenes::Scene;
 
 fn main() -> ExitCode {
     let out = std::env::args_os()

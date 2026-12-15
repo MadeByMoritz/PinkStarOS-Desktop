@@ -14,7 +14,14 @@ use pinkstar_kit::widgets::{
 };
 use pinkstar_kit::{App, WidgetId};
 
-use crate::Scene;
+/// A window sized scene that builds its widget tree and plays its input.
+pub struct Scene {
+    pub name: &'static str,
+    pub size: Size,
+    /// Builds the tree and feeds scripted input; time starts at the given
+    /// instant.
+    pub build: fn(&mut App, Instant),
+}
 
 pub fn all() -> Vec<Scene> {
     vec![
