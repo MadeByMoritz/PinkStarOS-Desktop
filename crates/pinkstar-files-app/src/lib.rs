@@ -16,5 +16,6 @@ pub mod ops;
 pub mod rename;
 pub mod state;
 pub mod thumbs;
+pub mod ui;
 pub mod undo;
 pub mod watch;
