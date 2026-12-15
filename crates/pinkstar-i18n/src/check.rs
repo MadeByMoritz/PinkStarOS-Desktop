@@ -96,7 +96,8 @@ pub fn collect(source: &str) -> Vec<Found> {
             let after = &rest[at + name.len()..];
             before = name.chars().next_back().unwrap_or(' ');
             rest = after;
-            if is_ident(prev) {
+            // `b.mark(…)` and other methods of the same name are not ours.
+            if is_ident(prev) || prev == '.' {
                 continue;
             }
             let call = after.strip_prefix('!').unwrap_or(after);
@@ -256,6 +257,7 @@ mod tests {
         let src = r#"
             let a = str("nein"); let b = tr(variable); let c = attr("x");
             let d = pattr!("y"); let e = self.tr; mark_done("z");
+            builder.mark("kein.text", row); x.tr("auch nicht");
         "#;
         assert!(keys(src).is_empty());
     }
