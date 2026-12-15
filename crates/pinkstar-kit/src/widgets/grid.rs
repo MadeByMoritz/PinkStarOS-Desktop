@@ -463,10 +463,21 @@ impl IconGrid {
         }
         let hover = self.item_at(pos, off);
         if hover != self.hover {
+            // Only the cells losing and gaining the highlight change.
+            for item in [self.hover, hover].into_iter().flatten() {
+                cx.request_paint_rect(self.item_area(item, off));
+            }
             self.hover = hover;
-            cx.request_paint();
         }
         Response::Handled
+    }
+
+    /// The visible part of an item's cell at the scroll offset `off`.
+    fn item_area(&self, item: usize, off: Point) -> Rect {
+        let view = self.scroller.view();
+        self.cell_rect(item)
+            .translate(view.x - off.x, view.y - off.y)
+            .intersect(&view)
     }
 
     /// The pointer moved with a band drawn: scroll when it left the view,
@@ -827,8 +838,9 @@ impl Widget for IconGrid {
         match event {
             WidgetEvent::PointerMove(pos) => self.pointer_move(cx, pos),
             WidgetEvent::PointerLeave => {
-                if self.hover.take().is_some() {
-                    cx.request_paint();
+                if let Some(item) = self.hover.take() {
+                    let off = self.scroller.offset(cx.now());
+                    cx.request_paint_rect(self.item_area(item, off));
                 }
                 Response::Handled
             }
@@ -1051,6 +1063,30 @@ mod tests {
         app.handle(Event::Resize { w: 640.0, h: 400.0 }, Instant::now());
         app.render();
         assert_eq!(grid(&app, id).item_rect(1).w, 105.0);
+    }
+
+    #[test]
+    fn hover_repaints_only_the_cells_it_touches() {
+        let model = VecModel::from_strings(&NAMES);
+        let (mut app, id) = app_with(IconGrid::new(model), Size::new(440.0, 300.0));
+        let mut t = Clock::new();
+        let cells = [0, 5].map(|i| grid(&app, id).item_rect(i));
+        let icon = |cell: Rect| grid(&app, id).icon_rect(cell).center();
+        let (from, to) = (icon(cells[0]), icon(cells[1]));
+        app.handle(Event::PointerMove(from), t.tick());
+        app.render();
+        app.handle(Event::PointerMove(to), t.tick());
+        let damage = app.render();
+        let cells = cells.map(|c| c.to_device_outer(1.0));
+        assert_eq!(damage.len(), 2, "{damage:?}");
+        for d in &damage {
+            assert!(
+                cells.iter().any(|c| c.contains_rect(d)),
+                "{d:?} outside {cells:?}"
+            );
+        }
+        app.handle(Event::PointerLeave, t.tick());
+        assert_eq!(app.render(), [cells[1]]);
     }
 
     #[test]

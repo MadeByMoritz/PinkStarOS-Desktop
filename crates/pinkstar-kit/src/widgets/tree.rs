@@ -363,6 +363,13 @@ impl TreeView {
         (row >= 0.0 && (row as usize) < self.rows.len()).then_some(row as usize)
     }
 
+    /// The visible part of a row at the vertical offset `off_y`.
+    fn row_area(&self, row: usize, off_y: f32) -> Rect {
+        let view = self.scroller.view();
+        let y = view.y + row as f32 * self.row_h - off_y;
+        Rect::new(view.x, y, view.w, self.row_h).intersect(&view)
+    }
+
     /// Left edge of the expander column of an item at `depth`.
     fn expander_x(&self, depth: usize) -> f32 {
         self.scroller.view().x + LEFT + depth as f32 * self.indent
@@ -719,15 +726,19 @@ impl Widget for TreeView {
                 let hover = self.row_at(pos, off.y);
                 let on = hover.is_some_and(|r| self.on_expander(r, pos));
                 if hover != self.hover || on != self.hover_expander {
+                    // Only the rows losing and gaining the highlight change.
+                    for row in [self.hover, hover].into_iter().flatten() {
+                        cx.request_paint_rect(self.row_area(row, off.y));
+                    }
                     self.hover = hover;
                     self.hover_expander = on;
-                    cx.request_paint();
                 }
                 Response::Handled
             }
             WidgetEvent::PointerLeave => {
-                if self.hover.take().is_some() {
-                    cx.request_paint();
+                if let Some(row) = self.hover.take() {
+                    let off = self.scroller.offset(cx.now());
+                    cx.request_paint_rect(self.row_area(row, off.y));
                 }
                 Response::Handled
             }
@@ -804,6 +815,7 @@ mod tests {
 
     use super::*;
     use crate::app::App;
+    use crate::event::Event;
     use crate::layout::Flex;
     use crate::theme::Theme;
     use crate::widget::WidgetId;
@@ -856,6 +868,37 @@ mod tests {
     fn setup() -> (App, WidgetId, Clock) {
         let (app, id) = app_with(TreeView::new(sample()), Size::new(300.0, 300.0));
         (app, id, Clock::new())
+    }
+
+    #[test]
+    fn hover_repaints_only_the_rows_it_touches() {
+        let (mut app, id, mut t) = setup();
+        // Rows 1 and 4, with other rows in between.
+        let (from, to) = (label(&app, id, 2), label(&app, id, 7));
+        app.handle(Event::PointerMove(from), t.tick());
+        app.render();
+        app.handle(Event::PointerMove(to), t.tick());
+        let damage = app.render();
+        let rows = [2, 7].map(|item| {
+            tree(&app, id)
+                .row_rect(item)
+                .map_or(IRect::default(), |r| r.to_device_outer(1.0))
+        });
+        assert_eq!(damage.len(), 2, "{damage:?}");
+        for d in &damage {
+            assert!(
+                rows.iter().any(|r| r.contains_rect(d)),
+                "{d:?} outside {rows:?}"
+            );
+        }
+        // Onto the expander of the same row: just that row again.
+        app.handle(Event::PointerMove(expander(&app, id, 7)), t.tick());
+        let damage = app.render();
+        assert!(!damage.is_empty());
+        assert!(
+            damage.iter().all(|d| rows[1].contains_rect(d)),
+            "{damage:?}"
+        );
     }
 
     #[test]

@@ -391,15 +391,25 @@ impl ListView {
         }
         let hover = self.row_at(pos, off.y);
         if hover != self.hover {
+            // Only the rows losing and gaining the highlight change.
+            for row in [self.hover, hover].into_iter().flatten() {
+                cx.request_paint_rect(self.row_area(row, off.y));
+            }
             self.hover = hover;
-            cx.request_paint();
         }
         let part = self.header_part(pos, off.x);
         if part != self.header_hover {
             self.header_hover = part;
-            cx.request_paint();
+            cx.request_paint_rect(self.header);
         }
         Response::Handled
+    }
+
+    /// The visible part of a row at the vertical offset `off_y`.
+    fn row_area(&self, row: usize, off_y: f32) -> Rect {
+        let view = self.scroller.view();
+        let y = view.y + row as f32 * self.row_h - off_y;
+        Rect::new(view.x, y, view.w, self.row_h).intersect(&view)
     }
 
     /// Dragging with the button down where the model offers no drag: the
@@ -795,8 +805,12 @@ impl Widget for ListView {
         match event {
             WidgetEvent::PointerMove(pos) => self.pointer_move(cx, pos),
             WidgetEvent::PointerLeave => {
-                if self.hover.take().is_some() | self.header_hover.take().is_some() {
-                    cx.request_paint();
+                if let Some(row) = self.hover.take() {
+                    let off = self.scroller.offset(cx.now());
+                    cx.request_paint_rect(self.row_area(row, off.y));
+                }
+                if self.header_hover.take().is_some() {
+                    cx.request_paint_rect(self.header);
                 }
                 Response::Handled
             }
@@ -920,6 +934,7 @@ mod tests {
 
     use super::*;
     use crate::app::App;
+    use crate::event::Event;
     use crate::layout::Flex;
     use crate::theme::Theme;
     use crate::widget::WidgetId;
@@ -1012,6 +1027,29 @@ mod tests {
         key(&mut app, Keysym::PAGE_DOWN, Modifiers::NONE, t.tick());
         // 98 px of rows show four rows; a page moves by three.
         assert_eq!(selected(&app, id), [3]);
+    }
+
+    #[test]
+    fn hover_repaints_only_the_rows_it_touches() {
+        let (mut app, _) = app_with(ListView::new(names()), Size::new(300.0, 200.0));
+        let mut t = Clock::new();
+        app.handle(Event::PointerMove(Point::new(40.0, row_y(1))), t.tick());
+        app.render();
+        app.handle(Event::PointerMove(Point::new(40.0, row_y(2))), t.tick());
+        let damage = app.render();
+        // Rows 1 and 2 span y = 25 to 73 inside the frame.
+        assert!(!damage.is_empty());
+        assert!(
+            damage.iter().all(|r| r.y >= 25 && r.bottom() <= 73),
+            "{damage:?}"
+        );
+        app.handle(Event::PointerLeave, t.tick());
+        let damage = app.render();
+        assert!(!damage.is_empty());
+        assert!(
+            damage.iter().all(|r| r.y >= 49 && r.bottom() <= 73),
+            "{damage:?}"
+        );
     }
 
     #[test]
