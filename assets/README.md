@@ -61,6 +61,14 @@ Die Kontaktbögen `dist/icons/preview-<kontext>.png` (16 bis 64 px, 16 px
 dreifach vergrößert) und `preview-<kontext>-128.png` zeigen jedes Symbol auf
 hellem und dunklem Grund.
 
+Wiederkehrende Bausteine liegen in eigenen Verzeichnissen: `parts/` (Ordner,
+Blatt, Lautsprecher, Kugel), `badges/` (Abzeichen unten rechts), `emblems/`
+(Prägungen auf Ordnern), `battery/` (Ladestand und Gesicht je Stufe). Kurze
+Etiketten wie `PY` oder `MP3` erzeugt das Werkzeug selbst (`label` im Manifest,
+eingebaute Strichschrift). Bis 24 px setzt es eine Lichtkante in jede Form und
+hellt dunkle Konturen auf. Beim Bauen meldet es, welche Namen der Icon Naming
+Specification fehlen.
+
 Farben: Graphit, Schwarz, Grau und Weiß; Pink nur für den PinkStar und als
 kleiner Akzent, Gelb, Rot, Blau und Grün nur für Warnung, Fehler, Info und
 Akku.

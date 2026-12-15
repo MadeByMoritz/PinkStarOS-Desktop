@@ -2,5 +2,5 @@
 <!-- ABC with a check mark. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
 <defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#5E5E6A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
-<path d="M1,9 L3,2 H4 L6,9 M1.8,6.5 H5.2 M7,2 V9 H9 C10.5,9 10.5,5.5 9,5.5 H7 M9,5.5 C10.2,5.5 10.2,2 9,2 H7" fill="none" stroke="#24242C" stroke-width="1.2"/><path d="M5.5,11.5 L7,10 L8.5,11.5 L13,7 L14.5,8.5 L8.5,14.5 Z" fill="#3FBF4A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<path d="M1,9 L3,2 H4 L6,9 M1.8,6.5 H5.2 M7,2 V9 H9 C10.5,9 10.5,5.5 9,5.5 H7 M9,5.5 C10.2,5.5 10.2,2 9,2 H7" fill="none" stroke="#7A7A88" stroke-width="1.2"/><path d="M5.5,11.5 L7,10 L8.5,11.5 L13,7 L14.5,8.5 L8.5,14.5 Z" fill="#3FBF4A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
 </svg>

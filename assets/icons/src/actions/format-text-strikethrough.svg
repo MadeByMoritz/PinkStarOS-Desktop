@@ -2,5 +2,5 @@
 <!-- Struck-through S. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
 <defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#5E5E6A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
-<path d="M12,3.5 C11,2 9.5,1.5 8,1.5 C5.5,1.5 4,2.8 4,4.5 C4,8.5 12,7 12,11 C12,13 10.3,14.5 8,14.5 C6,14.5 4.5,13.6 3.8,12" fill="none" stroke="#24242C" stroke-width="2.2"/><rect x="1" y="7" width="14" height="2" fill="#FF3D81"/>
+<path d="M12,3.5 C11,2 9.5,1.5 8,1.5 C5.5,1.5 4,2.8 4,4.5 C4,8.5 12,7 12,11 C12,13 10.3,14.5 8,14.5 C6,14.5 4.5,13.6 3.8,12" fill="none" stroke="#7A7A88" stroke-width="2.2"/><rect x="1" y="7" width="14" height="2" fill="#FF3D81"/>
 </svg>
