@@ -24,7 +24,32 @@ impl Drop for Daemon {
     }
 }
 
+/// The test mode refuses root (mock logins must never guard a real
+/// system), and the socket only accepts the daemon's own UID. CI runs the
+/// tests as root in a container, so this whole test process first becomes
+/// `nobody`; daemon and clients then share that UID. A no-op for ordinary
+/// users.
+fn drop_root() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: geteuid cannot fail.
+        if unsafe { libc::geteuid() } != 0 {
+            return;
+        }
+        let (uid, gid) =
+            pinkstar_auth::users::lookup_user("nobody").map_or((65534, 65534), |p| (p.uid, p.gid));
+        // SAFETY: plain credential changes for the whole test process
+        // (glibc applies them to all threads); groups first, uid last.
+        unsafe {
+            assert_eq!(libc::setgroups(0, std::ptr::null()), 0);
+            assert_eq!(libc::setgid(gid), 0);
+            assert_eq!(libc::setuid(uid), 0);
+        }
+    });
+}
+
 fn start_daemon() -> Daemon {
+    drop_root();
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("greeter.sock");
     let sessions = dir.path().join("sessions");
@@ -254,14 +279,24 @@ fn protocol_rules_over_the_socket() {
     drop(c);
 
     // A broken line closes only that connection; the daemon keeps serving.
-    {
+    // The daemon may still be handling the previous disconnect, in which
+    // case it turns the new connection away as a second greeter: retry.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
         use std::io::{BufRead, BufReader};
         let mut raw = std::os::unix::net::UnixStream::connect(&d.socket).unwrap();
         raw.write_all(b"{\"v\":1,\"type\":\"hello\",\"client\":\"x\"}\n{garbage\n")
             .unwrap();
         let mut lines = BufReader::new(raw).lines();
-        assert!(lines.next().unwrap().unwrap().contains("\"hello\""));
+        let first = lines.next().unwrap().unwrap();
+        if first.contains("another greeter") {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(50));
+            continue;
+        }
+        assert!(first.contains("\"hello\""), "{first}");
         assert!(lines.next().unwrap().unwrap().contains("\"failed\""));
+        break;
     }
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
