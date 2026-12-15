@@ -87,8 +87,13 @@ pub enum Action {
     MoveToOutput(Direction),
     /// Switch to virtual terminal 1..=12.
     Vt(u8),
-    /// Save a screenshot of all outputs into the screenshot directory.
+    /// Screenshot of the screen under the pointer into the screenshot
+    /// directory and onto the clipboard.
     Screenshot,
+    /// Screenshot of the active window with its frame.
+    ScreenshotWindow,
+    /// Choose an area with the mouse, then take its screenshot.
+    ScreenshotArea,
     /// Send a custom event to IPC subscribers.
     Emit(String),
     ReloadConfig,
@@ -242,6 +247,8 @@ impl FromStr for Action {
             )?)),
             "vt" => Ok(Action::Vt(parse_index(arg, 12, "vt")?)),
             "screenshot" => no_arg(Action::Screenshot),
+            "screenshot-window" => no_arg(Action::ScreenshotWindow),
+            "screenshot-area" => no_arg(Action::ScreenshotArea),
             "toggle-tiling" => no_arg(Action::ToggleTiling),
             "opacity" => match rest {
                 "up" => Ok(Action::Opacity(true)),
@@ -319,6 +326,8 @@ impl fmt::Display for Action {
             Action::MoveToDesktop(n) => write!(f, "move-to-desktop {n}"),
             Action::Vt(n) => write!(f, "vt {n}"),
             Action::Screenshot => f.write_str("screenshot"),
+            Action::ScreenshotWindow => f.write_str("screenshot-window"),
+            Action::ScreenshotArea => f.write_str("screenshot-area"),
             Action::ToggleTiling => f.write_str("toggle-tiling"),
             Action::Opacity(up) => f.write_str(if *up { "opacity up" } else { "opacity down" }),
             Action::FocusOutput(d) => write!(f, "focus-output {}", d.name()),
@@ -419,6 +428,8 @@ mod tests {
             Action::Vt(1),
             Action::Emit("lock".into()),
             Action::Screenshot,
+            Action::ScreenshotWindow,
+            Action::ScreenshotArea,
             Action::Lock,
             Action::ScreenOff,
             Action::ReloadConfig,

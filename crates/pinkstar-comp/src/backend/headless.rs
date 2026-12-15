@@ -290,6 +290,24 @@ pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), 
     result.map(|px| (size.w as u32, size.h as u32, px))
 }
 
+pub fn capture_window(
+    comp: &mut Comp,
+    id: crate::state::WinId,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    let Some((mut renderer, _)) = take(comp) else {
+        return Err("no renderer".into());
+    };
+    let result = match &mut renderer {
+        Renderers::Gles(r) => render::capture_window::<_, GlesTexture>(comp, r, id),
+        Renderers::Pixman(r) => render::capture_window::<
+            _,
+            smithay::reexports::pixman::Image<'static, 'static>,
+        >(comp, r, id),
+    };
+    put_back(comp, renderer);
+    result
+}
+
 /// Delay helper used by `--screenshot`.
 pub fn after(comp: &mut Comp, delay: Duration, f: impl FnOnce(&mut Comp) + 'static) {
     let mut f = Some(f);

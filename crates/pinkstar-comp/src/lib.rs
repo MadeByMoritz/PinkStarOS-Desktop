@@ -24,6 +24,7 @@ pub mod logind;
 pub mod migrate;
 pub mod perf;
 pub mod render;
+pub mod screenshot;
 pub mod settings;
 pub mod state;
 pub mod watch;

@@ -96,6 +96,16 @@ where
         elements.extend(cursor_elements(comp, renderer, output, out_geo.loc));
     }
 
+    // Area selection for a screenshot: darken everything but the area.
+    if comp
+        .screenshots
+        .selection
+        .as_ref()
+        .is_some_and(|sel| sel.output == name)
+    {
+        selection_elements(comp, renderer, out_geo, scale, &mut elements);
+    }
+
     // Locked: the lock surface of this output on black, nothing else.
     if comp.lock.is_locked() {
         if let Some(surface) = comp.lock.surface(&name) {
@@ -292,6 +302,141 @@ where
         }
     }
     elements
+}
+
+/// Dimming, frame and size label of a running area selection.
+fn selection_elements<R>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    out_geo: Rectangle<i32, Logical>,
+    scale: f64,
+    out: &mut Vec<OutputElement<R>>,
+) where
+    R: Renderer + ImportAll + ImportMem,
+    R::TextureId: Send + Clone + 'static,
+{
+    use crate::deco::text::FontSpec;
+    let Some(sel) = comp.screenshots.selection.clone() else {
+        return;
+    };
+    let full = Rect::new(out_geo.loc.x, out_geo.loc.y, out_geo.size.w, out_geo.size.h);
+    let area = sel.rect().map(|r| {
+        // Only the part on this output.
+        let x0 = r.x.max(full.x);
+        let y0 = r.y.max(full.y);
+        let x1 = r.right().min(full.right());
+        let y1 = r.bottom().min(full.bottom());
+        Rect::new(x0, y0, (x1 - x0).max(1), (y1 - y0).max(1))
+    });
+    let shade = [0.0, 0.0, 0.0, 0.45];
+    let [pr, pg, pb, pa] = colors::PINK.to_premultiplied_f32();
+    let mut pieces: Vec<(Rect, [f32; 4])> = Vec::new();
+    match area {
+        None => pieces.push((full, shade)),
+        Some(a) => {
+            pieces.push((Rect::new(full.x, full.y, full.w, a.y - full.y), shade));
+            pieces.push((
+                Rect::new(full.x, a.bottom(), full.w, full.bottom() - a.bottom()),
+                shade,
+            ));
+            pieces.push((Rect::new(full.x, a.y, a.x - full.x, a.h), shade));
+            pieces.push((
+                Rect::new(a.right(), a.y, full.right() - a.right(), a.h),
+                shade,
+            ));
+            let line = [pr, pg, pb, pa];
+            pieces.push((Rect::new(a.x - 1, a.y - 1, a.w + 2, 1), line));
+            pieces.push((Rect::new(a.x - 1, a.bottom(), a.w + 2, 1), line));
+            pieces.push((Rect::new(a.x - 1, a.y, 1, a.h), line));
+            pieces.push((Rect::new(a.right(), a.y, 1, a.h), line));
+        }
+    }
+    // Size label next to the area, in physical pixels like the picture.
+    if let Some(a) = area {
+        let text = format!(
+            "{} × {}",
+            (f64::from(a.w) * scale).round() as i32,
+            (f64::from(a.h) * scale).round() as i32
+        );
+        let font = FontSpec::semibold(13.0);
+        let stale = comp
+            .screenshots
+            .label
+            .as_ref()
+            .is_none_or(|(t, _)| *t != text);
+        if stale {
+            let width = comp.text.measure(&text, font).ceil() as i32 + 12;
+            let height = font.line_height() as i32 + 6;
+            let s = scale.ceil().max(1.0) as f32;
+            if let Some(mut pixmap) = crate::deco::paint::pixmap_for(width, height, s) {
+                crate::deco::paint::fill_rect(
+                    &mut pixmap,
+                    0.0,
+                    0.0,
+                    width as f32,
+                    height as f32,
+                    colors::INK.with_alpha(220),
+                    s,
+                );
+                comp.text.draw_line(
+                    &mut pixmap,
+                    &text,
+                    6.0,
+                    3.0,
+                    width as f32,
+                    font,
+                    colors::WHITE,
+                    s,
+                );
+                let buffer = crate::decoration::pixmap_to_buffer_scaled(&pixmap, s as i32, false);
+                comp.screenshots.label = Some((text, buffer));
+            }
+        }
+        if let Some((_, buffer)) = &comp.screenshots.label {
+            let below = a.bottom() + 6;
+            let y = if below + 24 < full.bottom() {
+                below
+            } else {
+                a.y - 30
+            };
+            let loc = Point::<i32, Logical>::from((a.x - full.x, y.max(full.y) - full.y))
+                .to_f64()
+                .to_physical(scale);
+            if let Ok(el) = MemoryRenderBufferRenderElement::from_buffer(
+                renderer,
+                loc,
+                buffer,
+                None,
+                None,
+                None,
+                Kind::Unspecified,
+            ) {
+                out.push(OutputElement::Memory(el));
+            }
+        }
+    }
+    let s = Scale::from(scale);
+    while comp.screenshots.overlay.len() < pieces.len() {
+        comp.screenshots.overlay.push(Default::default());
+    }
+    for (i, (rect, [r, g, b, a])) in pieces.into_iter().enumerate() {
+        if rect.w <= 0 || rect.h <= 0 {
+            continue;
+        }
+        let Some(buffer) = comp.screenshots.overlay.get_mut(i) else {
+            continue;
+        };
+        buffer.update((rect.w, rect.h), Color32F::new(r, g, b, a));
+        let loc = Point::<i32, Logical>::from((rect.x - full.x, rect.y - full.y))
+            .to_physical_precise_round(scale);
+        out.push(OutputElement::Solid(SolidColorRenderElement::from_buffer(
+            buffer,
+            loc,
+            s,
+            1.0,
+            Kind::Unspecified,
+        )));
+    }
 }
 
 /// Elements of one window at its frame `rect`, moved by `dx` and shaped by
@@ -561,6 +706,40 @@ where
     Ok(data.to_vec())
 }
 
+/// Read back a window with its frame as RGBA8 pixels.
+pub fn capture_window<R, T>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    id: crate::state::WinId,
+) -> Result<(u32, u32, Vec<u8>), String>
+where
+    R: Renderer + ImportAll + ImportMem + Offscreen<T> + Bind<T> + ExportMem,
+    R::TextureId: Send + Clone + Texture + 'static,
+{
+    let info = comp.windows.get(&id).ok_or("no such window")?;
+    let (rect, _, mode) = info.frame.ok_or("the window is not shown")?;
+    let (frame, _) = info.display(rect, mode);
+    let scale = comp
+        .output_by_name(&info.output)
+        .map(|o| o.current_scale().fractional_scale())
+        .unwrap_or(1.0);
+    let size = Size::<i32, Logical>::from((frame.w, frame.h)).to_physical_precise_ceil(scale);
+    let mut elements: Vec<OutputElement<R>> = Vec::new();
+    window_elements(
+        comp,
+        renderer,
+        id,
+        rect,
+        mode,
+        Point::from((frame.x, frame.y)),
+        0,
+        scale,
+        &mut elements,
+    );
+    let pixels = capture(renderer, size, scale, &elements)?;
+    Ok((size.w as u32, size.h as u32, pixels))
+}
+
 /// Render a window (frame and content) into a texture, for the fade-out
 /// after it closed.
 pub fn snapshot_window<R, T>(
@@ -618,6 +797,25 @@ where
     ))
 }
 
+/// Encode RGBA8 pixels as an opaque PNG.
+pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+        // Screenshots are opaque; force alpha so viewers do not show holes
+        // where a client left its buffer translucent.
+        let mut data = rgba.to_vec();
+        for px in data.as_chunks_mut::<4>().0 {
+            px[3] = 255;
+        }
+        writer.write_image_data(&data).map_err(|e| e.to_string())?;
+    }
+    Ok(out)
+}
+
 /// Write RGBA8 pixels as PNG.
 pub fn write_png(
     path: &std::path::Path,
@@ -625,17 +823,6 @@ pub fn write_png(
     height: u32,
     rgba: &[u8],
 ) -> Result<(), String> {
-    let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
-    // Screenshots are opaque; force alpha so viewers do not show holes where
-    // a client left its buffer translucent.
-    let mut data = rgba.to_vec();
-    for px in data.as_chunks_mut::<4>().0 {
-        px[3] = 255;
-    }
-    writer.write_image_data(&data).map_err(|e| e.to_string())?;
-    Ok(())
+    let data = encode_png(width, height, rgba)?;
+    std::fs::write(path, data).map_err(|e| format!("{}: {e}", path.display()))
 }

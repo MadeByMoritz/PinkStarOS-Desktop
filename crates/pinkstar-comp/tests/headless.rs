@@ -196,9 +196,13 @@ fn default_key_bindings_work() {
     action(&comp, "focus-output right");
     key(&comp, "Super+t");
 
-    // Screenshot key.
+    // Screenshot key: saved by a worker thread, announced over IPC.
+    let shots_events = subscribe(&comp);
     key(&comp, "Print");
-    let shots = comp.dir.join("Pictures/Screenshots");
+    expect_event(&shots_events, "screenshot saved", |e| {
+        matches!(e, pinkstar_ipc::Event::ScreenshotSaved { .. })
+    });
+    let shots = comp.dir.join("Bilder/Bildschirmfotos");
     assert!(
         std::fs::read_dir(&shots).map(|d| d.count()).unwrap_or(0) > 0,
         "Print"

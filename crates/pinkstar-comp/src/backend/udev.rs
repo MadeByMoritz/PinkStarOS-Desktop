@@ -722,6 +722,26 @@ pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), 
     result.map(|px| (size.w as u32, size.h as u32, px))
 }
 
+pub fn capture_window(
+    comp: &mut Comp,
+    id: crate::state::WinId,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    let Some(mut renderer) = data(comp).and_then(|d| d.renderer.take()) else {
+        return Err("no renderer".into());
+    };
+    let result = match &mut renderer {
+        Renderers::Gles(r) => render::capture_window::<_, GlesTexture>(comp, r, id),
+        Renderers::Pixman(r) => render::capture_window::<
+            _,
+            smithay::reexports::pixman::Image<'static, 'static>,
+        >(comp, r, id),
+    };
+    if let Some(d) = data(comp) {
+        d.renderer = Some(renderer);
+    }
+    result
+}
+
 /// Snapshot of a closing window, see [`super::snapshot_closing`].
 pub fn snapshot(
     comp: &mut Comp,

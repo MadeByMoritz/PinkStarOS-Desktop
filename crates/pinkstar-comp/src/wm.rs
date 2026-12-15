@@ -957,7 +957,9 @@ impl Comp {
                 self.set_screen_power(false);
                 Ok(())
             }
-            Action::Screenshot => self.screenshot_to_pictures(),
+            Action::Screenshot => self.screenshot_screen(),
+            Action::ScreenshotWindow => self.screenshot_window(),
+            Action::ScreenshotArea => self.screenshot_area(),
             Action::Emit(name) => {
                 self.ipc_broadcast(Event::Custom { name: name.clone() });
                 Ok(())
@@ -1023,28 +1025,6 @@ impl Comp {
                 Err(format!("cannot start {program}: {e}"))
             }
         }
-    }
-
-    fn screenshot_to_pictures(&mut self) -> Result<(), String> {
-        let dir = std::env::var_os("XDG_PICTURES_DIR")
-            .filter(|v| !v.is_empty())
-            .map(std::path::PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Pictures"))
-            })
-            .ok_or("no picture directory")?
-            .join("Screenshots");
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        for output in self.outputs() {
-            let path = dir.join(format!("pinkstar-{stamp}-{}.png", output.name()));
-            crate::backend::screenshot(self, &output, &path, false)?;
-            info!(path = %path.display(), "screenshot saved");
-        }
-        Ok(())
     }
 
     /// Put an output into the global space and give it its workspace.

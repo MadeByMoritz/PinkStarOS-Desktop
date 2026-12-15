@@ -128,6 +128,16 @@ impl Comp {
                     return FilterResult::Intercept(Some(Action::Vt(vt)));
                 }
 
+                // Choosing a screenshot area: Esc cancels, other keys do nothing.
+                if comp.screenshots.selection.is_some() {
+                    comp.suppressed_keys.push(code);
+                    comp.logo_tap = false;
+                    if syms.iter().any(|s| s.raw() == keysyms::KEY_Escape) {
+                        comp.cancel_selection();
+                    }
+                    return FilterResult::Intercept(None);
+                }
+
                 // Locked: every other key belongs to the lock program.
                 if comp.lock.is_locked() {
                     comp.logo_tap = false;
@@ -244,7 +254,10 @@ impl Comp {
         };
         self.pointer_pos = pos;
         let under = self.under(pos);
-        let focus = if self.drag.is_some() {
+        let focus = if self.screenshots.selection.is_some() {
+            self.selection_motion(pos.x, pos.y);
+            None
+        } else if self.drag.is_some() {
             // The window under the pointer does not get motion during a drag.
             self.drag_motion(pos);
             None
@@ -429,6 +442,15 @@ impl Comp {
         };
         let pos = self.pointer_location();
         let serial = SERIAL_COUNTER.next_serial();
+        if self.screenshots.selection.is_some() {
+            match (button, state) {
+                (BTN_LEFT, ButtonState::Pressed) => self.selection_press(pos.x, pos.y),
+                (BTN_LEFT, ButtonState::Released) => self.selection_release(),
+                (BTN_RIGHT, ButtonState::Pressed) => self.cancel_selection(),
+                _ => {}
+            }
+            return;
+        }
         let under = self.under(pos);
         let locked = self.lock.is_locked();
         match state {

@@ -179,6 +179,7 @@ pub struct Comp {
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<Comp>,
     pub idle_inhibit_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
     pub lock: crate::lock::Lock,
+    pub screenshots: crate::screenshot::Screenshots,
     pub idle: crate::idle::Idle,
     pub logind: Option<crate::logind::Logind>,
     /// Black behind lock surfaces, per output.
@@ -376,6 +377,7 @@ impl Comp {
             idle_notifier_state,
             idle_inhibit_state,
             lock: crate::lock::Lock::default(),
+            screenshots: Default::default(),
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,
             lock_backdrops: HashMap::new(),

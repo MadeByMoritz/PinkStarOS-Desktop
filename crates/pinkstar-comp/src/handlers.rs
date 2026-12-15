@@ -434,7 +434,18 @@ impl TabletSeatHandler for Comp {
 }
 
 impl SelectionHandler for Comp {
-    type SelectionUserData = ();
+    type SelectionUserData = crate::screenshot::ClipboardData;
+
+    fn send_selection(
+        &mut self,
+        _ty: smithay::wayland::selection::SelectionTarget,
+        mime_type: String,
+        fd: std::os::fd::OwnedFd,
+        _seat: Seat<Self>,
+        user_data: &Self::SelectionUserData,
+    ) {
+        self.send_clipboard(&mime_type, fd, user_data);
+    }
 }
 
 impl DataDeviceHandler for Comp {

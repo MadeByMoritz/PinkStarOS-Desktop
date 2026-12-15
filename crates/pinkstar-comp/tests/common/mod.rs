@@ -140,6 +140,16 @@ pub struct App {
     pub pointer_focus: bool,
     /// Every global as (name, interface).
     pub globals: Vec<(u32, String)>,
+    /// Mime types of the current clipboard offer.
+    pub clipboard: Option<(
+        wayland_client::protocol::wl_data_offer::WlDataOffer,
+        Vec<String>,
+    )>,
+    /// Offers being announced, with their mime types.
+    pub offers: Vec<(
+        wayland_client::protocol::wl_data_offer::WlDataOffer,
+        Vec<String>,
+    )>,
 }
 
 impl Dispatch<wl_seat::WlSeat, ()> for App {
@@ -479,3 +489,86 @@ pub fn wait_pixel(comp: &Compositor, x: u32, y: u32, rgb: [u8; 3], what: &str) {
 
 delegate_noop!(App: ignore wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1);
 delegate_noop!(App: ignore wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1);
+
+impl Dispatch<wayland_client::protocol::wl_data_device::WlDataDevice, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &wayland_client::protocol::wl_data_device::WlDataDevice,
+        event: wayland_client::protocol::wl_data_device::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        use wayland_client::protocol::wl_data_device::Event as E;
+        match event {
+            E::DataOffer { id } => app.offers.push((id, Vec::new())),
+            E::Selection { id } => {
+                app.clipboard =
+                    id.and_then(|offer| app.offers.iter().find(|(o, _)| *o == offer).cloned());
+            }
+            _ => {}
+        }
+    }
+
+    wayland_client::event_created_child!(App, wayland_client::protocol::wl_data_device::WlDataDevice, [
+        wayland_client::protocol::wl_data_device::EVT_DATA_OFFER_OPCODE => (wayland_client::protocol::wl_data_offer::WlDataOffer, ()),
+    ]);
+}
+
+impl Dispatch<wayland_client::protocol::wl_data_offer::WlDataOffer, ()> for App {
+    fn event(
+        app: &mut Self,
+        offer: &wayland_client::protocol::wl_data_offer::WlDataOffer,
+        event: wayland_client::protocol::wl_data_offer::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wayland_client::protocol::wl_data_offer::Event::Offer { mime_type } = event {
+            if let Some((_, types)) = app.offers.iter_mut().find(|(o, _)| o == offer) {
+                types.push(mime_type);
+            }
+        }
+    }
+}
+
+delegate_noop!(App: ignore wayland_client::protocol::wl_data_device_manager::WlDataDeviceManager);
+
+impl Window {
+    /// Ask for the clipboard through a data device of the window's seat.
+    pub fn watch_clipboard(&mut self) {
+        let qh = self.queue.handle();
+        let Some((name, _)) = self
+            .app
+            .globals
+            .iter()
+            .find(|(_, i)| i == "wl_data_device_manager")
+            .cloned()
+        else {
+            panic!("no data device manager");
+        };
+        let manager: wayland_client::protocol::wl_data_device_manager::WlDataDeviceManager =
+            self.registry.bind(name, 3, &qh, ());
+        let Some(seat) = self.app.seat.clone() else {
+            panic!("no seat");
+        };
+        manager.get_data_device(&seat, &qh, ());
+        self.sync();
+    }
+
+    /// Read the clipboard in `mime`.
+    pub fn read_clipboard(&mut self, mime: &str) -> Vec<u8> {
+        let Some((offer, _)) = self.app.clipboard.clone() else {
+            panic!("no clipboard offer");
+        };
+        let (read, write) = rustix::pipe::pipe().unwrap_or_else(|e| panic!("{e}"));
+        offer.receive(mime.into(), write.as_fd());
+        drop(write);
+        let _ = self.conn.flush();
+        self.sync();
+        let mut data = Vec::new();
+        let mut file = std::fs::File::from(read);
+        std::io::Read::read_to_end(&mut file, &mut data).unwrap_or_else(|e| panic!("{e}"));
+        data
+    }
+}

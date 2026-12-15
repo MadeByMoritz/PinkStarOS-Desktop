@@ -242,6 +242,8 @@ pub fn default_binding_text() -> Vec<(String, String)> {
         ("Super", "emit start-menu-toggle"),
         ("Super+Shift+space", "toggle-floating"),
         ("Print", "screenshot"),
+        ("Super+Print", "screenshot-window"),
+        ("Shift+Print", "screenshot-area"),
         ("Super+l", "lock"),
     ]
     .into_iter()

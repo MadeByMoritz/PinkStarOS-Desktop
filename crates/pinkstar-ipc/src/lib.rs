@@ -139,6 +139,10 @@ pub enum Event {
     LockFailed {
         reason: String,
     },
+    /// A screenshot was saved (and put on the clipboard).
+    ScreenshotSaved {
+        path: String,
+    },
     /// Screens went off (idle or `screen-off`) or came back on.
     ScreenPower {
         on: bool,

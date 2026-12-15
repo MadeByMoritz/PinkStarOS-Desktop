@@ -219,6 +219,7 @@ impl SessionLockHandler for Comp {
         self.lock.shown.clear();
         self.lock.surfaces.clear();
         // Nothing of the desktop may react any more.
+        self.cancel_selection();
         self.drag = None;
         self.drop_preview = None;
         self.focus_lock_surface();

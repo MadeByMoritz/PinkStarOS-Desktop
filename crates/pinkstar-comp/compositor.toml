@@ -50,7 +50,8 @@ command = ["pinkstar-lock"]
 # opacity <up|down> (nur Terminals), focus-output|move-to-output <richtung>,
 # focus|move|swap|resize <left|right|up|down> (resize: im Kachelmodus die
 # Trennlinie, sonst die Fenstergröße in 5-%-Schritten),
-# desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot, lock, screen-off,
+# desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot,
+# screenshot-window, screenshot-area, lock, screen-off,
 # emit <name> (Ereignis für Shell-Programme über IPC), reload-config, quit.
 #
 # Strg+Alt+F1 bis F12 wechseln immer die Konsole und sind nicht belegbar.
@@ -77,6 +78,8 @@ command = ["pinkstar-lock"]
 "Super"             = "emit start-menu-toggle"
 "Super+Shift+space" = "toggle-floating"
 "Print"             = "screenshot"
+"Super+Print"       = "screenshot-window"
+"Shift+Print"       = "screenshot-area"
 "Super+l"           = "lock"
 "Super+Left"        = "focus left"
 "Super+Shift+Left"  = "move left"

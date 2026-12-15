@@ -297,6 +297,25 @@ pub fn snapshot_closing(comp: &mut Comp, id: crate::state::WinId) {
     }
 }
 
+/// Fresh RGBA8 pixels of an output (without the cursor).
+pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), String> {
+    match &comp.backend {
+        Backend::Udev(_) => udev::capture(comp, output),
+        Backend::Headless(_) => headless::capture(comp, output),
+    }
+}
+
+/// RGBA8 pixels of a window with its frame.
+pub fn capture_window(
+    comp: &mut Comp,
+    id: crate::state::WinId,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    match &comp.backend {
+        Backend::Udev(_) => udev::capture_window(comp, id),
+        Backend::Headless(_) => headless::capture_window(comp, id),
+    }
+}
+
 pub fn screenshot(
     comp: &mut Comp,
     output: &Output,
