@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Files
-Name[de]=Dateien
+Name=Dateimanager
+Name[de]=Dateimanager
 GenericName=File Manager
 GenericName[de]=Dateimanager
 Comment=Browse and organise files
@@ -12,7 +12,7 @@ TryExec=pinkstar-files
 Terminal=false
 StartupNotify=true
 StartupWMClass=pinkstaros-files
-Categories=System;FileTools;FileManager;Utility;Core;
+Categories=System;FileManager;
 MimeType=inode/directory;
 Keywords=Folder;Explorer;Ordner;Dateien;
 Actions=new-window;trash;

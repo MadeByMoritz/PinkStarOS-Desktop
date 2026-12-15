@@ -1163,7 +1163,7 @@ impl Widget for FileView {
                 }
                 if cell_w != self.cell.w {
                     self.names.clear();
-            self.expanded = None;
+                    self.expanded = None;
                 }
                 self.grid_cols = cols;
                 self.cell = Size::new(cell_w, cell_h);
