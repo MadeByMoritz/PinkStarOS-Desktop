@@ -36,3 +36,7 @@ auf 2560 (16:9, 16:10) bzw. 2048 Pixel Breite (4:3) herunter, JPEG-Qualität 90.
 
 © Moritz Eckhard Nickel. Die Bilder stehen unter der Moritz Open License 1.0,
 siehe [MOL1.0.txt](MOL1.0.txt).
+
+Abweichung von der Quelle: Das Motiv `perlen` ist hier neu erzeugt. Im Original
+verdeckten Kugeln die Unterzeile des Logos, und die unscharfen Kugeln hatten
+eckige Ränder. Die Korrektur am Bau-Skript muss noch in die Quelle zurück.
