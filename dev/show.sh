@@ -5,7 +5,7 @@ set -eu
 . "$(dirname -- "$0")/env.sh"
 
 cd "$REPO"
-cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd --bin pinkstar-files
+cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd --bin pinkstar-files --bin pinkstar-settings
 
 install_dev_fonts
 install_dev_desktop_files
