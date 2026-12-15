@@ -19,7 +19,7 @@ use tiny_skia::{
 use crate::geom::{IRect, Point, Rect};
 use crate::icons::IconCache;
 use crate::text::{FontSpec, TextRenderer, TextTarget};
-use crate::theme::{Plastic, Rgba, Theme};
+use crate::theme::{Plastic, Rgba, RowSelection, Theme};
 
 /// Shared resources every window needs: fonts, shaped text and icons.
 #[derive(Default)]
@@ -362,6 +362,72 @@ impl<'a> Painter<'a> {
             let ink = self.theme.palette.ink;
             self.fill_dev(line(inner.y), ink.with_alpha(150));
             self.fill_dev(line(inner.y + h), ink.with_alpha(60));
+        }
+    }
+
+    /// A selected row of a list or tree. Neighbouring selected rows join
+    /// into one pane: `joined_top` and `joined_bottom` leave out the rim
+    /// and the rounded corners on that side, the gloss line only runs along
+    /// the top of a run.
+    pub fn row_selection(
+        &mut self,
+        r: Rect,
+        radius: f32,
+        look: &RowSelection,
+        joined_top: bool,
+        joined_bottom: bool,
+    ) {
+        let o = self.dev(r);
+        if o.intersect(&self.clip).is_empty() {
+            return;
+        }
+        let h = self.hair();
+        let rad = radius * self.scale;
+        let (rt, rb) = (
+            if joined_top { 0.0 } else { rad },
+            if joined_bottom { 0.0 } else { rad },
+        );
+        // A joined edge has no rim: the body runs on into the next row.
+        let inner = IRect::new(
+            o.x + h,
+            if joined_top { o.y } else { o.y + h },
+            o.w - 2 * h,
+            o.h - if joined_top { 0 } else { h } - if joined_bottom { 0 } else { h },
+        );
+        let irad = |r: f32| (r - h as f32).max(0.0);
+        let l = self.to_local(o);
+        let li = self.to_local(inner);
+        let mut pb = PathBuilder::new();
+        push_ends_rect(&mut pb, l, rt, rb);
+        push_ends_rect(&mut pb, li, irad(rt), irad(rb));
+        if let Some(path) = pb.finish() {
+            self.fill_local_path(
+                &path,
+                &solid_paint(look.rim),
+                FillRule::EvenOdd,
+                Transform::identity(),
+            );
+        }
+        let mut pb = PathBuilder::new();
+        push_ends_rect(&mut pb, li, irad(rt), irad(rb));
+        if let Some(path) = pb.finish() {
+            self.fill_local_path(
+                &path,
+                &solid_paint(look.fill),
+                FillRule::Winding,
+                Transform::identity(),
+            );
+        }
+        if !joined_top {
+            let corner = irad(rad).ceil() as i32;
+            self.fill_dev(
+                IRect::new(inner.x + corner, inner.y, inner.w - 2 * corner, h),
+                look.gloss,
+            );
+            self.fill_dev(
+                IRect::new(inner.x + h, inner.y + h, inner.w - 2 * h, h),
+                look.gloss.fade(0.35),
+            );
         }
     }
 
@@ -984,6 +1050,32 @@ pub fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
     pb.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
     pb.close();
     pb.finish()
+}
+
+/// Add a rectangle with the top corners rounded by `top` and the bottom
+/// corners by `bottom` to a path.
+fn push_ends_rect(pb: &mut PathBuilder, r: IRect, top: f32, bottom: f32) {
+    let (x, y, w, h) = (r.x as f32, r.y as f32, r.w as f32, r.h as f32);
+    let t = top.min(w / 2.0).min(h / 2.0).max(0.0);
+    let b = bottom.min(w / 2.0).min(h / 2.0).max(0.0);
+    let (kt, kb) = (t * 0.552_284_8, b * 0.552_284_8);
+    pb.move_to(x + t, y);
+    pb.line_to(x + w - t, y);
+    pb.cubic_to(x + w - t + kt, y, x + w, y + t - kt, x + w, y + t);
+    pb.line_to(x + w, y + h - b);
+    pb.cubic_to(
+        x + w,
+        y + h - b + kb,
+        x + w - b + kb,
+        y + h,
+        x + w - b,
+        y + h,
+    );
+    pb.line_to(x + b, y + h);
+    pb.cubic_to(x + b - kb, y + h, x, y + h - b + kb, x, y + h - b);
+    pb.line_to(x, y + t);
+    pb.cubic_to(x, y + t - kt, x + t - kt, y, x + t, y);
+    pb.close();
 }
 
 /// Path of a rectangle whose top two corners are rounded with radius `r`.

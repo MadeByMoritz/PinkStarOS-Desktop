@@ -599,7 +599,7 @@ impl TreeView {
         let first = (off.y / rh).floor().max(0.0) as usize;
         let end = (((off.y + view.h) / rh).ceil().max(0.0) as usize).min(self.rows.len());
         let font = theme.fonts.ui;
-        let look = theme.selection(cx.focused);
+        let look = theme.row_selection(cx.focused, cx.window_active);
         let line_color = pal.text_dim.with_alpha(140);
         p.push_clip(view);
         for (i, row) in self.rows.iter().enumerate().take(end).skip(first) {
@@ -607,7 +607,16 @@ impl TreeView {
             let selected = self.picker.sel.contains(i);
             let hovered = self.hover == Some(i) && !cx.disabled;
             if selected {
-                p.plastic(r.inset(Insets::xy(1.0, 0.0)), m.radius - 2.0, &look);
+                let sel = &self.picker.sel;
+                let above = i > 0 && sel.contains(i - 1);
+                let below = i + 1 < self.rows.len() && sel.contains(i + 1);
+                p.row_selection(
+                    r.inset(Insets::xy(1.0, 0.0)),
+                    m.radius - 1.0,
+                    &look,
+                    above,
+                    below,
+                );
             } else if hovered && !self.hover_expander {
                 p.fill_rect(r, pal.hover);
             }

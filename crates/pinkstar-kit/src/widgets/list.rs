@@ -602,12 +602,21 @@ impl ListView {
         let spans = self.spans(off.x);
         let font = theme.fonts.ui;
         let focused = cx.focused;
-        let look = theme.selection(focused);
+        let look = theme.row_selection(focused, cx.window_active);
         for i in first..end.min(len) {
             let row = Rect::new(view.x, view.y + i as f32 * rh - off.y, view.w, rh);
             let selected = self.picker.sel.contains(i);
             if selected {
-                p.plastic(row.inset(Insets::xy(1.0, 0.0)), m.radius - 2.0, &look);
+                let sel = &self.picker.sel;
+                let above = i > 0 && sel.contains(i - 1);
+                let below = i + 1 < len && sel.contains(i + 1);
+                p.row_selection(
+                    row.inset(Insets::xy(1.0, 0.0)),
+                    m.radius - 1.0,
+                    &look,
+                    above,
+                    below,
+                );
             } else if self.hover == Some(i) && !cx.disabled && !self.picker.pressing() {
                 p.fill_rect(row, pal.hover);
             }

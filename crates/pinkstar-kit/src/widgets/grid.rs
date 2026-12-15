@@ -654,7 +654,7 @@ impl IconGrid {
             .cell_rect(item)
             .translate(view.x - off.x, view.y - off.y);
         let selected = self.picker.sel.contains(item);
-        let look = theme.selection(cx.focused);
+        let look = theme.row_selection(cx.focused, cx.window_active);
         let icon = self.icon_rect(cell);
         let width = self.text_width();
         let names = self.names.get(&item);
@@ -671,8 +671,8 @@ impl IconGrid {
         let dim = cx.disabled || self.model.dimmed(item);
         if selected {
             let backdrop = icon.inflate(2.0);
-            p.round_rect(backdrop, radius, Fill::Solid(look.mid.with_alpha(80)));
-            p.outline(backdrop, radius, look.mid.with_alpha(150));
+            p.round_rect(backdrop, radius, Fill::Solid(look.fill.with_alpha(170)));
+            p.outline(backdrop, radius, look.rim.fade(0.5));
         }
         if let Some(name) = self.model.icon(item) {
             p.icon(icon, name, if dim { 0.5 } else { 1.0 });
@@ -682,7 +682,7 @@ impl IconGrid {
                 // The whole name lies over the cells below.
                 p.shadow(plate, radius);
             }
-            p.plastic(plate, radius, &look);
+            p.row_selection(plate, radius, &look, false, false);
         }
         let (color, shadow) = if cx.disabled {
             (pal.text_disabled, None)

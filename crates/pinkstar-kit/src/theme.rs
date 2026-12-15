@@ -382,6 +382,19 @@ pub struct Plastic {
     pub sunk: bool,
 }
 
+/// Colours of a selected row, see [`Theme::row_selection`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RowSelection {
+    /// Flat body, already mixed over the row background.
+    pub fill: Rgba,
+    /// Hairline rim around a run of selected rows.
+    pub rim: Rgba,
+    /// Gloss line inside the top of a run.
+    pub gloss: Rgba,
+    pub text: Rgba,
+    pub text_shadow: Option<Rgba>,
+}
+
 /// The complete look of the kit.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Theme {
@@ -616,6 +629,34 @@ impl Theme {
                 text_shadow: Some(p.ink.with_alpha(160)),
                 sunk: false,
             }
+        }
+    }
+
+    /// Look of selected rows and items in lists, trees and icon grids: a
+    /// dark glass pane tinted pink, with a thin pink rim and a fine gloss
+    /// line on top, so pink stays an accent instead of a filled area. A
+    /// widget without the keyboard focus keeps a fainter tint; in a window
+    /// without focus the selection turns graphite.
+    pub fn row_selection(&self, focused: bool, window_active: bool) -> RowSelection {
+        let p = &self.palette;
+        let base = p.field;
+        let (tint, rim, gloss) = if !window_active {
+            (
+                base.mix(p.selection_inactive, 0.55),
+                p.white.with_alpha(34),
+                26,
+            )
+        } else if focused {
+            (base.mix(p.pink, 0.25), p.pink.with_alpha(153), 46)
+        } else {
+            (base.mix(p.pink, 0.12), p.pink.with_alpha(64), 26)
+        };
+        RowSelection {
+            fill: tint,
+            rim,
+            gloss: p.white.with_alpha(gloss),
+            text: p.selection_text,
+            text_shadow: Some(p.ink.with_alpha(170)),
         }
     }
 
@@ -895,5 +936,17 @@ mod tests {
             assert_eq!(disabled.text, t.palette.text_disabled);
         }
         assert_ne!(t.selection(true), t.selection(false));
+        let (focused, idle, inactive) = (
+            t.row_selection(true, true),
+            t.row_selection(false, true),
+            t.row_selection(true, false),
+        );
+        assert_ne!(focused, idle);
+        assert_ne!(focused, inactive);
+        // Pink is an accent: the body stays dark, the rim carries the pink.
+        let lum = |c: Rgba| u32::from(c.r) + u32::from(c.g) + u32::from(c.b);
+        assert!(lum(focused.fill) < lum(t.palette.pink) / 2);
+        assert_eq!(focused.rim.a, 153);
+        assert_eq!(inactive.rim.r, inactive.rim.g);
     }
 }
