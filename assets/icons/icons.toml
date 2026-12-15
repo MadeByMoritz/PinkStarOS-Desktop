@@ -151,19 +151,19 @@ aliases = ["distributor-logo", "start-here-symbolic", "pinkstaros-logo"]
 name = "drive-harddisk"
 context = "devices"
 layers = ["devices/drive-harddisk"]
-aliases = ["drive-harddisk-system", "drive-harddisk-solidstate", "drive-multidisk"]
+aliases = ["drive-harddisk-system", "drive-harddisk-symbolic", "drive-harddisk-usb"]
 
 [[icon]]
 name = "drive-removable-media"
 context = "devices"
 layers = ["devices/drive-removable-media"]
-aliases = ["drive-removable-media-usb", "media-removable", "media-flash"]
+aliases = ["drive-removable-media-usb", "media-removable", "drive-removable-media-symbolic"]
 
 [[icon]]
 name = "media-optical"
 context = "devices"
 layers = ["devices/media-optical"]
-aliases = ["drive-optical", "media-optical-cd", "media-optical-dvd"]
+aliases = ["media-optical-cd", "media-optical-dvd", "media-optical-bd", "media-optical-symbolic"]
 
 [[icon]]
 name = "computer"
@@ -186,7 +186,7 @@ aliases = []
 name = "audio-card"
 context = "devices"
 layers = ["devices/audio-card"]
-aliases = ["audio-speakers", "speaker"]
+aliases = ["audio-card-symbolic", "soundcard"]
 
 [[icon]]
 name = "video-display"
@@ -198,19 +198,19 @@ aliases = ["display", "monitor"]
 name = "printer"
 context = "devices"
 layers = ["devices/printer"]
-aliases = ["printer-network"]
+aliases = ["printer-symbolic"]
 
 [[icon]]
 name = "phone"
 context = "devices"
 layers = ["devices/phone"]
-aliases = ["smartphone", "phone-apple-iphone", "multimedia-player"]
+aliases = ["smartphone", "phone-symbolic", "pda", "phone-android"]
 
 [[icon]]
 name = "battery"
 context = "devices"
 layers = ["devices/battery"]
-aliases = ["ups"]
+aliases = ["battery-symbolic"]
 
 [[icon]]
 name = "network-wired"
@@ -343,7 +343,7 @@ aliases = ["org.gnome.Calculator", "calculator"]
 name = "accessories-text-editor"
 context = "apps"
 layers = ["parts/page", "mimetypes/text", "apps/pencil"]
-aliases = ["text-editor", "org.gnome.TextEditor", "org.gnome.gedit"]
+aliases = ["text-editor", "org.gnome.TextEditor", "org.gnome.gedit", "gedit", "mousepad", "org.xfce.mousepad", "kate", "org.kde.kate", "kwrite", "mzedit", "accessories-text-editor-symbolic"]
 
 [[icon]]
 name = "image-viewer"
@@ -373,7 +373,7 @@ aliases = ["application-default-icon", "applications-all"]
 name = "web-browser"
 context = "apps"
 layers = ["apps/orbit-back", "parts/globe", "apps/orbit"]
-aliases = ["internet-web-browser", "firefox", "firefox-esr", "org.mozilla.firefox", "chromium"]
+aliases = ["internet-web-browser", "firefox", "firefox-esr", "org.mozilla.firefox", "chromium", "chromium-browser", "epiphany", "org.gnome.Epiphany", "falkon", "web-browser-symbolic"]
 
 [[icon]]
 name = "help-browser"
@@ -392,7 +392,7 @@ layers = ["categories/ruler", "apps/pencil"]
 name = "applications-development"
 context = "categories"
 layers = ["parts/window", "categories/code"]
-aliases = ["applications-engineering", "applications-science"]
+aliases = ["applications-engineering", "applications-development-symbolic"]
 
 [[icon]]
 name = "applications-games"
@@ -671,7 +671,7 @@ aliases = ["gtk-cancel"]
 name = "dialog-ok"
 context = "actions"
 layers = ["actions/dialog-ok"]
-aliases = ["gtk-ok", "object-select"]
+aliases = ["gtk-ok", "dialog-ok-symbolic"]
 
 [[icon]]
 name = "document-new"
@@ -692,7 +692,7 @@ layers = ["actions/document-properties"]
 name = "document-save"
 context = "actions"
 layers = ["actions/document-save"]
-aliases = ["document-save-as", "filesave"]
+aliases = ["filesave", "document-save-symbolic"]
 
 [[icon]]
 name = "edit-copy"
@@ -708,13 +708,13 @@ layers = ["actions/edit-cut"]
 name = "edit-delete"
 context = "actions"
 layers = ["actions/edit-delete"]
-aliases = ["delete", "edit-clear"]
+aliases = ["delete", "edit-delete-symbolic"]
 
 [[icon]]
 name = "edit-find"
 context = "actions"
 layers = ["actions/edit-find"]
-aliases = ["find", "edit-find-replace"]
+aliases = ["find", "edit-find-symbolic"]
 
 [[icon]]
 name = "edit-paste"
@@ -745,7 +745,7 @@ layers = ["actions/folder-new"]
 name = "go-down"
 context = "actions"
 layers = ["actions/go-down"]
-aliases = ["go-bottom"]
+aliases = ["go-down-symbolic"]
 
 [[icon]]
 name = "go-home"
@@ -768,13 +768,13 @@ aliases = ["go-back", "previous"]
 name = "go-up"
 context = "actions"
 layers = ["actions/go-up"]
-aliases = ["go-top"]
+aliases = ["go-up-symbolic"]
 
 [[icon]]
 name = "list-add"
 context = "actions"
 layers = ["actions/list-add"]
-aliases = ["add", "contact-new"]
+aliases = ["add", "list-add-symbolic"]
 
 [[icon]]
 name = "list-remove"
@@ -2736,3 +2736,993 @@ name = "network-server"
 context = "places"
 layers = ["devices/tower"]
 aliases = ["network-server-symbolic", "server"]
+
+# More devices
+
+[[icon]]
+name = "computer-laptop"
+context = "devices"
+layers = ["devices/laptop"]
+aliases = ["laptop", "computer-laptop-symbolic", "computer-notebook"]
+
+[[icon]]
+name = "computer-tablet"
+context = "devices"
+layers = ["devices/tablet"]
+aliases = ["tablet", "input-tablet-device", "tablet-symbolic"]
+
+[[icon]]
+name = "camera-photo"
+context = "devices"
+layers = ["devices/camera-photo"]
+aliases = ["camera-photo-symbolic", "camera"]
+
+[[icon]]
+name = "camera-web"
+context = "devices"
+layers = ["devices/camera-web"]
+aliases = ["camera-web-symbolic", "webcam"]
+
+[[icon]]
+name = "camera-video"
+context = "devices"
+layers = ["devices/camera-video"]
+aliases = ["camera-video-symbolic", "video-camera"]
+
+[[icon]]
+name = "audio-headphones"
+context = "devices"
+layers = ["devices/headphones"]
+aliases = ["audio-headphones-symbolic", "headphones"]
+
+[[icon]]
+name = "audio-headset"
+context = "devices"
+layers = ["devices/headphones", "devices/headset-mic"]
+aliases = ["audio-headset-symbolic", "headset"]
+
+[[icon]]
+name = "audio-speakers"
+context = "devices"
+layers = ["devices/audio-speakers"]
+aliases = ["audio-speakers-symbolic", "speaker"]
+
+[[icon]]
+name = "input-gaming"
+context = "devices"
+layers = ["categories/gamepad"]
+aliases = ["input-gaming-symbolic", "joystick", "gamepad"]
+
+[[icon]]
+name = "input-tablet"
+context = "devices"
+layers = ["devices/input-tablet"]
+aliases = ["input-tablet-symbolic", "input-pen"]
+
+[[icon]]
+name = "media-flash"
+context = "devices"
+layers = ["devices/media-flash"]
+aliases = ["media-flash-sd", "media-flash-symbolic", "media-memory-sd"]
+
+[[icon]]
+name = "media-floppy"
+context = "devices"
+layers = ["devices/media-floppy"]
+aliases = ["media-floppy-symbolic", "floppy"]
+
+[[icon]]
+name = "media-tape"
+context = "devices"
+layers = ["devices/media-tape"]
+aliases = ["media-tape-symbolic"]
+
+[[icon]]
+name = "drive-optical"
+context = "devices"
+layers = ["devices/drive-optical"]
+aliases = ["drive-optical-symbolic", "drive-cdrom", "drive-dvd"]
+
+[[icon]]
+name = "drive-harddisk-solidstate"
+context = "devices"
+layers = ["devices/drive-harddisk-solidstate"]
+aliases = ["drive-harddisk-solidstate-symbolic", "drive-ssd", "drive-harddisk-nvme"]
+
+[[icon]]
+name = "drive-multidisk"
+context = "devices"
+layers = ["devices/drive-multidisk"]
+aliases = ["drive-multidisk-symbolic", "drive-raid"]
+
+[[icon]]
+name = "modem"
+context = "devices"
+layers = ["devices/modem"]
+aliases = ["modem-symbolic", "network-modem"]
+
+[[icon]]
+name = "scanner"
+context = "devices"
+layers = ["devices/scanner"]
+aliases = ["scanner-symbolic", "scanner-flatbed"]
+
+[[icon]]
+name = "video-television"
+context = "devices"
+layers = ["devices/tv"]
+aliases = ["tv", "video-television-symbolic"]
+
+[[icon]]
+name = "multimedia-player"
+context = "devices"
+layers = ["devices/multimedia-player"]
+aliases = ["multimedia-player-symbolic", "media-player"]
+
+[[icon]]
+name = "smartwatch"
+context = "devices"
+layers = ["devices/smartwatch"]
+aliases = ["watch", "smartwatch-symbolic"]
+
+[[icon]]
+name = "uninterruptible-power-supply"
+context = "devices"
+layers = ["devices/ups"]
+aliases = ["ups", "uninterruptible-power-supply-symbolic"]
+
+[[icon]]
+name = "cpu"
+context = "devices"
+layers = ["categories/chip"]
+aliases = ["processor", "cpu-symbolic"]
+
+[[icon]]
+name = "memory"
+context = "devices"
+layers = ["devices/memory"]
+aliases = ["media-memory", "ram", "memory-symbolic"]
+
+[[icon]]
+name = "gpu"
+context = "devices"
+layers = ["devices/gpu"]
+aliases = ["video-card", "gpu-symbolic", "graphics-card"]
+
+[[icon]]
+name = "printer-network"
+context = "devices"
+layers = ["devices/printer", "badges/updown"]
+aliases = ["printer-remote"]
+
+# More applications (generic names that Debian programs fall back to)
+
+[[icon]]
+name = "internet-mail"
+context = "apps"
+layers = ["parts/mail"]
+aliases = ["mail-client", "thunderbird", "org.mozilla.Thunderbird", "evolution", "org.gnome.Evolution", "geary", "org.gnome.Geary", "claws-mail"]
+
+[[icon]]
+name = "office-suite"
+context = "apps"
+layers = ["categories/briefcase", "badges/star"]
+aliases = ["libreoffice-startcenter", "libreoffice-main", "org.libreoffice.LibreOffice", "applications-office-suite"]
+
+[[icon]]
+name = "libreoffice-writer"
+context = "apps"
+layers = ["parts/page", "mimetypes/text", "apps/pencil"]
+aliases = ["libreoffice-writer-symbolic", "abiword", "org.onlyoffice.desktopeditors"]
+
+[[icon]]
+name = "libreoffice-calc"
+context = "apps"
+layers = ["parts/page", "mimetypes/sheet"]
+aliases = ["gnumeric", "org.gnome.gnumeric"]
+
+[[icon]]
+name = "libreoffice-impress"
+context = "apps"
+layers = ["parts/page", "mimetypes/slides"]
+
+[[icon]]
+name = "libreoffice-draw"
+context = "apps"
+layers = ["parts/page", "mimetypes/drawing"]
+
+[[icon]]
+name = "multimedia-video-player"
+context = "apps"
+layers = ["devices/monitor", "apps/play-screen"]
+aliases = ["video-player", "vlc", "mpv", "totem", "org.gnome.Totem", "celluloid", "io.github.celluloid_player.Celluloid", "parole", "smplayer", "dragonplayer"]
+
+[[icon]]
+name = "multimedia-audio-player"
+context = "apps"
+layers = ["devices/headphones", "badges/plus"]
+aliases = ["audio-player", "rhythmbox", "org.gnome.Rhythmbox3", "audacious", "lollypop", "elisa", "org.kde.elisa", "clementine", "strawberry"]
+
+[[icon]]
+name = "audio-recorder"
+context = "apps"
+layers = ["panel/microphone", "badges/record"]
+aliases = ["gnome-sound-recorder", "org.gnome.SoundRecorder", "audacity"]
+
+[[icon]]
+name = "camera-app"
+context = "apps"
+layers = ["devices/camera-photo", "badges/plus"]
+aliases = ["cheese", "org.gnome.Cheese", "org.gnome.Snapshot", "kamoso"]
+
+[[icon]]
+name = "image-editor"
+context = "apps"
+layers = ["categories/palette"]
+aliases = ["gimp", "org.gimp.GIMP", "krita", "org.kde.krita", "inkscape", "org.inkscape.Inkscape", "pinta", "mypaint"]
+
+[[icon]]
+name = "pdf-viewer"
+context = "apps"
+layers = ["parts/page", "mimetypes/pdf"]
+aliases = ["evince", "org.gnome.Evince", "okular", "org.kde.okular", "atril", "qpdfview", "org.gnome.Papers"]
+
+[[icon]]
+name = "archive-manager"
+context = "apps"
+layers = ["mimetypes/package", "badges/down"]
+aliases = ["file-roller", "org.gnome.FileRoller", "ark", "org.kde.ark", "engrampa", "xarchiver"]
+
+[[icon]]
+name = "software-store"
+context = "apps"
+layers = ["mimetypes/package", "badges/star"]
+aliases = ["gnome-software", "org.gnome.Software", "plasmadiscover", "org.kde.discover", "synaptic", "system-software-install"]
+
+[[icon]]
+name = "system-software-update"
+context = "apps"
+layers = ["mimetypes/package", "badges/up"]
+aliases = ["update-manager", "software-update", "software-properties"]
+
+[[icon]]
+name = "system-installer"
+context = "apps"
+layers = ["devices/media-optical", "badges/down"]
+aliases = ["calamares", "debian-installer", "system-installer-symbolic"]
+
+[[icon]]
+name = "disk-utility"
+context = "apps"
+layers = ["devices/drive-harddisk", "badges/check"]
+aliases = ["gnome-disks", "org.gnome.DiskUtility", "disks", "baobab", "org.gnome.baobab"]
+
+[[icon]]
+name = "partition-manager"
+context = "apps"
+layers = ["devices/drive-multidisk", "badges/gear"]
+aliases = ["gparted", "partitionmanager", "org.kde.partitionmanager"]
+
+[[icon]]
+name = "hardware-info"
+context = "apps"
+layers = ["categories/chip", "badges/info"]
+aliases = ["hardinfo", "hardinfo2", "cpu-x", "io.missioncenter.MissionCenter"]
+
+[[icon]]
+name = "printer-settings"
+context = "apps"
+layers = ["devices/printer", "badges/gear"]
+aliases = ["system-config-printer", "printer-settings-symbolic"]
+
+[[icon]]
+name = "bluetooth-manager"
+context = "apps"
+layers = ["devices/bluetooth", "badges/gear"]
+aliases = ["blueman", "blueman-manager", "bluedevil"]
+
+[[icon]]
+name = "network-manager"
+context = "apps"
+layers = ["places/network-workgroup", "badges/gear"]
+aliases = ["nm-connection-editor", "network-manager-symbolic", "preferences-system-network-proxy"]
+
+[[icon]]
+name = "vpn-client"
+context = "apps"
+layers = ["panel/shield", "badges/updown"]
+aliases = ["vpn", "openvpn", "wireguard", "protonvpn"]
+
+[[icon]]
+name = "password-manager"
+context = "apps"
+layers = ["status/password", "badges/lock"]
+aliases = ["keepassxc", "org.keepassxc.KeePassXC", "seahorse", "org.gnome.seahorse.Application", "bitwarden", "com.bitwarden.desktop"]
+
+[[icon]]
+name = "screenshot-tool"
+context = "apps"
+layers = ["devices/monitor", "apps/viewfinder"]
+aliases = ["accessories-screenshot", "applets-screenshooter", "org.gnome.Screenshot", "flameshot", "spectacle", "org.kde.spectacle"]
+
+[[icon]]
+name = "color-picker"
+context = "apps"
+layers = ["apps/pipette"]
+aliases = ["gcolor3", "org.gnome.design.Palette", "kcolorchooser"]
+
+[[icon]]
+name = "clock-app"
+context = "apps"
+layers = ["categories/clock"]
+aliases = ["org.gnome.clocks", "gnome-clocks", "alarm-clock", "kclock"]
+
+[[icon]]
+name = "calendar-app"
+context = "apps"
+layers = ["parts/calendar"]
+aliases = ["org.gnome.Calendar", "gnome-calendar", "korganizer", "org.kde.korganizer", "office-calendar"]
+
+[[icon]]
+name = "contacts-app"
+context = "apps"
+layers = ["mimetypes/cards"]
+aliases = ["org.gnome.Contacts", "gnome-contacts", "kaddressbook", "office-address-book"]
+
+[[icon]]
+name = "notes-app"
+context = "apps"
+layers = ["apps/notes"]
+aliases = ["org.gnome.Notes", "xpad", "knotes", "com.github.xournalpp.xournalpp", "gnome-notes", "accessories-notes"]
+
+[[icon]]
+name = "maps-app"
+context = "apps"
+layers = ["apps/map"]
+aliases = ["org.gnome.Maps", "gnome-maps", "marble", "maps"]
+
+[[icon]]
+name = "weather-app"
+context = "apps"
+layers = ["weather/sun-small", "weather/cloud"]
+aliases = ["org.gnome.Weather", "gnome-weather", "kweather"]
+
+[[icon]]
+name = "chat-app"
+context = "apps"
+layers = ["apps/chat"]
+aliases = ["empathy", "pidgin", "hexchat", "polari", "org.gnome.Polari", "konversation", "telegram", "org.telegram.desktop", "signal-desktop", "element-desktop", "im-client"]
+
+[[icon]]
+name = "video-call"
+context = "apps"
+layers = ["devices/camera-web", "badges/updown"]
+aliases = ["jitsi-meet", "zoom", "skype", "linphone"]
+
+[[icon]]
+name = "remote-desktop"
+context = "apps"
+layers = ["devices/monitor", "badges/updown"]
+aliases = ["remmina", "org.remmina.Remmina", "krdc", "vinagre", "org.gnome.Connections"]
+
+[[icon]]
+name = "virtual-machine"
+context = "apps"
+layers = ["parts/window", "badges/gear"]
+aliases = ["virt-manager", "gnome-boxes", "org.gnome.Boxes", "virtualbox", "qemu"]
+
+[[icon]]
+name = "game-controller"
+context = "apps"
+layers = ["categories/gamepad", "badges/plus"]
+aliases = ["steam", "lutris", "net.lutris.Lutris", "gnome-games"]
+
+[[icon]]
+name = "development-ide"
+context = "apps"
+layers = ["parts/window", "categories/code"]
+aliases = ["code", "codium", "com.visualstudio.code", "org.gnome.Builder", "kdevelop", "geany", "qtcreator", "eclipse", "intellij-idea"]
+
+[[icon]]
+name = "git-client"
+context = "apps"
+layers = ["apps/git"]
+aliases = ["git", "gitg", "org.gnome.gitg", "git-cola", "gitk", "qgit"]
+
+[[icon]]
+name = "database-app"
+context = "apps"
+layers = ["apps/database"]
+aliases = ["sqlitebrowser", "dbeaver", "pgadmin", "mysql-workbench", "beekeeper-studio"]
+
+[[icon]]
+name = "accessories-dictionary"
+context = "apps"
+layers = ["mimetypes/book", "badges/search"]
+aliases = ["dictionary", "org.gnome.Dictionary", "goldendict", "artha"]
+
+[[icon]]
+name = "font-viewer"
+context = "apps"
+layers = ["parts/page", "mimetypes/font"]
+aliases = ["org.gnome.font-viewer", "gnome-font-viewer", "preferences-desktop-font", "kfontview", "font-manager"]
+
+[[icon]]
+name = "log-viewer"
+context = "apps"
+layers = ["parts/page", "mimetypes/text", "badges/search"]
+aliases = ["gnome-logs", "org.gnome.Logs", "ksystemlog", "logviewer"]
+
+[[icon]]
+name = "backup-app"
+context = "apps"
+layers = ["devices/drive-harddisk", "parts/sync"]
+aliases = ["deja-dup", "org.gnome.DejaDup", "backintime", "timeshift", "kbackup"]
+
+[[icon]]
+name = "firewall"
+context = "apps"
+layers = ["apps/wall", "panel/shield"]
+aliases = ["gufw", "firewall-config", "firewalld"]
+
+[[icon]]
+name = "preferences-desktop-accessibility"
+context = "apps"
+layers = ["apps/access"]
+aliases = ["accessibility", "org.gnome.Orca", "orca", "preferences-desktop-accessibility-symbolic"]
+
+[[icon]]
+name = "accessories-character-map"
+context = "apps"
+layers = ["apps/grid"]
+label = { text = "ABC", color = "#6E6E7E" }
+aliases = ["gucharmap", "org.gnome.Characters", "kcharselect", "character-map"]
+
+[[icon]]
+name = "preferences-desktop-locale"
+context = "categories"
+layers = ["parts/globe"]
+label = { text = "ABC", color = "#2F7BE0" }
+aliases = ["preferences-desktop-locale-symbolic", "locale"]
+
+[[icon]]
+name = "preferences-desktop-multimedia"
+context = "categories"
+layers = ["parts/speaker", "parts/waves-1", "parts/waves-2", "categories/clapper"]
+aliases = ["preferences-desktop-multimedia-symbolic"]
+
+[[icon]]
+name = "applications-science"
+context = "categories"
+layers = ["apps/flask"]
+aliases = ["applications-science-symbolic", "applications-education"]
+
+[[icon]]
+name = "system-help"
+context = "categories"
+layers = ["apps/lifebuoy"]
+aliases = ["system-help-symbolic"]
+
+# More actions
+
+[[icon]]
+name = "address-book-new"
+context = "actions"
+layers = ["actions/address-book-new"]
+aliases = ["address-book-new-symbolic"]
+
+[[icon]]
+name = "appointment-new"
+context = "actions"
+layers = ["actions/appointment-new"]
+aliases = ["appointment-new-symbolic"]
+
+[[icon]]
+name = "bookmark-new"
+context = "actions"
+layers = ["actions/bookmark-new"]
+aliases = ["bookmark-new-symbolic"]
+
+[[icon]]
+name = "call-start"
+context = "actions"
+layers = ["actions/call-start"]
+aliases = ["call-start-symbolic", "call-incoming"]
+
+[[icon]]
+name = "call-stop"
+context = "actions"
+layers = ["actions/call-stop"]
+aliases = ["call-end"]
+
+[[icon]]
+name = "color-fill"
+context = "actions"
+layers = ["actions/color-fill"]
+aliases = ["fill-color", "format-fill-color"]
+
+[[icon]]
+name = "contact-new"
+context = "actions"
+layers = ["actions/contact-new"]
+aliases = ["contact-new-symbolic"]
+
+[[icon]]
+name = "document-edit"
+context = "actions"
+layers = ["actions/document-edit"]
+aliases = ["editor", "edit-entry"]
+
+[[icon]]
+name = "document-export"
+context = "actions"
+layers = ["actions/document-export"]
+aliases = ["document-export-symbolic"]
+
+[[icon]]
+name = "document-import"
+context = "actions"
+layers = ["actions/document-import"]
+aliases = ["document-import-symbolic"]
+
+[[icon]]
+name = "document-open-recent"
+context = "actions"
+layers = ["actions/document-open-recent"]
+aliases = ["document-open-recent-symbolic"]
+
+[[icon]]
+name = "document-page-setup"
+context = "actions"
+layers = ["actions/document-page-setup"]
+aliases = ["document-page-setup-symbolic"]
+
+[[icon]]
+name = "document-print-preview"
+context = "actions"
+layers = ["actions/document-print-preview"]
+aliases = ["document-print-preview-symbolic"]
+
+[[icon]]
+name = "document-print"
+context = "actions"
+layers = ["actions/document-print"]
+aliases = ["document-print-symbolic"]
+
+[[icon]]
+name = "document-revert"
+context = "actions"
+layers = ["actions/document-revert"]
+aliases = ["document-revert-symbolic"]
+
+[[icon]]
+name = "document-save-as"
+context = "actions"
+layers = ["actions/document-save-as"]
+aliases = ["document-save-as-symbolic"]
+
+[[icon]]
+name = "document-send"
+context = "actions"
+layers = ["actions/document-send"]
+aliases = ["document-send-symbolic"]
+
+[[icon]]
+name = "draw-brush"
+context = "actions"
+layers = ["actions/draw-brush"]
+aliases = ["tool-paintbrush"]
+
+[[icon]]
+name = "edit-clear"
+context = "actions"
+layers = ["actions/edit-clear"]
+aliases = ["edit-clear-symbolic"]
+
+[[icon]]
+name = "edit-find-replace"
+context = "actions"
+layers = ["actions/edit-find-replace"]
+aliases = ["edit-find-replace-symbolic"]
+
+[[icon]]
+name = "edit-select-all"
+context = "actions"
+layers = ["actions/edit-select-all"]
+aliases = ["edit-select-all-symbolic"]
+
+[[icon]]
+name = "format-indent-less"
+context = "actions"
+layers = ["actions/format-indent-less"]
+aliases = ["format-indent-less-symbolic"]
+
+[[icon]]
+name = "format-indent-more"
+context = "actions"
+layers = ["actions/format-indent-more"]
+aliases = ["format-indent-more-symbolic"]
+
+[[icon]]
+name = "format-justify-center"
+context = "actions"
+layers = ["actions/format-justify-center"]
+aliases = ["format-justify-center-symbolic"]
+
+[[icon]]
+name = "format-justify-fill"
+context = "actions"
+layers = ["actions/format-justify-fill"]
+aliases = ["format-justify-fill-symbolic"]
+
+[[icon]]
+name = "format-justify-left"
+context = "actions"
+layers = ["actions/format-justify-left"]
+aliases = ["format-justify-left-symbolic"]
+
+[[icon]]
+name = "format-justify-right"
+context = "actions"
+layers = ["actions/format-justify-right"]
+aliases = ["format-justify-right-symbolic"]
+
+[[icon]]
+name = "format-text-bold"
+context = "actions"
+layers = ["actions/format-text-bold"]
+aliases = ["format-text-bold-symbolic"]
+
+[[icon]]
+name = "format-text-direction-ltr"
+context = "actions"
+layers = ["actions/format-text-direction-ltr"]
+aliases = ["format-text-direction-ltr-symbolic"]
+
+[[icon]]
+name = "format-text-direction-rtl"
+context = "actions"
+layers = ["actions/format-text-direction-rtl"]
+aliases = ["format-text-direction-rtl-symbolic"]
+
+[[icon]]
+name = "format-text-italic"
+context = "actions"
+layers = ["actions/format-text-italic"]
+aliases = ["format-text-italic-symbolic"]
+
+[[icon]]
+name = "format-text-strikethrough"
+context = "actions"
+layers = ["actions/format-text-strikethrough"]
+aliases = ["format-text-strikethrough-symbolic"]
+
+[[icon]]
+name = "format-text-underline"
+context = "actions"
+layers = ["actions/format-text-underline"]
+aliases = ["format-text-underline-symbolic"]
+
+[[icon]]
+name = "go-bottom"
+context = "actions"
+layers = ["actions/go-bottom"]
+aliases = ["go-bottom-symbolic"]
+
+[[icon]]
+name = "go-first"
+context = "actions"
+layers = ["actions/go-first"]
+aliases = ["go-first-symbolic"]
+
+[[icon]]
+name = "go-jump"
+context = "actions"
+layers = ["actions/go-jump"]
+aliases = ["go-jump-symbolic"]
+
+[[icon]]
+name = "go-last"
+context = "actions"
+layers = ["actions/go-last"]
+aliases = ["go-last-symbolic"]
+
+[[icon]]
+name = "go-top"
+context = "actions"
+layers = ["actions/go-top"]
+aliases = ["go-top-symbolic"]
+
+[[icon]]
+name = "help-about"
+context = "actions"
+layers = ["actions/help-about"]
+aliases = ["help-about-symbolic"]
+
+[[icon]]
+name = "help-contents"
+context = "actions"
+layers = ["actions/help-contents"]
+aliases = ["help-contents-symbolic"]
+
+[[icon]]
+name = "help-faq"
+context = "actions"
+layers = ["actions/help-faq"]
+aliases = ["help-faq-symbolic"]
+
+[[icon]]
+name = "image-crop"
+context = "actions"
+layers = ["actions/image-crop"]
+aliases = ["transform-crop"]
+
+[[icon]]
+name = "insert-image"
+context = "actions"
+layers = ["actions/insert-image"]
+aliases = ["insert-image-symbolic"]
+
+[[icon]]
+name = "insert-link"
+context = "actions"
+layers = ["actions/insert-link"]
+aliases = ["insert-link-symbolic"]
+
+[[icon]]
+name = "insert-object"
+context = "actions"
+layers = ["actions/insert-object"]
+aliases = ["insert-object-symbolic"]
+
+[[icon]]
+name = "insert-text"
+context = "actions"
+layers = ["actions/insert-text"]
+aliases = ["insert-text-symbolic"]
+
+[[icon]]
+name = "mail-forward"
+context = "actions"
+layers = ["actions/mail-forward"]
+aliases = ["mail-forward-symbolic"]
+
+[[icon]]
+name = "mail-mark-important"
+context = "actions"
+layers = ["actions/mail-mark-important"]
+aliases = ["mail-mark-important-symbolic"]
+
+[[icon]]
+name = "mail-mark-junk"
+context = "actions"
+layers = ["actions/mail-mark-junk"]
+aliases = ["mail-mark-junk-symbolic"]
+
+[[icon]]
+name = "mail-mark-notjunk"
+context = "actions"
+layers = ["actions/mail-mark-notjunk"]
+aliases = ["mail-mark-notjunk-symbolic"]
+
+[[icon]]
+name = "mail-mark-read"
+context = "actions"
+layers = ["actions/mail-mark-read"]
+aliases = ["mail-mark-read-symbolic"]
+
+[[icon]]
+name = "mail-mark-unread"
+context = "actions"
+layers = ["actions/mail-mark-unread"]
+aliases = ["mail-mark-unread-symbolic"]
+
+[[icon]]
+name = "mail-message-new"
+context = "actions"
+layers = ["actions/mail-message-new"]
+aliases = ["mail-message-new-symbolic"]
+
+[[icon]]
+name = "mail-reply-all"
+context = "actions"
+layers = ["actions/mail-reply-all"]
+aliases = ["mail-reply-all-symbolic"]
+
+[[icon]]
+name = "mail-reply-sender"
+context = "actions"
+layers = ["actions/mail-reply-sender"]
+aliases = ["mail-reply-sender-symbolic"]
+
+[[icon]]
+name = "mail-send-receive"
+context = "actions"
+layers = ["actions/mail-send-receive"]
+aliases = ["mail-send-receive-symbolic"]
+
+[[icon]]
+name = "mail-send"
+context = "actions"
+layers = ["actions/mail-send"]
+aliases = ["mail-send-symbolic"]
+
+[[icon]]
+name = "mark-location"
+context = "actions"
+layers = ["actions/mark-location"]
+aliases = ["mark-location-symbolic"]
+
+[[icon]]
+name = "media-mount"
+context = "actions"
+layers = ["actions/media-mount"]
+aliases = ["drive-mount"]
+
+[[icon]]
+name = "media-record"
+context = "actions"
+layers = ["actions/media-record"]
+aliases = ["media-record-symbolic"]
+
+[[icon]]
+name = "media-seek-backward"
+context = "actions"
+layers = ["actions/media-seek-backward"]
+aliases = ["media-seek-backward-symbolic"]
+
+[[icon]]
+name = "media-seek-forward"
+context = "actions"
+layers = ["actions/media-seek-forward"]
+aliases = ["media-seek-forward-symbolic"]
+
+[[icon]]
+name = "media-skip-backward"
+context = "actions"
+layers = ["actions/media-skip-backward"]
+aliases = ["media-skip-backward-symbolic"]
+
+[[icon]]
+name = "media-skip-forward"
+context = "actions"
+layers = ["actions/media-skip-forward"]
+aliases = ["media-skip-forward-symbolic"]
+
+[[icon]]
+name = "media-unmount"
+context = "actions"
+layers = ["actions/media-unmount"]
+aliases = ["drive-unmount", "media-eject-symbolic-unmount"]
+
+[[icon]]
+name = "non-starred"
+context = "actions"
+layers = ["actions/non-starred"]
+aliases = ["non-starred-symbolic"]
+
+[[icon]]
+name = "object-flip-horizontal"
+context = "actions"
+layers = ["actions/object-flip-horizontal"]
+aliases = ["object-flip-horizontal-symbolic"]
+
+[[icon]]
+name = "object-flip-vertical"
+context = "actions"
+layers = ["actions/object-flip-vertical"]
+aliases = ["object-flip-vertical-symbolic"]
+
+[[icon]]
+name = "selection-mode"
+context = "actions"
+layers = ["actions/selection-mode"]
+aliases = ["list-select", "object-select-symbolic", "checkbox-checked"]
+
+[[icon]]
+name = "starred"
+context = "actions"
+layers = ["actions/starred"]
+aliases = ["emblem-star", "starred-symbolic"]
+
+[[icon]]
+name = "system-hibernate"
+context = "actions"
+layers = ["actions/system-hibernate"]
+aliases = ["system-hibernate-symbolic"]
+
+[[icon]]
+name = "system-suspend"
+context = "actions"
+layers = ["actions/system-suspend"]
+aliases = ["system-sleep"]
+
+[[icon]]
+name = "system-switch-user"
+context = "actions"
+layers = ["actions/system-switch-user"]
+aliases = ["system-users-switch", "user-switch"]
+
+[[icon]]
+name = "tools-check-spelling"
+context = "actions"
+layers = ["actions/tools-check-spelling"]
+aliases = ["tools-check-spelling-symbolic"]
+
+[[icon]]
+name = "utilities-terminal-new"
+context = "actions"
+layers = ["actions/utilities-terminal-new"]
+aliases = ["terminal-new", "tab-new-terminal"]
+
+[[icon]]
+name = "view-dual"
+context = "actions"
+layers = ["actions/view-dual"]
+aliases = ["split-view", "view-split-left-right"]
+
+[[icon]]
+name = "view-fullscreen"
+context = "actions"
+layers = ["actions/view-fullscreen"]
+aliases = ["view-fullscreen-symbolic"]
+
+[[icon]]
+name = "view-hidden"
+context = "actions"
+layers = ["actions/view-hidden"]
+aliases = ["view-conceal"]
+
+[[icon]]
+name = "view-pin"
+context = "actions"
+layers = ["actions/view-pin"]
+aliases = ["pin", "view-pin-symbolic"]
+
+[[icon]]
+name = "view-preview"
+context = "actions"
+layers = ["actions/view-preview"]
+aliases = ["view-preview-symbolic"]
+
+[[icon]]
+name = "view-restore"
+context = "actions"
+layers = ["actions/view-restore"]
+aliases = ["view-restore-symbolic"]
+
+[[icon]]
+name = "view-reveal"
+context = "actions"
+layers = ["actions/view-reveal"]
+aliases = ["view-reveal-symbolic"]
+
+[[icon]]
+name = "view-sort-ascending"
+context = "actions"
+layers = ["actions/view-sort-ascending"]
+aliases = ["view-sort-ascending-symbolic"]
+
+[[icon]]
+name = "view-sort-descending"
+context = "actions"
+layers = ["actions/view-sort-descending"]
+aliases = ["view-sort-descending-symbolic"]
+
+[[icon]]
+name = "view-unpin"
+context = "actions"
+layers = ["actions/view-unpin"]
+aliases = ["unpin"]
+
+[[icon]]
+name = "window-keep-above"
+context = "actions"
+layers = ["actions/window-keep-above"]
+aliases = ["window-keep-above-symbolic"]
+
+[[icon]]
+name = "window-new"
+context = "actions"
+layers = ["actions/window-new"]
+aliases = ["window-new-symbolic"]

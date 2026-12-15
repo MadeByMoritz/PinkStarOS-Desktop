@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Arrow to the top edge. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#5E5E6A"/><stop offset="1" stop-color="#1E1E26"/></linearGradient><linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FF3D81"/><stop offset="1" stop-color="#C13A5C"/></linearGradient></defs>
+<rect x="2.5" y="1.5" width="11" height="2" fill="url(#d)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M8,4.5 L13.5,10.5 H10.5 V15.5 H5.5 V10.5 H2.5 Z" fill="url(#s)" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</svg>
