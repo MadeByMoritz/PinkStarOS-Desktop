@@ -262,6 +262,8 @@ pub struct FileView {
     grid_cols: usize,
     cell: Size,
     names: HashMap<Box<str>, Lines>,
+    /// The name of the current entry broken over more lines.
+    expanded: Option<(Box<str>, Lines)>,
     hover: Option<usize>,
     header_hover: Option<HeaderPart>,
     header_press: Option<HeaderPress>,
@@ -297,6 +299,7 @@ impl FileView {
             grid_cols: 1,
             cell: Size::new(96.0, 96.0),
             names: HashMap::new(),
+            expanded: None,
             hover: None,
             header_hover: None,
             header_press: None,
@@ -397,6 +400,7 @@ impl FileView {
         if self.icon_size != px {
             self.icon_size = px;
             self.names.clear();
+            self.expanded = None;
             cx.request_layout();
             cx.request_paint();
         }
@@ -717,6 +721,7 @@ impl FileView {
             ..spec
         });
         self.names.clear();
+        self.expanded = None;
         cx.emit(ActionKind::Sorted {
             column,
             ascending: !descending,
@@ -1119,6 +1124,7 @@ impl Widget for FileView {
         if line_h != self.line_h {
             self.line_h = line_h;
             self.names.clear();
+            self.expanded = None;
         }
         self.rect = rect;
         let inner = rect.inflate(-1.0);
@@ -1157,6 +1163,7 @@ impl Widget for FileView {
                 }
                 if cell_w != self.cell.w {
                     self.names.clear();
+            self.expanded = None;
                 }
                 self.grid_cols = cols;
                 self.cell = Size::new(cell_w, cell_h);
@@ -1164,6 +1171,7 @@ impl Widget for FileView {
         }
         if self.names.len() > NAME_CACHE {
             self.names.clear();
+            self.expanded = None;
         }
     }
 

@@ -294,12 +294,14 @@ impl FileView {
         let off = self.scroller.offset(cx.now);
         let items = self.visible(off);
         let room = self.text_room();
+        // Names are broken for two lines only: breaking further costs
+        // measurements for every row scrolled into view.
         for i in items.clone() {
             let Some(e) = self.model.get(i) else {
                 continue;
             };
             if !self.names.contains_key(&e.name) {
-                let lines = break_name(&e.name, room, EXPANDED_LINES, &mut |s| p.measure(s, font));
+                let lines = break_name(&e.name, room, NAME_LINES, &mut |s| p.measure(s, font));
                 self.names.insert(e.name.clone(), lines);
             }
         }
@@ -310,6 +312,12 @@ impl FileView {
             .current()
             .filter(|&c| cx.focused && self.model.is_selected(c) && items.contains(&c))
             .filter(|&c| self.rename.as_ref().is_none_or(|r| r.pos != c));
+        if let Some(e) = expanded.and_then(|c| self.model.get(c)) {
+            if self.expanded.as_ref().is_none_or(|(n, _)| *n != e.name) {
+                let lines = break_name(&e.name, room, EXPANDED_LINES, &mut |s| p.measure(s, font));
+                self.expanded = Some((e.name.clone(), lines));
+            }
+        }
         p.push_clip(view);
         for i in items.filter(|&i| Some(i) != expanded) {
             self.paint_item(p, cx, i, off, NAME_LINES);
@@ -360,7 +368,10 @@ impl FileView {
         let look = theme.row_selection(cx.focused, cx.window_active);
         let icon = self.icon_rect(cell);
         let room = self.text_room();
-        let names = self.names.get(&e.name);
+        let names = match &self.expanded {
+            Some((n, l)) if lines > NAME_LINES && *n == e.name => Some(l),
+            _ => self.names.get(&e.name),
+        };
         let shown = names.map_or(1, |n| n.shown(lines));
         let plate = self.plate_rect(cell, shown, names.map_or(room, |n| n.width(lines, room)));
         let radius = m.radius - 1.0;
