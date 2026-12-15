@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Single line text fields and multi-line text areas.
 //!
-//! Both are sunken wells with a steady pink caret; the caret does not blink
-//! because a blinking caret would wake an idle window twice a second.
-//! Selection, clipboard, undo, input methods and dropping text work the
-//! same in both.
+//! Both are sunken wells with a pink caret. The backend blinks it only for a
+//! few seconds after the last input, so an idle window stays asleep.
+//! Selection, clipboard, primary selection (middle-click paste), undo,
+//! input methods and dropping text work the same in both.
 
 use std::time::Instant;
 
@@ -217,6 +217,25 @@ fn selection_color(theme: &Theme, focused: bool) -> Rgba {
     }
 }
 
+/// Selected text becomes the primary selection, as in every X11 and
+/// Wayland program, so a middle click elsewhere pastes it.
+fn offer_primary(buf: &EditBuffer, cx: &mut Cx<'_>) {
+    if buf.selection().is_some() {
+        cx.set_primary(buf.selected_text().to_owned());
+    }
+}
+
+/// Middle click: put the caret at `at` and insert the primary selection.
+fn paste_primary(buf: &mut EditBuffer, cx: &mut Cx<'_>, at: usize) -> bool {
+    let Some(text) = cx.primary().filter(|t| !t.is_empty()) else {
+        return false;
+    };
+    buf.set_cursor(at, false);
+    let id = cx.id();
+    cx.focus(id, FocusReason::Pointer);
+    buf.insert(&text)
+}
+
 fn hover_ring(p: &mut Painter<'_>, r: Rect, hover: f32, focused: bool) {
     let theme = p.theme();
     if hover > 0.0 && !focused {
@@ -386,6 +405,9 @@ impl TextField {
         let width = Self::text_box(cx.rect()).w;
         self.follow_caret(&mut cx.resources().text, font, scale, width);
         cx.request_paint();
+        if !self.password {
+            offer_primary(&self.buf, cx);
+        }
         if edited {
             cx.emit(ActionKind::TextChanged(self.buf.text().to_owned()));
         }
@@ -463,7 +485,7 @@ impl Widget for TextField {
         let caret_x = (x0 + caret_x_in(&stops, self.shown_caret())).round();
         let caret = Rect::new(caret_x, top, 1.0, lh);
         self.caret = Some(caret);
-        if cx.focused && self.buf.selection().is_none() && !self.read_only {
+        if cx.focused && cx.caret_visible && self.buf.selection().is_none() && !self.read_only {
             let d = p.dev(caret);
             let w = p.px(1.0).max(1);
             p.fill_dev(crate::geom::IRect::new(d.x, d.y, w, d.h), pal.pink);
@@ -508,6 +530,18 @@ impl Widget for TextField {
                 }
                 self.after_change(cx, false);
                 Response::Capture
+            }
+            WidgetEvent::Press {
+                pos,
+                button: MouseButton::Middle,
+                ..
+            } => {
+                if !self.read_only {
+                    let at = self.hit(cx, pos);
+                    let edited = paste_primary(&mut self.buf, cx, at);
+                    self.after_change(cx, edited);
+                }
+                Response::Handled
             }
             WidgetEvent::Press {
                 pos,
@@ -802,6 +836,7 @@ impl TextArea {
             cx.emit(ActionKind::TextChanged(self.buf.text().to_owned()));
         }
         self.follow_caret(cx);
+        offer_primary(&self.buf, cx);
         cx.request_paint();
     }
 
@@ -943,6 +978,7 @@ impl Widget for TextArea {
         let caret = caret.translate(view.x - off.x, view.y - off.y);
         self.caret = Some(caret);
         if cx.focused
+            && cx.caret_visible
             && sel.is_none()
             && !self.read_only
             && clip.contains(Point::new(caret.x, caret.y + 1.0))
@@ -1008,6 +1044,19 @@ impl Widget for TextArea {
                 self.goal_x = None;
                 self.after_change(cx, false);
                 Response::Capture
+            }
+            WidgetEvent::Press {
+                pos,
+                button: MouseButton::Middle,
+                ..
+            } => {
+                if !self.read_only {
+                    let at = self.hit(cx, pos);
+                    let edited = paste_primary(&mut self.buf, cx, at);
+                    self.goal_x = None;
+                    self.after_change(cx, edited);
+                }
+                Response::Handled
             }
             WidgetEvent::Press {
                 pos,
@@ -1365,5 +1414,73 @@ mod tests {
             app.widget::<TextArea>(a).map(|t| t.scroller.target().y),
             Some(max)
         );
+    }
+
+    fn middle_click(app: &mut App, pos: Point) {
+        for pressed in [true, false] {
+            app.handle(
+                Event::PointerButton {
+                    pos,
+                    button: MouseButton::Middle,
+                    pressed,
+                },
+                Instant::now(),
+            );
+        }
+    }
+
+    #[test]
+    fn selections_become_the_primary_selection() {
+        let (mut app, _) = app_with(TextField::new("eins zwei"));
+        key(&mut app, Keysym::END, Modifiers::NONE);
+        let word = Modifiers {
+            ctrl: true,
+            shift: true,
+            ..Modifiers::NONE
+        };
+        key(&mut app, Keysym::LEFT, word);
+        assert_eq!(app.take_primary().as_deref(), Some("zwei"));
+        // Moving without a selection keeps the last primary selection.
+        key(&mut app, Keysym::HOME, Modifiers::NONE);
+        assert_eq!(app.take_primary(), None);
+        let (mut app, _) = app_with(TextField::new("geheim").password(true));
+        key(&mut app, Keysym::A, Modifiers::CTRL);
+        assert_eq!(app.take_primary(), None);
+    }
+
+    #[test]
+    fn middle_click_pastes_the_primary_selection() {
+        let (mut app, f) = app_with(TextField::new("ab"));
+        app.set_primary_contents(Some("X".into()));
+        middle_click(&mut app, Point::new(2.0, 12.0));
+        let text = app.widget::<TextField>(f).map(|t| t.text().to_owned());
+        assert_eq!(text.as_deref(), Some("Xab"));
+        let (mut app, a) = app_with(TextArea::new("ab").read_only(true));
+        app.set_primary_contents(Some("X".into()));
+        middle_click(&mut app, Point::new(2.0, 12.0));
+        let text = app.widget::<TextArea>(a).map(|t| t.text().to_owned());
+        assert_eq!(text.as_deref(), Some("ab"));
+    }
+
+    #[test]
+    fn hidden_caret_phase_repaints_only_the_caret() {
+        let (mut app, _) = app_with(TextField::new("abc"));
+        app.render();
+        let caret = app.ime_cursor().unwrap_or(Rect::ZERO);
+        let d = caret.to_device(1.0);
+        let pink = |app: &App| {
+            app.frame()
+                .pixel(d.x as u32, (d.y + d.h / 2) as u32)
+                .map(|c| (c.red(), c.green()))
+        };
+        assert_eq!(pink(&app), Some((0xff, 0x3d)));
+        app.set_caret_visible(false);
+        let damage = app.render();
+        assert_eq!(damage.len(), 1);
+        assert!(damage[0].w <= 4, "{damage:?}");
+        assert_ne!(pink(&app), Some((0xff, 0x3d)));
+        app.set_caret_visible(true);
+        app.render();
+        assert_eq!(pink(&app), Some((0xff, 0x3d)));
     }
 }

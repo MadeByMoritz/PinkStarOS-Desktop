@@ -35,6 +35,10 @@ const TOOLTIP_OFFSET: f32 = 20.0;
 const DRAG_LABEL_OFFSET: f32 = 12.0;
 /// Guards against widgets that keep sending each other messages.
 const DEFERRED_LIMIT: usize = 4096;
+/// Size limit of native popups until the backend knows the output.
+const DEFAULT_POPUP_LIMIT: Size = Size::new(4096.0, 4096.0);
+/// Stand-in for "no bounds" when the compositor keeps popups on screen.
+const UNBOUNDED: Rect = Rect::new(-1.0e6, -1.0e6, 2.0e6, 2.0e6);
 
 /// Layout and state properties every widget has, independent of its type.
 #[derive(Debug, Clone, PartialEq)]
@@ -103,6 +107,47 @@ struct Layer {
     placement: Placement,
     /// Passive layers (tooltips) take no input and close by themselves.
     passive: bool,
+    /// The popup the opening widget sits in; `None` for the window itself.
+    parent: Option<WidgetId>,
+    /// Content origin the compositor chose for a native popup.
+    configured: Option<Point>,
+    /// Own frame of a native popup.
+    surface: Option<PopupSurface>,
+}
+
+/// Frame and damage of a popup that is shown as a surface of its own.
+struct PopupSurface {
+    frame: Pixmap,
+    damage: Damage,
+    /// Device position of the frame's top-left pixel in window space.
+    origin: (i32, i32),
+    /// Transparent margin around the content for the drop shadow.
+    margin: f32,
+}
+
+/// A popup as the backend needs it to create and place its surface.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PopupInfo {
+    pub id: WidgetId,
+    /// Popup this one belongs to; `None` when it belongs to the window.
+    pub parent: Option<WidgetId>,
+    pub placement: Placement,
+    /// Content rectangle in logical window coordinates.
+    pub rect: Rect,
+    /// Transparent margin around the content that holds the drop shadow;
+    /// the surface covers `rect` grown by it.
+    pub margin: f32,
+    /// Takes no input (tooltips).
+    pub passive: bool,
+    /// The compositor has placed the popup.
+    pub configured: bool,
+}
+
+impl PopupInfo {
+    /// The whole surface including the shadow margin.
+    pub fn surface_rect(&self) -> Rect {
+        self.rect.inflate(self.margin)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -115,9 +160,12 @@ struct Click {
 
 struct Drag {
     payload: DragPayload,
-    source: WidgetId,
+    /// The widget that started the drag; `None` for drags from elsewhere.
+    source: Option<WidgetId>,
     pos: Point,
     target: Option<WidgetId>,
+    /// The compositor runs the drag: no label inside the window.
+    native: bool,
 }
 
 enum Deferred {
@@ -155,8 +203,24 @@ pub(crate) struct Core {
     tooltip: Option<WidgetId>,
     clipboard: Option<String>,
     clipboard_dirty: bool,
+    primary: Option<String>,
+    primary_dirty: bool,
     cursor: CursorShape,
     now: Instant,
+    /// Popups are separate surfaces (Wayland) instead of layers painted
+    /// into the window frame.
+    native_popups: bool,
+    /// Area native popups have to stay inside, in window coordinates, when
+    /// the kit places them itself; `None` leaves that to the compositor.
+    popup_bounds: Option<Rect>,
+    /// Largest size of a native popup (the output).
+    popup_limit: Size,
+    /// Drags are handed to the compositor.
+    native_dnd: bool,
+    /// A drag a widget started that the backend has not taken yet.
+    drag_start: Option<DragPayload>,
+    /// Blink phase of the text cursor, driven by the backend.
+    caret_visible: bool,
 }
 
 /// Keys that move the focus or a cursor between items.
@@ -174,11 +238,29 @@ fn is_navigation(k: Keysym) -> bool {
     )
 }
 
-/// Device size of a logical surface size.
+/// Device size of a logical surface size, rounded like the buffer size of
+/// a fractionally scaled Wayland surface and like [`Rect::to_device`].
 fn device_size(size: Size, scale: f32) -> (u32, u32) {
-    let w = (size.w * scale).ceil().max(1.0) as u32;
-    let h = (size.h * scale).ceil().max(1.0) as u32;
+    let w = (size.w * scale).round().max(1.0) as u32;
+    let h = (size.h * scale).round().max(1.0) as u32;
     (w, h)
+}
+
+/// The smallest logical step that is a whole number of device pixels at
+/// `scale`, so native popups sized in such steps have crisp edges.
+fn pixel_step(scale: f32) -> f32 {
+    for step in 1..=8u8 {
+        let d = f32::from(step) * scale;
+        if (d - d.round()).abs() < 1.0e-3 {
+            return f32::from(step);
+        }
+    }
+    1.0
+}
+
+/// Round a logical length up to whole pixel steps.
+fn snap_up(v: f32, step: f32) -> f32 {
+    (v / step - 1.0e-3).ceil().max(1.0) * step
 }
 
 impl Core {
@@ -213,8 +295,16 @@ impl Core {
             tooltip: None,
             clipboard: None,
             clipboard_dirty: false,
+            primary: None,
+            primary_dirty: false,
             cursor: CursorShape::Default,
             now,
+            native_popups: false,
+            popup_bounds: None,
+            popup_limit: DEFAULT_POPUP_LIMIT,
+            native_dnd: false,
+            drag_start: None,
+            caret_visible: true,
         }
     }
 
@@ -308,7 +398,7 @@ impl Core {
         if self.tooltip_pending.is_some_and(|(_, w)| w == id) {
             self.tooltip_pending = None;
         }
-        if self.drag.as_ref().is_some_and(|d| d.source == id) {
+        if self.drag.as_ref().is_some_and(|d| d.source == Some(id)) {
             self.drag = None;
         } else if let Some(drag) = &mut self.drag {
             if drag.target == Some(id) {
@@ -418,6 +508,7 @@ impl Core {
 
     // --- damage --------------------------------------------------------
 
+    /// Damage `r` (logical window coordinates) in the window frame.
     fn damage_logical(&mut self, r: Rect) {
         if r.is_empty() {
             return;
@@ -425,20 +516,42 @@ impl Core {
         self.damage.add(r.to_device_outer(self.scale));
     }
 
+    /// Damage `r` on the surface that shows the tree below `top`: the frame
+    /// of a native popup or the window frame.
+    fn damage_on(&mut self, top: WidgetId, r: Rect) {
+        if r.is_empty() {
+            return;
+        }
+        let d = r.to_device_outer(self.scale);
+        let surface = self
+            .layers
+            .iter_mut()
+            .find(|l| l.root == top)
+            .and_then(|l| l.surface.as_mut());
+        match surface {
+            Some(s) => s
+                .damage
+                .add(IRect::new(d.x - s.origin.0, d.y - s.origin.1, d.w, d.h)),
+            None => self.damage.add(d),
+        }
+    }
+
     /// Damage `r`, clipped by the clip rectangles of the widget's ancestors.
     fn damage_in(&mut self, id: WidgetId, r: Rect) {
         let mut r = r;
+        let mut top = id;
         let mut cur = self.parent(id);
         while let Some(p) = cur {
             let Some(n) = self.node(p) else {
                 break;
             };
+            top = p;
             if let Some(c) = n.clip {
                 r = r.intersect(&c);
             }
             cur = n.parent;
         }
-        self.damage_logical(r);
+        self.damage_on(top, r);
     }
 
     fn damage_widget(&mut self, id: WidgetId) {
@@ -450,6 +563,9 @@ impl Core {
 
     fn damage_all(&mut self) {
         self.damage.add_all();
+        for s in self.layers.iter_mut().filter_map(|l| l.surface.as_mut()) {
+            s.damage.add_all();
+        }
     }
 
     fn invalidate_layout(&mut self) {
@@ -520,12 +636,63 @@ impl Core {
         if let Some(root) = self.root {
             self.place(root, window);
         }
-        let layers: Vec<(WidgetId, Placement)> =
-            self.layers.iter().map(|l| (l.root, l.placement)).collect();
-        for (root, placement) in layers {
-            let size = self.measure(root, self.size);
-            let rect = place_popup(placement, size, window);
+        let layers: Vec<(WidgetId, Placement, Option<Point>)> = self
+            .layers
+            .iter()
+            .map(|l| (l.root, l.placement, l.configured))
+            .collect();
+        for (root, placement, configured) in layers {
+            if !self.native_popups {
+                let size = self.measure(root, self.size);
+                let rect = place_popup(placement, size, window);
+                self.place(root, rect);
+                continue;
+            }
+            let step = pixel_step(self.scale);
+            let size = self.measure(root, self.popup_limit);
+            let size = Size::new(snap_up(size.w, step), snap_up(size.h, step));
+            let rect = match (configured, placement) {
+                (Some(p), _) => Rect::new(p.x, p.y, size.w, size.h),
+                (None, Placement::Center) => place_popup(placement, size, window),
+                (None, _) => place_popup(placement, size, self.popup_bounds.unwrap_or(UNBOUNDED)),
+            };
+            self.fit_surface(root, rect, step);
             self.place(root, rect);
+        }
+    }
+
+    /// Size and position the frame of a native popup for its content
+    /// rectangle; a frame that changes is painted anew.
+    fn fit_surface(&mut self, root: WidgetId, rect: Rect, step: f32) {
+        let scale = self.scale;
+        let margin = snap_up(self.theme.metrics.shadow, step);
+        let outer = rect.inflate(margin);
+        let d = outer.to_device(scale);
+        let (w, h) = device_size(outer.size(), scale);
+        let Some(layer) = self.layers.iter_mut().find(|l| l.root == root) else {
+            return;
+        };
+        let bounds = IRect::new(0, 0, w as i32, h as i32);
+        match &mut layer.surface {
+            Some(s) if s.frame.width() == w && s.frame.height() == h => {
+                if s.origin != (d.x, d.y) || s.margin != margin {
+                    s.origin = (d.x, d.y);
+                    s.margin = margin;
+                    s.damage.add_all();
+                }
+            }
+            surface => {
+                if let Some(frame) = Pixmap::new(w, h) {
+                    let mut damage = Damage::new(bounds);
+                    damage.add_all();
+                    *surface = Some(PopupSurface {
+                        frame,
+                        damage,
+                        origin: (d.x, d.y),
+                        margin,
+                    });
+                }
+            }
         }
     }
 
@@ -625,19 +792,28 @@ impl Core {
 
     // --- popups --------------------------------------------------------
 
+    /// Open a popup; `near` is the widget it belongs to, which decides the
+    /// parent surface of a native popup.
     fn open_popup(
         &mut self,
         widget: Box<dyn Widget>,
         owner: Option<WidgetId>,
+        near: Option<WidgetId>,
         placement: Placement,
         passive: bool,
     ) -> WidgetId {
+        let parent = near
+            .map(|n| self.top(n))
+            .filter(|t| self.layers.iter().any(|l| l.root == *t));
         let id = self.alloc(widget);
         self.layers.push(Layer {
             root: id,
             owner,
             placement,
             passive,
+            parent,
+            configured: None,
+            surface: None,
         });
         self.invalidate_layout();
         id
@@ -651,8 +827,10 @@ impl Core {
         let closed: Vec<Layer> = self.layers.drain(index..).collect();
         let outset = self.theme.metrics.paint_outset();
         for layer in closed.iter().rev() {
-            if let Some(rect) = self.node(layer.root).map(|n| n.rect) {
-                self.damage_logical(rect.inflate(outset));
+            if layer.surface.is_none() {
+                if let Some(rect) = self.node(layer.root).map(|n| n.rect) {
+                    self.damage_logical(rect.inflate(outset));
+                }
             }
             let inside =
                 |s: Option<WidgetId>, core: &Core| s.is_some_and(|s| core.is_inside(s, layer.root));
@@ -797,6 +975,10 @@ impl Core {
 
     fn pointer_move(&mut self, pos: Point) {
         self.pointer = Some(pos);
+        if self.native_drag() {
+            // Only the compositor's drag events move a native drag.
+            return;
+        }
         if self.drag.is_some() {
             self.drag_move(pos);
             return;
@@ -832,6 +1014,10 @@ impl Core {
 
     fn press(&mut self, pos: Point, button: MouseButton) {
         self.pointer = Some(pos);
+        if self.native_drag() {
+            // The compositor ended the drag without telling the source.
+            self.drag_end();
+        }
         self.close_tooltip();
         self.focus_visible = false;
         if self.top_menu().is_some() && !self.in_menu(pos) {
@@ -925,7 +1111,7 @@ impl Core {
             }
             return;
         }
-        if key.keysym == Keysym::ESCAPE && self.drag.is_some() {
+        if key.keysym == Keysym::ESCAPE && self.drag.is_some() && !self.native_drag() {
             self.cancel_drag();
             return;
         }
@@ -991,7 +1177,7 @@ impl Core {
     // --- drag and drop -------------------------------------------------
 
     fn drag_label_rect(&mut self) -> Option<Rect> {
-        let drag = self.drag.as_ref()?;
+        let drag = self.drag.as_ref().filter(|d| !d.native)?;
         let label = DragLabel::new(&drag.payload);
         let size = label.size(&mut self.res.text, &self.theme);
         Some(Rect::new(
@@ -1012,13 +1198,99 @@ impl Core {
     fn start_drag(&mut self, source: WidgetId, payload: DragPayload) {
         let pos = self.pointer.unwrap_or_default();
         self.close_tooltip();
+        let native = self.native_dnd;
+        if native {
+            // The compositor reports the drag back once it runs it.
+            self.drag_start = Some(payload.clone());
+        }
         self.drag = Some(Drag {
             payload,
-            source,
+            source: Some(source),
             pos,
             target: None,
+            native,
         });
+        if !native {
+            self.drag_move(pos);
+        }
+    }
+
+    fn native_drag(&self) -> bool {
+        self.drag.as_ref().is_some_and(|d| d.native)
+    }
+
+    /// A compositor drag entered; drags of this window keep their payload.
+    fn external_drag_enter(&mut self, pos: Point, payload: DragPayload) {
+        self.close_tooltip();
+        if self.drag.as_ref().is_none_or(|d| d.source.is_none()) {
+            self.drag = Some(Drag {
+                payload,
+                source: None,
+                pos,
+                target: None,
+                native: true,
+            });
+        }
         self.drag_move(pos);
+    }
+
+    fn external_drag_leave(&mut self) {
+        let Some(drag) = self.drag.as_mut() else {
+            return;
+        };
+        let target = drag.target.take();
+        if drag.source.is_none() {
+            self.drag = None;
+        }
+        if let Some(t) = target {
+            self.send(t, WidgetEvent::DragLeave);
+        }
+        self.cursor = CursorShape::Default;
+    }
+
+    fn external_drop(&mut self, pos: Point, payload: DragPayload) {
+        if self.drag.is_none() {
+            return;
+        }
+        self.drag_move(pos);
+        let Some(drag) = self.drag.as_mut() else {
+            return;
+        };
+        let target = drag.target.take();
+        if drag.source.is_none() {
+            self.drag = None;
+        }
+        if let Some(t) = target {
+            self.send(t, WidgetEvent::Drop { payload, pos });
+        }
+        self.cursor = CursorShape::Default;
+    }
+
+    /// The compositor drag this window started is over: the widget that
+    /// started it still holds the pointer and gets its release.
+    fn drag_end(&mut self) {
+        self.drag_start = None;
+        let Some(drag) = self.drag.take() else {
+            return;
+        };
+        if let Some(t) = drag.target {
+            self.send(t, WidgetEvent::DragLeave);
+        }
+        if let Some(c) = self.capture.take() {
+            let pos = self.pointer.unwrap_or(drag.pos);
+            self.send(
+                c,
+                WidgetEvent::Release {
+                    pos,
+                    button: MouseButton::Left,
+                    inside: false,
+                },
+            );
+        }
+        // The pointer was away during the drag; hover what is below it now.
+        let hit = self.pointer.and_then(|p| self.hit(p));
+        self.set_hover(hit);
+        self.cursor = CursorShape::Default;
     }
 
     /// The widget under `pos` or its nearest ancestor that takes the drop.
@@ -1138,7 +1410,13 @@ impl Core {
         };
         let pos = self.pointer.unwrap_or_default();
         let at = Point::new(pos.x, pos.y + TOOLTIP_OFFSET);
-        let id = self.open_popup(Box::new(Tooltip::new(text)), None, Placement::At(at), true);
+        let id = self.open_popup(
+            Box::new(Tooltip::new(text)),
+            None,
+            Some(owner),
+            Placement::At(at),
+            true,
+        );
         self.tooltip = Some(id);
     }
 }
@@ -1370,7 +1648,7 @@ impl Cx<'_> {
     /// [`WidgetEvent::PopupClosed`] when it closes.
     pub fn open_popup(&mut self, widget: Box<dyn Widget>, placement: Placement) -> WidgetId {
         let owner = Some(self.id);
-        self.core.open_popup(widget, owner, placement, false)
+        self.core.open_popup(widget, owner, owner, placement, false)
     }
 
     /// Close a popup and all popups opened after it.
@@ -1417,6 +1695,19 @@ impl Cx<'_> {
         self.core.clipboard.clone()
     }
 
+    /// Offer selected text as the primary selection.
+    pub fn set_primary(&mut self, text: String) {
+        if self.core.primary.as_deref() != Some(text.as_str()) {
+            self.core.primary = Some(text);
+            self.core.primary_dirty = true;
+        }
+    }
+
+    /// The primary selection, for middle-click paste.
+    pub fn primary(&self) -> Option<String> {
+        self.core.primary.clone()
+    }
+
     /// Start dragging `payload`; the pointer is captured by this widget.
     pub fn start_drag(&mut self, payload: DragPayload) {
         let id = self.id;
@@ -1436,8 +1727,24 @@ struct PaintState {
     window_active: bool,
     focus_visible: bool,
     mnemonics: bool,
+    caret_visible: bool,
     now: Instant,
     outset: f32,
+}
+
+impl Core {
+    fn paint_state(&self) -> PaintState {
+        PaintState {
+            focus: self.focus,
+            hover: self.hover,
+            window_active: self.window_active,
+            focus_visible: self.focus_visible,
+            mnemonics: self.mods.alt,
+            caret_visible: self.caret_visible,
+            now: self.now,
+            outset: self.theme.metrics.paint_outset(),
+        }
+    }
 }
 
 fn slot_node(slots: &mut [Slot], id: WidgetId) -> Option<&mut Node> {
@@ -1477,6 +1784,7 @@ fn paint_node(
         disabled,
         mnemonics: st.mnemonics,
         window_active: st.window_active,
+        caret_visible: st.caret_visible,
         now: st.now,
     };
     widget.paint(p, &cx);
@@ -1658,9 +1966,157 @@ impl App {
     pub fn open_popup(&mut self, widget: impl Widget, placement: Placement) -> WidgetId {
         let id = self
             .core
-            .open_popup(Box::new(widget), None, placement, false);
+            .open_popup(Box::new(widget), None, None, placement, false);
         self.core.flush();
         id
+    }
+
+    /// Open an application popup that belongs to the popup `near` sits in,
+    /// so a native popup gets the right parent surface.
+    pub fn open_popup_near(
+        &mut self,
+        widget: impl Widget,
+        near: WidgetId,
+        placement: Placement,
+    ) -> WidgetId {
+        let id = self
+            .core
+            .open_popup(Box::new(widget), None, Some(near), placement, false);
+        self.core.flush();
+        id
+    }
+
+    /// Close one popup and every popup opened after it.
+    pub fn close_popup(&mut self, id: WidgetId) {
+        self.core.close_popup(id);
+        self.core.flush();
+    }
+
+    // --- native popups -------------------------------------------------
+
+    /// Show popups as surfaces of their own instead of painting them into
+    /// the window frame. Open popups close.
+    pub fn set_native_popups(&mut self, native: bool) {
+        if native == self.core.native_popups {
+            return;
+        }
+        if let Some(first) = self.core.layers.first().map(|l| l.root) {
+            self.core.close_popup(first);
+        }
+        self.core.native_popups = native;
+        self.core.flush();
+    }
+
+    pub fn native_popups(&self) -> bool {
+        self.core.native_popups
+    }
+
+    /// Area in window coordinates native popups must stay inside when the
+    /// compositor does not keep them on screen (popups of layer surfaces).
+    pub fn set_popup_bounds(&mut self, bounds: Option<Rect>) {
+        if bounds != self.core.popup_bounds {
+            self.core.popup_bounds = bounds;
+            self.core.needs_layout = true;
+        }
+    }
+
+    /// Largest size of a native popup, normally the output size.
+    pub fn set_popup_limit(&mut self, limit: Size) {
+        let limit = Size::new(limit.w.max(1.0), limit.h.max(1.0));
+        if limit != self.core.popup_limit {
+            self.core.popup_limit = limit;
+            self.core.invalidate_layout();
+        }
+    }
+
+    /// Open popups from bottom to top, laid out.
+    pub fn popups(&mut self) -> Vec<PopupInfo> {
+        self.core.layout();
+        let core = &self.core;
+        core.layers
+            .iter()
+            .map(|l| PopupInfo {
+                id: l.root,
+                parent: l.parent,
+                placement: l.placement,
+                rect: core.node(l.root).map_or(Rect::ZERO, |n| n.rect),
+                margin: l.surface.as_ref().map_or(0.0, |s| s.margin),
+                passive: l.passive,
+                configured: l.configured.is_some(),
+            })
+            .collect()
+    }
+
+    /// The compositor placed a native popup with its content at `origin`
+    /// (logical window coordinates).
+    pub fn configure_popup(&mut self, id: WidgetId, origin: Point) {
+        let Some(layer) = self.core.layers.iter_mut().find(|l| l.root == id) else {
+            return;
+        };
+        if layer.configured != Some(origin) {
+            layer.configured = Some(origin);
+            self.core.needs_layout = true;
+        }
+    }
+
+    /// Paint everything damaged in a native popup since its last frame and
+    /// return the repainted rectangles in frame pixels.
+    pub fn render_popup(&mut self, id: WidgetId) -> Vec<IRect> {
+        self.core.layout();
+        let st = self.core.paint_state();
+        let Core {
+            layers,
+            slots,
+            res,
+            theme,
+            scale,
+            ..
+        } = &mut self.core;
+        let Some(surface) = layers
+            .iter_mut()
+            .find(|l| l.root == id)
+            .and_then(|l| l.surface.as_mut())
+        else {
+            return Vec::new();
+        };
+        let rects = surface.damage.take();
+        if rects.is_empty() {
+            return rects;
+        }
+        res.text.next_frame();
+        let (ox, oy) = surface.origin;
+        for &r in &rects {
+            // Fresh pixmaps are transparent, which the shadow margin needs.
+            let Some(mut layer) = Pixmap::new(r.w as u32, r.h as u32) else {
+                continue;
+            };
+            {
+                let mut p = Painter::new(&mut layer, (ox + r.x, oy + r.y), *scale, theme, res);
+                paint_node(slots, &st, &mut p, id, false);
+            }
+            blit(&mut surface.frame, &layer, r.x, r.y);
+        }
+        rects
+    }
+
+    /// The frame of a native popup.
+    pub fn popup_frame(&self, id: WidgetId) -> Option<&Pixmap> {
+        self.core
+            .layers
+            .iter()
+            .find(|l| l.root == id)
+            .and_then(|l| l.surface.as_ref())
+            .map(|s| &s.frame)
+    }
+
+    /// Whether a native popup has something to paint.
+    pub fn popup_needs_frame(&self, id: WidgetId) -> bool {
+        self.core
+            .layers
+            .iter()
+            .find(|l| l.root == id)
+            .and_then(|l| l.surface.as_ref())
+            .is_some_and(|s| !s.damage.is_empty())
     }
 
     pub fn close_popups(&mut self) {
@@ -1751,6 +2207,80 @@ impl App {
         self.core.clipboard_dirty = false;
     }
 
+    /// Text a widget selected since the last call, to offer as the primary
+    /// selection (middle-click paste).
+    pub fn take_primary(&mut self) -> Option<String> {
+        if !self.core.primary_dirty {
+            return None;
+        }
+        self.core.primary_dirty = false;
+        self.core.primary.clone()
+    }
+
+    /// Text of the current primary selection of the seat.
+    pub fn set_primary_contents(&mut self, text: Option<String>) {
+        self.core.primary = text;
+        self.core.primary_dirty = false;
+    }
+
+    // --- text cursor blinking --------------------------------------------
+
+    /// Show or hide the text cursor of the focused widget; the backend
+    /// blinks it while the window is active.
+    pub fn set_caret_visible(&mut self, visible: bool) {
+        if visible == self.core.caret_visible {
+            return;
+        }
+        self.core.caret_visible = visible;
+        if let (Some(f), Some(caret)) = (self.core.focus, self.ime_cursor()) {
+            self.core.damage_in(f, caret.inflate(1.0));
+        }
+    }
+
+    pub fn caret_visible(&self) -> bool {
+        self.core.caret_visible
+    }
+
+    // --- drags run by the compositor --------------------------------------
+
+    /// Hand drags to the compositor; the backend then reports them back
+    /// with the drag events of [`Event`].
+    pub fn set_native_dnd(&mut self, native: bool) {
+        self.core.native_dnd = native;
+    }
+
+    /// A drag a widget started, for the backend to start at the compositor.
+    pub fn take_drag_start(&mut self) -> Option<DragPayload> {
+        self.core.drag_start.take()
+    }
+
+    /// Whether a widget under the drag would take the drop.
+    pub fn drag_target_accepts(&self) -> bool {
+        self.core.drag.as_ref().is_some_and(|d| d.target.is_some())
+    }
+
+    /// The label shown next to the pointer during a drag, painted with its
+    /// offset from the pointer into a transparent image, and the logical
+    /// size of that image.
+    pub fn render_drag_icon(&mut self, payload: &DragPayload) -> Option<(Pixmap, Size)> {
+        let core = &mut self.core;
+        let label = DragLabel::new(payload);
+        let size = label.size(&mut core.res.text, &core.theme);
+        let margin = core.theme.metrics.shadow;
+        let step = pixel_step(core.scale);
+        let logical = Size::new(
+            snap_up(DRAG_LABEL_OFFSET + size.w + margin, step),
+            snap_up(DRAG_LABEL_OFFSET + size.h + margin, step),
+        );
+        let (w, h) = device_size(logical, core.scale);
+        let mut pixmap = Pixmap::new(w, h)?;
+        {
+            let mut p = Painter::new(&mut pixmap, (0, 0), core.scale, &core.theme, &mut core.res);
+            label.paint(&mut p, Point::new(DRAG_LABEL_OFFSET, DRAG_LABEL_OFFSET));
+        }
+        Some((pixmap, logical))
+    }
+
     // --- events and frames ---------------------------------------------
 
     pub fn handle(&mut self, event: Event, now: Instant) {
@@ -1779,7 +2309,9 @@ impl App {
                     if !active {
                         core.close_menus();
                         core.close_tooltip();
-                        core.cancel_drag();
+                        if !core.native_drag() {
+                            core.cancel_drag();
+                        }
                     }
                     // Selections turn graphite and the caret hides.
                     if let Some(f) = core.focus {
@@ -1800,6 +2332,15 @@ impl App {
                     self.resize_frame();
                 }
             }
+            Event::DragEnter { pos, payload } => core.external_drag_enter(pos, payload),
+            Event::DragMove(pos) => {
+                if core.drag.is_some() {
+                    core.drag_move(pos);
+                }
+            }
+            Event::DragLeave => core.external_drag_leave(),
+            Event::Drop { pos, payload } => core.external_drop(pos, payload),
+            Event::DragEnd => core.drag_end(),
         }
         self.core.flush();
     }
@@ -1861,22 +2402,17 @@ impl App {
             return rects;
         }
         self.core.res.text.next_frame();
+        let st = self.core.paint_state();
         let core = &mut self.core;
-        let st = PaintState {
-            focus: core.focus,
-            hover: core.hover,
-            window_active: core.window_active,
-            focus_visible: core.focus_visible,
-            mnemonics: core.mods.alt,
-            now: core.now,
-            outset: core.theme.metrics.paint_outset(),
-        };
-        let roots: Vec<WidgetId> = core
-            .root
-            .into_iter()
-            .chain(core.layers.iter().map(|l| l.root))
-            .collect();
-        let drag = core.drag.as_ref().map(|d| (d.payload.clone(), d.pos));
+        let mut roots: Vec<WidgetId> = core.root.into_iter().collect();
+        if !core.native_popups {
+            roots.extend(core.layers.iter().map(|l| l.root));
+        }
+        let drag = core
+            .drag
+            .as_ref()
+            .filter(|d| !d.native)
+            .map(|d| (d.payload.clone(), d.pos));
         for &r in &rects {
             let Some(mut layer) = Pixmap::new(r.w as u32, r.h as u32) else {
                 continue;
@@ -1953,6 +2489,7 @@ mod tests {
         frames: u32,
         drop: bool,
         drag: bool,
+        pressed: bool,
     }
 
     impl Probe {
@@ -1967,6 +2504,7 @@ mod tests {
                 frames: 0,
                 drop: false,
                 drag: false,
+                pressed: false,
             }
         }
 
@@ -1996,7 +2534,7 @@ mod tests {
                 WidgetEvent::PointerEnter => self.note("enter"),
                 WidgetEvent::PointerLeave => self.note("leave"),
                 WidgetEvent::PointerMove(_) => {
-                    if self.drag && !cx.dragging() {
+                    if self.drag && self.pressed && !cx.dragging() {
                         cx.start_drag(DragPayload {
                             mime: "text/plain".into(),
                             data: self.name.into(),
@@ -2007,6 +2545,7 @@ mod tests {
                     return Response::Ignored;
                 }
                 WidgetEvent::Press { clicks, .. } => {
+                    self.pressed = true;
                     self.note(&format!("press{clicks}"));
                     if self.frames > 0 {
                         cx.animate();
@@ -2018,6 +2557,7 @@ mod tests {
                     };
                 }
                 WidgetEvent::Release { inside, .. } => {
+                    self.pressed = false;
                     self.note(if inside { "release-in" } else { "release-out" })
                 }
                 WidgetEvent::FocusIn(_) => self.note("focus-in"),
@@ -2255,6 +2795,7 @@ mod tests {
         let popup = app.core.open_popup(
             Box::new(Probe::new("p", &l)),
             Some(a),
+            Some(a),
             Placement::At(Point::new(50.0, 50.0)),
             false,
         );
@@ -2445,5 +2986,252 @@ mod tests {
         assert!(app.widget::<Probe>(a).is_none());
         assert_eq!(app.widget::<Probe>(c).map(|p| p.name), Some("c"));
         assert_eq!(app.children(app.root().unwrap_or(c)).len(), 1);
+    }
+
+    fn press_at(app: &mut App, x: f32, y: f32, pressed: bool, now: Instant) {
+        app.handle(
+            Event::PointerButton {
+                pos: Point::new(x, y),
+                button: MouseButton::Left,
+                pressed,
+            },
+            now,
+        );
+    }
+
+    fn text_payload(data: &str) -> DragPayload {
+        DragPayload {
+            mime: "text/plain".into(),
+            data: data.into(),
+            label: data.into(),
+            icon: None,
+        }
+    }
+
+    #[test]
+    fn pixel_steps_make_whole_device_pixels() {
+        assert_eq!(pixel_step(1.0), 1.0);
+        assert_eq!(pixel_step(1.5), 2.0);
+        assert_eq!(pixel_step(1.25), 4.0);
+        assert_eq!(pixel_step(2.0), 1.0);
+        assert_eq!(pixel_step(1.1), 1.0);
+        assert_eq!(snap_up(13.0, 2.0), 14.0);
+        assert_eq!(snap_up(14.0, 2.0), 14.0);
+        assert_eq!(snap_up(0.0, 4.0), 4.0);
+    }
+
+    #[test]
+    fn frame_size_rounds_like_wayland_buffers() {
+        let app = App::new(Theme::default(), Size::new(641.0, 10.0), 1.25)
+            .unwrap_or_else(|| panic!("frame"));
+        assert_eq!(app.frame().width(), 801);
+        assert_eq!(app.frame().height(), 13);
+    }
+
+    #[test]
+    fn native_popups_paint_into_frames_of_their_own() {
+        let l = log();
+        let (mut app, a, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        app.set_native_popups(true);
+        // Near the bottom edge: native popups may leave the window.
+        let anchor = Rect::new(10.0, 90.0, 50.0, 10.0);
+        let p = app.open_popup_near(Probe::new("p", &l), a, Placement::Below(anchor));
+        let info = app.popups();
+        assert_eq!(info.len(), 1);
+        assert_eq!(info[0].parent, None);
+        assert_eq!(info[0].rect, Rect::new(10.0, 100.0, 100.0, 20.0));
+        assert_eq!(info[0].margin, 4.0);
+        assert_eq!(info[0].surface_rect(), Rect::new(6.0, 96.0, 108.0, 28.0));
+        assert!(!info[0].configured);
+        assert!(app.render().is_empty(), "the window frame stays untouched");
+        assert_eq!(app.render_popup(p), [IRect::new(0, 0, 108, 28)]);
+        let frame = app.popup_frame(p).unwrap_or_else(|| panic!("popup frame"));
+        let corner = frame.pixel(0, 0).map(|c| c.alpha());
+        let inside = frame.pixel(50, 14).map(|c| (c.red(), c.alpha()));
+        assert_eq!(corner, Some(0), "the margin is transparent");
+        assert_eq!(inside, Some((0xff, 0xff)), "the content is opaque pink");
+        assert!(app.render_popup(p).is_empty());
+
+        // The compositor flips it above the anchor.
+        app.configure_popup(p, Point::new(10.0, 70.0));
+        assert_eq!(app.popups()[0].rect, Rect::new(10.0, 70.0, 100.0, 20.0));
+        assert!(app.popups()[0].configured);
+        assert_eq!(app.render_popup(p), [IRect::new(0, 0, 108, 28)]);
+
+        // Repaints inside the popup stay in its frame.
+        app.with_widget::<Probe, _>(p, |_, cx| cx.request_paint());
+        assert!(app.render().is_empty());
+        assert!(!app.render_popup(p).is_empty());
+
+        app.close_popup(p);
+        assert_eq!(app.popup_count(), 0);
+        assert!(app.render().is_empty(), "closing needs no repaint below");
+        assert!(app.popup_frame(p).is_none());
+    }
+
+    #[test]
+    fn native_popups_know_their_parent_and_snap_to_device_pixels() {
+        let l = log();
+        let (mut app, a, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        app.handle(Event::Scale(1.5), Instant::now());
+        app.set_native_popups(true);
+        let mut odd = Probe::new("p", &l);
+        odd.size = Size::new(101.0, 21.0);
+        let p = app.open_popup_near(odd, a, Placement::At(Point::new(20.0, 20.0)));
+        let q = app
+            .with_widget::<Probe, _>(p, |_, cx| {
+                let anchor = cx.rect();
+                cx.open_popup(Box::new(Probe::new("q", &l)), Placement::RightOf(anchor))
+            })
+            .unwrap_or_else(|| panic!("submenu"));
+        let info = app.popups();
+        assert_eq!(info.len(), 2);
+        assert_eq!(info[0].rect.size(), Size::new(102.0, 22.0));
+        assert_eq!(info[1].id, q);
+        assert_eq!(info[1].parent, Some(p));
+        assert_eq!(info[1].rect.x, info[0].rect.right());
+        app.render_popup(p);
+        let frame = app.popup_frame(p).map(|f| (f.width(), f.height()));
+        assert_eq!(frame, Some((165, 45)));
+        // Closing the parent closes the submenu too.
+        app.close_popup(p);
+        assert_eq!(app.popup_count(), 0);
+    }
+
+    #[test]
+    fn layer_surfaces_bound_their_popups() {
+        let l = log();
+        let (mut app, a, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        app.set_native_popups(true);
+        // A bar at the bottom of a 400 px high output.
+        app.set_popup_bounds(Some(Rect::new(0.0, -300.0, 400.0, 400.0)));
+        let anchor = Rect::new(0.0, 80.0, 40.0, 20.0);
+        app.open_popup_near(Probe::new("p", &l), a, Placement::Below(anchor));
+        assert_eq!(app.popups()[0].rect, Rect::new(0.0, 60.0, 100.0, 20.0));
+    }
+
+    #[test]
+    fn drops_from_other_applications_reach_the_target() {
+        let l = log();
+        let mut b = Probe::new("b", &l);
+        b.drop = true;
+        let (mut app, _, _) = window(&l, Probe::new("a", &l), b);
+        app.set_native_dnd(true);
+        let t = Instant::now();
+        let over_b = Point::new(5.0, 25.0);
+        app.handle(
+            Event::DragEnter {
+                pos: over_b,
+                payload: text_payload(""),
+            },
+            t,
+        );
+        assert!(app.drag_target_accepts());
+        app.handle(Event::DragMove(Point::new(5.0, 5.0)), t);
+        assert!(!app.drag_target_accepts());
+        app.handle(Event::DragMove(over_b), t);
+        app.handle(
+            Event::Drop {
+                pos: over_b,
+                payload: text_payload("x"),
+            },
+            t,
+        );
+        assert!(!app.drag_target_accepts());
+        app.handle(
+            Event::DragEnter {
+                pos: over_b,
+                payload: text_payload(""),
+            },
+            t,
+        );
+        app.handle(Event::DragLeave, t);
+        assert!(app.render().is_empty(), "no drag label inside the window");
+        assert_eq!(
+            take(&l),
+            [
+                "b:drag-enter",
+                "b:drag-leave",
+                "b:drag-enter",
+                "b:drop-x",
+                "b:drag-enter",
+                "b:drag-leave"
+            ]
+        );
+    }
+
+    #[test]
+    fn native_drags_go_through_the_compositor() {
+        let l = log();
+        let mut a = Probe::new("a", &l);
+        a.drag = true;
+        a.capture = true;
+        let mut b = Probe::new("b", &l);
+        b.drop = true;
+        let (mut app, _, _) = window(&l, a, b);
+        app.set_native_dnd(true);
+        let t = Instant::now();
+        app.handle(Event::PointerMove(Point::new(5.0, 5.0)), t);
+        press_at(&mut app, 5.0, 5.0, true, t);
+        app.handle(Event::PointerMove(Point::new(5.0, 9.0)), t);
+        let start = app.take_drag_start();
+        assert_eq!(start.map(|p| p.data), Some("a".to_string()));
+        assert_eq!(app.take_drag_start(), None);
+        app.handle(Event::PointerLeave, t);
+        let over_b = Point::new(5.0, 25.0);
+        app.handle(
+            Event::DragEnter {
+                pos: over_b,
+                payload: text_payload(""),
+            },
+            t,
+        );
+        assert!(app.render().is_empty(), "the compositor shows the label");
+        app.handle(
+            Event::Drop {
+                pos: over_b,
+                payload: text_payload("a"),
+            },
+            t,
+        );
+        app.handle(Event::DragEnd, t);
+        let events = take(&l);
+        assert!(events.contains(&"b:drop-a".to_string()), "{events:?}");
+        assert!(events.contains(&"a:release-out".to_string()), "{events:?}");
+        // The pointer works normally again.
+        app.handle(Event::PointerMove(Point::new(5.0, 5.0)), t);
+        assert_eq!(take(&l), ["a:enter"]);
+    }
+
+    #[test]
+    fn drag_icon_holds_the_label_at_its_offset() {
+        let l = log();
+        let (mut app, _, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        let (icon, size) = app
+            .render_drag_icon(&text_payload("Datei"))
+            .unwrap_or_else(|| panic!("icon"));
+        assert_eq!(
+            (icon.width() as f32, icon.height() as f32),
+            (size.w, size.h)
+        );
+        assert_eq!(icon.pixel(0, 0).map(|c| c.alpha()), Some(0));
+        let label = icon.pixel(DRAG_LABEL_OFFSET as u32 + 4, DRAG_LABEL_OFFSET as u32 + 4);
+        assert_eq!(label.map(|c| c.alpha()), Some(0xff));
+    }
+
+    #[test]
+    fn primary_selection_is_offered_once() {
+        let l = log();
+        let (mut app, a, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        app.with_widget::<Probe, _>(a, |_, cx| cx.set_primary("eins".into()));
+        assert_eq!(app.take_primary().as_deref(), Some("eins"));
+        assert_eq!(app.take_primary(), None);
+        // The same text again is no new offer.
+        app.with_widget::<Probe, _>(a, |_, cx| cx.set_primary("eins".into()));
+        assert_eq!(app.take_primary(), None);
+        app.set_primary_contents(Some("zwei".into()));
+        let seen = app.with_widget::<Probe, _>(a, |_, cx| cx.primary());
+        assert_eq!(seen.flatten().as_deref(), Some("zwei"));
+        assert_eq!(app.take_primary(), None);
     }
 }

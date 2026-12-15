@@ -175,6 +175,9 @@ pub struct PaintCx {
     /// Alt is held: mnemonics are underlined.
     pub mnemonics: bool,
     pub window_active: bool,
+    /// Blink phase of the text cursor; always on without a backend that
+    /// blinks it.
+    pub caret_visible: bool,
     pub now: Instant,
 }
 

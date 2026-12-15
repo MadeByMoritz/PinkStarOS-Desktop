@@ -6,6 +6,7 @@
 //! and the text the keymap produced, so the kit never needs xkbcommon itself.
 
 use crate::geom::Point;
+use crate::widget::DragPayload;
 
 /// An xkb keysym. Only the symbols the kit reacts to have names here; every
 /// other key still arrives with its raw value and text.
@@ -173,6 +174,21 @@ pub enum Event {
         w: f32,
         h: f32,
     },
+    /// A drag run by the compositor entered the window; `payload` carries
+    /// the type and, for drags of this window, the data.
+    DragEnter {
+        pos: Point,
+        payload: DragPayload,
+    },
+    DragMove(Point),
+    DragLeave,
+    /// The compositor drag was dropped on the window.
+    Drop {
+        pos: Point,
+        payload: DragPayload,
+    },
+    /// The compositor drag this window started is over.
+    DragEnd,
 }
 
 #[cfg(test)]
