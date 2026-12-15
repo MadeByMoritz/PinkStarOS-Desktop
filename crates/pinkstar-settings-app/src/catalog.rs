@@ -193,8 +193,8 @@ pub const SETTINGS: &[Setting] = settings![
     "bg.images", Appearance, "Hintergrundbild", "wallpaper motiv";
     "bg.mode", Appearance, "Hintergrund", "wechseln rotation farbe verlauf";
     "bg.fit", Appearance, "Anpassung", "füllen einpassen strecken kacheln";
-    "bg.color", Appearance, "Farbe oben", "hintergrundfarbe";
-    "bg.color2", Appearance, "Farbe unten", "verlauf";
+    "bg.color", Appearance, "Hintergrundfarbe", "farbe einfarbig";
+    "bg.color2", Appearance, "Verlaufsfarbe", "verlauf unten zweite farbe";
     "look.accent", Appearance, "Akzentfarbe", "farbe pink auswahl fokus";
     "look.animations", Appearance, "Animationen", "bewegung übergänge effekte";
     "look.font_scale", Appearance, "Schriftgröße", "schrift text größe skalierung";

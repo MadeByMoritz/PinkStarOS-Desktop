@@ -107,6 +107,12 @@ pub fn date(local_seconds: i64) -> String {
     format!("{wd}, {day}. {mn} {year}")
 }
 
+/// The short date of the panel clock: `14.05.2025`.
+pub fn short_date(local_seconds: i64) -> String {
+    let (year, month, day) = civil(local_seconds.div_euclid(86_400));
+    format!("{day:02}.{month:02}.{year}")
+}
+
 /// Hours, minutes and seconds of local seconds since the epoch.
 pub fn time_of_day(local_seconds: i64) -> (u32, u32, u32) {
     let s = local_seconds.rem_euclid(86_400) as u32;
@@ -189,6 +195,7 @@ mod tests {
         assert_eq!(civil(-1), (1969, 12, 31));
         // 2025-05-14 was a Wednesday.
         assert_eq!(date(20_222 * 86_400 + 3600), "Mi., 14. Mai 2025");
+        assert_eq!(short_date(20_222 * 86_400 + 3600), "14.05.2025");
         assert_eq!(time_of_day(3600 * 13 + 60 * 7 + 5), (13, 7, 5));
         assert_eq!(time_of_day(-1), (23, 59, 59));
     }

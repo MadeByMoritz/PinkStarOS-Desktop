@@ -38,16 +38,21 @@ impl Output {
         }
     }
 
+    pub fn resolution_label(&self) -> String {
+        format!("{} × {}", self.width, self.height)
+    }
+
+    /// The refresh rate in whole hertz, `None` when the compositor did not
+    /// say.
+    pub fn refresh_label(&self) -> Option<String> {
+        (self.refresh_mhz > 0)
+            .then(|| format!("{} Hz", (f64::from(self.refresh_mhz) / 1000.0).round()))
+    }
+
     pub fn mode_label(&self) -> String {
-        if self.refresh_mhz > 0 {
-            format!(
-                "{} × {}, {} Hz",
-                self.width,
-                self.height,
-                (f64::from(self.refresh_mhz) / 1000.0).round()
-            )
-        } else {
-            format!("{} × {}", self.width, self.height)
+        match self.refresh_label() {
+            Some(hz) => format!("{}, {hz}", self.resolution_label()),
+            None => self.resolution_label(),
         }
     }
 }
@@ -253,6 +258,24 @@ pub fn settle(rects: &[Rect], index: usize) -> (i32, i32) {
     (x, y)
 }
 
+/// Sets the scale of output `index` and moves the others until they touch
+/// it again without overlapping: a new scale changes its logical size.
+pub fn rescale(outputs: &mut [Output], index: usize, scale: f64) {
+    let Some(o) = outputs.get_mut(index) else {
+        return;
+    };
+    o.scale = scale;
+    for i in (0..outputs.len()).filter(|&i| i != index) {
+        let rects: Vec<Rect> = outputs.iter().map(Output::rect).collect();
+        let (x, y) = settle(&rects, i);
+        if let Some(o) = outputs.get_mut(i) {
+            o.x = x;
+            o.y = y;
+        }
+    }
+    normalize(outputs);
+}
+
 /// Shift all outputs so the top left corner of the desktop is 0,0.
 pub fn normalize(outputs: &mut [Output]) {
     let (Some(x0), Some(y0)) = (
@@ -295,6 +318,20 @@ mod tests {
         assert_eq!(o.mode_label(), "2880 × 1800, 60 Hz");
         let broken = Output { scale: 0.0, ..o };
         assert_eq!(broken.logical_size(), (2880, 1800));
+    }
+
+    #[test]
+    fn rescaling_keeps_the_outputs_together() {
+        let mut v = vec![
+            output("eDP-1", 0, 2880, 1800, 2.0),
+            output("HDMI-A-1", 1440, 2560, 1440, 1.0),
+        ];
+        rescale(&mut v, 0, 1.5);
+        assert_eq!((v[1].x, v[1].y), (1920, 0));
+        rescale(&mut v, 0, 2.0);
+        assert_eq!((v[1].x, v[1].y), (1440, 0));
+        rescale(&mut v, 7, 1.0);
+        assert_eq!(v[0].scale, 2.0);
     }
 
     #[test]

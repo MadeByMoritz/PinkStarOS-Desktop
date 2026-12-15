@@ -35,6 +35,7 @@ use pinkstar_xdg::{BaseDirs, UserDir, UserDirs};
 
 use crate::catalog::Category;
 use crate::files::{Files, TextFile};
+use crate::model::defaults::Kind;
 use crate::model::display::Output;
 use crate::model::passwd::{self, Outcome};
 use crate::model::shortcuts::Edit;
@@ -255,6 +256,14 @@ impl Backend {
     pub fn apps(&mut self) -> &mut Apps {
         let files = &self.files;
         self.apps.get_or_insert_with(|| Apps::load(files))
+    }
+
+    /// Make `id` the default for `kind`.
+    pub fn set_default_app(&mut self, kind: Kind, id: &str) -> Result<(), String> {
+        let files = &self.files;
+        self.apps
+            .get_or_insert_with(|| Apps::load(files))
+            .set(kind, id, files)
     }
 
     pub fn layouts(&mut self) -> Rc<[Layout]> {
