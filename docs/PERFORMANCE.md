@@ -88,6 +88,32 @@ Ausgabe den Verlauf.
 Auf der echten Hardware (GLES, VT 7) wurde nicht nachgemessen, weil die
 laufende Sitzung dort nicht neu gestartet werden darf.
 
+## Speicher des Compositors auf der Hardware (GLES, drei foot-Fenster)
+
+Gemessen mit `/proc/PID/smaps` nach dem Umbau des Hintergrunds auf
+pinkstar-settings:
+
+| Posten | RSS |
+|---|---|
+| libLLVM (von Mesas libgallium mitgeladen, geteilt mit jedem GL-Prozess) | 45 MiB |
+| libgallium (Mesa-Treiber) | 12 MiB |
+| Programmcode pinkstar-comp | 9,5 MiB |
+| Heap (eigene Daten und Treiber-Allokationen) | 25 MiB |
+| anonyme Abbildungen (große Puffer, u. a. Hintergrund im Arbeitsspeicher) | 9 MiB |
+| Client-Puffer (shm, geteilt mit den Clients) | 5 MiB |
+| übrige Bibliotheken | 12 MiB |
+| **Summe RSS** | **118 MiB** |
+| PSS (geteilte Seiten anteilig) | 83 MiB |
+| privat beschrieben (nur dieser Prozess) | 42 MiB |
+
+Fast die Hälfte des RSS sind Seiten der Mesa-Bibliotheken, die beim Laden
+(Relokationen) berührt werden; sie teilen sich alle GL-Prozesse, XWayland
+eingeschlossen. Das Ziel von 80 MiB RSS ist damit mit Mesa auf diesem Gerät
+nicht erreichbar, privat belegt der Compositor 42 MiB. Größter eigener
+Posten ist die CPU-Kopie des skalierten Hintergrunds (8 MiB je
+1920 × 1080-Ausgabe), die Smithays `MemoryRenderBuffer` neben der Textur
+hält.
+
 ## Leerlauf
 
 Im Stillstand gibt es weder Renderdurchläufe noch Timer: Eine Ausgabe wird
