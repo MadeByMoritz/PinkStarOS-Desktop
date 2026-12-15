@@ -1,4 +1,5 @@
 # requires: bin:pinkstar-lock
+# optional: packaging/lock/*.desktop usr/share/applications/
 Package: pinkstaros-lock
 Architecture: any
 Depends:

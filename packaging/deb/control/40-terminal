@@ -1,8 +1,0 @@
-# requires: bin:pinkstar-terminal
-Package: pinkstaros-terminal
-Architecture: any
-Depends:
- ${misc:Depends},
- ${shlibs:Depends},
-Description: terminal emulator of the PinkStarOS desktop
- Terminal emulator with tabs, scrollback and the Moritz Code font.

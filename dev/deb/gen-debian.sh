@@ -119,6 +119,20 @@ while read -r pkg path name; do
     cp "$src/$path" "$deb/$name"
 done <"$data/copy-map"
 
+# `# optional: <source glob> <target dir>` in a stanza: files that join the
+# package once they exist (desktop entries, D-Bus services of the apps).
+for f in "$data"/control/[0-9]*-*; do
+    pkg=$(package_of "$f")
+    case " $built " in *" $pkg "*) ;; *) continue ;; esac
+    sed -n 's/^# optional: *//p' "$f" | while read -r pattern target; do
+        for file in $src/$pattern; do
+            if [ -e "$file" ]; then
+                echo "${file#"$src"/} $target" >>"$deb/$pkg.install"
+            fi
+        done
+    done
+done
+
 # packaging/themes/install.list ("<source> <absolute target>", a trailing
 # slash copies a directory) becomes the .install file of the theme package.
 # dh_install keeps file names, so source and target must share them.
@@ -137,6 +151,26 @@ case " $built " in
         done >"$deb/pinkstaros-theme-gtk-qt.install"
         ;;
 esac
+
+# lintian reports every Rust program as hardening-no-fortify-functions:
+# rustc does not emit the fortified glibc variants (*_chk) the check looks
+# for. The override is written for each installed program.
+for pkg in $built; do
+    [ -f "$deb/$pkg.install" ] || continue
+    sed -n 's|^usr/bin/\([^ ]*\)\( \(.*\)\)\{0,1\}$|\1 \3|p' "$deb/$pkg.install" | while read -r bin dir; do
+        dir=${dir:-usr/bin/}
+        echo "hardening-no-fortify-functions [${dir%/}/$bin]"
+    done >"$deb/$pkg.rust-overrides"
+    if [ -s "$deb/$pkg.rust-overrides" ]; then
+        {
+            echo "# Rust program: rustc does not emit the fortified glibc variants (*_chk)."
+            cat "$deb/$pkg.rust-overrides"
+            if [ -f "$deb/$pkg.lintian-overrides" ]; then cat "$deb/$pkg.lintian-overrides"; fi
+        } >"$deb/$pkg.lintian-overrides.new"
+        mv "$deb/$pkg.lintian-overrides.new" "$deb/$pkg.lintian-overrides"
+    fi
+    rm -f "$deb/$pkg.rust-overrides"
+done
 
 # Binaries that no built package installs.
 for bin in $(cat "$deb/pinkstar-bins"); do

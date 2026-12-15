@@ -1,0 +1,10 @@
+# requires: bin:komet
+# optional: packaging/komet/*.desktop usr/share/applications/
+Package: pinkstaros-komet
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: terminal emulator Komet of the PinkStarOS desktop
+ Komet is the terminal emulator of PinkStarOS with tabs, scrollback and the
+ Moritz Code font.

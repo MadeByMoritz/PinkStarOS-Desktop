@@ -1,4 +1,0 @@
-# The programs are written in Rust; rustc does not emit the fortified
-# glibc variants (*_chk) this check looks for.
-hardening-no-fortify-functions [usr/bin/*]
-hardening-no-fortify-functions [usr/sbin/*]

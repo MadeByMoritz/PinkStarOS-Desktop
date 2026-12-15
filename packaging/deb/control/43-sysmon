@@ -1,4 +1,5 @@
 # requires: bin:pinkstar-sysmon
+# optional: packaging/sysmon/*.desktop usr/share/applications/
 Package: pinkstaros-sysmon
 Architecture: any
 Depends:

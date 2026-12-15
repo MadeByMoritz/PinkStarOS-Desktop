@@ -1,4 +1,5 @@
 # requires: bin:pinkstar-imageview
+# optional: packaging/imageview/*.desktop usr/share/applications/
 Package: pinkstaros-viewer
 Architecture: any
 Depends:

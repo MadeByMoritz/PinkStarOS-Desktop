@@ -29,6 +29,10 @@ Depends:
  xwayland,
 Recommends:
  bluez-obexd,
+ fonts-noto-cjk,
+ fonts-noto-color-emoji,
+ fonts-noto-core,
+ fonts-symbola,
  foot,
  iio-sensor-proxy,
  libspa-0.2-bluetooth,
@@ -44,5 +48,9 @@ Description: PinkStarOS desktop (metapackage)
  Debian services the desktop uses over D-Bus (NetworkManager, BlueZ,
  PipeWire, UPower, power-profiles-daemon, UDisks2, AccountsService, polkit,
  xdg-desktop-portal).
+ .
+ The user interface uses only the Moritz fonts; the recommended Noto and
+ Symbola fonts of Debian fill in emoji and scripts such as CJK that the
+ Moritz fonts do not cover.
  .
  Seat access goes through logind (libseat), so seatd is not needed.

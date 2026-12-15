@@ -64,10 +64,12 @@ Ein Paket, dessen Binary (laut `cargo metadata`) oder Pfad fehlt, wird nicht
 gebaut und in `missing-packages.txt` als „noch nicht vorhanden“ geführt; es
 gibt keine leeren Pakete. Ein Workspace-Binary ohne Paket wird dort ebenfalls
 gemeldet (`dh_missing --list-missing`, kein Abbruch). Für eine neue App reicht
-das Anlegen von `binary` im Workspace, wenn der Name mit der Tabelle unten
-übereinstimmt; sonst `control/4x-<name>` und `debian/pinkstaros-<name>.install`
-anpassen. `.desktop`-Dateien, Icons und D-Bus-Dateien der Apps müssen dann in
-deren `.install` ergänzt werden.
+das Binary im Workspace, wenn sein Name mit der Tabelle unten übereinstimmt;
+sonst `control/4x-<name>` und `debian/pinkstaros-<name>.install` anpassen.
+Zeilen `# optional: <Glob> <Zielordner>` im Abschnitt nehmen Dateien auf,
+sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
+`usr/share/applications/` oder D-Bus-Dienste der Shell. Jedes Programm in
+`/usr/bin` braucht eine Manpage in `packaging/deb/man/` (lintian).
 
 ## Pakete
 
@@ -85,7 +87,10 @@ deren `.install` ergänzt werden.
 | `pinkstaros-desktop` | Metapaket | immer |
 | `pinkstaros-session` | `pinkstar-session` | `bin:pinkstar-session path:packaging/session` |
 | `pinkstaros-polkit-agent` | `pinkstar-polkit-agent` | `bin:pinkstar-polkit-agent` |
-| `pinkstaros-terminal`, `-files`, `-settings`, `-sysmon`, `-viewer`, `-calc`, `-shell`, `-lock` | je ein Programm | `bin:pinkstar-terminal`, `pinkstar-files`, `pinkstar-settings`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-shell`, `pinkstar-lock` |
+| `pinkstaros-files` | `pinkstar-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:pinkstar-files` |
+| `pinkstaros-settings` | `pinkstar-settings-app` | `bin:pinkstar-settings-app` |
+| `pinkstaros-shell` | `pinkstar-panel`, `pinkstar-notifyd` | `bin:pinkstar-panel bin:pinkstar-notifyd` |
+| `pinkstaros-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-lock` |
 
 Die Session-Datei startet vorerst `pinkstar-comp` direkt. Sobald
 `pinkstaros-session` gebaut wird, gehört sie dorthin (`Exec=pinkstar-session`,
@@ -116,7 +121,7 @@ Debian-Dienste, die der Desktop über D-Bus anspricht: `network-manager`,
 `dbus-user-session`, `libpam-systemd`, `xdg-user-dirs`, `shared-mime-info`,
 `hicolor-icon-theme`, `fontconfig`, `chrony`.
 `Recommends`: `bluez-obexd`, `foot` (Standard-Terminal von Super+Enter, bis
-`pinkstaros-terminal` existiert), `iio-sensor-proxy`, `libspa-0.2-bluetooth`,
+`pinkstaros-komet` existiert), `iio-sensor-proxy`, `libspa-0.2-bluetooth`,
 `pipewire-alsa`, `rtkit`, `switcheroo-control`, `systemd-resolved`,
 `xdg-desktop-portal-gtk` (Rückfall für Portale, die `pinkstaros-portal` nicht anbietet),
 `xdg-utils`. Alle Namen sind per `apt-cache policy` in trixie geprüft.
@@ -247,6 +252,8 @@ Weitere Beobachtungen:
   geschrieben in `packaging/deb/man/`.
 - `pinkstar-comp --help | grep -q …` bricht mit „failed printing to stdout:
   Broken pipe“ ab (`println!` paniert, `panic = "abort"`).
+- `pinkstar-settings-app` nennt sich in seiner Hilfe `pinkstar-settings`,
+  das Binary heißt aber `pinkstar-settings-app`.
 - `packaging/themes/60-pinkstaros-theme.conf` liegt in
   `/usr/lib/environment.d/` und gilt damit für jede systemd-Benutzersitzung
   des Rechners, auch GNOME oder KDE (`QT_STYLE_OVERRIDE=kvantum`,

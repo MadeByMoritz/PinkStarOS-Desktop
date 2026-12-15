@@ -1,4 +1,5 @@
 # requires: bin:pinkstar-calc
+# optional: packaging/calc/*.desktop usr/share/applications/
 Package: pinkstaros-calc
 Architecture: any
 Depends:

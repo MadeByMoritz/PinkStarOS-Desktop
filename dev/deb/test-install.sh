@@ -98,6 +98,8 @@ check "Manpages" 'for m in man1/pinkstar-comp.1 man1/pinkstarctl.1 man1/pinkstar
 check "THIRD-PARTY-LICENSES und CREDITS in jedem Paket" 'for p in $(dpkg-query -W -f="\${Package}\n" "pinkstaros-*"); do test -f /usr/share/doc/$p/THIRD-PARTY-LICENSES.gz && ls /usr/share/doc/$p/CREDITS.md* >/dev/null && test -f /usr/share/doc/$p/copyright || { echo $p; exit 1; }; done'
 check "Portal: Binary in libexec, .portal, portals.conf, D-Bus- und User-Unit" 'test -x /usr/libexec/pinkstar-portal && test -f /usr/share/xdg-desktop-portal/portals/pinkstaros.portal && test -f /usr/share/xdg-desktop-portal/pinkstaros-portals.conf && test -f /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.pinkstaros.service && test -f /usr/lib/systemd/user/pinkstar-portal.service'
 check "GTK-/Qt-Themen und Konfiguration" 'test -d /usr/share/themes/PinkStarOS/gtk-3.0 && test -d /usr/share/themes/PinkStarOS/gtk-4.0 && test -f /etc/xdg/gtk-3.0/settings.ini && test -f /etc/xdg/Kvantum/kvantum.kvconfig && test -f /usr/lib/environment.d/60-pinkstaros-theme.conf && dpkg-query -W -f="\${Conffiles}" pinkstaros-theme-gtk-qt | grep -q /etc/xdg/gtk-3.0/settings.ini'
+check "Dateimanager: Programm, Desktop-Datei, mimeapps" 'test -x /usr/bin/pinkstar-files && test -f /usr/share/applications/pinkstaros-files.desktop && test -f /usr/share/applications/pinkstaros-mimeapps.list'
+check "Shell und Einstellungen" 'test -x /usr/bin/pinkstar-panel && test -x /usr/bin/pinkstar-notifyd && test -x /usr/bin/pinkstar-settings-app'
 check "45 Hintergründe" 'test "$(ls /usr/share/backgrounds/pinkstaros/*.jpg | wc -l)" = 45'
 check "Avatare" 'ls /usr/share/pinkstaros/avatars/*.png >/dev/null'
 
@@ -114,6 +116,9 @@ say "== Compositor headless (Pixman)"
 in_ct sh -c 'useradd -m tester 2>/dev/null || true; install -d -o tester -m 700 /run/user/tester'
 check "Bildschirmfoto 1280x720" 'runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/tester PINKSTAR_LOG=info pinkstar-comp --headless --software --size 1280x720 --screenshot /tmp/shot.png --screenshot-delay 2500 >/tmp/comp.log 2>&1 && test -s /tmp/shot.png'
 incus file pull "$CT/tmp/shot.png" "$OUT/headless.png" 2>/dev/null || true
+check "Bildschirmfoto mit Leiste und Dateimanager" 'runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/tester pinkstar-comp --headless --software --size 1280x720 --spawn pinkstar-panel --spawn pinkstar-files --screenshot /tmp/apps.png --screenshot-delay 4000 >/tmp/comp-apps.log 2>&1 && test -s /tmp/apps.png'
+incus file pull "$CT/tmp/apps.png" "$OUT/headless-apps.png" 2>/dev/null || true
+incus file pull "$CT/tmp/comp-apps.log" "$OUT/comp-apps.log" 2>/dev/null || true
 incus file pull "$CT/tmp/comp.log" "$OUT/comp.log" 2>/dev/null || true
 check "Hintergründe aus /usr/share/backgrounds gefunden" 'grep -q "pictures=45" /tmp/comp.log'
 check "Cursor-Thema PinkStarOS geladen" 'grep -q "cursor theme" /tmp/comp.log && grep -q PinkStarOS /tmp/comp.log'
