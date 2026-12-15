@@ -20,7 +20,7 @@ Prozesse laufen als gewöhnliche Clients.
 | Crate | Inhalt |
 |---|---|
 | `crates/pinkstar-comp` | Compositor (Binärdatei `pinkstar-comp`) |
-| `crates/pinkstar-kit` | Gemeinsames Widget-Kit: Farben, Maße, Schriften, Text, plastische Grundformen (Verläufe, Bevel, Knöpfe, Titelleisten). Wird von allen Shell-Prozessen und später auch vom Compositor für die Dekorationen genutzt, damit alles gleich aussieht |
+| `crates/pinkstar-kit` | Gemeinsames Widget-Kit: Farben, Maße, Schriften, Text, plastische Grundformen (Verläufe, Bevel, Knöpfe, Titelleisten), Widgets und das Wayland-Backend für Fenster, Layer-Shell, Popups, Zwischenablage und Drag and Drop (Feature `wayland`). Wird von allen Shell-Prozessen und später auch vom Compositor für die Dekorationen genutzt, damit alles gleich aussieht |
 | `crates/pinkstar-ipc` | IPC-Protokoll (Typen für Anfragen, Antworten, Ereignisse, Aktionen) und die Binärdatei `pinkstarctl` |
 | `crates/pinkstar-auth` | PAM, Passwörter, Benutzerliste, Greeter-Protokoll (siehe [LOGIN.md](LOGIN.md)) |
 | `crates/pinkstar-greeterd` | Login-Dienst `pinkstar-greeterd` und Text-Client `pinkstar-greeter-cli` |
@@ -291,7 +291,7 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | tiny-skia | 0.12.0 | BSD-3-Clause | 2D-Zeichnen (Dekorationen, Widgets) | Reines Rust, schnell, Antialiasing, Verläufe |
 | cosmic-text | 0.19.0 | MIT OR Apache-2.0 | Textsatz und Rasterung | Shaping, Bidi, Zeilenumbruch, reines Rust |
 | resvg / usvg | 0.51.0 | Apache-2.0 OR MIT | SVG-Symbole | Ab dieser Version nicht mehr MPL; kommt mit der Shell (Meilenstein 3) |
-| smithay-client-toolkit | 0.21.1 | MIT | Shell-Clients | Kommt mit der Shell |
+| smithay-client-toolkit | 0.21.1 | MIT | Wayland-Backend des Kits (`pinkstar_kit::wayland`) | Nimmt Registry, Seats, shm-Pools, xdg-Shell, Layer-Shell, Session-Lock und Datenaustausch ab und bringt die calloop-Anbindung mit; abschaltbar über das Feature `wayland` |
 | zbus | 6.6.0 | MIT | D-Bus | Anmeldung (AccountsService, logind, systemd) und Systemdienste in `pinkstar-system`. Ohne eigene Async-Laufzeit über `zbus::block_on` bzw. die mitgebrachte zruntime |
 | zeroize | 1.9.2 | Apache-2.0 OR MIT | Passwörter im Speicher überschreiben | Flüchtige Schreibzugriffe, die der Compiler nicht wegoptimiert; Standard dafür |
 | libc | 0.2.191 | MIT OR Apache-2.0 | PAM-Speicher, `getpwent`, `initgroups`, `setuid`, VT-ioctl, `SO_PEERCRED` | Ohnehin im Baum; rustix deckt prozessweites `setuid`, NSS und PAM nicht ab |

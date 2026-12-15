@@ -9,6 +9,7 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [Smithay](https://github.com/Smithay/smithay) | MIT | Bausteine des Compositors: Wayland-Protokolle, DRM/KMS, libinput, Renderer, Damage-Tracking |
 | [calloop](https://github.com/Smithay/calloop) | MIT | Ereignisschleife |
 | [wayland-rs](https://github.com/Smithay/wayland-rs) | MIT | Wayland-Protokollbindungen |
+| [smithay-client-toolkit](https://github.com/Smithay/client-toolkit) | MIT | Wayland-Clients: Fenster, Layer-Shell, Popups und Zwischenablage im Kit |
 | [drm-rs](https://github.com/Smithay/drm-rs), [gbm.rs](https://github.com/Smithay/gbm.rs), [input.rs](https://github.com/Smithay/input.rs) | MIT | DRM, GBM und libinput aus Rust |
 | [xkbcommon-rs](https://github.com/rust-x-bindings/xkbcommon-rs) | MIT | Tastaturbelegungen |
 | [tiny-skia](https://github.com/linebender/tiny-skia) | BSD-3-Clause | 2D-Zeichnen |

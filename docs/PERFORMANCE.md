@@ -119,3 +119,28 @@ hält.
 Im Stillstand gibt es weder Renderdurchläufe noch Timer: Eine Ausgabe wird
 nur neu gezeichnet, wenn ein Client etwas einreicht, der Zeiger sich bewegt
 oder sich das Layout ändert.
+
+## Kit-Clients über das Wayland-Backend
+
+Gemessen am 15.12.2026 mit dem Compositor im Headless-Modus (1280 × 800,
+Skalierung 1), Release-Build. Die Werte stammen aus `--stats` der Beispiele
+`layer_bar` und `gallery_window`: Zeit von `wayland::run` bis zum ersten
+eingereichten Puffer, `VmRSS` und die je Bild in den shm-Puffer kopierten
+Bytes. Leerlauf wie oben über `/proc/PID/stat` und `/proc/PID/status`.
+
+| Messgröße | `layer_bar` | `gallery_window files` (800 × 520) |
+|---|---|---|
+| Start bis erstes Bild | 41 ms kalt, 12 ms warm | 69 bis 133 ms |
+| Speicher (RSS) | 8,2 MiB | 16,5 MiB |
+| Erstes Bild, kopiert | 200 KiB (ganze Leiste) | 1,6 MiB (ganzes Fenster) |
+| CPU im Leerlauf (30 s) | 0 Ticks | 0 Ticks |
+| Kontextwechsel im Leerlauf (30 s) | 2 (Minutentakt der Uhr) | 0 |
+
+Das Backend kopiert nur die beschädigten Rechtecke aus dem fertigen Bild in
+einen freien shm-Puffer, ergänzt um das, was dieser Puffer seit seinem
+letzten Einsatz verpasst hat. Ein Hover über die Dateiliste
+(`gallery_window files --stats --hover 300,300 --hover 300,324 …`) kostete
+zuerst 978 096 B je Bild (59 % des Fensters), weil Liste, Baum und
+Symbolraster bei jedem Hover-Wechsel ihre ganze Fläche neu zeichneten. Seit
+sie nur die alte und die neue Zeile oder Zelle neu zeichnen, sind es
+215 808 B (13 %).
