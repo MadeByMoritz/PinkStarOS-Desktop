@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+name: Pakete
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  deb:
+    name: Debian-13-Pakete
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Werkzeuge für den Checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v4
+      - name: Build-Abhängigkeiten
+        run: sh dev/deb/inside.sh deps
+      - name: Toolchain, cargo-deny, cargo-about
+        run: sh dev/deb/inside.sh toolchain
+      - name: Crates laden
+        run: sh dev/deb/inside.sh fetch
+      - name: Pakete bauen (offline) und lintian
+        env:
+          OUT: ${{ github.workspace }}/debs
+        run: JOBS=$(nproc) sh dev/deb/inside.sh package
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pinkstaros-debs
+          path: |
+            debs/*.deb
+            debs/*.buildinfo
+            debs/*.changes
+            debs/lintian.txt
+            debs/missing-packages.txt
+          if-no-files-found: warn

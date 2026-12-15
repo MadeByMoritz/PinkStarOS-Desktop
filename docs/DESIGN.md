@@ -486,3 +486,10 @@ Graphit (`#0B0B0F` → `#3A3A44`). Die Auswahl sind reine Funktionen in
 Bild mit `current_background(seitenverhältnis)`. Der Compositor dekodiert und
 skaliert in einem eigenen Thread und hält pro Ausgabe nur einen Puffer in
 Ausgabegröße.
+
+## Paketierung
+
+Debian-13-Pakete (ein `.deb` pro Komponente plus Metapaket
+`pinkstaros-desktop`) entstehen datengetrieben aus `packaging/deb/` mit
+debhelper; Bau, Prüfungen und Installationstest laufen in incus-Containern
+(`dev/deb/`). Einzelheiten in [PACKAGING.md](PACKAGING.md).
