@@ -50,6 +50,17 @@ pub enum Request {
     },
     /// Headless tests only: type a key combination like `Super+Left`.
     InjectKey { combo: String },
+    /// Headless tests only: move the pointer to a position and, with a
+    /// `button` ("left", "middle", "right"), click there; `scroll` turns the
+    /// wheel by that many notches (positive is down).
+    InjectPointer {
+        x: f64,
+        y: f64,
+        #[serde(default)]
+        button: Option<String>,
+        #[serde(default)]
+        scroll: i32,
+    },
     /// Reload `compositor.toml`.
     Reload,
     /// Leave the compositor cleanly.

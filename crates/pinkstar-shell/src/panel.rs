@@ -338,7 +338,9 @@ impl Panel {
             anchor: Anchor::BottomCenter {
                 gap: PANEL_HEIGHT + 4.0 - MENU_MARGIN,
             },
-            keyboard: Keyboard::Exclusive,
+            // On demand: the compositor hands the menu the keyboard when it
+            // opens and takes it back on a click elsewhere, which closes it.
+            keyboard: Keyboard::OnDemand,
             overlay: true,
         }
     }
@@ -2113,12 +2115,21 @@ impl Panel {
                 })
                 .flatten()
         };
-        let file_manager = entry(&self.settings.file_manager, self).or_else(|| {
-            self.entries
-                .iter()
-                .find(|e| e.categories.iter().any(|c| c == "FileManager"))
-                .cloned()
-        });
+        // Without a choice in the settings: our own file manager, then any
+        // graphical one. A terminal program is the last resort.
+        let file_manager = entry(&self.settings.file_manager, self)
+            .or_else(|| entry("pinkstaros-files.desktop", self))
+            .or_else(|| {
+                let managers = || {
+                    self.entries
+                        .iter()
+                        .filter(|e| e.categories.iter().any(|c| c == "FileManager"))
+                };
+                managers()
+                    .find(|e| !e.terminal)
+                    .or_else(|| managers().next())
+                    .cloned()
+            });
         match place {
             Place::Home | Place::Folder(_) => {
                 let dir = match place {

@@ -152,9 +152,12 @@ fn rig() -> Rig {
                 refresh_mhz: 60_000,
                 active_desktop: 1,
                 desktops: Vec::new(),
+                powered: true,
             }],
             windows: vec![window(1, 1, "Eins", false), window(2, 1, "Zwei", true)],
             focused: Some(2),
+            xwayland_display: None,
+            locked: false,
         },
     );
     h.render_all();

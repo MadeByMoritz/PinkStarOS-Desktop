@@ -199,7 +199,7 @@ impl Backlight {
             }
             if let Some(conn) = conn {
                 if let Some(session) = crate::power::session_path(&conn).await {
-                    dbus::call::<_, ()>(
+                    let asked = dbus::call::<_, ()>(
                         &conn,
                         "org.freedesktop.login1",
                         &session,
@@ -207,8 +207,14 @@ impl Backlight {
                         "SetBrightness",
                         &("backlight", device.as_str(), value),
                     )
-                    .await?;
-                    return Ok(());
+                    .await;
+                    match asked {
+                        Ok(()) => return Ok(()),
+                        // logind refuses sessions without a seat (a remote
+                        // login that started the desktop); the device file
+                        // may still be writable for the user.
+                        Err(e) => tracing::debug!(error = %e, "logind did not set the brightness"),
+                    }
                 }
             }
             std::fs::write(dir.join(&device).join("brightness"), value.to_string())?;

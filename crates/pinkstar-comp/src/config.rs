@@ -245,6 +245,13 @@ pub fn default_binding_text() -> Vec<(String, String)> {
         ("Super+Print", "screenshot-window"),
         ("Shift+Print", "screenshot-area"),
         ("Super+l", "lock"),
+        // Media keys: the shell changes the level and shows it on screen.
+        ("XF86AudioRaiseVolume", "emit volume-up"),
+        ("XF86AudioLowerVolume", "emit volume-down"),
+        ("XF86AudioMute", "emit volume-mute"),
+        ("XF86AudioMicMute", "emit mic-mute"),
+        ("XF86MonBrightnessUp", "emit brightness-up"),
+        ("XF86MonBrightnessDown", "emit brightness-down"),
     ]
     .into_iter()
     .map(|(a, b)| (a.to_owned(), b.to_owned()))

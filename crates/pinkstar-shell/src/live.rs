@@ -182,7 +182,13 @@ impl Backend for LiveBackend {
         let s = &self.system;
         let audio = s.audio();
         let _ = match command {
-            SystemCommand::OutputVolume(v) => audio.set_output_volume(v),
+            SystemCommand::OutputVolume(v) => {
+                // Turning the volume up means the user wants to hear it.
+                if v > 0.0 && audio.state().output().is_some_and(|o| o.muted) {
+                    audio.set_output_mute(false);
+                }
+                audio.set_output_volume(v)
+            }
             SystemCommand::OutputMute(m) => audio.set_output_mute(m),
             SystemCommand::InputVolume(v) => match audio.state().input() {
                 Some(d) => audio.set_volume(Direction::Input, d.index, v),

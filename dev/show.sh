@@ -5,7 +5,7 @@ set -eu
 . "$(dirname -- "$0")/env.sh"
 
 cd "$REPO"
-cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel
+cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd
 
 install_dev_fonts
 sudo_auth
@@ -21,6 +21,9 @@ sudo openvt -c "$DEV_VT" -s -f -- runuser -u "$(id -un)" -- env -i \
     HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" \
     PATH="/usr/local/bin:/usr/bin:/bin" LANG="${LANG:-C.UTF-8}" \
     XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" XDG_SESSION_TYPE=wayland \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
+    XDG_CURRENT_DESKTOP=PinkStarOS XDG_SESSION_DESKTOP=PinkStarOS \
+    XCURSOR_THEME=PinkStarOS XCURSOR_SIZE=24 \
     LIBSEAT_BACKEND=seatd RUST_LOG="${RUST_LOG:-info}" \
     sh -c 'echo $$ >"$1"; exec "$2" >>"$3" 2>&1' sh "$PID_FILE" "$COMP" "$LOG_FILE"
 
@@ -38,12 +41,16 @@ until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
 done
 
 ctl() { PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" "$@"; }
-# The panel with the start menu. It is restarted when it ends, so a crash of
-# the shell never takes the windows with it.
-PANEL="$REPO/target/release/pinkstar-panel"
-if [ -x "$PANEL" ]; then
-    ctl action spawn sh -c "while :; do '$PANEL'; sleep 1; done"
-fi
+# The shell: panel with start menu. Each part is restarted when it ends, so
+# a crash of the shell never takes the windows with it.
+# The notification and on-screen display service is kept alive the same way.
+for part in pinkstar-notifyd pinkstar-panel; do
+    bin="$REPO/target/release/$part"
+    if [ -x "$bin" ]; then
+        # The loop ends with the compositor, so nothing is left behind.
+        ctl action spawn sh -c "while kill -0 $(dev_pid) 2>/dev/null; do '$bin'; sleep 1; done"
+    fi
+done
 ctl action spawn foot -c "$FOOT_CONFIG" --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+T      Kacheln an/aus\n  Super+Pfeile Fokus\n  Titelleiste ziehen: verschieben\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
 sleep 0.3
 ctl action spawn foot -c "$FOOT_CONFIG" --title "System" -e sh -c "uname -sr; echo; date; echo; exec sh"

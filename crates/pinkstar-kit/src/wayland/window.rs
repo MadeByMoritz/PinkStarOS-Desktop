@@ -43,6 +43,7 @@ const MAX_ROUNDS: usize = 3;
 pub(super) type ActionFn = Box<dyn FnMut(&mut Runtime, Action)>;
 pub(super) type CloseFn = Box<dyn FnMut(&mut Runtime)>;
 pub(super) type StateFn = Box<dyn FnMut(&mut Runtime, super::WindowState)>;
+pub(super) type FocusFn = Box<dyn FnMut(&mut Runtime, bool)>;
 
 pub(super) struct WinSlot {
     pub generation: u32,
@@ -103,6 +104,7 @@ pub(super) struct WinEntry {
     pub suspended: bool,
     pub fullscreen: bool,
     pub maximized: bool,
+    pub on_focus: Option<FocusFn>,
     pub stats: WindowStats,
     /// Logical size the opaque region was set for.
     pub opaque: Option<(i32, i32)>,
@@ -615,6 +617,7 @@ impl Runtime {
             suspended: false,
             fullscreen: false,
             maximized: false,
+            on_focus: None,
             stats: WindowStats::default(),
             opaque: None,
         };

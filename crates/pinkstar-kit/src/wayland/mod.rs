@@ -488,6 +488,14 @@ impl Runtime {
         }
     }
 
+    /// Call `f` when `w` gains (`true`) or loses (`false`) the keyboard.
+    /// Menus on layer-shell use the loss to close themselves.
+    pub fn on_focus(&mut self, w: Window, f: impl FnMut(&mut Runtime, bool) + 'static) {
+        if let Some(e) = self.entry_mut(w) {
+            e.on_focus = Some(Box::new(f));
+        }
+    }
+
     pub fn close_window(&mut self, w: Window) {
         self.remove_window(w);
     }

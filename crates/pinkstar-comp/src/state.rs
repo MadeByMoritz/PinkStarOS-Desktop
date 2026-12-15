@@ -209,6 +209,9 @@ pub struct Comp {
     pub seat: Seat<Comp>,
     pub space: Space<Window>,
     pub popups: PopupManager,
+    /// Layer surface that holds the keyboard on demand (a shell menu), until
+    /// a click goes elsewhere.
+    pub layer_focus: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
 
     pub windows: HashMap<WinId, WinInfo>,
     pub next_window_id: WinId,
@@ -417,6 +420,7 @@ impl Comp {
             seat,
             space: Space::default(),
             popups: PopupManager::default(),
+            layer_focus: None,
             windows: HashMap::new(),
             next_window_id: 1,
             workspaces: HashMap::new(),

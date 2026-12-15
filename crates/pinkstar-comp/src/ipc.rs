@@ -294,6 +294,15 @@ impl Comp {
                 Ok(()) => Response::ok(None),
                 Err(e) => Response::error(e),
             },
+            Request::InjectPointer {
+                x,
+                y,
+                button,
+                scroll,
+            } => match self.inject_pointer(x, y, button.as_deref(), scroll) {
+                Ok(()) => Response::ok(None),
+                Err(e) => Response::error(e),
+            },
             Request::Reload => {
                 self.reload_config();
                 Response::ok(None)

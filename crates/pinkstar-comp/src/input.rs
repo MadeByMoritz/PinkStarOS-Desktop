@@ -27,6 +27,7 @@ use crate::window::WindowExt;
 /// Linux evdev codes of the mouse buttons.
 const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
+const BTN_MIDDLE: u32 = 0x112;
 /// Two clicks on a title bar within this time maximise the window.
 const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(400);
 
@@ -218,6 +219,45 @@ impl Comp {
         }
         for code in codes.iter().rev() {
             self.handle_key(*code, KeyState::Released, InputTime::now());
+        }
+        Ok(())
+    }
+
+    /// Headless tests: move the pointer through the real pointer path and
+    /// optionally click or turn the wheel there.
+    pub fn inject_pointer(
+        &mut self,
+        x: f64,
+        y: f64,
+        button: Option<&str>,
+        scroll: i32,
+    ) -> Result<(), String> {
+        if !matches!(self.backend, crate::backend::Backend::Headless(_)) {
+            return Err("inject-pointer only works in the headless backend".into());
+        }
+        let code = match button {
+            None => None,
+            Some("left") => Some(BTN_LEFT),
+            Some("right") => Some(BTN_RIGHT),
+            Some("middle") => Some(BTN_MIDDLE),
+            Some(other) => return Err(format!("unknown button '{other}'")),
+        };
+        self.pointer_moved(Point::from((x, y)), InputTime::now());
+        if let Some(code) = code {
+            self.on_button(code, ButtonState::Pressed, InputTime::now());
+            self.on_button(code, ButtonState::Released, InputTime::now());
+        }
+        if scroll != 0 {
+            let Some(pointer) = self.seat.get_pointer() else {
+                return Ok(());
+            };
+            let notches = f64::from(scroll);
+            let frame = AxisFrame::new(InputTime::now())
+                .source(AxisSource::Wheel)
+                .value(Axis::Vertical, notches * 15.0)
+                .v120(Axis::Vertical, scroll * 120);
+            pointer.axis(self, frame);
+            pointer.frame(self);
         }
         Ok(())
     }
@@ -549,6 +589,22 @@ impl Comp {
                     .seat
                     .get_keyboard()
                     .is_some_and(|k| k.modifier_state().logo);
+                // A click anywhere but on the shell menu that holds the
+                // keyboard gives the keyboard back, which closes the menu.
+                let root_under = match &under {
+                    Under::Surface(surface, _) => {
+                        let mut root = surface.clone();
+                        while let Some(parent) = smithay::wayland::compositor::get_parent(&root) {
+                            root = parent;
+                        }
+                        self.popups
+                            .find_popup(&root)
+                            .and_then(|p| smithay::desktop::find_popup_root_surface(&p).ok())
+                            .or(Some(root))
+                    }
+                    _ => None,
+                };
+                self.release_layer_focus(root_under.as_ref());
                 let window_under = match &under {
                     Under::Frame(id, _) => Some(*id),
                     Under::Surface(surface, _) => {

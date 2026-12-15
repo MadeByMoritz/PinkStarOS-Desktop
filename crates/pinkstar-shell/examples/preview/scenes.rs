@@ -156,9 +156,12 @@ fn windows(data: &Data, many: bool) -> pinkstar_ipc::StateData {
             refresh_mhz: 60_000,
             active_desktop: 1,
             desktops: Vec::new(),
+            powered: true,
         }],
         focused: Some(2),
         windows: ws,
+        xwayland_display: None,
+        locked: false,
     }
 }
 

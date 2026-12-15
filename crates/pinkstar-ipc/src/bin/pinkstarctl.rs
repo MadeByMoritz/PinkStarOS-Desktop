@@ -13,6 +13,9 @@ Commands:
   state [--json]            Show outputs, desktops and windows
   action <action...>        Run an action, e.g. 'action desktop 2'
   screenshot <file> [out]   Save a PNG of an output
+  inject-key <combo>        Headless only: type a key combination
+  inject-pointer <x> <y> [left|middle|right | scroll <n>]
+                            Headless only: move the pointer, click or scroll
   subscribe                 Print events as JSON lines until interrupted
   reload                    Reload compositor.toml
   quit                      Leave the compositor
@@ -60,6 +63,36 @@ fn run(args: &[String]) -> Result<(), String> {
                 path: absolute.to_string_lossy().into_owned(),
                 output: rest.get(1).cloned(),
                 presented: false,
+            }
+        }
+        "inject-key" => Request::InjectKey {
+            combo: rest
+                .first()
+                .ok_or("inject-key needs a combination")?
+                .clone(),
+        },
+        "inject-pointer" => {
+            let coord = |i: usize| -> Result<f64, String> {
+                rest.get(i)
+                    .ok_or("inject-pointer needs x and y")?
+                    .parse()
+                    .map_err(|_| "x and y must be numbers".to_owned())
+            };
+            let (button, scroll) = match rest.get(2).map(String::as_str) {
+                Some("scroll") => (
+                    None,
+                    rest.get(3)
+                        .ok_or("scroll needs a number of notches")?
+                        .parse()
+                        .map_err(|_| "notches must be a whole number".to_owned())?,
+                ),
+                other => (other.map(str::to_owned), 0),
+            };
+            Request::InjectPointer {
+                x: coord(0)?,
+                y: coord(1)?,
+                button,
+                scroll,
             }
         }
         "subscribe" => Request::Subscribe,

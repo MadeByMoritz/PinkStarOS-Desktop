@@ -61,6 +61,28 @@ fn hook(rt: &mut Runtime, st: &Shared, id: SurfaceId, w: Window) {
     rt.on_action(w, move |rt, a| with(rt, &s, |p, h| p.action(h, id, a)));
     let s = Rc::clone(st);
     rt.on_close(w, move |_| s.borrow_mut().windows.closed(w));
+    if id == SurfaceId::StartMenu {
+        // The compositor takes the keyboard from the menu when the user
+        // clicks elsewhere. Wait for the rest of that input batch first: a
+        // click on the orb closes the menu itself, and focus that moved to
+        // another surface of ours (the search field, a dialog) keeps it.
+        let s = Rc::clone(st);
+        rt.on_focus(w, move |rt, focused| {
+            if focused {
+                return;
+            }
+            let s = Rc::clone(&s);
+            let armed = rt.add_timer(std::time::Duration::ZERO, move |rt| {
+                if rt.keyboard_focus().is_none() {
+                    with(rt, &s, |p, h| p.dismiss_all(h));
+                }
+                Repeat::Stop
+            });
+            if let Err(e) = armed {
+                tracing::warn!(error = %e, "start menu does not follow the focus");
+            }
+        });
+    }
 }
 
 fn arm_clock(rt: &mut Runtime, st: &Shared, deadline: Option<Instant>) {

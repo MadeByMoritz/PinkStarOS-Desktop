@@ -458,7 +458,43 @@ impl Comp {
         None
     }
 
+    /// A menu-like layer surface (keyboard on demand, no exclusive zone,
+    /// above the windows) gets the keyboard once when it appears, so it can
+    /// be used right away and notices when the user clicks elsewhere.
+    pub fn offer_layer_focus(&mut self, surface: &WlSurface, output: &smithay::output::Output) {
+        use smithay::wayland::shell::wlr_layer::ExclusiveZone;
+        struct Offered;
+        let menu_like = {
+            let map = layer_map_for_output(output);
+            map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
+                .is_some_and(|l| {
+                    let state = l.cached_state();
+                    matches!(l.layer(), Layer::Top | Layer::Overlay)
+                        && state.keyboard_interactivity == KeyboardInteractivity::OnDemand
+                        && !matches!(state.exclusive_zone, ExclusiveZone::Exclusive(_))
+                })
+        };
+        if !menu_like {
+            return;
+        }
+        let first = smithay::wayland::compositor::with_states(surface, |states| {
+            states.data_map.insert_if_missing(|| Offered)
+        });
+        if first {
+            self.layer_focus = Some(surface.clone());
+        }
+    }
+
+    /// Take the keyboard away from a shell menu after a click elsewhere.
+    pub fn release_layer_focus(&mut self, keep: Option<&WlSurface>) {
+        if self.layer_focus.is_some() && self.layer_focus.as_ref() != keep {
+            self.layer_focus = None;
+            self.apply_keyboard_focus();
+        }
+    }
+
     pub fn apply_keyboard_focus(&mut self) {
+        use smithay::utils::IsAlive;
         if self.lock.is_locked() {
             let target = self.lock_focus();
             if let Some(keyboard) = self.seat.get_keyboard() {
@@ -468,12 +504,18 @@ impl Comp {
             }
             return;
         }
-        let target = self.exclusive_layer().or_else(|| {
-            self.focused
-                .and_then(|id| self.windows.get(&id))
-                .filter(|i| i.mapped)
-                .and_then(|i| i.window.toplevel().map(|t| t.wl_surface().clone()))
-        });
+        if self.layer_focus.as_ref().is_some_and(|s| !s.alive()) {
+            self.layer_focus = None;
+        }
+        let target = self
+            .exclusive_layer()
+            .or_else(|| self.layer_focus.clone())
+            .or_else(|| {
+                self.focused
+                    .and_then(|id| self.windows.get(&id))
+                    .filter(|i| i.mapped)
+                    .and_then(|i| i.window.toplevel().map(|t| t.wl_surface().clone()))
+            });
         if let Some(keyboard) = self.seat.get_keyboard() {
             if keyboard.current_focus() != target {
                 keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
@@ -496,9 +538,8 @@ impl Comp {
                 .is_some_and(|l| l.can_receive_keyboard_focus())
         });
         if wants {
-            if let Some(keyboard) = self.seat.get_keyboard() {
-                keyboard.set_focus(self, Some(surface.clone()), SERIAL_COUNTER.next_serial());
-            }
+            self.layer_focus = Some(surface.clone());
+            self.apply_keyboard_focus();
         }
     }
 

@@ -506,11 +506,16 @@ impl SeatHandler for Runtime {
 
     fn new_capability(
         &mut self,
-        _: &Connection,
+        conn: &Connection,
         qh: &QueueHandle<Self>,
         seat: WlSeat,
         capability: Capability,
     ) {
+        // A seat that existed before we connected is never announced through
+        // `new_seat`; its capabilities are the first we hear of it.
+        if self.seat.is_none() {
+            self.new_seat(conn, qh, seat.clone());
+        }
         if self.seat.as_ref().map(|s| &s.seat) != Some(&seat) {
             return;
         }
@@ -613,6 +618,23 @@ impl SeatHandler for Runtime {
     }
 }
 
+impl Runtime {
+    /// The window that has the keyboard, if it is one of ours.
+    pub fn keyboard_focus(&self) -> Option<Window> {
+        self.seat.as_ref().and_then(|s| s.kbd)
+    }
+
+    fn notify_focus(&mut self, w: Window, focused: bool) {
+        let Some(mut f) = self.entry_mut(w).and_then(|e| e.on_focus.take()) else {
+            return;
+        };
+        f(self, focused);
+        if let Some(e) = self.entry_mut(w) {
+            e.on_focus.get_or_insert(f);
+        }
+    }
+}
+
 impl KeyboardHandler for Runtime {
     fn enter(
         &mut self,
@@ -636,6 +658,7 @@ impl KeyboardHandler for Runtime {
                 e.wants_active = true;
             }
         }
+        self.notify_focus(w, true);
     }
 
     fn leave(
@@ -665,6 +688,7 @@ impl KeyboardHandler for Runtime {
                 e.wants_active = false;
             }
         }
+        self.notify_focus(w, false);
     }
 
     fn press_key(

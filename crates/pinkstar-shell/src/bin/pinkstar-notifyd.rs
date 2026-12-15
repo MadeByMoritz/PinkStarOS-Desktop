@@ -243,15 +243,68 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         }
     })?;
     let s = Rc::clone(&st);
+    let sys = Rc::clone(&system);
     let ipc = rt.channel(move |rt, m: IpcMessage| {
         if let IpcMessage::Event(pinkstar_ipc::Event::Custom { name }) = m {
-            with(rt, &s, |d, h| d.compositor_event(h, &name, Instant::now()));
+            // The media keys arrive as compositor events. Changing the
+            // level is all that is needed: the OSD follows the system.
+            if !media_key(&sys, &name) {
+                with(rt, &s, |d, h| d.compositor_event(h, &name, Instant::now()));
+            }
         }
     })?;
     live::follow_compositor(move |m| ipc.send(m));
     serve(rt, &st)?;
     let _ = SurfaceId::Osd;
     Ok(())
+}
+
+/// Step of one press of a volume or brightness key.
+const LEVEL_STEP: f64 = 0.05;
+
+/// Apply a media key event; `false` when `name` is something else.
+fn media_key(system: &System, name: &str) -> bool {
+    let audio = system.audio();
+    let state = audio.state();
+    match name {
+        "volume-up" | "volume-down" => {
+            if let Some(out) = state.output() {
+                let step = if name == "volume-up" {
+                    LEVEL_STEP
+                } else {
+                    -LEVEL_STEP
+                };
+                if out.muted && step > 0.0 {
+                    audio.set_output_mute(false);
+                }
+                audio.set_output_volume((out.volume + step).clamp(0.0, 1.0));
+            }
+        }
+        "volume-mute" => {
+            if let Some(out) = state.output() {
+                audio.set_output_mute(!out.muted);
+            }
+        }
+        "mic-mute" => {
+            if let Some(input) = state.input() {
+                audio.set_input_mute(!input.muted);
+            }
+        }
+        "brightness-up" | "brightness-down" => {
+            let light = system.backlight();
+            if let Some(now) = light.state().primary().map(|d| d.fraction()) {
+                let step = if name == "brightness-up" {
+                    LEVEL_STEP
+                } else {
+                    -LEVEL_STEP
+                };
+                // Never go fully dark: the screen would be unusable.
+                light.set_fraction((now + step).clamp(LEVEL_STEP, 1.0));
+            }
+        }
+        _ => return false,
+    }
+    true
 }
 
 fn main() -> ExitCode {
