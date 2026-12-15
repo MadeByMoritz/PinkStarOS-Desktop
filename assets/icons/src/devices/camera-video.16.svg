@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Video camera for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="0.5" y="4.5" width="10" height="8" rx="1" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M10.5,7.5 L15.5,4.5 V12.5 L10.5,9.5 Z" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="6" width="2" height="2" fill="#FF3D81"/>
+</svg>

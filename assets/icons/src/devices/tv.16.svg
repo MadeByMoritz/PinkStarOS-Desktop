@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Television for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="0.5" y="2.5" width="15" height="10" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="4" width="12" height="7" fill="#5A1A38"/><path d="M3,13 L2,15 M13,13 L14,15" stroke="#9A9AAA"/>
+</svg>

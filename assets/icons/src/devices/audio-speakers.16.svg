@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Speakers for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="0.5" y="3.5" width="7" height="12" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="8.5" y="1.5" width="7" height="12" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="4" cy="11" r="2" fill="#C4C4D2"/><circle cx="12" cy="9" r="2" fill="#C4C4D2"/><rect x="3" y="5" width="2" height="2" fill="#FF3D81"/><rect x="11" y="3" width="2" height="2" fill="#FF3D81"/>
+</svg>

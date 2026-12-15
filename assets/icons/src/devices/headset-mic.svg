@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Boom microphone added to the headphones. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.3" stop-color="#E4E4EC"/><stop offset="0.55" stop-color="#B8B8C6"/><stop offset="0.8" stop-color="#D8D8E2"/><stop offset="1" stop-color="#9A9AAA"/></linearGradient></defs>
+<path d="M60,214 C70,238 110,240 132,236" fill="none" stroke="#0B0B0F" stroke-width="12" stroke-linecap="round"/><path d="M60,214 C70,238 110,240 132,236" fill="none" stroke="url(#s)" stroke-width="7" stroke-linecap="round"/><rect x="130" y="226" width="30" height="20" rx="10" fill="#24242C" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="145" cy="236" r="4" fill="#FF3D81"/>
+</svg>

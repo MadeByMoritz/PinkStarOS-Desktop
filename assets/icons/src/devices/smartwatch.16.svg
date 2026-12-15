@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Smartwatch for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="5" y="0" width="6" height="16" fill="#FF3D81"/><rect x="3.5" y="3.5" width="9" height="9" rx="2" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="5" y="5" width="6" height="6" rx="1" fill="#2A2A34"/>
+</svg>

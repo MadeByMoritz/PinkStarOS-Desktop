@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Graphics tablet for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="0.5" y="5.5" width="13" height="9" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="7" width="10" height="6" fill="#3A3A44"/><path d="M15,1 L9,10" stroke="#C4C4D2" stroke-width="1.6"/><path d="M9,10 L8,11.5" stroke="#FF3D81" stroke-width="1.2"/>
+</svg>

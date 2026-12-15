@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Graphics card for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="0.5" y="3.5" width="14" height="8" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="5" cy="7.5" r="2.5" fill="#9A9AAA"/><rect x="9" y="5" width="4" height="1" fill="#FF3D81"/><path d="M2,12.5 H12" stroke="#FFC21A"/><rect x="15" y="2" width="1" height="11" fill="#C4C4D2"/>
+</svg>

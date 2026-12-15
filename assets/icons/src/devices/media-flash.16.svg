@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- SD card for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M3.5,0.5 H10 L12.5,3 V15.5 H3.5 Z" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><path d="M5,2 V4 M7,2 V4 M9,2 V4" stroke="#FFC21A"/><rect x="5" y="7" width="6" height="6" fill="#ECECF2"/><rect x="6" y="11" width="3" height="1" fill="#FF3D81"/>
+</svg>

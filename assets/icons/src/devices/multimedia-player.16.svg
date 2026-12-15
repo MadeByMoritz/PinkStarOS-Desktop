@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Media player for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="3.5" y="0.5" width="9" height="15" rx="1" fill="#D6D6E0" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="5" y="2" width="6" height="5" fill="#5A1A38"/><circle cx="8" cy="11" r="2.5" fill="#2A2A34"/>
+</svg>

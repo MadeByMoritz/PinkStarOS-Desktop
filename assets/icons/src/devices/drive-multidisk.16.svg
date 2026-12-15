@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Disk stack for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="1.5" y="1.5" width="13" height="3" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="1.5" y="6.5" width="13" height="3" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="1.5" y="11.5" width="13" height="3" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="12" y="3" width="1" height="1" fill="#FF3D81"/><rect x="12" y="8" width="1" height="1" fill="#FF3D81"/><rect x="12" y="13" width="1" height="1" fill="#FF3D81"/>
+</svg>

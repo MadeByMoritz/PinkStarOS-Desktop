@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Memory module for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<rect x="0.5" y="4.5" width="15" height="7" fill="#2A5A3A" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="2" y="6" width="2" height="3" fill="#16161C"/><rect x="5" y="6" width="2" height="3" fill="#16161C"/><rect x="8" y="6" width="2" height="3" fill="#16161C"/><path d="M1,11.5 H15" stroke="#FFC21A" stroke-dasharray="1 1"/>
+</svg>

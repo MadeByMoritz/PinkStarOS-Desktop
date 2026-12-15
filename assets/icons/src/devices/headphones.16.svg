@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Headphones for 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path d="M2.5,9 V7 A5.5,5.5 0 0 1 13.5,7 V9" fill="none" stroke="#9A9AAA" stroke-width="1.4"/><rect x="0.5" y="8.5" width="4" height="6" rx="1" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="11.5" y="8.5" width="4" height="6" rx="1" fill="#2A2A34" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><rect x="4" y="10" width="1" height="3" fill="#FF3D81"/><rect x="11" y="10" width="1" height="3" fill="#FF3D81"/>
+</svg>
