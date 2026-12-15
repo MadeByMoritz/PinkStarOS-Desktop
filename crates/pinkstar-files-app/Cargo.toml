@@ -1,0 +1,21 @@
+[package]
+name = "pinkstar-files-app"
+description = "File manager of the PinkStarOS desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+pinkstar-kit.workspace = true
+pinkstar-files = { path = "../pinkstar-files" }
+pinkstar-xdg = { path = "../pinkstar-xdg" }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true

@@ -1125,6 +1125,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-files-app"
+version = "0.1.0"
+dependencies = [
+ "pinkstar-files",
+ "pinkstar-kit",
+ "pinkstar-xdg",
+ "tempfile",
+]
+
+[[package]]
 name = "pinkstar-greeterd"
 version = "0.1.0"
 dependencies = [
