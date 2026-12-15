@@ -541,17 +541,24 @@ fn dotted(p: &mut Painter<'_>, r: IRect, color: Rgba) {
 }
 
 impl TreeView {
-    fn paint_lines(&self, p: &mut Painter<'_>, row: &Row, r: Rect, color: Rgba) {
+    /// `opens` is set when the next row is a child of this one; the line
+    /// to it then starts just below the open arrow.
+    fn paint_lines(&self, p: &mut Painter<'_>, row: &Row, r: Rect, opens: bool, color: Rgba) {
         let depth = row.depth();
-        if depth == 0 {
-            return;
-        }
         let h = p.hair();
         let d = p.dev(r);
         let mid_y = d.y + d.h / 2;
         let dev_x = |p: &Painter<'_>, x: f32| p.dev(Rect::new(x, r.y, 0.0, 0.0)).x;
         let mid_x =
             |p: &Painter<'_>, level: usize| dev_x(p, self.expander_x(level) + self.indent / 2.0);
+        if opens {
+            let x = mid_x(p, depth);
+            let top = mid_y + p.px(ARROW / 2.0 + GAP / 2.0);
+            dotted(p, IRect::new(x, top, h, d.bottom() - top), color);
+        }
+        if depth == 0 {
+            return;
+        }
         // Lines of ancestors that have siblings below them pass through.
         for level in 1..depth {
             if !row.last[level - 1] {
@@ -601,7 +608,12 @@ impl TreeView {
                 p.drop_highlight(r.inset(Insets::xy(1.0, 0.0)), m.radius - 2.0);
             }
             if self.lines {
-                self.paint_lines(p, row, r, line_color);
+                let opens = row.expanded
+                    && self
+                        .rows
+                        .get(i + 1)
+                        .is_some_and(|next| next.depth() > row.depth());
+                self.paint_lines(p, row, r, opens, line_color);
             }
             let Some(item) = self.at(&row.path) else {
                 continue;
@@ -872,6 +884,27 @@ mod tests {
         assert!(!rows[5].expandable);
         let (app, id, _) = setup();
         assert_eq!(ids(&app, id), [1, 2, 5, 6, 7]);
+    }
+
+    #[test]
+    fn open_items_connect_their_arrow_to_the_children() {
+        let (app, id, _) = setup();
+        let t = tree(&app, id);
+        let view = t.scroller.view();
+        let x = (t.expander_x(0) + t.indent / 2.0).round() as u32;
+        // The dots fall on every other pixel, so one of two neighbours at
+        // the bottom of the row is set where a line runs.
+        let line_below = |row: usize| {
+            let bottom = (view.y + (row + 1) as f32 * t.row_h).round() as u32;
+            let frame = app.frame();
+            let bg = frame.pixel(x + 3, bottom - 2);
+            [bottom - 2, bottom - 1]
+                .iter()
+                .any(|&y| frame.pixel(x, y) != bg)
+        };
+        assert_eq!(ids(&app, id), [1, 2, 5, 6, 7]);
+        assert!(line_below(0), "open root");
+        assert!(!line_below(4), "closed root");
     }
 
     #[test]
