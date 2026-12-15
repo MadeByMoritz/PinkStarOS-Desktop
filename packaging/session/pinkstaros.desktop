@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PinkStarOS
+Comment=PinkStarOS-Desktop (Wayland)
+Exec=pinkstar-session
+TryExec=pinkstar-session
+DesktopNames=PinkStarOS

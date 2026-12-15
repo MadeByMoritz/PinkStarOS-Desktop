@@ -134,6 +134,7 @@ Aktionen für `[keys]`: `terminal`, `spawn <befehl>`, `close`, `fullscreen`,
     pinkstarctl screenshot bild.png      Screenshot speichern
     pinkstarctl subscribe                Ereignisse mitlesen
     pinkstarctl reload                   Config neu laden
+    pinkstarctl action logout            Abmelden: Fenster höflich schließen, dann beenden
     pinkstarctl quit                     Compositor beenden
 
 ## Bauen

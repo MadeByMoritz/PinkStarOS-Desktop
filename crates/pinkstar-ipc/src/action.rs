@@ -105,6 +105,9 @@ pub enum Action {
     BackgroundSet(String),
     /// Start the configured lock program (ext-session-lock client).
     Lock,
+    /// End the session: ask every window to close, then leave once they
+    /// are gone (at most a few seconds later).
+    Logout,
     /// Turn all screens off until the next input.
     ScreenOff,
     Quit,
@@ -296,6 +299,7 @@ impl FromStr for Action {
                 )),
             },
             "lock" => no_arg(Action::Lock),
+            "logout" => no_arg(Action::Logout),
             "screen-off" => no_arg(Action::ScreenOff),
             "quit" => no_arg(Action::Quit),
             "" => Err(ParseActionError("empty action".into())),
@@ -340,6 +344,7 @@ impl fmt::Display for Action {
             Action::BackgroundNext => f.write_str("background-next"),
             Action::BackgroundSet(path) => write!(f, "background-set {}", quote_word(path)),
             Action::Lock => f.write_str("lock"),
+            Action::Logout => f.write_str("logout"),
             Action::ScreenOff => f.write_str("screen-off"),
             Action::Quit => f.write_str("quit"),
         }
@@ -431,6 +436,7 @@ mod tests {
             Action::ScreenshotWindow,
             Action::ScreenshotArea,
             Action::Lock,
+            Action::Logout,
             Action::ScreenOff,
             Action::ReloadConfig,
             Action::Quit,

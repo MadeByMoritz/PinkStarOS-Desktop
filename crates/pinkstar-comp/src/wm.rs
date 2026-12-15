@@ -15,6 +15,9 @@ use tracing::{info, warn};
 
 use crate::anim::{self, Animation, WindowAnim};
 
+/// How long a logout waits for windows to close.
+pub const LOGOUT_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// How long a configure may wait for the client to catch up.
 const CONFIGURE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(150);
 use crate::decoration::{client_rect, frame_size_for_client, Decoration};
@@ -264,10 +267,44 @@ impl Comp {
         }
     }
 
+    /// Ask every window to close and quit once all are gone, or after
+    /// [`LOGOUT_GRACE`] for programs that ask the user first or hang.
+    pub fn begin_logout(&mut self) {
+        if self.logging_out {
+            return;
+        }
+        self.logging_out = true;
+        info!(windows = self.windows.len(), "logging out");
+        let ids: Vec<WinId> = self.windows.keys().copied().collect();
+        for id in ids {
+            self.close_window(id);
+        }
+        if self.windows.is_empty() {
+            self.signal.stop();
+            return;
+        }
+        let timer = smithay::reexports::calloop::timer::Timer::from_duration(LOGOUT_GRACE);
+        let inserted = self.lh.insert_source(timer, |_, _, comp| {
+            info!(
+                left = comp.windows.len(),
+                "logout: closing the remaining windows by force"
+            );
+            comp.signal.stop();
+            smithay::reexports::calloop::timer::TimeoutAction::Drop
+        });
+        if inserted.is_err() {
+            self.signal.stop();
+        }
+    }
+
     pub fn remove_window(&mut self, id: WinId) {
         let Some(info) = self.windows.remove(&id) else {
             return;
         };
+        if self.logging_out && self.windows.is_empty() {
+            info!("logout: all windows closed");
+            self.signal.stop();
+        }
         self.space.unmap_elem(&info.window);
         if let Some(ws) = self.workspaces.get_mut(&info.output) {
             ws.remove(id);
@@ -872,6 +909,7 @@ impl Comp {
             action,
             Action::Vt(_)
                 | Action::Lock
+                | Action::Logout
                 | Action::ScreenOff
                 | Action::Emit(_)
                 | Action::ReloadConfig
@@ -996,6 +1034,10 @@ impl Comp {
             Action::Vt(n) => crate::backend::change_vt(self, i32::from(*n)),
             Action::Lock => {
                 self.start_lock_program();
+                Ok(())
+            }
+            Action::Logout => {
+                self.begin_logout();
                 Ok(())
             }
             Action::ScreenOff => {
@@ -1287,6 +1329,7 @@ impl Comp {
                 .collect(),
             focused: self.focused,
             locked: self.lock.is_locked(),
+            wayland_display: self.socket_name.clone(),
             xwayland_display: self.x_display,
         }
     }

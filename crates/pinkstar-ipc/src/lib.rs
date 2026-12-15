@@ -169,6 +169,9 @@ pub struct StateData {
     /// The session is locked.
     #[serde(default)]
     pub locked: bool,
+    /// Name of the Wayland socket (`WAYLAND_DISPLAY`).
+    #[serde(default)]
+    pub wayland_display: String,
     /// X display number of XWayland once it runs (`DISPLAY=:<n>`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xwayland_display: Option<u32>,

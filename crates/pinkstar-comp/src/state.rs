@@ -259,6 +259,8 @@ pub struct Comp {
     pub logo_tap: bool,
     /// Set once the first frame reached the screen (for start-up timing).
     pub first_frame_logged: bool,
+    /// `logout` was asked for; the compositor ends once the windows are gone.
+    pub logging_out: bool,
 }
 
 impl Comp {
@@ -451,6 +453,7 @@ impl Comp {
             suppressed_keys: Vec::new(),
             logo_tap: false,
             first_frame_logged: false,
+            logging_out: false,
         })
     }
 

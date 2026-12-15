@@ -27,6 +27,7 @@ Prozesse laufen als gewöhnliche Clients.
 | `crates/pinkstar-system` | UI-unabhängige Anbindung der Systemdienste: Energie, Helligkeit, Netzwerk, Bluetooth, Audio, Zeit, Benachrichtigungs-Server, Tray. Beschrieben in [SYSTEM.md](SYSTEM.md) |
 | `crates/pinkstar-term` | UI-unabhängiger Kern des Terminals: PTY und Kindprozess, VT/xterm-Emulation, Scrollback mit Reflow, Auswahl, Suche, Tastatur- und Mauskodierung, Farbschema. Beschrieben in [TERMINAL.md](TERMINAL.md) |
 | `crates/pinkstar-shell` | Leiste mit Startmenü (`pinkstar-panel`), Benachrichtigungen und OSD (`pinkstar-notifyd`); reine Modelle getrennt von den Kit-Widgets. Beschrieben in [SHELL.md](SHELL.md) |
+| `crates/pinkstar-session` | Sitzungsprogramm `pinkstar-session`: Umgebung, Compositor, Shell-Teile mit Neustart-Überwachung, XDG-Autostart, Abmelden |
 | `crates/pinkstar-settings` | Gemeinsame Benutzer-Einstellungen aller Teile (typisierte Abschnitte, Migration, atomisches Schreiben, Live-Reload) und die Hintergrund-Rotation samt Auswahl der Bildvariante pro Ausgabe |
 
 ## Anmeldung
@@ -37,6 +38,38 @@ Worker-Prozess pro Anmeldung aus und startet danach die Sitzung mit den
 Rechten des Benutzers. Greeter und Sperrbildschirm teilen die Bibliothek
 `pinkstar-auth` (PAM, Konversation, Benutzerliste, Protokoll). Einzelheiten
 in [LOGIN.md](LOGIN.md).
+
+## Sitzung (`pinkstar-session`)
+
+Die Anmeldung startet `pinkstar-session` (`packaging/session/pinkstaros.desktop`
+für `/usr/share/wayland-sessions`).
+
+1. Umgebung: `XDG_CURRENT_DESKTOP=PinkStarOS`, `XDG_SESSION_DESKTOP`,
+   `XDG_SESSION_TYPE`; Cursor- und Qt-Variablen aus [THEMES.md](THEMES.md)
+   nur, wenn Anmeldung oder environment.d sie nicht setzen. environment.d
+   kommt über die Eigenschaft `Environment` des systemd-Benutzer-Managers;
+   `WAYLAND_DISPLAY`, `DISPLAY` und `PINKSTAR_SOCKET` werden daraus nie
+   übernommen (sie gehören zu einem laufenden Compositor). Alles, was
+   Sitzung und Compositor starten, erbt diese Umgebung.
+2. `~/.config/gtk-4.0/gtk.css` wird aus `pinkstaros/user-gtk-4.0.css` der
+   Datenordner angelegt, aber nie überschrieben.
+3. Compositor starten, auf seinen IPC-Socket warten, `WAYLAND_DISPLAY` und
+   `DISPLAY` (sobald XWayland läuft) per IPC-Zustand erfahren und über
+   `SetEnvironment` (systemd) und `UpdateActivationEnvironment` (D-Bus)
+   weitergeben.
+4. Shell-Teile aus `session.toml` (Standard: `pinkstar-panel`,
+   `pinkstar-notifyd`); fehlende Programme werden übersprungen und
+   geloggt. Danach XDG-Autostart (`Hidden`, `OnlyShowIn`/`NotShowIn`,
+   `TryExec`; gleichnamige Benutzer-Einträge verdecken systemweite).
+5. Überwachung über pidfds und einen signalfd in einem einzigen `poll`
+   (kein Timer im Leerlauf). Ein abgestürzter Teil kommt nach 1, 2, 4 …
+   höchstens 60 s wieder, ein Lauf über 30 s setzt die Pause zurück
+   (reiner Zustandsautomat `supervise` mit Unit-Tests). Compositor und
+   Fenster bleiben dabei unberührt.
+6. Ende: SIGTERM, SIGINT oder SIGHUP schicken dem Compositor `logout`. Der
+   bittet alle Fenster, sich zu schließen, und endet, sobald sie weg sind
+   (höchstens 5 s). Endet der Compositor, bekommen alle Teile SIGTERM,
+   nach 3 s SIGKILL; die Sitzungsvariablen werden aus systemd entfernt.
 
 ## IPC
 

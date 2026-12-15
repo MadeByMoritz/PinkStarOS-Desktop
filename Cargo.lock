@@ -1229,6 +1229,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-session"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "pinkstar-ipc",
+ "pinkstar-xdg",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
 name = "pinkstar-settings"
 version = "0.1.0"
 dependencies = [

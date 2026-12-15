@@ -313,3 +313,39 @@ fn window_menu_actions_over_ipc() {
     action(&comp, &format!("window {id} close"));
     target.wait_for("close request", |a| a.close_requested);
 }
+
+/// `logout` asks every window to close and ends once they are gone.
+#[test]
+fn logout_closes_windows_politely_then_ends() {
+    let mut comp = start("logout");
+    let mut w = open_window(&comp, "editor");
+    w.draw([50, 50, 50, 255]);
+    std::thread::sleep(Duration::from_millis(200));
+    action(&comp, "logout");
+    w.wait_for("close request", |a| a.close_requested);
+    // Still running: the window has not closed yet.
+    assert!(matches!(comp.child.try_wait(), Ok(None)));
+    let Window {
+        conn,
+        toplevel,
+        xdg,
+        surface,
+        ..
+    } = w;
+    toplevel.destroy();
+    xdg.destroy();
+    surface.destroy();
+    let _ = conn.flush();
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    loop {
+        if let Ok(Some(status)) = comp.child.try_wait() {
+            assert!(status.success(), "{status:?}");
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "compositor did not end"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}

@@ -1,0 +1,24 @@
+# PinkStarOS: Sitzung
+#
+# Systemweit unter /etc/xdg/pinkstaros/session.toml, eigene Fassung unter
+# ~/.config/pinkstaros/session.toml (gilt dann allein). Fehlerhafte Dateien
+# führen zur eingebauten Liste, nie zu einer Sitzung, die nicht startet.
+
+version = 1
+
+# Der Compositor; endet er, endet die Sitzung.
+compositor = ["pinkstar-comp"]
+
+# Programme aus ~/.config/autostart und /etc/xdg/autostart starten.
+autostart = true
+
+# Teile der Oberfläche, in dieser Reihenfolge nach dem Compositor gestartet.
+# Fehlt ein Programm, wird es übersprungen. restart: "on-failure"
+# (Standard, nach Absturz mit wachsender Pause), "always" oder "never".
+[[part]]
+name = "panel"
+command = ["pinkstar-panel"]
+
+[[part]]
+name = "notifications"
+command = ["pinkstar-notifyd"]
