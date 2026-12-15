@@ -7,6 +7,7 @@ Crates:
 |---|---|
 | `crates/pinkstar-auth` | Bibliothek: PAM-Bindung, Konversation als Zustandsautomat, Passwort-Typ, Benutzerliste, Greeter-Protokoll. Genutzt vom Dienst, vom grafischen Greeter, vom Sperrbildschirm und später vom polkit-Agenten |
 | `crates/pinkstar-greeterd` | Dienst `pinkstar-greeterd` (läuft als root) und Text-Client `pinkstar-greeter-cli` |
+| `crates/pinkstar-lock` | Gemeinsame Anmelde-Ansicht (Bibliothek) und die Programme `pinkstar-lock` (Sperrbildschirm) und `pinkstar-greeter` (grafischer Anmeldebildschirm) |
 
 Paketierungsdateien liegen in `packaging/login/` und werden nur dort gepflegt.
 
@@ -108,6 +109,87 @@ nie belegt.
 Herunterfahren und Neustart nur auf Anfrage des Greeters über
 `org.freedesktop.login1.Manager.PowerOff`/`Reboot`, nicht während eine
 Benutzersitzung läuft.
+
+## Anmelde-Ansicht (`pinkstar-lock`)
+
+Greeter und Sperrbildschirm zeigen dieselbe Ansicht über das Widget-Kit:
+
+- Vollbild mit dem Hintergrund des Desktops (`current_background`, gleiche
+  Rotation), beim Laden einmal auf einem Worker-Thread in einem Viertel der
+  Ausgabegröße zusammengesetzt, mit drei Box-Durchgängen weichgezeichnet
+  und abgedunkelt; bis dahin der Verlauf Schwarz nach Graphit.
+- Oben große Uhr und Datum in Moritz Pulse, aktualisiert einmal pro Minute
+  (ein Timer kurz nach der vollen Minute, sonst kein Wecken).
+- Mittig eine plastische dunkle Karte: Benutzerkacheln (rundes Profilbild
+  aus AccountsService, sonst der Standard-Avatar, eingebettet als SVG),
+  Pfeiltasten, Enter oder Klick wählen; dann Profilbild, Name und
+  Passwortfeld mit pinkem Fokusring, Auge zum Anzeigen, Hinweis bei
+  Feststelltaste, Meldungen von PAM. Falsches Passwort: Meldung, die Karte
+  schüttelt kurz (aus, wenn `[appearance] animations = false`), das Feld
+  bleibt gesperrt, bis PAM nach seiner Wartezeit die nächste Frage stellt.
+  Weitere Fragen (abgelaufenes Passwort: neues Passwort, Wiederholung)
+  erscheinen als Schritte in derselben Karte. Escape oder „Zurück“ führt
+  zur Benutzerwahl (nur Greeter mit mehreren Benutzern).
+- Unten eine Leiste: Sitzungswahl (nur bei mehr als einer Sitzung),
+  Tastaturbelegung, Netz und Akku (über `pinkstar-system`, nur wenn
+  vorhanden), im Greeter Neu starten und Herunterfahren mit Rückfrage.
+- Mehrere Bildschirme: Karte und Leiste auf dem ersten, die anderen zeigen
+  Hintergrund und Uhr; dort getippte Tasten gehen an die Karte.
+
+Bausteine der Bibliothek: `flow` (Zustandsautomat der Konversation auf den
+Nachrichten des Greeter-Protokolls, ohne Zeichnen), `screen` (baut die
+Ansicht und hält sie mit dem Ablauf im Takt, liefert `Effect`s), `ui`
+(Fenster auf allen Ausgaben, Uhr, Hintergrund, Bilder, Systemsymbole,
+Leerlauf), `lockauth` (PAM-Transaktion im Prozess), `greeter` (Verbindung
+zum Dienst), `password`, `view`, `messages` (alle sichtbaren Texte).
+
+Passwörter: Das Textfeld des Kits legt Undo-Schnappschüsse an und meldet
+jeden Tastendruck als `String`; beides lässt sich nicht löschen. Die
+Ansicht nutzt daher ein eigenes `PasswordField`: Bytes gehen direkt in ein
+`Secret` (wird beim Freigeben überschrieben), kein Undo, keine Auswahl,
+keine Zwischenablage, keine Eingabemethode, Übergabe mit `take`.
+Verdeckt zeichnet es Punkte; angezeigt setzt es jedes Zeichen einzeln,
+sodass der Textcache des Kits höchstens die vorkommenden Zeichen kennt.
+Die Taste selbst liefert das Kit als kurzen `String` je Tastendruck; diese
+Ein-Zeichen-Kopien liegen außerhalb unserer Kontrolle.
+
+### `pinkstar-lock`
+
+- Sperrt über ext-session-lock (eine Fläche pro Ausgabe), authentifiziert
+  den eigenen Benutzer mit PAM-Dienst `pinkstar-lock` (Ablauf
+  `FlowOptions::unlock`, danach `pam_setcred(REINITIALIZE)`), entsperrt
+  erst nach Erfolg. Kein Tastenkürzel beendet es; stirbt es, bleibt der
+  Compositor gesperrt. Verweigert der Compositor die Sperre, endet es mit
+  Fehlercode.
+- Nach 60 s ohne Eingabe auf dem Sperrbildschirm: Compositor-Aktion
+  `screen-off` über den IPC-Socket; die nächste Eingabe schaltet ein.
+- Gestartet vom Compositor (Aktion `lock`, Mod+L, Leerlauf, logind) über
+  `[lock] command` in `compositor.toml`, Standard `pinkstar-lock` im PATH.
+- `--preview`: dieselbe Ansicht als Overlay ohne Sperre, Testkonto mit
+  Passwort `vorschau`. `--stats`: Zeit bis zum ersten Bild, Speicher.
+  Nur in Debug-Builds: `--test-auth` (echte Sperre, Testkonto) für die
+  Headless-Tests.
+
+PAM-Dienstdatei `pinkstar-lock` (gehört nach `packaging/login/pam.d/`,
+Ziel `/etc/pam.d/pinkstar-lock`; noch nicht dort abgelegt, weil der Pfad
+einem anderen Teil gehört):
+
+    #%PAM-1.0
+    # Unlocking the session in pinkstar-lock: password check only.
+    @include common-auth
+    @include common-account
+
+Ohne diese Datei greift `/etc/pam.d/other`.
+
+### `pinkstar-greeter`
+
+- Läuft als `pinkstar-greeter` ohne Sonderrechte im Compositor, den der
+  Dienst startet; Flächen sind Layer-Shell-Overlays über allen Ausgaben.
+- Socket aus `PINKSTAR_GREETER_SOCKET` oder `--socket`. Handshake, Benutzer
+  und Sitzungen werden beim Start gelesen, danach liest ein Thread die
+  Antworten, die Schleife schreibt die Anfragen.
+- Ist der Dienst nicht erreichbar, endet der Greeter mit Fehlercode; der
+  Dienst startet ihn mit Wartezeit neu.
 
 ## Sicherheit
 

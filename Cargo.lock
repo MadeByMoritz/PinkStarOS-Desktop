@@ -1207,6 +1207,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-lock"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "libc",
+ "pinkstar-auth",
+ "pinkstar-ipc",
+ "pinkstar-kit",
+ "pinkstar-settings",
+ "pinkstar-system",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "pinkstar-polkit"
 version = "0.1.0"
 dependencies = [
