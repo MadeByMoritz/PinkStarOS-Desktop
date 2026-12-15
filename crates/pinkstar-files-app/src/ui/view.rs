@@ -10,6 +10,7 @@
 mod paint;
 mod rename;
 
+use crate::text;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -29,10 +30,10 @@ use pinkstar_kit::{ActionKind, Cx, Widget, WidgetEvent};
 
 use crate::clipboard::encode_uri_list;
 use crate::entry::Entry;
-use crate::format;
 use crate::mimetext::MimeText;
 use crate::model::DirModel;
 use crate::state::{ViewMode, COLUMN_MIN};
+use crate::text::format;
 use crate::thumbs::{ThumbStore, Thumbnailer};
 
 pub use paint::tilde;
@@ -90,13 +91,13 @@ enum Listing {
 
 fn column_title(column: usize, listing: Listing) -> &'static str {
     match (column, listing) {
-        (0, _) => "Name",
-        (1, _) => "Größe",
-        (2, Listing::Folder) => "Typ",
-        (2, Listing::Trash) => "Ursprünglicher Ort",
-        (2, Listing::Search) => "Ort",
-        (_, Listing::Trash) => "Gelöscht",
-        (_, _) => "Geändert",
+        (0, _) => text::COL_NAME,
+        (1, _) => text::COL_SIZE,
+        (2, Listing::Folder) => text::COL_TYPE,
+        (2, Listing::Trash) => text::COL_ORIGIN,
+        (2, Listing::Search) => text::COL_PLACE,
+        (_, Listing::Trash) => text::COL_DELETED,
+        (_, _) => text::COL_MODIFIED,
     }
 }
 

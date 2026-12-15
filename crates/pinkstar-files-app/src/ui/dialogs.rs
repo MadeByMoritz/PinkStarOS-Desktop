@@ -3,6 +3,7 @@
 //! errors, the job list and the application chooser. Each builder fills
 //! an [`App`] and returns the ids the window logic needs.
 
+use crate::text;
 use pinkstar_kit::geom::{Insets, Size};
 use pinkstar_kit::layout::{CrossAlign, Flex, Grid, Surface};
 use pinkstar_kit::widgets::{
@@ -87,10 +88,10 @@ pub fn message(
 /// The about box of the file manager.
 pub fn about(app: &mut App) -> Built {
     let about = AboutDialog::new(AboutInfo {
-        name: "Dateien".to_owned(),
+        name: text::APP_NAME.to_owned(),
         version: env!("CARGO_PKG_VERSION").to_owned(),
         icon: "system-file-manager".to_owned(),
-        description: "Der Dateimanager von PinkStarOS.".to_owned(),
+        description: text::ABOUT_TEXT.to_owned(),
         ..AboutInfo::default()
     });
     filled(app, about)
@@ -100,13 +101,16 @@ pub fn about(app: &mut App) -> Built {
 pub fn shortcuts(app: &mut App, rows: &[(&str, &str)]) -> Built {
     let root = app.add(Dialog::new().default_button(0).cancel_button(0));
     let body = app.add_child(root, Flex::column().spacing(8.0));
-    app.add_child(body, Label::new("Tastenkürzel").style(LabelStyle::Heading));
+    app.add_child(
+        body,
+        Label::new(text::SHORTCUTS_TITLE).style(LabelStyle::Heading),
+    );
     let grid = app.add_child(body, Grid::new(2).spacing(16.0, 6.0).stretch(1));
     for (keys, what) in rows {
         app.add_child(grid, Label::new(keys).style(LabelStyle::Bold));
         app.add_child(grid, Label::new(what));
     }
-    let close = app.add_child(root, Button::new("&Schließen").kind(ButtonKind::Default));
+    let close = app.add_child(root, Button::new(text::CLOSE).kind(ButtonKind::Default));
     app.set_root(root);
     Built {
         root: Some(root),
@@ -122,7 +126,7 @@ pub fn input(app: &mut App, heading: &str, text: &str, ok: &str) -> Built {
     app.add_child(body, Label::new(heading).style(LabelStyle::Bold));
     let field = app.add_child(body, TextField::new(text));
     let hint = app.add_child(body, Label::new(" ").style(LabelStyle::Dim));
-    let buttons = buttons(app, root, &[ok, "Abbrechen"], 0);
+    let buttons = buttons(app, root, &[ok, text::CANCEL], 0);
     app.set_root(root);
     app.set_focus(Some(field));
     Built {
@@ -154,7 +158,7 @@ fn side(app: &mut App, parent: WidgetId, title: &str, s: &Side) {
     );
     app.add_child(
         col,
-        Label::new(&format!("Geändert: {}", s.modified)).style(LabelStyle::Dim),
+        Label::new(&text::modified_on(&s.modified)).style(LabelStyle::Dim),
     );
 }
 
@@ -163,34 +167,36 @@ pub fn conflict(app: &mut App, name: &str, folders: bool, new: &Side, old: &Side
     let root = dialog_root(app, 2, 3);
     let body = app.add_child(root, Flex::column().spacing(10.0));
     let heading = if folders {
-        format!("Den Ordner „{name}“ gibt es hier schon.")
+        text::conflict_folder(name)
     } else {
-        format!("Die Datei „{name}“ gibt es hier schon.")
+        text::conflict_file(name)
     };
     app.add_child(body, Label::paragraph(&heading).style(LabelStyle::Heading));
     let text = if folders {
-        "Beim Zusammenführen kommt der Inhalt beider Ordner zusammen; bei gleichen Namen wird erneut gefragt."
+        text::CONFLICT_MERGE_HINT
     } else {
-        "Beim Ersetzen wird die vorhandene Datei überschrieben."
+        text::CONFLICT_REPLACE_HINT
     };
     app.add_child(body, Label::paragraph(text).style(LabelStyle::Dim));
     app.add_child(body, Separator::horizontal());
-    side(app, body, "Vorhanden", old);
-    side(app, body, "Ersetzen durch", new);
+    side(app, body, text::CONFLICT_EXISTING, old);
+    side(app, body, text::CONFLICT_INCOMING, new);
     app.add_child(body, Separator::horizontal());
-    let check = app.add_child(
-        body,
-        CheckBox::new("Für &alle weiteren Konflikte übernehmen"),
-    );
+    let check = app.add_child(body, CheckBox::new(text::CONFLICT_FOR_ALL));
     let replace = if folders {
-        "&Zusammenführen"
+        text::CONFLICT_MERGE
     } else {
-        "&Ersetzen"
+        text::CONFLICT_REPLACE
     };
     let buttons = buttons(
         app,
         root,
-        &[replace, "Ü&berspringen", "&Beide behalten", "Abbrechen"],
+        &[
+            replace,
+            text::CONFLICT_SKIP,
+            text::CONFLICT_KEEP_BOTH,
+            text::CANCEL,
+        ],
         2,
     );
     app.set_root(root);
@@ -209,17 +215,17 @@ pub fn job_error(app: &mut App, title: &str, name: &str, text: &str) -> Built {
     let col = body_row(app, body, "dialog-error");
     app.add_child(
         col,
-        Label::paragraph(&format!("{title}: „{name}“ ging nicht.")).style(LabelStyle::Heading),
+        Label::paragraph(&text::job_failed_on(title, name)).style(LabelStyle::Heading),
     );
     app.add_child(col, Label::paragraph(text));
     let buttons = buttons(
         app,
         root,
         &[
-            "&Wiederholen",
-            "Ü&berspringen",
-            "&Alle überspringen",
-            "Abbrechen",
+            text::ERROR_RETRY,
+            text::CONFLICT_SKIP,
+            text::ERROR_SKIP_ALL,
+            text::CANCEL,
         ],
         0,
     );
@@ -258,10 +264,10 @@ pub fn job_row(app: &mut App, root: WidgetId, title: &str) -> (WidgetId, JobRow)
     let col = app.add_child(row, Flex::column().spacing(4.0));
     app.update_props(col, |p| p.flex = 1.0);
     let title = app.add_child(col, Label::new(title).style(LabelStyle::Bold));
-    let current = app.add_child(col, Label::new("Vorbereiten …").style(LabelStyle::Dim));
+    let current = app.add_child(col, Label::new(text::JOB_PREPARING).style(LabelStyle::Dim));
     let bar = app.add_child(col, ProgressBar::new(None));
     let detail = app.add_child(col, Label::new(" ").style(LabelStyle::Dim));
-    let cancel = app.add_child(row, Button::new("Abbrechen"));
+    let cancel = app.add_child(row, Button::new(text::CANCEL));
     (
         row,
         JobRow {
@@ -296,17 +302,14 @@ pub fn chooser(
         .collect();
     let list = app.add_child(
         body,
-        ListView::new(VecModel::new(rows)).columns(vec![Column::new("Anwendung", 360.0)]),
+        ListView::new(VecModel::new(rows)).columns(vec![Column::new(text::CHOOSER_COLUMN, 360.0)]),
     );
     app.update_props(list, |p| {
         p.flex = 1.0;
         p.min = Size::new(320.0, 200.0);
     });
-    let check = app.add_child(
-        body,
-        CheckBox::new(&format!("Immer für „{kind}“ verwenden")),
-    );
-    let buttons = buttons(app, root, &["Ö&ffnen", "Abbrechen"], 0);
+    let check = app.add_child(body, CheckBox::new(&text::always_use_for(kind)));
+    let buttons = buttons(app, root, &[text::OPEN_BUTTON, text::CANCEL], 0);
     app.set_root(root);
     app.set_focus(Some(list));
     Built {

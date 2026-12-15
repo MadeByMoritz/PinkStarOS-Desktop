@@ -3,6 +3,7 @@
 //! background, access in words, and the application a type opens with.
 //! It works for one entry and for a selection.
 
+use crate::text;
 use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -22,17 +23,21 @@ use pinkstar_xdg::GuessMode;
 
 use super::dlg::DlgKind;
 use super::Files;
-use crate::errors;
-use crate::format;
 use crate::launch::AppChoice;
+use crate::text::errors;
+use crate::text::format;
 use crate::ui::dialogs::{facts, Built};
 
 /// Access levels offered per class of users.
-const FILE_LEVELS: [&str; 3] = ["Kein Zugriff", "Nur lesen", "Lesen und schreiben"];
+const FILE_LEVELS: [&str; 3] = [
+    text::ACCESS_NONE,
+    text::ACCESS_READ,
+    text::ACCESS_READ_WRITE,
+];
 const DIR_LEVELS: [&str; 3] = [
-    "Kein Zugriff",
-    "Inhalt ansehen",
-    "Inhalt ansehen und ändern",
+    text::ACCESS_NONE,
+    text::ACCESS_DIR_READ,
+    text::ACCESS_DIR_WRITE,
 ];
 
 /// The level of one class (`shift` 6 owner, 3 group, 0 others), if the
@@ -128,19 +133,19 @@ fn size_text(s: &SelectionSummary) -> String {
 
 fn contents_text(s: &SelectionSummary) -> String {
     let files = if s.files == 1 {
-        "1 Datei".to_owned()
+        text::ONE_FILE.to_owned()
     } else {
-        format!("{} Dateien", s.files)
+        text::files(s.files)
     };
     let dirs = s.dirs.saturating_sub(1);
     let dirs = if dirs == 1 {
-        "1 Ordner".to_owned()
+        text::ONE_FOLDER.to_owned()
     } else {
-        format!("{dirs} Ordner")
+        text::folders(dirs)
     };
     let mut t = format!("{files}, {dirs}");
     if s.unreadable > 0 {
-        t.push_str(&format!(" ({} nicht lesbar)", s.unreadable));
+        t.push_str(&text::unreadable(s.unreadable));
     }
     t
 }
@@ -178,7 +183,7 @@ impl Files {
         let mime = common_mime(infos.iter().map(|i| i.mime.as_str())).map(str::to_owned);
         let kind_text = match &mime {
             Some(m) => self.deps.describe.borrow_mut().describe(m).to_string(),
-            None => "Verschiedene Typen".to_owned(),
+            None => text::PROPS_MIXED_TYPES.to_owned(),
         };
         let type_text = match &mime {
             Some(m) if kind_text != *m => format!("{kind_text} ({m})"),
@@ -229,20 +234,20 @@ impl Files {
         let mut times = Vec::new();
         if single {
             if let Some(t) = first.created.and_then(format::local) {
-                times.push(("Erstellt", format::date_full(&t)));
+                times.push((text::PROPS_CREATED, format::date_full(&t)));
             }
             if let Some(t) = first.modified.and_then(format::local) {
-                times.push(("Geändert", format::date_full(&t)));
+                times.push((text::COL_MODIFIED, format::date_full(&t)));
             }
             if let Some(t) = first.accessed.and_then(format::local) {
-                times.push(("Zugriff", format::date_full(&t)));
+                times.push((text::PROPS_ACCESSED, format::date_full(&t)));
             }
         }
         let name = first.display_name.clone();
         let title = if single {
-            format!("Eigenschaften von „{name}“")
+            text::properties_of(&name)
         } else {
-            format!("Eigenschaften von {}", format::objects(infos.len()))
+            text::properties_of_many(infos.len())
         };
         let count = infos.len();
         let levels_text: &[&str; 3] = if any_dir { &DIR_LEVELS } else { &FILE_LEVELS };
@@ -254,9 +259,9 @@ impl Files {
             let tabs = app.add_child(
                 root,
                 Tabs::new()
-                    .tab("&Allgemein")
-                    .tab("&Berechtigungen")
-                    .tab("Ö&ffnen mit"),
+                    .tab(text::PROPS_TAB_GENERAL)
+                    .tab(text::PROPS_TAB_PERMISSIONS)
+                    .tab(text::PROPS_TAB_OPEN_WITH),
             );
             // General.
             let page = app.add_child(tabs, Flex::column().spacing(8.0));
@@ -275,12 +280,12 @@ impl Files {
             };
             app.add_child(page, Separator::horizontal());
             let mut rows = vec![
-                ("Typ", type_text.clone()),
-                ("Ort", location.clone()),
-                ("Größe", "wird berechnet …".to_owned()),
+                (text::COL_TYPE, type_text.clone()),
+                (text::COL_PLACE, location.clone()),
+                (text::COL_SIZE, text::PROPS_SIZE_PENDING.to_owned()),
             ];
             if any_dir {
-                rows.push(("Inhalt", "wird gezählt …".to_owned()));
+                rows.push((text::PROPS_CONTENT, text::PROPS_COUNT_PENDING.to_owned()));
             }
             let values = facts(app, page, &rows);
             let size = values[2];
@@ -294,7 +299,10 @@ impl Files {
             facts(
                 app,
                 rights,
-                &[("Besitzer", owner.clone()), ("Gruppe", group.clone())],
+                &[
+                    (text::PROPS_OWNER, owner.clone()),
+                    (text::PROPS_GROUP, group.clone()),
+                ],
             );
             app.add_child(rights, Separator::horizontal());
             let grid = app.add_child(
@@ -313,36 +321,32 @@ impl Files {
                 app.add_child(grid, c)
             };
             let levels = [
-                combo("Besitzer", start_levels[0]),
-                combo("Gruppe", start_levels[1]),
-                combo("Andere", start_levels[2]),
+                combo(text::PROPS_OWNER_MAY, start_levels[0]),
+                combo(text::PROPS_GROUP_MAY, start_levels[1]),
+                combo(text::PROPS_OTHERS_MAY, start_levels[2]),
             ];
             let exec = all_files.then(|| {
                 app.add_child(
                     rights,
-                    CheckBox::new("Als &Programm ausführen erlauben").checked(start_exec),
+                    CheckBox::new(text::PROPS_EXECUTABLE).checked(start_exec),
                 )
             });
-            let recursive = any_dir.then(|| {
-                app.add_child(
-                    rights,
-                    CheckBox::new("Auch auf den &Inhalt der Ordner anwenden"),
-                )
-            });
+            let recursive =
+                any_dir.then(|| app.add_child(rights, CheckBox::new(text::PROPS_RECURSIVE)));
             // Open with.
             let with_page = app.add_child(tabs, Flex::column().spacing(8.0));
             let app_combo = if app_names.is_empty() {
                 let text = if all_files {
-                    "Für diesen Typ ist keine Anwendung bekannt."
+                    text::PROPS_NO_APP
                 } else {
-                    "Ordner und gemischte Auswahl öffnen im Dateimanager."
+                    text::PROPS_FOLDER_APP
                 };
                 app.add_child(with_page, Label::paragraph(text).style(LabelStyle::Dim));
                 None
             } else {
                 app.add_child(
                     with_page,
-                    Label::paragraph(&format!("Dateien vom Typ „{kind_text}“ öffnen mit:")),
+                    Label::paragraph(&text::open_type_with(&kind_text)),
                 );
                 let mut c = ComboBox::new(&app_names);
                 if let Some(s) = start_app {
@@ -350,8 +354,8 @@ impl Files {
                 }
                 Some(app.add_child(with_page, c))
             };
-            let ok = app.add_child(root, Button::new("OK").kind(ButtonKind::Default));
-            let cancel_button = app.add_child(root, Button::new("Abbrechen"));
+            let ok = app.add_child(root, Button::new(text::OK).kind(ButtonKind::Default));
+            let cancel_button = app.add_child(root, Button::new(text::CANCEL));
             app.set_root(root);
             if let Some(f) = name_id {
                 app.set_focus(Some(f));
@@ -518,12 +522,7 @@ impl Files {
         }
         self.close_dialog(rt, win);
         if !problems.is_empty() {
-            self.message(
-                rt,
-                "dialog-error",
-                "Nicht alles ließ sich ändern.",
-                &problems.join("\n"),
-            );
+            self.message(rt, "dialog-error", text::ERR_PROPS, &problems.join("\n"));
         }
         // Owners and modes show nowhere in the lists; touch the folders so
         // renamed entries appear at once.

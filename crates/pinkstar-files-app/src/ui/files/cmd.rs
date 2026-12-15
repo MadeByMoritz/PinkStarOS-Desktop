@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Actions of a main window and the commands of menus, keys and buttons.
 
+use crate::text;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -17,11 +18,11 @@ use pinkstar_kit::{Action, ActionKind, Placement, WidgetId};
 
 use super::{Ctx, Files};
 use crate::clipboard::Op as ClipOp;
-use crate::errors;
 use crate::loader;
 use crate::location::{self, Location};
 use crate::ops::Kind;
 use crate::state::{ViewMode, ICON_SIZES};
+use crate::text::errors;
 use crate::ui::address::AddressField;
 use crate::ui::crumbs::Crumbs;
 use crate::ui::menus::{tab_menu, view_menu, Target};
@@ -228,7 +229,7 @@ impl Files {
         if let Some(app_id) = cmd.strip_prefix("open-with:") {
             let files: Vec<PathBuf> = self.picked(rt, wi).into_iter().map(|p| p.path).collect();
             if let Err(e) = self.launcher.open_with(app_id, &files) {
-                self.message(rt, "dialog-error", "Das Öffnen ging nicht.", &e);
+                self.message(rt, "dialog-error", text::ERR_OPEN, &e);
             }
             return;
         }
@@ -329,12 +330,7 @@ impl Files {
                 };
                 if let Some(d) = dir {
                     if let Err(e) = self.launcher.open_terminal(&d) {
-                        self.message(
-                            rt,
-                            "dialog-error",
-                            "Das Terminal ließ sich nicht öffnen.",
-                            &e,
-                        );
+                        self.message(rt, "dialog-error", text::ERR_TERMINAL, &e);
                     }
                 }
             }
@@ -570,8 +566,8 @@ impl Files {
                 self.message(
                     rt,
                     "dialog-error",
-                    "Diesen Ort gibt es nicht.",
-                    &format!("„{}“ wurde nicht gefunden.", p.display()),
+                    text::ERR_NO_PLACE,
+                    &text::not_found(p.display()),
                 );
             }
             Some(loc) => {
@@ -582,8 +578,8 @@ impl Files {
             None => self.message(
                 rt,
                 "dialog-error",
-                "Diese Adresse lässt sich nicht öffnen.",
-                "Nur Ordner auf diesem Rechner und der Papierkorb gehen.",
+                text::ERR_ADDRESS,
+                text::ERR_ADDRESS_HINT,
             ),
         }
         let ids = self.wins[wi].ids;
@@ -621,7 +617,7 @@ impl Files {
         }
         if !opened.errors.is_empty() {
             let text = opened.errors.join("\n");
-            self.message(rt, "dialog-error", "Nicht alles ließ sich öffnen.", &text);
+            self.message(rt, "dialog-error", text::ERR_OPEN_SOME, &text);
         }
     }
 
@@ -737,7 +733,11 @@ impl Files {
         if self.wins[wi].tabs.current().search.is_some() {
             return;
         }
-        let base = if folder { "Neuer Ordner" } else { "Neue Datei" };
+        let base = if folder {
+            text::NEW_FOLDER_NAME
+        } else {
+            text::NEW_FILE_NAME
+        };
         let target = unique_name(&dir, OsStr::new(base), folder);
         let Some(name) = target.file_name().map(OsStr::to_os_string) else {
             return;
@@ -767,9 +767,9 @@ impl Files {
                 rt,
                 "dialog-error",
                 if folder {
-                    "Der Ordner ließ sich nicht anlegen."
+                    text::ERR_NEW_FOLDER
                 } else {
-                    "Die Datei ließ sich nicht anlegen."
+                    text::ERR_NEW_FILE
                 },
                 &errors::io_text(&e),
             ),
@@ -801,11 +801,11 @@ impl Files {
             }
             Err(e) => {
                 let text = if e.kind() == io::ErrorKind::AlreadyExists {
-                    format!("„{new}“ gibt es hier schon.")
+                    text::exists_here(&new)
                 } else {
                     errors::io_text(&e)
                 };
-                self.message(rt, "dialog-error", "Umbenennen ging nicht.", &text);
+                self.message(rt, "dialog-error", text::ERR_RENAME, &text);
             }
         }
     }

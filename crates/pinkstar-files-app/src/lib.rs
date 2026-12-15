@@ -4,8 +4,6 @@
 pub mod args;
 pub mod clipboard;
 pub mod entry;
-pub mod errors;
-pub mod format;
 pub mod history;
 pub mod launch;
 pub mod loader;
@@ -16,6 +14,7 @@ pub mod ops;
 pub mod rename;
 pub mod state;
 pub mod tabs;
+pub mod text;
 pub mod thumbs;
 pub mod ui;
 pub mod undo;

@@ -6,6 +6,7 @@
 //! elements. Only the few types a folder shows are ever read, so they are
 //! looked up lazily and cached instead of parsing the whole database.
 
+use crate::text;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -53,9 +54,9 @@ impl MimeText {
 /// Short words for types no package describes.
 fn fallback(mime: &str) -> String {
     match mime {
-        "inode/directory" => "Ordner".to_owned(),
-        "inode/symlink" => "Defekte Verknüpfung".to_owned(),
-        "application/octet-stream" => "Unbekannt".to_owned(),
+        "inode/directory" => text::FOLDER.to_owned(),
+        "inode/symlink" => text::BROKEN_LINK.to_owned(),
+        "application/octet-stream" => text::UNKNOWN_KIND.to_owned(),
         _ => mime.to_owned(),
     }
 }

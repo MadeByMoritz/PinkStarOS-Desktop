@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! The address field: a text field that completes folder names on Tab.
 
+use crate::text;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -28,7 +29,7 @@ pub struct AddressField {
 impl AddressField {
     pub fn new(home: PathBuf) -> Self {
         Self {
-            inner: TextField::new("").placeholder("Ordner oder Adresse"),
+            inner: TextField::new("").placeholder(text::ADDRESS_HINT),
             cwd: home.clone(),
             home,
             shown: String::new(),

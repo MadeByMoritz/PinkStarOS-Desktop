@@ -3,6 +3,7 @@
 //! snapshot of the window state so entries are enabled and checked
 //! exactly when they apply.
 
+use crate::text;
 use pinkstar_files::listing::{SortKey, SortSpec};
 use pinkstar_kit::widgets::{MenuBar, MenuItem};
 
@@ -43,15 +44,23 @@ fn act(label: &str, cmd: &str) -> MenuItem {
 fn sort_menu(s: &MenuState) -> MenuItem {
     let key = |label: &str, cmd: &str, k: SortKey| MenuItem::radio(label, cmd, s.sort.key == k);
     MenuItem::submenu(
-        "&Sortieren nach",
+        text::M_SORT,
         vec![
-            key("&Name", "sort-name", SortKey::Name),
-            key("&Größe", "sort-size", SortKey::Size),
-            key("&Typ", "sort-type", SortKey::Type),
-            key("Ä&nderungsdatum", "sort-modified", SortKey::Modified),
+            key(text::M_SORT_NAME, "sort-name", SortKey::Name),
+            key(text::M_SORT_SIZE, "sort-size", SortKey::Size),
+            key(text::M_SORT_TYPE, "sort-type", SortKey::Type),
+            key(text::M_SORT_MODIFIED, "sort-modified", SortKey::Modified),
             MenuItem::separator(),
-            MenuItem::check("&Absteigend", "sort-descending", s.sort.descending),
-            MenuItem::check("&Ordner zuerst", "sort-dirs-first", s.sort.dirs_first),
+            MenuItem::check(
+                text::M_SORT_DESCENDING,
+                "sort-descending",
+                s.sort.descending,
+            ),
+            MenuItem::check(
+                text::M_SORT_DIRS_FIRST,
+                "sort-dirs-first",
+                s.sort.dirs_first,
+            ),
         ],
     )
 }
@@ -61,146 +70,147 @@ pub fn menu_bar(s: &MenuState) -> MenuBar {
     let sel = s.selected > 0;
     let edit_here = s.writable && !s.in_trash;
     let undo = match s.undo {
-        Some(l) => format!("&Rückgängig: {l}"),
-        None => "&Rückgängig".to_owned(),
+        Some(l) => text::undo_of(l),
+        None => text::M_UNDO.to_owned(),
     };
     let redo = match s.redo {
-        Some(l) => format!("&Wiederholen: {l}"),
-        None => "&Wiederholen".to_owned(),
+        Some(l) => text::redo_of(l),
+        None => text::M_REDO.to_owned(),
     };
     MenuBar::new()
         .menu(
-            "&Datei",
+            text::MENU_FILE,
             vec![
-                act("Neues &Fenster", "new-window").shortcut("Strg+N"),
-                act("Neuer &Tab", "new-tab")
+                act(text::M_NEW_WINDOW, "new-window").shortcut(text::KEY_CTRL_N),
+                act(text::M_NEW_TAB, "new-tab")
                     .icon("tab-new")
-                    .shortcut("Strg+T"),
+                    .shortcut(text::KEY_CTRL_T),
                 MenuItem::separator(),
-                act("Neuer &Ordner …", "new-folder")
+                act(text::M_NEW_FOLDER, "new-folder")
                     .icon("folder-new")
-                    .shortcut("Strg+Umschalt+N")
+                    .shortcut(text::KEY_CTRL_SHIFT_N)
                     .enabled(edit_here),
-                act("Neue leere &Datei …", "new-file")
+                act(text::M_NEW_FILE, "new-file")
                     .icon("document-new")
                     .enabled(edit_here),
                 MenuItem::separator(),
-                act("Ö&ffnen", "open").enabled(sel),
-                act("Im &Terminal öffnen", "terminal")
+                act(text::M_OPEN, "open").enabled(sel),
+                act(text::M_OPEN_TERMINAL, "terminal")
                     .icon("utilities-terminal")
                     .enabled(!s.in_trash),
                 MenuItem::separator(),
-                act("&Eigenschaften", "properties")
+                act(text::M_PROPERTIES, "properties")
                     .icon("document-properties")
-                    .shortcut("Alt+Eingabe"),
+                    .shortcut(text::KEY_ALT_ENTER),
                 MenuItem::separator(),
-                act("Tab &schließen", "close-tab")
-                    .shortcut("Strg+W")
+                act(text::M_CLOSE_TAB, "close-tab")
+                    .shortcut(text::KEY_CTRL_W)
                     .enabled(s.tabs > 1),
-                act("&Beenden", "quit").shortcut("Strg+Q"),
+                act(text::M_QUIT, "quit").shortcut(text::KEY_CTRL_Q),
             ],
         )
         .menu(
-            "&Bearbeiten",
+            text::MENU_EDIT,
             vec![
                 act(&undo, "undo")
                     .icon("edit-undo")
-                    .shortcut("Strg+Z")
+                    .shortcut(text::KEY_CTRL_Z)
                     .enabled(s.undo.is_some()),
                 act(&redo, "redo")
                     .icon("edit-redo")
-                    .shortcut("Strg+Umschalt+Z")
+                    .shortcut(text::KEY_CTRL_SHIFT_Z)
                     .enabled(s.redo.is_some()),
                 MenuItem::separator(),
-                act("&Ausschneiden", "cut")
+                act(text::M_CUT, "cut")
                     .icon("edit-cut")
-                    .shortcut("Strg+X")
+                    .shortcut(text::KEY_CTRL_X)
                     .enabled(sel && !s.in_trash),
-                act("&Kopieren", "copy")
+                act(text::M_COPY, "copy")
                     .icon("edit-copy")
-                    .shortcut("Strg+C")
+                    .shortcut(text::KEY_CTRL_C)
                     .enabled(sel && !s.in_trash),
-                act("&Einfügen", "paste")
+                act(text::M_PASTE, "paste")
                     .icon("edit-paste")
-                    .shortcut("Strg+V")
+                    .shortcut(text::KEY_CTRL_V)
                     .enabled(s.can_paste && edit_here),
                 MenuItem::separator(),
-                act("&Umbenennen …", "rename")
+                act(text::M_RENAME, "rename")
                     .icon("edit-rename")
                     .shortcut("F2")
                     .enabled(s.selected == 1 && !s.in_trash),
-                act("In den &Papierkorb", "trash")
+                act(text::M_TRASH, "trash")
                     .icon("user-trash")
-                    .shortcut("Entf")
+                    .shortcut(text::KEY_DELETE)
                     .enabled(sel && !s.in_trash),
-                act("Endgültig &löschen …", "delete")
+                act(text::M_DELETE, "delete")
                     .icon("edit-delete")
-                    .shortcut("Umschalt+Entf")
+                    .shortcut(text::KEY_SHIFT_DELETE)
                     .enabled(sel),
                 MenuItem::separator(),
-                act("&Alles auswählen", "select-all")
+                act(text::M_SELECT_ALL, "select-all")
                     .icon("edit-select-all")
-                    .shortcut("Strg+A"),
-                act("Auswahl u&mkehren", "invert-selection").shortcut("Strg+Umschalt+I"),
+                    .shortcut(text::KEY_CTRL_A),
+                act(text::M_INVERT, "invert-selection").shortcut(text::KEY_CTRL_SHIFT_I),
                 MenuItem::separator(),
-                act("&Suchen …", "search")
+                act(text::M_SEARCH, "search")
                     .icon("edit-find")
-                    .shortcut("Strg+F")
+                    .shortcut(text::KEY_CTRL_F)
                     .enabled(!s.in_trash),
             ],
         )
         .menu(
-            "&Ansicht",
+            text::MENU_VIEW,
             vec![
-                MenuItem::radio("&Details", "details", s.mode == ViewMode::Details)
-                    .shortcut("Strg+1"),
-                MenuItem::radio("&Symbole", "icons", s.mode == ViewMode::Icons).shortcut("Strg+2"),
+                MenuItem::radio(text::M_DETAILS, "details", s.mode == ViewMode::Details)
+                    .shortcut(text::KEY_CTRL_1),
+                MenuItem::radio(text::M_ICONS, "icons", s.mode == ViewMode::Icons)
+                    .shortcut(text::KEY_CTRL_2),
                 MenuItem::separator(),
                 sort_menu(s),
-                MenuItem::check("&Versteckte Dateien", "hidden", s.show_hidden).shortcut("Strg+H"),
+                MenuItem::check(text::M_HIDDEN, "hidden", s.show_hidden).shortcut(text::KEY_CTRL_H),
                 MenuItem::separator(),
-                act("Ver&größern", "zoom-in").shortcut("Strg++"),
-                act("Ver&kleinern", "zoom-out").shortcut("Strg+-"),
-                act("&Normalgröße", "zoom-reset").shortcut("Strg+0"),
+                act(text::M_ZOOM_IN, "zoom-in").shortcut(text::KEY_CTRL_PLUS),
+                act(text::M_ZOOM_OUT, "zoom-out").shortcut(text::KEY_CTRL_MINUS),
+                act(text::M_ZOOM_RESET, "zoom-reset").shortcut(text::KEY_CTRL_0),
                 MenuItem::separator(),
-                act("&Neu laden", "reload")
+                act(text::M_RELOAD, "reload")
                     .icon("view-refresh")
                     .shortcut("F5"),
             ],
         )
         .menu(
-            "&Gehe zu",
+            text::MENU_GO,
             vec![
-                act("&Zurück", "back")
+                act(text::M_BACK, "back")
                     .icon("go-previous")
-                    .shortcut("Alt+Links")
+                    .shortcut(text::KEY_ALT_LEFT)
                     .enabled(s.can_back),
-                act("&Vor", "forward")
+                act(text::M_FORWARD, "forward")
                     .icon("go-next")
-                    .shortcut("Alt+Rechts")
+                    .shortcut(text::KEY_ALT_RIGHT)
                     .enabled(s.can_forward),
-                act("Ü&bergeordneter Ordner", "up")
+                act(text::M_UP, "up")
                     .icon("go-up")
-                    .shortcut("Alt+Hoch")
+                    .shortcut(text::KEY_ALT_UP)
                     .enabled(s.can_up),
                 MenuItem::separator(),
-                act("&Persönlicher Ordner", "home")
+                act(text::M_HOME, "home")
                     .icon("user-home")
-                    .shortcut("Alt+Pos1"),
-                act("Papier&korb", "go-trash").icon("user-trash"),
-                act("&Ort eingeben …", "location").shortcut("Strg+L"),
+                    .shortcut(text::KEY_ALT_HOME),
+                act(text::M_GO_TRASH, "go-trash").icon("user-trash"),
+                act(text::M_LOCATION, "location").shortcut(text::KEY_CTRL_L),
                 MenuItem::separator(),
-                act("&Lesezeichen hinzufügen", "bookmark-add")
+                act(text::M_BOOKMARK_ADD, "bookmark-add")
                     .icon("bookmark-new")
-                    .shortcut("Strg+D")
+                    .shortcut(text::KEY_CTRL_D)
                     .enabled(!s.in_trash && !s.bookmarked),
             ],
         )
         .menu(
-            "&Hilfe",
+            text::MENU_HELP,
             vec![
-                act("&Tastenkürzel", "shortcuts").shortcut("F1"),
-                act("Ü&ber Dateien", "about"),
+                act(text::M_SHORTCUTS, "shortcuts").shortcut("F1"),
+                act(text::M_ABOUT, "about"),
             ],
         )
 }
@@ -225,19 +235,19 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
     let edit_here = s.writable && !s.in_trash;
     match (t, s.in_trash) {
         (Target::Items { count, .. }, true) => vec![
-            act("&Wiederherstellen", "restore").icon("edit-undo"),
-            act("Endgültig &löschen …", "delete").icon("edit-delete"),
+            act(text::M_RESTORE, "restore").icon("edit-undo"),
+            act(text::M_DELETE, "delete").icon("edit-delete"),
             MenuItem::separator(),
-            act("&Eigenschaften", "properties")
+            act(text::M_PROPERTIES, "properties")
                 .icon("document-properties")
                 .enabled(*count > 0),
         ],
         (Target::Background, true) => vec![
-            act("Papierkorb &leeren …", "empty-trash")
+            act(text::M_EMPTY_TRASH, "empty-trash")
                 .icon("user-trash")
                 .enabled(s.trash_full),
             MenuItem::separator(),
-            act("&Alles auswählen", "select-all"),
+            act(text::M_SELECT_ALL, "select-all"),
         ],
         (
             Target::Items {
@@ -249,9 +259,9 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
         ) => {
             let mut items = Vec::new();
             let open = match (folder, apps.first()) {
-                (true, _) => "Ö&ffnen".to_owned(),
-                (false, Some(a)) => format!("Ö&ffnen mit {}", a.name.replace('&', "&&")),
-                (false, None) => "Ö&ffnen".to_owned(),
+                (true, _) => text::M_OPEN.to_owned(),
+                (false, Some(a)) => text::open_with_app(a.name.replace('&', "&&")),
+                (false, None) => text::M_OPEN.to_owned(),
             };
             items.push(act(&open, "open"));
             if !folder {
@@ -268,60 +278,60 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
                 if !with.is_empty() {
                     with.push(MenuItem::separator());
                 }
-                with.push(act("&Andere Anwendung …", "open-with-other"));
-                items.push(MenuItem::submenu("Öffnen &mit", with));
+                with.push(act(text::M_OTHER_APP, "open-with-other"));
+                items.push(MenuItem::submenu(text::M_OPEN_WITH, with));
             }
             if *folder {
-                items.push(act("In neuem &Tab öffnen", "open-in-tab").icon("tab-new"));
-                items.push(act("Im &Terminal öffnen", "terminal-here").icon("utilities-terminal"));
+                items.push(act(text::M_OPEN_IN_TAB, "open-in-tab").icon("tab-new"));
+                items.push(act(text::M_OPEN_TERMINAL, "terminal-here").icon("utilities-terminal"));
             }
             items.extend([
                 MenuItem::separator(),
-                act("&Ausschneiden", "cut")
+                act(text::M_CUT, "cut")
                     .icon("edit-cut")
-                    .shortcut("Strg+X"),
-                act("&Kopieren", "copy")
+                    .shortcut(text::KEY_CTRL_X),
+                act(text::M_COPY, "copy")
                     .icon("edit-copy")
-                    .shortcut("Strg+C"),
+                    .shortcut(text::KEY_CTRL_C),
             ]);
             if *folder && s.can_paste {
-                items.push(act("In den Ordner &einfügen", "paste-into").icon("edit-paste"));
+                items.push(act(text::M_PASTE_INTO, "paste-into").icon("edit-paste"));
             }
             items.extend([
                 MenuItem::separator(),
-                act("&Umbenennen …", "rename")
+                act(text::M_RENAME, "rename")
                     .icon("edit-rename")
                     .shortcut("F2")
                     .enabled(*count == 1),
-                act("In den &Papierkorb", "trash")
+                act(text::M_TRASH, "trash")
                     .icon("user-trash")
-                    .shortcut("Entf"),
+                    .shortcut(text::KEY_DELETE),
                 MenuItem::separator(),
-                act("&Eigenschaften", "properties")
+                act(text::M_PROPERTIES, "properties")
                     .icon("document-properties")
-                    .shortcut("Alt+Eingabe"),
+                    .shortcut(text::KEY_ALT_ENTER),
             ]);
             items
         }
         (Target::Background, false) => vec![
-            act("Neuer &Ordner …", "new-folder")
+            act(text::M_NEW_FOLDER, "new-folder")
                 .icon("folder-new")
                 .enabled(edit_here),
-            act("Neue leere &Datei …", "new-file")
+            act(text::M_NEW_FILE, "new-file")
                 .icon("document-new")
                 .enabled(edit_here),
             MenuItem::separator(),
-            act("&Einfügen", "paste")
+            act(text::M_PASTE, "paste")
                 .icon("edit-paste")
-                .shortcut("Strg+V")
+                .shortcut(text::KEY_CTRL_V)
                 .enabled(s.can_paste && edit_here),
-            act("&Alles auswählen", "select-all").shortcut("Strg+A"),
+            act(text::M_SELECT_ALL, "select-all").shortcut(text::KEY_CTRL_A),
             MenuItem::separator(),
             sort_menu(s),
-            MenuItem::check("&Versteckte Dateien", "hidden", s.show_hidden),
+            MenuItem::check(text::M_HIDDEN, "hidden", s.show_hidden),
             MenuItem::separator(),
-            act("Im &Terminal öffnen", "terminal").icon("utilities-terminal"),
-            act("&Eigenschaften", "properties").icon("document-properties"),
+            act(text::M_OPEN_TERMINAL, "terminal").icon("utilities-terminal"),
+            act(text::M_PROPERTIES, "properties").icon("document-properties"),
         ],
     }
 }
@@ -337,37 +347,37 @@ pub enum SideKind {
 
 pub fn side_menu(kind: SideKind, trash_full: bool) -> Vec<MenuItem> {
     let open = vec![
-        act("Ö&ffnen", "side-open"),
-        act("In neuem &Tab öffnen", "side-open-tab").icon("tab-new"),
+        act(text::M_OPEN, "side-open"),
+        act(text::M_OPEN_IN_TAB, "side-open-tab").icon("tab-new"),
     ];
     let mut items = open;
     match kind {
         SideKind::Place => {
             items.push(MenuItem::separator());
-            items.push(act("&Eigenschaften", "side-properties").icon("document-properties"));
+            items.push(act(text::M_PROPERTIES, "side-properties").icon("document-properties"));
         }
         SideKind::Trash => {
             items.push(MenuItem::separator());
             items.push(
-                act("Papierkorb &leeren …", "empty-trash")
+                act(text::M_EMPTY_TRASH, "empty-trash")
                     .icon("user-trash")
                     .enabled(trash_full),
             );
         }
         SideKind::Bookmark => {
             items.push(MenuItem::separator());
-            items.push(act("&Umbenennen …", "side-rename").icon("edit-rename"));
-            items.push(act("&Entfernen", "side-remove").icon("edit-delete"));
+            items.push(act(text::M_RENAME, "side-rename").icon("edit-rename"));
+            items.push(act(text::M_REMOVE, "side-remove").icon("edit-delete"));
         }
         SideKind::Drive { mounted, ejectable } => {
             items.push(MenuItem::separator());
             if mounted {
-                items.push(act("&Aushängen", "side-unmount").icon("media-unmount"));
+                items.push(act(text::M_UNMOUNT, "side-unmount").icon("media-unmount"));
             } else {
-                items.push(act("&Einhängen", "side-mount").icon("media-mount"));
+                items.push(act(text::M_MOUNT, "side-mount").icon("media-mount"));
             }
             items.push(
-                act("Aus&werfen", "side-eject")
+                act(text::M_EJECT, "side-eject")
                     .icon("media-eject")
                     .enabled(ejectable),
             );
@@ -379,10 +389,10 @@ pub fn side_menu(kind: SideKind, trash_full: bool) -> Vec<MenuItem> {
 /// Context menu of a tab.
 pub fn tab_menu(tabs: usize) -> Vec<MenuItem> {
     vec![
-        act("Neuer &Tab", "new-tab").icon("tab-new"),
+        act(text::M_NEW_TAB, "new-tab").icon("tab-new"),
         MenuItem::separator(),
-        act("Tab &schließen", "close-tab").enabled(tabs > 1),
-        act("&Andere Tabs schließen", "close-other-tabs").enabled(tabs > 1),
+        act(text::M_CLOSE_TAB, "close-tab").enabled(tabs > 1),
+        act(text::M_CLOSE_OTHER_TABS, "close-other-tabs").enabled(tabs > 1),
     ]
 }
 

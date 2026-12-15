@@ -73,6 +73,15 @@ fontconfig-Datei nach `~/.config/fontconfig/conf.d/60-moritz-fonts.conf`.
 Die Testfenster starten foot mit `dev/foot.ini` (Moritz Code); die eigene
 foot-Konfiguration bleibt unberührt.
 
+## Eigene Programme im Startmenü
+
+`dev/show.sh` schreibt die `.desktop`-Dateien unserer eigenen Programme
+(`packaging/*/pinkstaros-*.desktop`) nach `~/.local/share/applications/`,
+mit dem absoluten Pfad auf das Binary in `target/release/` dieses Checkouts.
+So öffnen Startmenü und Orte etwa den eigenen Dateimanager
+(`pinkstaros-files.desktop`). Angefasst werden dort nur Dateien mit dem
+Präfix `pinkstaros-`; noch nicht gebaute Programme werden übersprungen.
+
 ## Hintergründe
 
 Die Hintergrundbilder von PinkStarOS liegen nicht in diesem Repo. Für die

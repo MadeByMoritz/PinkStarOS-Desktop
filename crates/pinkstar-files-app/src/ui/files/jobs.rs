@@ -3,6 +3,7 @@
 //! and time left; conflicts and errors ask in windows of their own; a
 //! finished job selects what it made and goes onto the undo stack.
 
+use crate::text;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -15,8 +16,8 @@ use pinkstar_kit::{ActionKind, WidgetId};
 
 use super::dlg::DlgKind;
 use super::{with, Files};
-use crate::format;
 use crate::ops::{self, display_name, JobMsg, Kind, Outcome, Record};
+use crate::text::format;
 use crate::ui::dialogs::{self, JobRow, Side};
 
 /// Jobs quicker than this never show the progress window.
@@ -44,23 +45,15 @@ pub struct ProgressWin {
 /// not count bytes.
 pub fn detail(p: &Progress) -> String {
     if p.phase == Phase::Scanning {
-        return format!("{} gezählt", format::objects(p.total_files as usize));
+        return text::counted(p.total_files as usize);
     }
     let mut s = if p.total_bytes > 0 {
-        format!(
-            "{} von {}",
-            format::size(p.done_bytes),
-            format::size(p.total_bytes)
-        )
+        text::of(format::size(p.done_bytes), format::size(p.total_bytes))
     } else {
-        format!(
-            "{} von {}",
-            p.done_files,
-            format::objects(p.total_files as usize)
-        )
+        text::of(p.done_files, format::objects(p.total_files as usize))
     };
     if p.bytes_per_sec > 1.0 && p.total_bytes > 0 {
-        s.push_str(&format!(" · {}/s", format::size(p.bytes_per_sec as u64)));
+        s.push_str(&text::per_second(format::size(p.bytes_per_sec as u64)));
         let left = p.total_bytes.saturating_sub(p.done_bytes) as f64 / p.bytes_per_sec;
         s.push_str(&format!(" · {}", format::remaining(left.ceil() as u64)));
     }
@@ -100,7 +93,7 @@ fn side_of(p: &Path, files: &Files) -> Side {
         what,
         size: meta.as_ref().map_or_else(String::new, |m| {
             if is_dir {
-                "Ordner".into()
+                text::FOLDER.into()
             } else {
                 format::size(m.len())
             }
@@ -108,7 +101,7 @@ fn side_of(p: &Path, files: &Files) -> Side {
         modified: meta
             .and_then(|m| m.modified().ok())
             .and_then(format::local)
-            .map_or_else(|| "unbekannt".to_owned(), |t| format::date_full(&t)),
+            .map_or_else(|| text::UNKNOWN_DATE.to_owned(), |t| format::date_full(&t)),
     }
 }
 
@@ -130,23 +123,43 @@ impl Files {
         });
         if let Err(e) = ops::spawn(id, kind, self.trash.clone(), cancel, move |m| tx.send(m)) {
             self.jobs.retain(|j| j.id != id);
-            self.message(
-                rt,
-                "dialog-error",
-                "Der Auftrag ließ sich nicht starten.",
-                &e.to_string(),
-            );
+            self.message(rt, "dialog-error", text::ERR_JOB_START, &e.to_string());
             return;
         }
+        // A job that waits for an answer is not at work: its progress
+        // window would only cover the question. The window comes once the
+        // job has been running undisturbed for a while.
         let weak = self.weak();
+        let mut asked = false;
         let _ = rt.add_timer(SHOW_AFTER, move |rt| {
+            let mut again = false;
             with(&weak, |f| {
-                if f.jobs.iter().any(|j| j.id == id) {
+                if !f.jobs.iter().any(|j| j.id == id && j.row.is_none()) {
+                    return;
+                }
+                if f.asking() {
+                    asked = true;
+                    again = true;
+                } else if asked {
+                    asked = false;
+                    again = true;
+                } else {
                     f.show_job(rt, id);
                 }
             });
-            Repeat::Stop
+            if again {
+                Repeat::After(SHOW_AFTER)
+            } else {
+                Repeat::Stop
+            }
         });
+    }
+
+    /// Whether a job waits for the user to settle a conflict or an error.
+    fn asking(&self) -> bool {
+        self.dialogs
+            .iter()
+            .any(|d| matches!(d.kind, DlgKind::Conflict { .. } | DlgKind::JobError { .. }))
     }
 
     /// Add the row of job `id` to the progress window, opening it.
@@ -156,7 +169,7 @@ impl Files {
         }
         if self.progress.is_none() {
             let desc = WindowDesc::toplevel(
-                "Dateivorgänge",
+                text::JOBS_TITLE,
                 super::APP_ID,
                 Size::new(520.0, ROW_H + 24.0),
             );
@@ -266,7 +279,7 @@ impl Files {
                 let folders = conflict.source_is_dir && conflict.target_is_dir;
                 self.open_dialog(
                     rt,
-                    "Konflikt",
+                    text::CONFLICT_TITLE,
                     Size::new(540.0, 360.0),
                     move |app| dialogs::conflict(app, &name, folders, &new, &old),
                     DlgKind::Conflict { reply },
@@ -282,11 +295,11 @@ impl Files {
                     .jobs
                     .iter()
                     .find(|j| j.id == id)
-                    .map_or("Dateivorgang", |j| j.title);
+                    .map_or(text::JOB_FALLBACK, |j| j.title);
                 let name = display_name(&path);
                 self.open_dialog(
                     rt,
-                    "Fehler",
+                    text::ERROR_TITLE,
                     Size::new(520.0, 200.0),
                     move |app| dialogs::job_error(app, title, &name, &text),
                     DlgKind::JobError { reply },
@@ -342,17 +355,9 @@ impl Files {
             let shown: Vec<String> = outcome.errors.iter().take(12).cloned().collect();
             let mut text = shown.join("\n");
             if outcome.errors.len() > shown.len() {
-                text.push_str(&format!(
-                    "\n… und {} weitere",
-                    outcome.errors.len() - shown.len()
-                ));
+                text.push_str(&text::and_more(outcome.errors.len() - shown.len()));
             }
-            self.message(
-                rt,
-                "dialog-error",
-                &format!("{}: nicht alles ging.", job.title),
-                &text,
-            );
+            self.message(rt, "dialog-error", &text::job_incomplete(job.title), &text);
         }
         self.trash_full = !self.trash.is_empty();
         for wi in 0..self.wins.len() {

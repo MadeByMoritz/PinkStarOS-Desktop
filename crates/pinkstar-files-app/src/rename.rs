@@ -2,6 +2,7 @@
 //! Rules for naming files: what a rename preselects and which names the
 //! file system takes.
 
+use crate::text;
 use std::ops::Range;
 
 /// Extensions of two parts that belong together; renaming `a.tar.gz`
@@ -37,15 +38,15 @@ pub fn stem_range(name: &str, is_dir: bool) -> Range<usize> {
 /// Why a name cannot be used, in words for the user.
 pub fn invalid_reason(name: &str) -> Option<&'static str> {
     if name.is_empty() {
-        Some("Der Name darf nicht leer sein.")
+        Some(text::NAME_EMPTY)
     } else if name.contains('/') {
-        Some("Der Name darf keinen Schrägstrich „/“ enthalten.")
+        Some(text::NAME_SLASH)
     } else if name.contains('\0') {
-        Some("Der Name darf kein Nullzeichen enthalten.")
+        Some(text::NAME_NUL)
     } else if name == "." || name == ".." {
-        Some("„.“ und „..“ sind keine erlaubten Namen.")
+        Some(text::NAME_DOTS)
     } else if name.len() > NAME_MAX {
-        Some("Der Name ist zu lang.")
+        Some(text::NAME_TOO_LONG)
     } else {
         None
     }
@@ -55,9 +56,9 @@ pub fn invalid_reason(name: &str) -> Option<&'static str> {
 /// file, spaces at the ends are hard to see.
 pub fn warning(name: &str, was_hidden: bool) -> Option<&'static str> {
     if name.starts_with('.') && !was_hidden {
-        Some("Namen mit Punkt am Anfang sind versteckt.")
+        Some(text::NAME_HIDDEN)
     } else if name.trim() != name {
-        Some("Der Name beginnt oder endet mit Leerzeichen.")
+        Some(text::NAME_SPACES)
     } else {
         None
     }

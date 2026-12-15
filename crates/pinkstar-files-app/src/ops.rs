@@ -3,6 +3,7 @@
 //! window, asks it about conflicts and errors and waits for the answer,
 //! and ends with what it created and how to undo it.
 
+use crate::text;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -14,7 +15,7 @@ use pinkstar_files::jobs::{
 use pinkstar_files::trash::{Trash, TrashItem};
 use pinkstar_files::CancelToken;
 
-use crate::errors;
+use crate::text::errors;
 use crate::undo::{self, Op, Origin};
 
 #[derive(Debug, Clone)]
@@ -42,14 +43,14 @@ impl Kind {
     /// Title of the progress window.
     pub fn title(&self) -> &'static str {
         match self {
-            Kind::Copy { .. } => "Kopieren",
-            Kind::Move { .. } => "Verschieben",
-            Kind::Trash(_) => "In den Papierkorb verschieben",
-            Kind::Delete(_) | Kind::Purge(_) => "Endgültig löschen",
-            Kind::Restore(_) => "Wiederherstellen",
-            Kind::EmptyTrash => "Papierkorb leeren",
-            Kind::Undo(_) => "Rückgängig",
-            Kind::Redo(_) => "Wiederholen",
+            Kind::Copy { .. } => text::OP_COPY,
+            Kind::Move { .. } => text::OP_MOVE,
+            Kind::Trash(_) => text::OP_TRASH,
+            Kind::Delete(_) | Kind::Purge(_) => text::OP_DELETE,
+            Kind::Restore(_) => text::OP_RESTORE,
+            Kind::EmptyTrash => text::OP_EMPTY_TRASH,
+            Kind::Undo(_) => text::OP_UNDO,
+            Kind::Redo(_) => text::OP_REDO,
         }
     }
 }

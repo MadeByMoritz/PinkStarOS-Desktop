@@ -2,6 +2,7 @@
 //! Where a tab is: a folder or the trash. Parsing the address bar, the
 //! breadcrumb segments, titles and path completion.
 
+use crate::text;
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 
@@ -44,11 +45,11 @@ impl Location {
     /// Short name for the tab and the window title.
     pub fn title(&self, home: &Path) -> String {
         match self {
-            Location::Trash => "Papierkorb".to_owned(),
-            Location::Dir(p) if p == home => "Persönlicher Ordner".to_owned(),
+            Location::Trash => text::TRASH.to_owned(),
+            Location::Dir(p) if p == home => text::HOME.to_owned(),
             Location::Dir(p) => match p.file_name() {
                 Some(n) => n.to_string_lossy().into_owned(),
-                None => "Dateisystem".to_owned(),
+                None => text::FILESYSTEM.to_owned(),
             },
         }
     }
@@ -125,16 +126,16 @@ pub struct Crumb {
 pub fn crumbs(loc: &Location, home: &Path) -> Vec<Crumb> {
     let Location::Dir(path) = loc else {
         return vec![Crumb {
-            label: "Papierkorb".to_owned(),
+            label: text::TRASH.to_owned(),
             location: Location::Trash,
         }];
     };
     let (mut cur, rest, first) = match path.strip_prefix(home) {
-        Ok(rest) if home != Path::new("/") => (home.to_path_buf(), rest, "Persönlicher Ordner"),
+        Ok(rest) if home != Path::new("/") => (home.to_path_buf(), rest, text::HOME),
         _ => (
             PathBuf::from("/"),
             path.strip_prefix("/").unwrap_or(path),
-            "Dateisystem",
+            text::FILESYSTEM,
         ),
     };
     let mut out = vec![Crumb {

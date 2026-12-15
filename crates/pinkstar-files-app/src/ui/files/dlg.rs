@@ -2,6 +2,7 @@
 //! Small windows: messages, questions before deleting, bookmark names,
 //! the application chooser, and the questions of running jobs.
 
+use crate::text;
 use std::path::PathBuf;
 use std::sync::mpsc;
 
@@ -14,7 +15,6 @@ use pinkstar_kit::{Action, ActionKind, App};
 use super::cmd::Picked;
 use super::props::PropsState;
 use super::{with, Files};
-use crate::format;
 use crate::launch::AppChoice;
 use crate::ops::Kind;
 use crate::rename::invalid_reason;
@@ -60,22 +60,22 @@ pub struct Dlg {
 
 /// The keyboard shortcuts, for the help.
 const SHORTCUTS: [(&str, &str); 16] = [
-    ("Strg+T, Strg+W", "Tab öffnen, schließen"),
-    ("Strg+Tab", "Nächster Tab"),
-    ("Alt+Links, Alt+Rechts", "Zurück, vor"),
-    ("Alt+Hoch, Rücktaste", "Übergeordneter Ordner"),
-    ("Strg+L", "Ort eingeben"),
-    ("Strg+F", "Suchen"),
-    ("F5", "Neu laden"),
-    ("F6, Umschalt+F6", "Nächster, voriger Bereich"),
-    ("Strg+C, Strg+X, Strg+V", "Kopieren, ausschneiden, einfügen"),
-    ("Strg+Z, Strg+Umschalt+Z", "Rückgängig, wiederholen"),
-    ("F2", "Umbenennen"),
-    ("Entf, Umschalt+Entf", "Papierkorb, endgültig löschen"),
-    ("Strg+Umschalt+N", "Neuer Ordner"),
-    ("Strg+H", "Versteckte Dateien"),
-    ("Strg+1, Strg+2, Strg+Plus", "Details, Symbole, größer"),
-    ("Alt+Eingabe, Menütaste", "Eigenschaften, Kontextmenü"),
+    (text::HELP_KEYS_TABS, text::HELP_TABS),
+    (text::HELP_KEYS_NEXT_TAB, text::HELP_NEXT_TAB),
+    (text::HELP_KEYS_HISTORY, text::HELP_HISTORY),
+    (text::HELP_KEYS_UP, text::HELP_UP),
+    (text::KEY_CTRL_L, text::HELP_LOCATION),
+    (text::KEY_CTRL_F, text::HELP_SEARCH),
+    ("F5", text::HELP_RELOAD),
+    (text::HELP_KEYS_PANES, text::HELP_PANES),
+    (text::HELP_KEYS_CLIPBOARD, text::HELP_CLIPBOARD),
+    (text::HELP_KEYS_UNDO, text::HELP_UNDO),
+    ("F2", text::HELP_RENAME),
+    (text::HELP_KEYS_DELETE, text::HELP_DELETE),
+    (text::KEY_CTRL_SHIFT_N, text::HELP_NEW_FOLDER),
+    (text::KEY_CTRL_H, text::HELP_HIDDEN),
+    (text::HELP_KEYS_VIEW, text::HELP_VIEW),
+    (text::HELP_KEYS_PROPS, text::HELP_PROPS),
 ];
 
 impl Files {
@@ -122,9 +122,9 @@ impl Files {
         let (heading, text) = (heading.to_owned(), text.to_owned());
         self.open_dialog(
             rt,
-            "Dateien",
+            text::APP_NAME,
             message_size(&text),
-            move |app| dialogs::message(app, kind, &heading, &text, &["OK"], 0),
+            move |app| dialogs::message(app, kind, &heading, &text, &[text::OK], 0),
             DlgKind::Message,
         );
     }
@@ -132,7 +132,7 @@ impl Files {
     pub(crate) fn show_about(&mut self, rt: &mut Runtime) {
         self.open_dialog(
             rt,
-            "Über Dateien",
+            text::ABOUT_TITLE,
             Size::new(400.0, 300.0),
             dialogs::about,
             DlgKind::Message,
@@ -142,7 +142,7 @@ impl Files {
     pub(crate) fn show_shortcuts(&mut self, rt: &mut Runtime) {
         self.open_dialog(
             rt,
-            "Tastenkürzel",
+            text::SHORTCUTS_TITLE,
             Size::new(520.0, 120.0 + 30.0 * SHORTCUTS.len() as f32),
             |app| dialogs::shortcuts(app, &SHORTCUTS),
             DlgKind::Message,
@@ -151,20 +151,20 @@ impl Files {
 
     pub(crate) fn confirm_delete(&mut self, rt: &mut Runtime, picked: Vec<Picked>) {
         let heading = match picked.as_slice() {
-            [one] => format!("„{}“ endgültig löschen?", one.name.to_string_lossy()),
-            many => format!("{} endgültig löschen?", format::objects(many.len())),
+            [one] => text::delete_question(one.name.to_string_lossy()),
+            many => text::delete_many_question(many.len()),
         };
         self.open_dialog(
             rt,
-            "Endgültig löschen",
+            text::OP_DELETE,
             Size::new(460.0, 180.0),
             move |app| {
                 dialogs::message(
                     app,
                     MessageKind::Warning,
                     &heading,
-                    "Gelöschtes lässt sich nicht wiederherstellen.",
-                    &["&Löschen", "Abbrechen"],
+                    text::DELETE_HINT,
+                    &[text::DELETE_BUTTON, text::CANCEL],
                     1,
                 )
             },
@@ -175,15 +175,15 @@ impl Files {
     pub(crate) fn confirm_empty_trash(&mut self, rt: &mut Runtime) {
         self.open_dialog(
             rt,
-            "Papierkorb leeren",
+            text::OP_EMPTY_TRASH,
             Size::new(460.0, 180.0),
             |app| {
                 dialogs::message(
                     app,
                     MessageKind::Question,
-                    "Den Papierkorb leeren?",
-                    "Alles darin wird endgültig gelöscht.",
-                    &["&Leeren", "Abbrechen"],
+                    text::EMPTY_TRASH_QUESTION,
+                    text::EMPTY_TRASH_HINT,
+                    &[text::EMPTY_TRASH_BUTTON, text::CANCEL],
                     1,
                 )
             },
@@ -195,9 +195,9 @@ impl Files {
         let label = label.to_owned();
         let win = self.open_dialog(
             rt,
-            "Lesezeichen umbenennen",
+            text::BOOKMARK_RENAME_TITLE,
             Size::new(400.0, 160.0),
-            move |app| dialogs::input(app, "Name des Lesezeichens:", &label, "&Umbenennen"),
+            move |app| dialogs::input(app, text::BOOKMARK_NAME_LABEL, &label, text::RENAME_BUTTON),
             DlgKind::BookmarkName { uri },
         );
         if let Some(win) = win {
@@ -228,16 +228,12 @@ impl Files {
         }
         let kind = self.deps.describe.borrow_mut().describe(&mime).to_string();
         let heading = match files.as_slice() {
-            [one] => format!(
-                "Womit soll „{}“ geöffnet werden?",
+            [one] => text::open_with_question(
                 one.file_name()
                     .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default()
+                    .unwrap_or_default(),
             ),
-            many => format!(
-                "Womit sollen {} geöffnet werden?",
-                format::objects(many.len())
-            ),
+            many => text::open_many_with_question(many.len()),
         };
         let rows: Vec<(String, Option<String>)> = apps
             .iter()
@@ -245,7 +241,7 @@ impl Files {
             .collect();
         self.open_dialog(
             rt,
-            "Öffnen mit",
+            text::OPEN_WITH_TITLE,
             Size::new(440.0, 480.0),
             move |app| dialogs::chooser(app, &heading, &rows, &kind),
             DlgKind::Chooser { mime, files, apps },
@@ -377,16 +373,11 @@ impl Files {
                 };
                 if apply_all {
                     if let Err(e) = self.launcher.set_default(&mime, &app.id) {
-                        self.message(
-                            rt,
-                            "dialog-error",
-                            "Die Zuordnung ließ sich nicht speichern.",
-                            &e,
-                        );
+                        self.message(rt, "dialog-error", text::ERR_ASSOCIATION, &e);
                     }
                 }
                 if let Err(e) = self.launcher.open_with(&app.id, &files) {
-                    self.message(rt, "dialog-error", "Das Öffnen ging nicht.", &e);
+                    self.message(rt, "dialog-error", text::ERR_OPEN, &e);
                 }
             }
             DlgKind::Conflict { reply } => {

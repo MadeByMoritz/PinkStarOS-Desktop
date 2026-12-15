@@ -312,3 +312,42 @@ dient zugleich als falscher Helfer mit demselben Zeilenprotokoll
 (Anmeldung, Erfolg, falsches dann richtiges Passwort, Abbruch durch
 polkit, kein Frontend, fremder Aufrufer). Das Passwort taucht in keinem
 Log auf.
+
+## Dateimanager (`pinkstar-files-app`, Binary `pinkstar-files`)
+
+Zweck: der Dateimanager des Desktops, gebaut aus dem Widget-Kit; alle
+Dateilogik kommt aus `pinkstar-files`, MIME, Icons und Programmstart aus
+`pinkstar-xdg`.
+
+Aufruf: `pinkstar-files [ORT …]` öffnet jeden Ordner, jede `file://`- oder
+`trash:///`-Adresse in einem Tab; bei einer Datei wird ihr Ordner geöffnet
+und sie ausgewählt (ebenso `--select DATEI`). `--stats` und
+`--quit-after MS` dienen Messungen, `--mock-drives` zeigt erfundene
+Laufwerke für Bildschirmfotos. Desktop-Datei:
+`packaging/files/pinkstaros-files.desktop` (Standard für `inode/directory`
+über `pinkstaros-mimeapps.list`).
+
+Aufbau:
+
+- Reine Logik mit Tests, ohne Oberfläche: `model` (Einträge, Sortierung,
+  Auswahl, Tippsuche), `history`, `tabs`, `undo`, `location` (Adressen,
+  Brotkrumen, Vervollständigung), `clipboard` (Pfadtext, `text/uri-list`,
+  `x-special/gnome-copied-files`), `rename`, `state` (versionierte Datei
+  `$XDG_STATE_HOME/pinkstaros/files.toml`: Fenstergröße, Seitenleiste,
+  Zoom, Ansicht je Ordnerart), `args`.
+- Arbeit abseits der Oberfläche: `loader` (Ordner in Paketen, Suche),
+  `ops` (Kopieren, Verschieben, Papierkorb, Löschen als Aufträge mit
+  Rückfragen), `thumbs` (Vorschaubilder nur für Sichtbares), `watch`
+  (inotify, gebündelt).
+- `ui`: Ordneransicht (`view`, Details und Symbole, beide virtualisiert),
+  Seitenleiste, Tabs, Adressleiste, Menüs, Dialoge; `ui::files` hält den
+  Zustand aller Fenster und verteilt Befehle. Menüs, Tasten und Knöpfe
+  lösen dieselben benannten Befehle aus.
+- `text`: alle sichtbaren Texte (deutsch) samt Fehlermeldungen und
+  Zahlen-, Größen- und Datumsformaten. Außerhalb dieses Moduls steht kein
+  sichtbares Wort; eine spätere Sprachumschaltung setzt nur hier an.
+
+Grenzen: Die Zwischenablage des Kits kennt nur Text. Kopierte Dateien gehen
+deshalb als Pfadliste hinaus (einfügbar in Terminal und Editor); eingefügt
+werden Pfadlisten, URI-Listen und das GNOME-Format, sofern die Quelle sie als
+Text anbietet.

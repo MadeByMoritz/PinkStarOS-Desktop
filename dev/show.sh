@@ -5,9 +5,10 @@ set -eu
 . "$(dirname -- "$0")/env.sh"
 
 cd "$REPO"
-cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd
+cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd --bin pinkstar-files
 
 install_dev_fonts
+install_dev_desktop_files
 sudo_auth
 "$REPO/dev/stop.sh" --keep-vt
 mkdir -p "$RUN_DIR"

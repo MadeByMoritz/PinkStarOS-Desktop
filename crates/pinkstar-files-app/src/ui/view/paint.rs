@@ -15,8 +15,8 @@ use super::{
     COLUMN_COUNT, EXPANDED_LINES, ICON_PAD, NAME_LINES, PAD, PLATE_PAD, PLATE_PAD_Y, SORT_ARROW,
 };
 use crate::entry::Entry;
-use crate::format;
 use crate::state::ViewMode;
+use crate::text::format;
 use crate::thumbs::{self, Request};
 use crate::ui::icons;
 

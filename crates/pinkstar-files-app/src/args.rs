@@ -6,20 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::location::{self, Location};
-
-pub const USAGE: &str = "\
-Aufruf: pinkstar-files [OPTIONEN] [ORT …]
-
-Öffnet jeden ORT (Ordner, Datei, file://- oder trash:///-Adresse) in einem
-eigenen Tab. Bei einer Datei wird ihr Ordner geöffnet und sie ausgewählt.
-
-Optionen:
-  --select DATEI     Ordner von DATEI öffnen und DATEI auswählen
-  --stats            Startzeit, Ladezeit und Speicher ausgeben
-  --quit-after MS    nach MS Millisekunden beenden (für Messungen)
-  --mock-drives      erfundene Laufwerke zeigen (für Bildschirmfotos)
-  -h, --help         diese Hilfe zeigen
-";
+use crate::text;
 
 /// A place to open and the entries to select in it.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,15 +30,14 @@ pub struct Options {
 /// file selected. Missing paths are an error, so a typo does not silently
 /// show the home folder.
 fn start_for(input: &str, cwd: &Path, home: &Path, select: bool) -> Result<Start, String> {
-    let location = location::parse(input, cwd, home)
-        .ok_or_else(|| format!("„{input}“ ist keine lokale Adresse"))?;
+    let location = location::parse(input, cwd, home).ok_or_else(|| text::cli_not_local(input))?;
     let Location::Dir(path) = &location else {
         return Ok(Start {
             location,
             select: Vec::new(),
         });
     };
-    let meta = std::fs::metadata(path).map_err(|_| format!("„{input}“ gibt es nicht"))?;
+    let meta = std::fs::metadata(path).map_err(|_| text::cli_missing(input))?;
     if meta.is_dir() && !select {
         return Ok(Start {
             location,
@@ -86,16 +72,16 @@ pub fn parse(
             "--stats" => o.stats = true,
             "--mock-drives" => o.mock_drives = true,
             "--select" => {
-                let v = args.next().ok_or("--select braucht eine Datei")?;
+                let v = args.next().ok_or(text::CLI_SELECT_NEEDS_FILE)?;
                 o.starts.push(start_for(&v, cwd, home, true)?);
             }
             "--quit-after" => {
-                let v = args.next().ok_or("--quit-after braucht Millisekunden")?;
-                let ms = v.parse().map_err(|_| format!("ungültige Dauer: {v}"))?;
+                let v = args.next().ok_or(text::CLI_QUIT_NEEDS_MS)?;
+                let ms = v.parse().map_err(|_| text::cli_bad_duration(&v))?;
                 o.quit_after = Some(Duration::from_millis(ms));
             }
             s if s.starts_with('-') && s.len() > 1 => {
-                return Err(format!("unbekannte Option {s}"));
+                return Err(text::cli_unknown_option(s));
             }
             _ => o.starts.push(start_for(&a, cwd, home, false)?),
         }

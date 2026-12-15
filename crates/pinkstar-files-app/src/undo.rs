@@ -6,6 +6,7 @@
 //! the other stack; so redo is just undoing an undo. Deleting is never
 //! part of it: copies and new files go to the trash, nothing is lost.
 
+use crate::text;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +14,7 @@ use pinkstar_files::jobs::{self, ErrorAnswer, JobError, JobHandler, Resolution};
 use pinkstar_files::trash::{Trash, TrashItem};
 use pinkstar_files::CancelToken;
 
-use crate::errors;
+use crate::text::errors;
 
 /// Records kept per stack; older ones fall off.
 const LIMIT: usize = 50;
@@ -46,21 +47,21 @@ impl Op {
     /// The noun for "Rückgängig: …" in the menu.
     pub fn label(&self) -> &'static str {
         match self {
-            Op::Renamed { .. } => "Umbenennen",
-            Op::Moved(_) => "Verschieben",
+            Op::Renamed { .. } => text::OP_RENAME,
+            Op::Moved(_) => text::OP_MOVE,
             Op::Created {
                 origin: Origin::Copied,
                 ..
-            } => "Kopieren",
+            } => text::OP_COPY,
             Op::Created {
                 origin: Origin::New,
                 ..
-            } => "Neu erstellen",
+            } => text::OP_CREATE,
             Op::Created {
                 origin: Origin::Restored,
                 ..
-            } => "Wiederherstellen",
-            Op::Trashed(_) => "In den Papierkorb verschieben",
+            } => text::OP_RESTORE,
+            Op::Trashed(_) => text::OP_TRASH,
         }
     }
 
@@ -156,7 +157,7 @@ pub fn revert(op: Op, trash: &Trash) -> Result<Op, String> {
     match op {
         Op::Renamed { from, to } => {
             if exists(&from) {
-                return Err(format!("„{}“ gibt es inzwischen wieder.", name_of(&from)));
+                return Err(text::exists_again(name_of(&from)));
             }
             fs::rename(&to, &from).map_err(|e| errors::io_text(&e))?;
             Ok(Op::Renamed { from: to, to: from })
@@ -166,9 +167,8 @@ pub fn revert(op: Op, trash: &Trash) -> Result<Op, String> {
             let mut first_error = None;
             for (before, now) in pairs.into_iter().rev() {
                 if exists(&before) {
-                    first_error.get_or_insert_with(|| {
-                        format!("„{}“ gibt es am alten Ort schon wieder.", name_of(&before))
-                    });
+                    first_error
+                        .get_or_insert_with(|| text::exists_again_at_origin(name_of(&before)));
                     continue;
                 }
                 let report = jobs::move_as(&now, &before, &CancelToken::new(), &mut Strict);

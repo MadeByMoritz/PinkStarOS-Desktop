@@ -3,6 +3,7 @@
 //! carry a usage bar and an eject button; every row takes dropped files,
 //! and folders dropped between the bookmarks become bookmarks.
 
+use crate::text;
 use pinkstar_kit::event::{Keysym, MouseButton};
 use pinkstar_kit::geom::{Insets, Point, Rect, Size};
 use pinkstar_kit::painter::{Align, Fill, Painter};
@@ -28,9 +29,9 @@ pub enum Section {
 impl Section {
     fn title(self) -> &'static str {
         match self {
-            Section::Places => "Orte",
-            Section::Bookmarks => "Lesezeichen",
-            Section::Drives => "Geräte",
+            Section::Places => text::SECTION_PLACES,
+            Section::Bookmarks => text::SECTION_BOOKMARKS,
+            Section::Drives => text::SECTION_DRIVES,
         }
     }
 }

@@ -2,6 +2,7 @@
 //! Tabs, going places, loading folders, applying changes on disk, the
 //! search, and keeping the tool bar, status bar and menus up to date.
 
+use crate::text;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -15,13 +16,13 @@ use pinkstar_xdg::{GuessMode, UserDir};
 
 use super::{Files, SearchRun};
 use crate::entry::{Entry, Interner};
-use crate::errors;
-use crate::format;
 use crate::history::Visit;
 use crate::loader::{self, LoadMsg, Ticket};
 use crate::location::Location;
 use crate::model::DirModel;
 use crate::state::ViewMode;
+use crate::text::errors;
+use crate::text::format;
 use crate::ui::address::AddressField;
 use crate::ui::chrome::DynMenuBar;
 use crate::ui::crumbs::Crumbs;
@@ -122,7 +123,7 @@ impl Files {
                 m.set_sort(sort);
                 m.set_show_hidden(hidden);
                 v.set_dir(cx, dir, trash);
-                v.set_placeholder(cx, "Wird geladen …");
+                v.set_placeholder(cx, text::LOADING);
                 v.refresh(cx);
             });
         }
@@ -198,11 +199,11 @@ impl Files {
                     tracing::debug!("{unreadable} entries unreadable");
                 }
                 placeholder = Some(if searching {
-                    "Nichts gefunden.".to_owned()
+                    text::NOTHING_FOUND.to_owned()
                 } else if tab.location.is_trash() {
-                    "Der Papierkorb ist leer.".to_owned()
+                    text::TRASH_EMPTY.to_owned()
                 } else {
-                    "Dieser Ordner ist leer.".to_owned()
+                    text::FOLDER_EMPTY.to_owned()
                 });
             }
             LoadMsg::Failed { error, .. } => {
@@ -210,7 +211,7 @@ impl Files {
                 finished = true;
                 let text = errors::io_text(&error);
                 tab.error = Some(text.clone());
-                placeholder = Some(format!("Der Ordner lässt sich nicht öffnen: {text}"));
+                placeholder = Some(text::folder_unreadable(&text));
             }
         }
         if !active {
@@ -236,8 +237,8 @@ impl Files {
             if self.opts.stats && wi == 0 {
                 let total = self.view(rt, wi, |v, _| v.model().total()).unwrap_or(0);
                 println!(
-                    "geladen: {total} Einträge nach {:.1} ms",
-                    rt.started().elapsed().as_secs_f64() * 1e3
+                    "{}",
+                    text::stats_loaded(total, rt.started().elapsed().as_secs_f64() * 1e3)
                 );
             }
         }
@@ -363,9 +364,9 @@ impl Files {
             v.set_dir(cx, dir, loc.is_trash());
             v.set_mode(cx, mode);
             let text = match (&error, loading) {
-                (Some(e), _) => format!("Der Ordner lässt sich nicht öffnen: {e}"),
-                (None, true) => "Wird geladen …".to_owned(),
-                (None, false) if v.model().is_empty() => "Dieser Ordner ist leer.".to_owned(),
+                (Some(e), _) => text::folder_unreadable(e),
+                (None, true) => text::LOADING.to_owned(),
+                (None, false) if v.model().is_empty() => text::FOLDER_EMPTY.to_owned(),
                 _ => String::new(),
             };
             v.set_placeholder(cx, &text);
@@ -516,7 +517,7 @@ impl Files {
                         v.reveal(cx, p);
                     }
                     let empty = v.model().is_empty();
-                    v.set_placeholder(cx, if empty { "Dieser Ordner ist leer." } else { "" });
+                    v.set_placeholder(cx, if empty { text::FOLDER_EMPTY } else { "" });
                     v.refresh(cx);
                     found
                 });
@@ -674,7 +675,7 @@ impl Files {
         self.view(rt, wi, |v, cx| {
             v.model_mut().clear();
             v.set_dir(cx, None, false);
-            v.set_placeholder(cx, "Suche läuft …");
+            v.set_placeholder(cx, text::SEARCHING);
             v.refresh(cx);
         });
         let src = self.sources.clone();
@@ -730,8 +731,8 @@ impl Files {
         };
         let ids = w.ids;
         let (text, running) = match &w.tabs.current().search {
-            Some(s) if !s.done => (format!("{} Treffer …", s.hits), true),
-            Some(s) => (format!("{} Treffer", s.hits), false),
+            Some(s) if !s.done => (text::hits_so_far(s.hits), true),
+            Some(s) => (text::hits(s.hits), false),
             None => (String::new(), false),
         };
         if let Some(app) = rt.ui(w.win) {
@@ -754,7 +755,7 @@ impl Files {
             .unwrap_or_default();
         let text = format::status(total, info.count, info.bytes, info.folders);
         let free = free
-            .map(|f| format!("Freier Speicher: {}", format::size(f)))
+            .map(|f| text::free_space(format::size(f)))
             .unwrap_or_default();
         if let Some(app) = rt.ui(w.win) {
             app.with_widget::<Label, _>(ids.status, |l, cx| l.set_text(cx, &text));
@@ -852,7 +853,7 @@ impl Files {
         let tab = w.tabs.current();
         let loc = tab.location.clone();
         let title = match &tab.search {
-            Some(s) => format!("Suche nach „{}“ – {}", s.query, self.title_of(&loc)),
+            Some(s) => text::search_title(&s.query, self.title_of(&loc)),
             None => self.title_of(&loc),
         };
         let infos: Vec<TabInfo> = w
@@ -870,7 +871,7 @@ impl Files {
             Location::Trash => "trash:///".to_owned(),
         };
         let cwd = loc.dir().map(Path::to_path_buf);
-        rt.set_title(win, &format!("{title} – Dateien"));
+        rt.set_title(win, &text::window_title(&title));
         if let Some(app) = rt.ui(win) {
             app.with_widget::<Crumbs, _>(ids.crumbs, |c, cx| c.set_location(cx, &loc));
             if !editing {

@@ -63,3 +63,23 @@ install_dev_fonts() {
         fc-cache -f "$fonts" >/dev/null 2>&1 || true
     fi
 }
+
+# Desktop entries of our own programs, pointing at the binaries of this
+# checkout, so the start menu and the places open them rather than
+# whatever else is installed. Only files named pinkstaros-* in the user's
+# applications directory are written; programs not built yet are skipped.
+install_dev_desktop_files() {
+    apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    mkdir -p "$apps"
+    for src in "$REPO"/packaging/*/pinkstaros-*.desktop; do
+        [ -f "$src" ] || continue
+        bin=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$src" | head -n 1)
+        [ -n "$bin" ] && [ -x "$REPO/target/release/$bin" ] || continue
+        dst="$apps/$(basename "$src")"
+        # Exec quotes the path, so a checkout with spaces in its name works.
+        sed -e "s|^Exec=$bin|Exec=\"$REPO/target/release/$bin\"|" \
+            -e "s|^TryExec=$bin\$|TryExec=$REPO/target/release/$bin|" \
+            "$src" >"$dst.tmp"
+        mv "$dst.tmp" "$dst"
+    done
+}

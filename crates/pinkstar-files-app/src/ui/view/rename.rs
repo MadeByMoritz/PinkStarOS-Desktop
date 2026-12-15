@@ -5,6 +5,7 @@
 //! the name selected up to its extension, so the view runs its own small
 //! editor on the kit's edit buffer.
 
+use crate::text;
 use std::ffi::{OsStr, OsString};
 
 use pinkstar_kit::event::{ImeEvent, KeyEvent, Keysym, MouseButton};
@@ -209,7 +210,7 @@ impl FileView {
                 .is_some_and(|p| p != r.pos);
         (r.hint, r.blocked) = match invalid_reason(text) {
             Some(why) => (Some(why), true),
-            None if taken => (Some("Dieser Name ist bereits vergeben."), true),
+            None if taken => (Some(text::NAME_TAKEN), true),
             None => (warning(text, r.was_hidden), false),
         };
         self.rename = Some(r);

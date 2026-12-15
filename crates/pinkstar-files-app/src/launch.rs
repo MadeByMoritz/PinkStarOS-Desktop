@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Opening files with applications and a terminal in a folder.
 
+use crate::text;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,7 +9,7 @@ use std::sync::Arc;
 use pinkstar_xdg::launch::{commands_for_entry, spawn_detached};
 use pinkstar_xdg::{AppIndex, BaseDirs, Env, LaunchOptions, MimeApps, MimeDb};
 
-use crate::errors;
+use crate::text::errors;
 
 /// An application offered in "Öffnen mit".
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,7 +130,7 @@ impl Launcher {
         let (apps, _) = self.index();
         let entry = apps
             .get(app_id)
-            .ok_or_else(|| "Die Anwendung ist nicht mehr installiert.".to_owned())?;
+            .ok_or_else(|| text::ERR_APP_GONE.to_owned())?;
         pinkstar_files::props::open_with(entry, files, &env, &options)
             .map(|_| ())
             .map_err(|e| errors::launch_text(&e))
@@ -160,7 +161,7 @@ impl Launcher {
         let (apps, _) = self.index();
         let entry = apps
             .get(&id)
-            .ok_or_else(|| "Es ist kein Terminal installiert.".to_owned())?;
+            .ok_or_else(|| text::ERR_NO_TERMINAL.to_owned())?;
         let cmds = commands_for_entry(entry, None, &[], &options, &env)
             .map_err(|e| errors::launch_text(&e))?;
         for mut cmd in cmds {

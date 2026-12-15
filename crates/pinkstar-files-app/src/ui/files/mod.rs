@@ -15,6 +15,7 @@ mod nav;
 mod props;
 mod side;
 
+use crate::text;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -375,9 +376,11 @@ impl Files {
                     Some(d) => {
                         with(&weak, |f| f.first_frame = Some(d));
                         println!(
-                            "erstes Bild nach {:.1} ms (Prozessstart {:.1} ms)",
-                            d.as_secs_f64() * 1e3,
-                            started.elapsed().as_secs_f64() * 1e3
+                            "{}",
+                            text::stats_first_frame(
+                                d.as_secs_f64() * 1e3,
+                                started.elapsed().as_secs_f64() * 1e3
+                            )
                         );
                         Repeat::Stop
                     }
@@ -424,8 +427,8 @@ impl Files {
             .and_then(|w| rt.stats(*w))
             .map_or(0, |s| s.frames);
         println!(
-            "Einträge {entries}, Speicher {:.1} MiB, Bilder {frames}",
-            rss as f64 / 1024.0
+            "{}",
+            text::stats_summary(entries, rss as f64 / 1024.0, frames)
         );
     }
 

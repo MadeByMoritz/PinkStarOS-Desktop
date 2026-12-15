@@ -2,6 +2,7 @@
 //! Building a main window: menu bar, tool bar with breadcrumbs, search
 //! bar, sidebar, tabs, folder view and status bar.
 
+use crate::text;
 use std::ffi::OsString;
 
 use pinkstar_kit::geom::{Insets, Size};
@@ -74,29 +75,29 @@ impl Files {
                 .cross(CrossAlign::Center)
                 .surface(Surface::Chrome),
         );
-        let back = tool(app, bar, "go-previous", "Zurück (Alt+Links)");
-        let forward = tool(app, bar, "go-next", "Vor (Alt+Rechts)");
-        let up = tool(app, bar, "go-up", "Übergeordneter Ordner (Alt+Hoch)");
+        let back = tool(app, bar, "go-previous", text::TIP_BACK);
+        let forward = tool(app, bar, "go-next", text::TIP_FORWARD);
+        let up = tool(app, bar, "go-up", text::TIP_UP);
         app.add_child(bar, Separator::vertical());
-        let reload = tool(app, bar, "view-refresh", "Neu laden (F5)");
+        let reload = tool(app, bar, "view-refresh", text::TIP_RELOAD);
         app.add_child(bar, Separator::vertical());
         let details = toggle(
             app,
             bar,
             "view-list",
-            "Details (Strg+1)",
+            text::TIP_DETAILS,
             mode == ViewMode::Details,
         );
         let icons = toggle(
             app,
             bar,
             "view-grid",
-            "Symbole (Strg+2)",
+            text::TIP_ICONS,
             mode == ViewMode::Icons,
         );
         app.add_child(bar, Separator::vertical());
-        let new_folder = tool(app, bar, "folder-new", "Neuer Ordner (Strg+Umschalt+N)");
-        let search_toggle = toggle(app, bar, "edit-find", "Suchen (Strg+F)", false);
+        let new_folder = tool(app, bar, "folder-new", text::TIP_NEW_FOLDER);
+        let search_toggle = toggle(app, bar, "edit-find", text::TIP_SEARCH, false);
         app.add_child(bar, Separator::vertical());
         let crumbs = app.add_child(bar, Crumbs::new(&self.home));
         app.update_props(crumbs, |p| p.flex = 1.0);
@@ -118,17 +119,17 @@ impl Files {
         app.add_child(search_bar, Image::icon("edit-find", 16.0));
         app.add_child(
             search_bar,
-            Label::new("Suchen nach:").style(LabelStyle::Dim),
+            Label::new(text::SEARCH_LABEL).style(LabelStyle::Dim),
         );
         let search_field = app.add_child(
             search_bar,
-            TextField::new("").placeholder("Name oder Muster wie *.pdf"),
+            TextField::new("").placeholder(text::SEARCH_HINT),
         );
         app.update_props(search_field, |p| p.flex = 1.0);
         let search_spinner = app.add_child(search_bar, Spinner::new());
         app.update_props(search_spinner, |p| p.hidden = true);
         let search_info = app.add_child(search_bar, Label::new("").style(LabelStyle::Dim));
-        let search_close = tool(app, search_bar, "window-close", "Suche schließen (Esc)");
+        let search_close = tool(app, search_bar, "window-close", text::TIP_CLOSE_SEARCH);
 
         let body = app.add_child(root, Flex::row().padding(Insets::all(8.0)));
         app.update_props(body, |p| p.flex = 1.0);

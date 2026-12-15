@@ -2,7 +2,9 @@
 //! Files on the clipboard and in drags.
 //!
 //! The kit offers the clipboard as text only, so copied files go out as one
-//! absolute path per line, which terminals and editors paste usefully. What
+//! absolute path per line, which terminals and editors paste usefully; the
+//! encoders for `text/uri-list` and `x-special/gnome-copied-files` are here
+//! for the day the kit can offer several formats at once. What
 //! this process copied or cut is remembered next to the text, so pasting
 //! here knows whether to move. Text from other programs is accepted as a
 //! URI list, as GNOME's `copy`/`cut` format, as Nautilus' text variant of
@@ -40,6 +42,18 @@ pub fn encode_uri_list(paths: &[PathBuf]) -> String {
         .filter_map(|p| path_to_uri(p))
         .map(|u| u + "\r\n")
         .collect()
+}
+
+/// `x-special/gnome-copied-files`, the format GTK file managers use to
+/// tell a cut from a copy: the operation, then one URI per line without a
+/// final line break.
+pub fn encode_gnome_copied_files(op: Op, paths: &[PathBuf]) -> String {
+    let mut lines = vec![match op {
+        Op::Copy => "copy".to_owned(),
+        Op::Cut => "cut".to_owned(),
+    }];
+    lines.extend(paths.iter().filter_map(|p| path_to_uri(p)));
+    lines.join("\n")
 }
 
 /// Files in clipboard or drop text; `None` for ordinary text.
@@ -159,6 +173,20 @@ mod tests {
                 paths: paths()
             })
         );
+    }
+
+    #[test]
+    fn gnome_format_names_the_operation_and_round_trips() {
+        let cut = encode_gnome_copied_files(Op::Cut, &paths());
+        assert_eq!(cut, "cut\nfile:///tmp/a%20b.txt\nfile:///tmp/%C3%BC");
+        assert_eq!(
+            decode(&cut),
+            Some(ClipFiles {
+                op: Op::Cut,
+                paths: paths()
+            })
+        );
+        assert!(encode_gnome_copied_files(Op::Copy, &paths()).starts_with("copy\n"));
     }
 
     #[test]

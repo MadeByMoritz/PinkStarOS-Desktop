@@ -3,8 +3,8 @@
 
 use std::process::ExitCode;
 
-use pinkstar_files_app::args;
 use pinkstar_files_app::ui::files::Files;
+use pinkstar_files_app::{args, text};
 use pinkstar_kit::wayland;
 use tracing_subscriber::EnvFilter;
 
@@ -21,12 +21,12 @@ fn main() -> ExitCode {
         Ok(o) => o,
         Err(e) => {
             eprintln!("pinkstar-files: {e}");
-            eprintln!("{}", args::USAGE);
+            eprintln!("{}", text::CLI_USAGE);
             return ExitCode::from(2);
         }
     };
     if opts.help {
-        print!("{}", args::USAGE);
+        print!("{}", text::CLI_USAGE);
         return ExitCode::SUCCESS;
     }
     let files = Files::new(opts);

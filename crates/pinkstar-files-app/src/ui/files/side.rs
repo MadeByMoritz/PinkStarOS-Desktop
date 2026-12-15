@@ -2,6 +2,7 @@
 //! The sidebar rows and what they do: places, bookmarks and drives,
 //! mounting, ejecting, and following UDisks2 as drives come and go.
 
+use crate::text;
 use std::path::PathBuf;
 
 use pinkstar_files::drives::{Drives, Volume};
@@ -12,9 +13,9 @@ use pinkstar_kit::widgets::Menu;
 use pinkstar_kit::Placement;
 
 use super::{Ctx, Files, SideTarget};
-use crate::errors;
-use crate::format;
 use crate::location::Location;
+use crate::text::errors;
+use crate::text::format;
 use crate::ui::menus::{side_menu, SideKind};
 use crate::ui::sidebar::{Section, SideItem, Sidebar};
 
@@ -24,8 +25,8 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
     let stick = Volume {
         object_path: "/mock/stick".into(),
         device: PathBuf::from("/dev/sdx1"),
-        name: "USB-Stick".into(),
-        label: "USB-Stick".into(),
+        name: text::MOCK_STICK.into(),
+        label: text::MOCK_STICK.into(),
         uuid: String::new(),
         fs_type: "vfat".into(),
         size: 16_000_000_000,
@@ -42,7 +43,7 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
     let card = Volume {
         object_path: "/mock/card".into(),
         device: PathBuf::from("/dev/mmcblk0p1"),
-        name: "Speicherkarte".into(),
+        name: text::MOCK_CARD.into(),
         label: String::new(),
         uuid: String::new(),
         fs_type: "exfat".into(),
@@ -76,13 +77,12 @@ impl Files {
         };
         for p in standard_places(&self.base, &self.user_dirs) {
             let (label, loc) = match (&p.kind, &p.path) {
-                (PlaceKind::Home, Some(path)) => (
-                    "Persönlicher Ordner".to_owned(),
-                    Location::Dir(path.clone()),
-                ),
-                (PlaceKind::Trash, _) => ("Papierkorb".to_owned(), Location::Trash),
+                (PlaceKind::Home, Some(path)) => {
+                    (text::HOME.to_owned(), Location::Dir(path.clone()))
+                }
+                (PlaceKind::Trash, _) => (text::TRASH.to_owned(), Location::Trash),
                 (PlaceKind::Root, Some(path)) => {
-                    ("Dateisystem".to_owned(), Location::Dir(path.clone()))
+                    (text::FILESYSTEM.to_owned(), Location::Dir(path.clone()))
                 }
                 (_, Some(path)) => (p.name.clone(), Location::Dir(path.clone())),
                 (_, None) => continue,
@@ -205,8 +205,8 @@ impl Files {
                 self.message(
                     rt,
                     "dialog-error",
-                    "Der Ordner ist nicht da.",
-                    &format!("„{}“ gibt es nicht mehr.", p.display()),
+                    text::ERR_FOLDER_GONE,
+                    &text::gone(p.display()),
                 );
                 return;
             }
@@ -301,7 +301,7 @@ impl Files {
             self.message(
                 rt,
                 "dialog-error",
-                "Die Lesezeichen ließen sich nicht speichern.",
+                text::ERR_BOOKMARKS,
                 &errors::io_text(&e),
             );
         }
@@ -327,8 +327,8 @@ impl Files {
     pub(crate) fn install_drives(&mut self, rt: &mut Runtime) {
         if self.mock_drives {
             let dir = std::env::temp_dir().join("pinkstar-files-mock-stick");
-            let _ = std::fs::create_dir_all(dir.join("Fotos"));
-            let _ = std::fs::write(dir.join("Liesmich.txt"), "Ein erfundener USB-Stick.\n");
+            let _ = std::fs::create_dir_all(dir.join(text::MOCK_FOLDER));
+            let _ = std::fs::write(dir.join(text::MOCK_README), text::MOCK_README_TEXT);
             self.volumes = mock_volumes(Some(dir));
             for wi in 0..self.wins.len() {
                 self.refresh_sidebar(rt, wi);
@@ -435,12 +435,7 @@ impl Files {
                     }
                 }
             }
-            Err(text) => self.message(
-                rt,
-                "dialog-error",
-                "Das Laufwerk ließ sich nicht einhängen.",
-                &text,
-            ),
+            Err(text) => self.message(rt, "dialog-error", text::ERR_MOUNT, &text),
         }
     }
 
@@ -492,9 +487,9 @@ impl Files {
                         rt,
                         "dialog-error",
                         if eject {
-                            "Das Laufwerk ließ sich nicht auswerfen."
+                            text::ERR_EJECT
                         } else {
-                            "Das Laufwerk ließ sich nicht aushängen."
+                            text::ERR_UNMOUNT
                         },
                         &errors::drives_text(&e),
                     ),
