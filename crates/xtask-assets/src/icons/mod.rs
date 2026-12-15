@@ -42,21 +42,23 @@ pub fn build(root: &Path, with_preview: bool) -> Result<PathBuf> {
             .context(|| format!("cannot remove {}", theme_dir.display()))?;
     }
 
-    // Every (context, size) image, kept for the contact sheets.
-    let mut rendered: Vec<(usize, u32, Pixmap)> = Vec::new();
-    for (index, icon) in manifest.icons.iter().enumerate() {
+    // Every (icon, size) image shown in the contact sheets. Icons are
+    // rendered on all cores; each thread takes every n-th icon.
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let render_icon = |index: usize| -> Result<Vec<(usize, u32, Pixmap)>> {
+        let icon = &manifest.icons[index];
         let context = manifest
             .context(&icon.context)
             .ok_or_else(|| Error::new(format!("icon `{}` has no context", icon.name)))?;
+        let mut shown = Vec::new();
         for &size in manifest.sizes(context) {
             let image = renderer.render(icon, size)?;
             let dir = theme_dir.join(format!("{size}x{size}/{}", context.dir));
             write_with_aliases(&dir, &icon.name, &icon.aliases, "png", |path| {
                 raster::write_png(&image, path)
             })?;
-            let shown = SHEET_SIZES.contains(&size) || size == LARGE_SIZE;
-            if with_preview && shown {
-                rendered.push((index, size, image));
+            if with_preview && (SHEET_SIZES.contains(&size) || size == LARGE_SIZE) {
+                shown.push((index, size, image));
             }
         }
         let scalable = renderer.scalable(icon)?;
@@ -64,7 +66,32 @@ pub fn build(root: &Path, with_preview: bool) -> Result<PathBuf> {
         write_with_aliases(&dir, &icon.name, &icon.aliases, "svg", |path| {
             fs::write(path, &scalable).context(|| format!("cannot write {}", path.display()))
         })?;
-    }
+        Ok(shown)
+    };
+    let mut rendered: Vec<(usize, u32, Pixmap)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|worker| {
+                let render_icon = &render_icon;
+                let count = manifest.icons.len();
+                scope.spawn(move || -> Result<Vec<(usize, u32, Pixmap)>> {
+                    let mut out = Vec::new();
+                    for index in (worker..count).step_by(threads) {
+                        out.extend(render_icon(index)?);
+                    }
+                    Ok(out)
+                })
+            })
+            .collect();
+        let mut all = Vec::new();
+        for worker in workers {
+            let part = worker
+                .join()
+                .map_err(|_| Error::new("an icon render thread panicked"))??;
+            all.extend(part);
+        }
+        Ok::<_, Error>(all)
+    })?;
+    rendered.sort_by_key(|(index, size, _)| (*index, *size));
 
     let index_path = theme_dir.join("index.theme");
     fs::write(&index_path, lookup::index_theme(&manifest))

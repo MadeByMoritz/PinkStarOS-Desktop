@@ -88,7 +88,18 @@ impl<'a> Renderer<'a> {
             documents.push(Document::parse(&text, Path::new(&icon.name), None)?);
         }
         let layers: Vec<&Document> = documents.iter().collect();
-        let places = compose::fit_to_grid(&layers, size, self.outline_luma)?;
+        // Large sizes gain nothing from grid fitting but cost the most.
+        let places = if size <= 48 {
+            compose::fit_to_grid(&layers, size, self.outline_luma)?
+        } else {
+            layers
+                .iter()
+                .map(|doc| {
+                    let scale = size as f32 / doc.size().0;
+                    resvg::tiny_skia::Transform::from_scale(scale, scale)
+                })
+                .collect()
+        };
         let placed: Vec<_> = layers.into_iter().zip(places).collect();
 
         let theme = &self.manifest.theme;
