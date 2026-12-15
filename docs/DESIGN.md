@@ -24,6 +24,7 @@ Prozesse laufen als gewöhnliche Clients.
 | `crates/pinkstar-ipc` | IPC-Protokoll (Typen für Anfragen, Antworten, Ereignisse, Aktionen) und die Binärdatei `pinkstarctl` |
 | `crates/pinkstar-auth` | PAM, Passwörter, Benutzerliste, Greeter-Protokoll (siehe [LOGIN.md](LOGIN.md)) |
 | `crates/pinkstar-greeterd` | Login-Dienst `pinkstar-greeterd` und Text-Client `pinkstar-greeter-cli` |
+| `crates/pinkstar-system` | UI-unabhängige Anbindung der Systemdienste: Energie, Helligkeit, Netzwerk, Bluetooth, Audio, Zeit, Benachrichtigungs-Server, Tray. Beschrieben in [SYSTEM.md](SYSTEM.md) |
 
 ## Anmeldung
 
@@ -171,6 +172,30 @@ Compositor.
 
 Alle Belegungen stehen in `compositor.toml` und lassen sich dort ändern.
 
+## Systemdienste
+
+`pinkstar-system` läuft in den Shell-Prozessen als Bibliothek: ein
+Hintergrund-Thread mit der Laufzeit von zbus, Ereignisse über eine
+Warteschlange mit eventfd für calloop, Snapshots je Modul, Aktionen ohne
+Blockieren. Einzelheiten in [SYSTEM.md](SYSTEM.md).
+
+Audio: Für Lautstärke und Geräte gibt es keine D-Bus-API. Gewählt ist das
+PulseAudio-Protokoll mit dem reinen Rust-Crate `pulseaudio` (MIT), nicht das
+Crate `pipewire`:
+
+- PipeWire bedient das Protokoll über pipewire-pulse (Debian-13-Standard),
+  PulseAudio nativ. Eine Implementierung deckt beide Server ab.
+- Keine Systembibliothek: `pipewire` braucht libpipewire samt Headern und
+  bindgen/clang zum Bauen sowie einen eigenen PipeWire-Loop-Thread;
+  `libpulse-binding` bindet an die LGPL-libpulse und entfällt.
+- Das Crate liefert nur das Wire-Format. Die Verbindung läuft auf der
+  vorhandenen zruntime im selben Thread wie zbus; die mitgelieferte
+  Client-Schicht des Crates (eigener mio-Thread, ohne Abo und ohne
+  Lautstärke-Befehle) wird nicht benutzt.
+- Grenzen: Feinheiten nur von PipeWire (Knoten-Graph, Filter) sind so nicht
+  erreichbar; für Lautstärke, Stumm, Ports, Standardgerät und Programmströme
+  reicht das Protokoll vollständig.
+
 ## Offene Punkte
 
 - XWayland: Die Zwischenablage zwischen X11 und Wayland wird noch nicht
@@ -195,9 +220,12 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | cosmic-text | 0.19.0 | MIT OR Apache-2.0 | Textsatz und Rasterung | Shaping, Bidi, Zeilenumbruch, reines Rust |
 | resvg / usvg | 0.51.0 | Apache-2.0 OR MIT | SVG-Symbole | Ab dieser Version nicht mehr MPL; kommt mit der Shell (Meilenstein 3) |
 | smithay-client-toolkit | 0.21.1 | MIT | Shell-Clients | Kommt mit der Shell |
-| zbus | 6.6.0 | MIT | D-Bus | Anmeldung (AccountsService, logind, systemd); später Shell (Benachrichtigungen, Energie). Ohne eigene Async-Laufzeit über `zbus::block_on` |
+| zbus | 6.6.0 | MIT | D-Bus | Anmeldung (AccountsService, logind, systemd) und Systemdienste in `pinkstar-system`. Ohne eigene Async-Laufzeit über `zbus::block_on` bzw. die mitgebrachte zruntime |
 | zeroize | 1.9.2 | Apache-2.0 OR MIT | Passwörter im Speicher überschreiben | Flüchtige Schreibzugriffe, die der Compiler nicht wegoptimiert; Standard dafür |
 | libc | 0.2.191 | MIT OR Apache-2.0 | PAM-Speicher, `getpwent`, `initgroups`, `setuid`, VT-ioctl, `SO_PEERCRED` | Ohnehin im Baum; rustix deckt prozessweites `setuid`, NSS und PAM nicht ab |
+| zruntime | 0.2.5 | MIT | Laufzeit von zbus | Direkt genutzt für Timer, AsyncIo (inotify, uevent, Soundserver-Socket) und Kanäle; dieselbe Instanz wie in zbus, kein zweiter Executor |
+| pulseaudio | 0.3.2 | MIT | PulseAudio-Protokoll | Reines Rust, nur das Wire-Format; siehe Systemdienste |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 | `select`, `StreamExt`, `AsyncRead`-Hilfen | Ohnehin über zbus und pulseaudio im Baum |
 | serde, serde_json | 1.0.230, 1.0.157 | MIT OR Apache-2.0 | IPC und Config | Standard |
 | toml | 1.2.3 | MIT OR Apache-2.0 | Config | Standard |
 | tracing, tracing-subscriber, tracing-journald | 0.1.45, 0.3.24, 0.3.2 | MIT | Logs | Journal unter systemd, sonst stderr |

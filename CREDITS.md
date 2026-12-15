@@ -18,6 +18,9 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [tracing](https://github.com/tokio-rs/tracing) | MIT | Logs |
 | [image](https://github.com/image-rs/image), [png](https://github.com/image-rs/image-png), [zune-jpeg](https://github.com/etemesi254/zune-image) | MIT OR Apache-2.0 | Bilder lesen und schreiben |
 | [xcursor-rs](https://github.com/esposm03/xcursor-rs) | MIT | Cursor-Themen |
+| [zbus](https://github.com/z-galaxy/zbus), [zruntime](https://github.com/z-galaxy/zruntime) | MIT | D-Bus und dessen Laufzeit für die Systemdienste |
+| [pulseaudio-rs](https://github.com/colinmarc/pulseaudio-rs) | MIT | PulseAudio-Protokoll für Lautstärke und Geräte |
+| [futures-rs](https://github.com/rust-lang/futures-rs) | MIT OR Apache-2.0 | Async-Hilfen |
 | [rustix](https://github.com/bytecodealliance/rustix) | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Systemaufrufe |
 | [zbus](https://github.com/z-galaxy/zbus) | MIT | D-Bus (Laufwerke über UDisks2; AccountsService, logind, systemd) |
 | [libc](https://github.com/rust-lang/libc) | MIT OR Apache-2.0 | Benutzernamen und Ortszeit; PAM, Benutzerdatenbank, Rechteabgabe |
