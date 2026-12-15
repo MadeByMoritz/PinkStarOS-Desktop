@@ -44,6 +44,7 @@ use smithay_client_toolkit::shell::xdg::popup::{Popup, PopupConfigure, PopupHand
 use smithay_client_toolkit::shell::xdg::window::{
     Window as XdgWindow, WindowConfigure, WindowHandler,
 };
+use smithay_client_toolkit::reexports::csd_frame::WindowState;
 use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
@@ -948,11 +949,17 @@ impl WindowHandler for Runtime {
         );
         let constrained =
             configure.is_maximized() || configure.is_fullscreen() || configure.is_tiled();
+        let suspended = configure.state.contains(WindowState::SUSPENDED);
         self.configure_toplevel(
             window.wl_surface(),
             size,
             configure.is_activated(),
             constrained,
+            (
+                suspended,
+                configure.is_fullscreen(),
+                configure.is_maximized(),
+            ),
         );
     }
 }

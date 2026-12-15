@@ -188,6 +188,21 @@ pub struct WindowStats {
     pub last_damage_bytes: u64,
 }
 
+/// State of a toplevel window as the compositor last configured it.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct WindowState {
+    /// Logical size.
+    pub size: Size,
+    /// The window has the keyboard focus.
+    pub active: bool,
+    /// The compositor says the window cannot be seen (minimized, fully
+    /// covered or on another desktop); work for its content can pause.
+    /// Compositors without xdg-shell version 6 never set it.
+    pub suspended: bool,
+    pub fullscreen: bool,
+    pub maximized: bool,
+}
+
 /// What a timer does after it fired.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Repeat {
@@ -434,6 +449,42 @@ impl Runtime {
     pub fn on_close(&mut self, w: Window, f: impl FnMut(&mut Runtime) + 'static) {
         if let Some(e) = self.entry_mut(w) {
             e.on_close = Some(Box::new(f));
+        }
+    }
+
+    /// Call `f` when size, focus, fullscreen, maximized or suspended state
+    /// of a window changed, and once after the first configure.
+    pub fn on_state(&mut self, w: Window, f: impl FnMut(&mut Runtime, WindowState) + 'static) {
+        if let Some(e) = self.entry_mut(w) {
+            e.on_state = Some(Box::new(f));
+            e.reported = None;
+        }
+    }
+
+    /// The state of a window, once the compositor configured it.
+    pub fn window_state(&self, w: Window) -> Option<WindowState> {
+        self.entry(w).filter(|e| e.configured).map(|e| e.state())
+    }
+
+    /// Ask for fullscreen on the window's current output, or leave it.
+    pub fn set_fullscreen(&mut self, w: Window, fullscreen: bool) {
+        if let Some(e) = self.entry(w) {
+            if let window::Role::Toplevel(t) = &e.role {
+                if fullscreen {
+                    t.set_fullscreen(None);
+                } else {
+                    t.unset_fullscreen();
+                }
+            }
+        }
+    }
+
+    /// Ask the compositor to minimize the window.
+    pub fn minimize(&mut self, w: Window) {
+        if let Some(e) = self.entry(w) {
+            if let window::Role::Toplevel(t) = &e.role {
+                t.set_minimized();
+            }
         }
     }
 

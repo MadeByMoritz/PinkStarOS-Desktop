@@ -42,6 +42,7 @@ const MAX_ROUNDS: usize = 3;
 
 pub(super) type ActionFn = Box<dyn FnMut(&mut Runtime, Action)>;
 pub(super) type CloseFn = Box<dyn FnMut(&mut Runtime)>;
+pub(super) type StateFn = Box<dyn FnMut(&mut Runtime, super::WindowState)>;
 
 pub(super) struct WinSlot {
     pub generation: u32,
@@ -96,6 +97,12 @@ pub(super) struct WinEntry {
     pub blink_deadline: Option<Instant>,
     pub on_action: Option<ActionFn>,
     pub on_close: Option<CloseFn>,
+    pub on_state: Option<StateFn>,
+    /// State last handed to `on_state`.
+    pub reported: Option<super::WindowState>,
+    pub suspended: bool,
+    pub fullscreen: bool,
+    pub maximized: bool,
     pub stats: WindowStats,
     /// Logical size the opaque region was set for.
     pub opaque: Option<(i32, i32)>,
@@ -111,6 +118,16 @@ impl Drop for WinEntry {
 impl WinEntry {
     pub(super) fn is_lock(&self) -> bool {
         matches!(self.role, Role::Lock(_))
+    }
+
+    pub(super) fn state(&self) -> super::WindowState {
+        super::WindowState {
+            size: self.app.size(),
+            active: self.active,
+            suspended: self.suspended,
+            fullscreen: self.fullscreen,
+            maximized: self.maximized,
+        }
     }
 
     pub(super) fn is_toplevel(&self) -> bool {
@@ -593,6 +610,11 @@ impl Runtime {
             blink_deadline: None,
             on_action: None,
             on_close: None,
+            on_state: None,
+            reported: None,
+            suspended: false,
+            fullscreen: false,
+            maximized: false,
             stats: WindowStats::default(),
             opaque: None,
         };
@@ -683,6 +705,7 @@ impl Runtime {
         size: (Option<u32>, Option<u32>),
         activated: bool,
         constrained: bool,
+        flags: (bool, bool, bool),
     ) {
         let Some((w, None)) = self.locate(surface) else {
             return;
@@ -696,6 +719,7 @@ impl Runtime {
             size.1.map_or(e.desired.h, |v| v as f32),
         );
         e.constrained = constrained;
+        (e.suspended, e.fullscreen, e.maximized) = flags;
         e.wants_active = activated;
         e.configured = true;
         e.app.handle(Event::Resize { w: s.w, h: s.h }, now);
@@ -848,7 +872,17 @@ impl Runtime {
         if e.app.animating() || e.app.next_deadline().is_some_and(|t| t <= now) {
             e.app.tick(now);
         }
+        let state = e.state();
+        let state_changed = e.configured && e.reported != Some(state);
+        if state_changed {
+            e.reported = Some(state);
+        }
         let actions = e.app.take_actions();
+        let on_state = if state_changed {
+            e.on_state.take()
+        } else {
+            None
+        };
         let clipboard = e.app.take_clipboard();
         let primary = e.app.take_primary();
         let drag = e.app.take_drag_start();
@@ -872,6 +906,13 @@ impl Runtime {
         }
         if let Some(payload) = drag {
             self.start_drag(w, payload);
+            ran = true;
+        }
+        if let Some(mut f) = on_state {
+            f(self, state);
+            if let Some(e) = self.entry_mut(w) {
+                e.on_state.get_or_insert(f);
+            }
             ran = true;
         }
         if let Some(e) = self.entry_mut(w) {
