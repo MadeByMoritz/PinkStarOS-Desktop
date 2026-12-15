@@ -8,8 +8,9 @@ use pinkstar_kit::event::{Event, KeyEvent, Keysym, Modifiers};
 use pinkstar_kit::geom::{Insets, Size};
 use pinkstar_kit::layout::{Axis, CrossAlign, Flex, Grid, Surface};
 use pinkstar_kit::widgets::{
-    Button, ButtonKind, CheckBox, GroupBox, Label, LabelStyle, ProgressBar, Radio, RadioGroup,
-    ScrollArea, Separator, Slider, Spinner, Switch, TextArea, TextField,
+    Button, ButtonKind, CheckBox, ComboBox, Dialog, GroupBox, Image, Label, LabelStyle,
+    ProgressBar, Radio, RadioGroup, ScrollArea, Separator, Slider, Spinner, Switch, Tabs, TextArea,
+    TextField,
 };
 use pinkstar_kit::{App, WidgetId};
 
@@ -36,6 +37,31 @@ pub fn all() -> Vec<Scene> {
             name: "grid",
             size: Size::new(640.0, 480.0),
             build: crate::views::grid,
+        },
+        Scene {
+            name: "files",
+            size: Size::new(800.0, 520.0),
+            build: crate::views::files,
+        },
+        Scene {
+            name: "icons",
+            size: Size::new(800.0, 520.0),
+            build: crate::views::icons,
+        },
+        Scene {
+            name: "menus",
+            size: Size::new(640.0, 400.0),
+            build: crate::views::menus,
+        },
+        Scene {
+            name: "combo",
+            size: Size::new(400.0, 200.0),
+            build: combo,
+        },
+        Scene {
+            name: "dialog",
+            size: Size::new(440.0, 440.0),
+            build: dialog,
         },
     ]
 }
@@ -201,4 +227,115 @@ fn text(app: &mut App, t: Instant) {
     app.render();
     // Keyboard focus lands on the first field and selects its text.
     app.handle(Event::Key(KeyEvent::press(Keysym::TAB, Modifiers::NONE)), t);
+}
+
+fn combo(app: &mut App, t: Instant) {
+    let root = app.add(
+        Flex::column()
+            .spacing(12.0)
+            .padding(Insets::all(12.0))
+            .surface(Surface::Window),
+    );
+    let group = app.add_child(root, GroupBox::new("Darstellung"));
+    let grid = app.add_child(group, Grid::new(2).spacing(8.0, 8.0).stretch(1));
+    app.add_child(grid, Label::new("&Farbschema"));
+    let scheme = app.add_child(
+        grid,
+        ComboBox::new(&["Graphit", "Graphit hell", "Tinte", "Hoher Kontrast"]).selected(0),
+    );
+    app.add_child(grid, Label::new("&Schriftgröße"));
+    app.add_child(
+        grid,
+        ComboBox::new(&["Klein", "Normal", "Groß"]).selected(1),
+    );
+    app.add_child(grid, Label::new("&Symbole"));
+    let off = app.add_child(grid, ComboBox::new(&["PinkStar"]).selected(0));
+    disabled(app, off);
+    app.set_root(root);
+    app.render();
+    // Opened with the keyboard, the pointer on another entry.
+    let at = app.rect(scheme).map(|r| r.center()).unwrap_or_default();
+    app.handle(Event::PointerMove(at), t);
+    for pressed in [true, false] {
+        app.handle(
+            Event::PointerButton {
+                pos: at,
+                button: pinkstar_kit::event::MouseButton::Left,
+                pressed,
+            },
+            t,
+        );
+    }
+    app.handle(
+        Event::Key(KeyEvent::press(Keysym::DOWN, Modifiers::NONE)),
+        t,
+    );
+    app.handle(
+        Event::Key(KeyEvent::press(Keysym::DOWN, Modifiers::NONE)),
+        t,
+    );
+}
+
+/// A label and a value in a two column form.
+/// A dim label in the first column of a fact grid; the fixed width keeps
+/// the value columns of grids split by separators aligned.
+fn fact_label(app: &mut App, grid: WidgetId, label: &str) {
+    let l = app.add_child(grid, Label::new(label).style(LabelStyle::Dim));
+    app.update_props(l, |p| p.min.w = 80.0);
+}
+
+fn fact(app: &mut App, grid: WidgetId, label: &str, value: &str) {
+    fact_label(app, grid, label);
+    app.add_child(grid, Label::new(value));
+}
+
+fn dialog(app: &mut App, t: Instant) {
+    let root = app.add(Dialog::new().default_button(0).cancel_button(1));
+    let tabs = app.add_child(
+        root,
+        Tabs::new()
+            .tab("&Allgemein")
+            .tab("&Berechtigungen")
+            .tab("Ö&ffnen mit"),
+    );
+    let page = app.add_child(tabs, Flex::column().spacing(8.0));
+    let head = row(app, page, 12.0);
+    app.add_child(head, Image::icon("x-office-spreadsheet", 32.0));
+    let name = app.add_child(head, TextField::new("Haushalt 2003.ods"));
+    app.update_props(name, |p| p.flex = 1.0);
+    app.add_child(page, Separator::horizontal());
+    let grid = app.add_child(page, Grid::new(2).spacing(12.0, 8.0).stretch(1));
+    fact(app, grid, "Typ", "Tabelle (ODS)");
+    fact(app, grid, "Ort", "~/Dokumente");
+    fact(app, grid, "Größe", "22 KB (22.528 Bytes)");
+    app.add_child(page, Separator::horizontal());
+    let grid = app.add_child(page, Grid::new(2).spacing(12.0, 8.0).stretch(1));
+    fact(app, grid, "Erstellt", "03.01.2003 10:12");
+    fact(app, grid, "Geändert", "09.03.2003 19:47");
+    fact_label(app, grid, "Öffnen mit");
+    app.add_child(
+        grid,
+        ComboBox::new(&["Tabellenkalkulation", "Texteditor"]).selected(0),
+    );
+    app.add_child(page, Separator::horizontal());
+    let flags = row(app, page, 16.0);
+    app.add_child(flags, CheckBox::new("&Schreibgeschützt"));
+    app.add_child(flags, CheckBox::new("&Versteckt"));
+
+    let rights = app.add_child(tabs, Flex::column().spacing(8.0));
+    app.add_child(rights, CheckBox::new("Ausführbar").checked(false));
+    app.add_child(tabs, Flex::column());
+
+    app.add_child(root, Button::new("OK").kind(ButtonKind::Default));
+    app.add_child(root, Button::new("Abbrechen"));
+    let apply = app.add_child(root, Button::new("Ü&bernehmen"));
+    disabled(app, apply);
+    app.set_root(root);
+    app.render();
+    // The keyboard is on the tab strip.
+    app.set_focus(Some(tabs));
+    app.handle(
+        Event::Key(KeyEvent::press(Keysym::LEFT, Modifiers::NONE)),
+        t,
+    );
 }
