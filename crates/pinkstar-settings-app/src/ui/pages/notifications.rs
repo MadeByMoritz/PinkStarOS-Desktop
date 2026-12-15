@@ -133,7 +133,7 @@ impl Page for Notifications {
             row,
             ListView::new(VecModel::new(self.rows()))
                 .columns(vec![
-                    Column::new(tr("Programm"), 280.0),
+                    Column::new(tr("Programm"), 216.0),
                     Column::new(tr("Benachrichtigungen"), 160.0),
                 ])
                 .placeholder(tr("Kein Programm gefunden")),

@@ -351,3 +351,49 @@ Grenzen: Die Zwischenablage des Kits kennt nur Text. Kopierte Dateien gehen
 deshalb als Pfadliste hinaus (einfügbar in Terminal und Editor); eingefügt
 werden Pfadlisten, URI-Listen und das GNOME-Format, sofern die Quelle sie als
 Text anbietet.
+
+## Einstellungen (`pinkstar-settings-app`, Binary `pinkstar-settings`)
+
+Zweck: die Systemeinstellungen in einem Fenster. Links Suche und
+Kategorien, rechts die Seite; Änderungen gelten sofort. Desktop-Datei:
+`packaging/settings/pinkstaros-settings.desktop` (App-ID
+`pinkstaros-settings`).
+
+Aufruf: `pinkstar-settings [KATEGORIE] [--demo] [--lang de|en] [--stats]
+[--quit-after MS]`. Kategorien heißen `aussehen`, `leiste`, `tastatur`,
+`anzeige`, `benutzer`, `ton`, `netzwerk`, `bluetooth`, `maus`, `zeit`,
+`energie`, `benachrichtigungen`, `standardprogramme`, `ueber` (englische
+Namen wie `display` oder `network` gehen ebenfalls). `--demo` zeigt ein
+erfundenes System und schreibt nichts: weder Dateien noch Dienste.
+
+Wohin die Seiten schreiben:
+
+| Seite | Ziel |
+|---|---|
+| Aussehen und Hintergrund, Leiste und Uhr, Benachrichtigungen, Energie (Sperren, Bildschirm aus) | `desktop.toml`, `background.toml` über `pinkstar-settings` |
+| Tastatur, Maus und Touchpad | `input.toml`; Tastenkürzel (`[keys]`), Zeigergröße (`[cursor] size`) und Bildschirme (`[[output]]`) zeilenweise in `compositor.toml`, Kommentare bleiben erhalten |
+| Benutzer | AccountsService (`SetRealName`, `SetIconFile`, `SetPassword`); das aktuelle Passwort prüft PAM (Dienst `pinkstar-login`) |
+| Ton, Netzwerk und WLAN, Bluetooth, Energieprofil, Zeitzone, Zeitabgleich | `pinkstar-system` (Tondienst, NetworkManager, BlueZ, Energieprofile, timedate1) |
+| Sprache und Formate | `[locale] language` in `desktop.toml` (alle eigenen Programme, siehe `docs/I18N.md`) und `org.freedesktop.locale1` (`SetLocale`) für fremde Programme |
+| Standardprogramme | `mimeapps.list`; Terminal, Dateimanager und Editor zusätzlich in `[default-apps]` |
+| Benachrichtigungen je Programm | `notifications-apps.toml` |
+
+Aufbau:
+
+- `catalog`: Kategorien und durchsuchbare Einstellungen; die Suche faltet
+  Umlaute („groesse“ findet „Größe“) und arbeitet in der gewählten Sprache.
+- `backend`: Momentaufnahme des Systems und Befehle. Im Demo-Modus ändern
+  die Befehle nur die Momentaufnahme; alles Blockierende (Vorschaubilder,
+  AccountsService, PAM, locale1) läuft als `Job` auf einem Arbeiter-Thread.
+- `model`: reine Logik mit Tests: Tastenkürzel (Standardbelegung als
+  Abbild von `default_binding_text` im Compositor, ein Test vergleicht
+  beide), Konflikte, zeilenweises TOML-Editieren, Anordnung mit Einrasten,
+  Zuschnitt, Passwortstärke, Locale-Zuweisungen.
+- `ui`: Fenster, Seiten und eigene Widgets (Vorschau der Leiste und eines
+  Fensters, Bildraster, Anordnung, Zuschnitt, Tastenaufnahme, Testfeld).
+
+Grenzen: Auflösung, Bildwiederholrate, Hauptbildschirm und Spiegeln stellt
+der Compositor noch nicht bereit, die Seite „Anzeige“ ändert Skalierung
+und Anordnung. Beschleunigungsprofil und Linkshänder-Modus fehlen in
+`input.toml`, der erste Wochentag fehlt im Kalender des Kits und in der
+Leiste; diese Schalter gibt es deshalb nicht.

@@ -346,9 +346,9 @@ impl Keyboard {
         let list = b.add(
             s,
             ListView::new(VecModel::new(shortcut_rows(&self.rows))).columns(vec![
-                Column::new(tr("Bereich"), 168.0),
+                Column::new(tr("Bereich"), 152.0),
                 Column::new(tr("Aktion"), 232.0),
-                Column::new(tr("Tastenkürzel"), 200.0),
+                Column::new(tr("Tastenkürzel"), 168.0),
             ]),
         );
         list_height(b.app, list, SHORTCUT_ROWS, true);

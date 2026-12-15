@@ -313,8 +313,8 @@ impl Page for DateTime {
             row,
             ListView::new(VecModel::new(Vec::new()))
                 .columns(vec![
-                    Column::new(tr("Zeitzone"), 224.0),
-                    Column::new(tr("Bemerkung"), 192.0),
+                    Column::new(tr("Zeitzone"), 208.0),
+                    Column::new(tr("Bemerkung"), 168.0),
                 ])
                 .placeholder(tr("Keine passende Zeitzone.")),
         );

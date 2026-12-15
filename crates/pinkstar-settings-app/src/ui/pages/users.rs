@@ -520,7 +520,7 @@ impl Page for Users {
 
         let s = b.section(page, tr("Passwort"));
         let row = b.row(s, "user.password");
-        let fields = b.add(row, Flex::column().spacing(8.0));
+        let fields = b.add(row, Flex::column().spacing(8.0).cross(CrossAlign::Start));
         let field = |b: &mut Builder<'_>, placeholder: &str| {
             b.add(
                 fields,

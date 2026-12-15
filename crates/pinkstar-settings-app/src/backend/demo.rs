@@ -434,7 +434,7 @@ pub fn apps() -> Apps {
             (Kind::Images, "imageview.desktop"),
             (Kind::Music, "music.desktop"),
             (Kind::Video, "video.desktop"),
-            (Kind::Terminal, "terminal.desktop"),
+            (Kind::Terminal, "komet.desktop"),
         ],
     )
 }

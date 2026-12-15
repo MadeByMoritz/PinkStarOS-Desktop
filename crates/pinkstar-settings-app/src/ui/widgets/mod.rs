@@ -6,6 +6,7 @@ pub mod capture;
 pub mod crop;
 pub mod preview;
 pub mod row;
+pub mod scroll;
 pub mod sidebar;
 pub mod swatches;
 pub mod testarea;

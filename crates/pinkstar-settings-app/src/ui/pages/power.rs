@@ -3,7 +3,7 @@
 
 use pinkstar_i18n::tr;
 use pinkstar_kit::layout::Axis;
-use pinkstar_kit::widgets::{ComboBox, Label, ProgressBar, Radio, RadioGroup};
+use pinkstar_kit::widgets::{ComboBox, Image, Label, ProgressBar, Radio, RadioGroup};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_settings::DesktopSettings;
 use pinkstar_system::power::{Battery, BatteryState, PowerProfile, PowerState};
@@ -39,6 +39,21 @@ pub fn battery_text(b: &Battery) -> String {
     }
 }
 
+/// The battery icon for a charge: the shell with its level and the face
+/// that goes with it, in steps of ten percent.
+pub fn battery_icon(b: &Battery) -> String {
+    let level = ((b.percentage.clamp(0.0, 100.0) / 10.0).round() as u32) * 10;
+    let charging = matches!(
+        b.state,
+        BatteryState::Charging | BatteryState::PendingCharge
+    );
+    if charging {
+        format!("battery-level-{level}-charging")
+    } else {
+        format!("battery-level-{level}")
+    }
+}
+
 pub fn profile_label(p: &PowerProfile) -> String {
     match p {
         PowerProfile::PowerSaver => tr("Energiesparen").into(),
@@ -70,6 +85,7 @@ fn shape(p: &PowerState) -> (bool, Vec<PowerProfile>) {
 #[derive(Default)]
 pub struct Power {
     shape: (bool, Vec<PowerProfile>),
+    icon: Option<WidgetId>,
     bar: Option<WidgetId>,
     battery: Option<WidgetId>,
     profile: Option<WidgetId>,
@@ -81,6 +97,7 @@ impl Page for Power {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         let state = cx.backend.snap.power.clone();
         self.shape = shape(&state);
+        self.icon = None;
         self.bar = None;
         self.battery = None;
         self.profile = None;
@@ -89,7 +106,9 @@ impl Page for Power {
         let row = b.row(s, "power.battery");
         match &state.battery {
             Some(bat) => {
-                let bar = b.add(row, ProgressBar::new(Some(bat.percentage / 100.0)));
+                let line = b.line(row);
+                self.icon = Some(b.add(line, Image::icon(&battery_icon(bat), 32.0)));
+                let bar = b.add(line, ProgressBar::new(Some(bat.percentage / 100.0)));
                 min_width(b.app, bar, 240.0);
                 self.bar = Some(bar);
                 self.battery = Some(b.add(row, Label::new(&battery_text(bat))));
@@ -177,6 +196,10 @@ impl Page for Power {
             let v = bat.percentage / 100.0;
             app.with_widget::<ProgressBar, _>(bar, |w, c| w.set_value(c, Some(v)));
             set_text(app, label, &battery_text(bat));
+            if let Some(icon) = self.icon {
+                let name = battery_icon(bat);
+                app.with_widget::<Image, _>(icon, |w, c| w.set_icon(c, &name));
+            }
         }
         if let Some(group) = self.profile {
             let active = self
@@ -197,6 +220,19 @@ impl Page for Power {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn the_icon_follows_level_and_charging() {
+        let mut b = battery(BatteryState::Discharging);
+        assert_eq!(battery_icon(&b), "battery-level-80");
+        b.percentage = 64.0;
+        assert_eq!(battery_icon(&b), "battery-level-60");
+        b.percentage = 3.0;
+        assert_eq!(battery_icon(&b), "battery-level-0");
+        b.percentage = 100.0;
+        b.state = BatteryState::Charging;
+        assert_eq!(battery_icon(&b), "battery-level-100-charging");
+    }
 
     fn battery(state: BatteryState) -> Battery {
         Battery {

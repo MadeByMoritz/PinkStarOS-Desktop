@@ -30,6 +30,7 @@ use crate::ui::form::Builder;
 use crate::ui::pages::{self, to_pixmap, Ctx, Effects, Page, Pictures};
 use crate::ui::theme::theme_for;
 use crate::ui::widgets::row::FormRow;
+use crate::ui::widgets::scroll::PageScroll;
 use crate::ui::widgets::sidebar::{Item, Sidebar};
 
 /// The application ID; the desktop file carries the same name.
@@ -535,7 +536,7 @@ fn build_chrome(app: &mut App, category: Category) -> Ids {
         head,
         Label::paragraph(category.description()).style(LabelStyle::Dim),
     );
-    let scroll = app.add_child(right, ScrollArea::vertical());
+    let scroll = app.add_child(right, PageScroll::new());
     app.update_props(scroll, |p| p.flex = 1.0);
     let bar = app.add_child(
         right,
