@@ -180,6 +180,7 @@ pub struct Comp {
     pub idle_inhibit_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
     pub lock: crate::lock::Lock,
     pub screenshots: crate::screenshot::Screenshots,
+    pub capture: crate::capture::CaptureState,
     pub idle: crate::idle::Idle,
     pub logind: Option<crate::logind::Logind>,
     /// Black behind lock surfaces, per output.
@@ -315,6 +316,7 @@ impl Comp {
             smithay::wayland::session_lock::SessionLockManagerState::new::<Comp, _>(&dh, |_| true);
         let idle_notifier_state =
             smithay::wayland::idle_notify::IdleNotifierState::new(&dh, lh.clone());
+        let capture = crate::capture::CaptureState::new(&dh);
         let idle_inhibit_state =
             smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Comp>(&dh);
         let xwayland_shell_state =
@@ -378,6 +380,7 @@ impl Comp {
             idle_inhibit_state,
             lock: crate::lock::Lock::default(),
             screenshots: Default::default(),
+            capture,
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,
             lock_backdrops: HashMap::new(),

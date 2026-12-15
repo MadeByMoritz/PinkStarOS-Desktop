@@ -698,7 +698,11 @@ pub fn render(comp: &mut Comp, output: &Output) -> Rendered {
     result
 }
 
-pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), String> {
+pub fn capture(
+    comp: &mut Comp,
+    output: &Output,
+    cursor: bool,
+) -> Result<(u32, u32, Vec<u8>), String> {
     let Some(mut renderer) = data(comp).and_then(|d| d.renderer.take()) else {
         return Err("no renderer".into());
     };
@@ -706,11 +710,11 @@ pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), 
     let scale = output.current_scale().fractional_scale();
     let result = match &mut renderer {
         Renderers::Gles(r) => {
-            let elements = render::output_elements(comp, r, output, false);
+            let elements = render::output_elements(comp, r, output, cursor);
             render::capture::<_, GlesTexture>(r, size, scale, &elements)
         }
         Renderers::Pixman(r) => {
-            let elements = render::output_elements(comp, r, output, false);
+            let elements = render::output_elements(comp, r, output, cursor);
             render::capture::<_, smithay::reexports::pixman::Image<'static, 'static>>(
                 r, size, scale, &elements,
             )

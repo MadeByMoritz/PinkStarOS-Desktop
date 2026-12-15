@@ -8,6 +8,7 @@ pub mod anim;
 pub mod app;
 pub mod backend;
 pub mod background;
+pub mod capture;
 pub mod config;
 pub mod cursor;
 pub mod deco;

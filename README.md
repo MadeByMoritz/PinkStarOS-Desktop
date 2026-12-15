@@ -40,7 +40,9 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Mod+1` bis `Mod+9` | Zu Desktop 1 bis 9 wechseln |
 | `Mod+Shift+1` bis `9` | Aktives Fenster auf Desktop 1 bis 9 schieben |
 | `Mod+Bild auf` / `Mod+Bild ab` | Terminal deckender / durchsichtiger (5-%-Schritte, 40 bis 100 %) |
-| `Druck` | Screenshot des Bildschirms nach `~/Pictures/Screenshots` |
+| `Druck` | Bildschirmfoto des Bildschirms unter dem Zeiger |
+| `Mod+Druck` | Bildschirmfoto des aktiven Fensters mit Rahmen |
+| `Shift+Druck` | Bereich mit der Maus aufziehen (Größe wird angezeigt), loslassen macht das Foto, `Esc` oder rechte Taste bricht ab |
 | `Mod+L` | Sperren (startet das Sperrprogramm, Standard `pinkstar-lock`) |
 | `Mod` allein | Startmenü (sendet das Signal; das Menü selbst ist in Arbeit) |
 | `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
@@ -74,6 +76,10 @@ In `desktop.toml`: `[appearance] animations = false` schaltet Animationen aus,
 schalten den Bildschirm nach so vielen Minuten ohne Eingabe ab (0 = nie).
 Jede Eingabe schaltet ihn wieder ein. Programme, die eine Inaktivitätssperre
 setzen (Videos), halten beides auf, solange ihr Fenster sichtbar ist.
+
+Bildschirmfotos landen als PNG mit Datum und Uhrzeit im Namen in
+`Bilder/Bildschirmfotos` (Bilderordner aus `user-dirs.dirs`) und zugleich in
+der Zwischenablage.
 
 ### Sperren
 
@@ -111,7 +117,8 @@ Aktionen für `[keys]`: `terminal`, `spawn <befehl>`, `close`, `fullscreen`,
 `maximize`, `minimize`, `unminimize`, `toggle-floating`, `toggle-tiling`,
 `keep-above`, `opacity <up|down>`, `focus|move|swap|resize <left|right|up|down>`,
 `focus-output|move-to-output <richtung>`, `desktop <1-9>`,
-`move-to-desktop <1-9>`, `screenshot`, `lock`, `screen-off`, `emit <name>`,
+`move-to-desktop <1-9>`, `screenshot`, `screenshot-window`,
+`screenshot-area`, `lock`, `screen-off`, `emit <name>`,
 `reload-config`, `quit`.
 
 ### Kommandozeile

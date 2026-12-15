@@ -55,7 +55,7 @@ in [LOGIN.md](LOGIN.md).
   `window-closed`, `output-added`, `output-removed`, `config-reloaded` und
   `custom` (aus der Aktion `emit`, etwa `start-menu-toggle` für Super allein),
   `locked`, `unlocked`, `lock-client-gone`, `lock-failed` (mit Grund) und
-  `screen-power` (an/aus).
+  `screen-power` (an/aus), `screenshot-saved` (Pfad).
   `window-changed` kommt bei jeder Änderung, die ein Client sehen könnte; die
   künftige Leiste braucht damit keinen eigenen Abgleich.
 - Aktionen auf ein bestimmtes Fenster: `window <id> <aktion>`, z. B.
@@ -139,6 +139,8 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `lock` | ext-session-lock-v1: gesperrt zeigt jede Ausgabe nur die Sperrfläche ihres Clients auf Schwarz, Tasten gehen nur dorthin, Kürzel außer VT-Wechsel und IPC-Aktionen außer `vt`, `lock`, `screen-off`, `emit`, `reload-config`, `quit` sind aus. Bestätigt wird erst, wenn jede Ausgabe ein Bild ohne Desktop gezeigt hat. Ein abgestürzter Sperr-Client (bemerkt über das Trennen seiner Verbindung) lässt die Sitzung gesperrt und schwarz; ein neuer Sperr-Client darf übernehmen |
 | `idle` | ext-idle-notify-v1, idle-inhibit (nur sichtbare Flächen zählen), Sperren und Bildschirm aus nach `[idle]` aus `desktop.toml`. Ein einziger Timer auf die nächste Frist, kein periodischer Takt; nach der letzten Frist ist kein Timer mehr aktiv. DPMS über das Leeren der CRTC (`DrmCompositor::clear`), das erste Bild nach einer Eingabe schaltet sie wieder ein. Startet das Sperrprogramm aus `[lock] command`; fehlt es, gibt es eine Warnung und das IPC-Ereignis `lock-failed`, aber nie einen vorgetäuschten Sperrzustand |
 | `logind` | Über `pinkstar-system` (nur Power-Modul, Systembus): `Lock`-Signal der Sitzung startet das Sperrprogramm; eine `sleep`-Sperre im Modus `delay` wird bei `PrepareForSleep(true)` erst freigegeben, wenn gesperrt ist (fehlt das Sperrprogramm, sofort), und nach dem Aufwachen neu genommen |
+| `screenshot` | Bildschirmfotos (Bildschirm, Fenster, Bereichsauswahl als Modus des Compositors). Auslesen auf dem Compositor-Thread, PNG-Kodieren und Schreiben im Worker-Thread, dann `image/png` als Datenquelle des Compositors in der Zwischenablage und IPC-Ereignis `screenshot-saved` mit Pfad |
+| `capture` | ext-image-copy-capture-v1 mit Ausgaben als Quelle (für fremde Werkzeuge und das Portal): shm-Puffer ARGB/XRGB8888, gerendert nur auf Anfrage; wlr-screencopy gibt es im gepinnten Smithay nicht |
 | `xsettings` | XSETTINGS-Dienst für X11-Programme (Theme, Symbole, Zeiger, Schrift, DPI 96, Animationen; Werte nach [THEMES.md](THEMES.md)); eigene X-Verbindung als FD in der Ereignisschleife, Änderungen von Zeiger-Thema und Animationen werden sofort veröffentlicht |
 | `icons` | App-Symbole aus dem Icon-Thema für die Titelleiste |
 | `config` | Laden, Migration, Standardwerte, Tastenbelegung |

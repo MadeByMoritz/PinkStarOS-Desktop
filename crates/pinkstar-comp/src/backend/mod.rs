@@ -299,9 +299,18 @@ pub fn snapshot_closing(comp: &mut Comp, id: crate::state::WinId) {
 
 /// Fresh RGBA8 pixels of an output (without the cursor).
 pub fn capture(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), String> {
+    capture_with_cursor(comp, output, false)
+}
+
+/// Fresh RGBA8 pixels of an output, with or without the cursor.
+pub fn capture_with_cursor(
+    comp: &mut Comp,
+    output: &Output,
+    cursor: bool,
+) -> Result<(u32, u32, Vec<u8>), String> {
     match &comp.backend {
-        Backend::Udev(_) => udev::capture(comp, output),
-        Backend::Headless(_) => headless::capture(comp, output),
+        Backend::Udev(_) => udev::capture(comp, output, cursor),
+        Backend::Headless(_) => headless::capture(comp, output, cursor),
     }
 }
 
@@ -323,9 +332,9 @@ pub fn screenshot(
     presented: bool,
 ) -> Result<(), String> {
     let (w, h, pixels) = match &comp.backend {
-        Backend::Udev(_) => udev::capture(comp, output)?,
+        Backend::Udev(_) => udev::capture(comp, output, false)?,
         Backend::Headless(_) if presented => headless::presented(comp, output)?,
-        Backend::Headless(_) => headless::capture(comp, output)?,
+        Backend::Headless(_) => headless::capture(comp, output, false)?,
     };
     crate::render::write_png(path, w, h, &pixels)?;
     info!(path = %path.display(), "screenshot written");
