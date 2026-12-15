@@ -9,7 +9,7 @@
 use std::time::Instant;
 
 use crate::anim::Anim;
-use crate::app::Cx;
+use crate::app::{Cx, Placement};
 use crate::event::{ImeEvent, KeyEvent, Keysym, MouseButton};
 use crate::geom::{Point, Rect, Size};
 use crate::painter::Painter;
@@ -19,6 +19,7 @@ use crate::widget::{
     ActionKind, CursorShape, DragPayload, FocusReason, PaintCx, Response, Widget, WidgetEvent,
 };
 use crate::widgets::edit::EditBuffer;
+use crate::widgets::menu::{Menu, MenuCommand, MenuItem};
 use crate::widgets::scroll::{ScrollPolicy, Scroller};
 
 /// Horizontal room between the well and the text.
@@ -115,6 +116,80 @@ fn common_key(
         }
     };
     Some(result)
+}
+
+/// The context menu of an editor; entries that would do nothing are greyed.
+fn context_menu(buf: &EditBuffer, cx: &Cx<'_>, read_only: bool, secret: bool) -> Menu {
+    let edit = !read_only;
+    let sel = buf.selection().is_some();
+    let paste = cx.clipboard().is_some_and(|c| !c.is_empty());
+    Menu::new(vec![
+        MenuItem::action("&Rückgängig", "undo")
+            .shortcut("Strg+Z")
+            .enabled(edit && buf.can_undo()),
+        MenuItem::action("&Wiederholen", "redo")
+            .shortcut("Strg+Y")
+            .enabled(edit && buf.can_redo()),
+        MenuItem::separator(),
+        MenuItem::action("Aus&schneiden", "cut")
+            .shortcut("Strg+X")
+            .enabled(edit && sel && !secret),
+        MenuItem::action("&Kopieren", "copy")
+            .shortcut("Strg+C")
+            .enabled(sel && !secret),
+        MenuItem::action("&Einfügen", "paste")
+            .shortcut("Strg+V")
+            .enabled(edit && paste),
+        MenuItem::action("&Löschen", "delete").enabled(edit && sel),
+        MenuItem::separator(),
+        MenuItem::action("&Alles auswählen", "select-all")
+            .shortcut("Strg+A")
+            .enabled(!buf.text().is_empty()),
+    ])
+}
+
+/// Run a command of the context menu.
+fn run_command(buf: &mut EditBuffer, cx: &mut Cx<'_>, command: &str, read_only: bool) -> Keyed {
+    let edit = !read_only;
+    let edited = |changed: bool| {
+        if changed {
+            Keyed::Edited
+        } else {
+            Keyed::Nothing
+        }
+    };
+    match command {
+        "undo" if edit => edited(buf.undo()),
+        "redo" if edit => edited(buf.redo()),
+        "cut" if edit => match buf.cut() {
+            Some(s) => {
+                cx.set_clipboard(s);
+                Keyed::Edited
+            }
+            None => Keyed::Nothing,
+        },
+        "copy" => {
+            if buf.selection().is_some() {
+                cx.set_clipboard(buf.selected_text().to_owned());
+            }
+            Keyed::Nothing
+        }
+        "paste" if edit => match cx.clipboard() {
+            Some(s) => edited(buf.insert(&s)),
+            None => Keyed::Nothing,
+        },
+        "delete" if edit && buf.selection().is_some() => edited(buf.delete(false)),
+        "select-all" => {
+            buf.select_all();
+            Keyed::Moved
+        }
+        _ => Keyed::Nothing,
+    }
+}
+
+/// Whether a key asks for the context menu: the menu key or Shift+F10.
+fn wants_menu(k: &KeyEvent) -> bool {
+    k.keysym == Keysym::MENU || (k.keysym == Keysym::F10 && k.mods.shift)
 }
 
 /// Input method composition shown at the cursor.
@@ -438,6 +513,31 @@ impl Widget for TextField {
                 self.after_change(cx, false);
                 Response::Capture
             }
+            WidgetEvent::Press {
+                pos,
+                button: MouseButton::Right,
+                ..
+            } => {
+                let at = self.hit(cx, pos);
+                if !self
+                    .buf
+                    .selection()
+                    .is_some_and(|(a, z)| (a..=z).contains(&at))
+                {
+                    self.buf.set_cursor(at, false);
+                    self.after_change(cx, false);
+                }
+                let menu = context_menu(&self.buf, cx, self.read_only, self.password);
+                cx.open_popup(Box::new(menu), Placement::At(pos));
+                Response::Handled
+            }
+            WidgetEvent::Message(msg) => {
+                if let Some(MenuCommand(command)) = msg.downcast_ref::<MenuCommand>() {
+                    let result = run_command(&mut self.buf, cx, command, self.read_only);
+                    self.after_change(cx, result == Keyed::Edited);
+                }
+                Response::Handled
+            }
             WidgetEvent::PointerMove(pos) if self.selecting => {
                 let at = self.hit(cx, pos);
                 if at != self.buf.cursor() {
@@ -456,6 +556,14 @@ impl Widget for TextField {
             WidgetEvent::Key(k) if k.pressed => {
                 if k.keysym.is_enter() && !k.mods.alt {
                     cx.emit(ActionKind::Submitted(self.buf.text().to_owned()));
+                    return Response::Handled;
+                }
+                if wants_menu(&k) {
+                    let r = cx.rect();
+                    let at = self.caret.map_or(r.x, |c| c.x);
+                    let menu =
+                        context_menu(&self.buf, cx, self.read_only, self.password).keyboard(true);
+                    cx.open_popup(Box::new(menu), Placement::At(Point::new(at, r.bottom())));
                     return Response::Handled;
                 }
                 if self.password && k.mods.ctrl && matches!(k.keysym.letter(), Some('c' | 'x')) {
@@ -903,6 +1011,33 @@ impl Widget for TextArea {
                 self.after_change(cx, false);
                 Response::Capture
             }
+            WidgetEvent::Press {
+                pos,
+                button: MouseButton::Right,
+                ..
+            } => {
+                let at = self.hit(cx, pos);
+                if !self
+                    .buf
+                    .selection()
+                    .is_some_and(|(a, z)| (a..=z).contains(&at))
+                {
+                    self.buf.set_cursor(at, false);
+                    self.goal_x = None;
+                    self.after_change(cx, false);
+                }
+                let menu = context_menu(&self.buf, cx, self.read_only, false);
+                cx.open_popup(Box::new(menu), Placement::At(pos));
+                Response::Handled
+            }
+            WidgetEvent::Message(msg) => {
+                if let Some(MenuCommand(command)) = msg.downcast_ref::<MenuCommand>() {
+                    let result = run_command(&mut self.buf, cx, command, self.read_only);
+                    self.goal_x = None;
+                    self.after_change(cx, result == Keyed::Edited);
+                }
+                Response::Handled
+            }
             WidgetEvent::PointerMove(pos) if self.selecting => {
                 let at = self.hit(cx, pos);
                 if at != self.buf.cursor() {
@@ -919,6 +1054,15 @@ impl Widget for TextArea {
                 Response::Handled
             }
             WidgetEvent::Key(k) if k.pressed && !k.mods.alt => {
+                if wants_menu(&k) {
+                    let r = cx.rect();
+                    let at = self
+                        .caret
+                        .map_or(Point::new(r.x, r.y), |c| Point::new(c.x, c.bottom()));
+                    let menu = context_menu(&self.buf, cx, self.read_only, false).keyboard(true);
+                    cx.open_popup(Box::new(menu), Placement::At(at));
+                    return Response::Handled;
+                }
                 let shift = k.mods.shift;
                 let page = self.page_lines(cx.theme());
                 let vertical = match k.keysym {
@@ -1061,6 +1205,52 @@ mod tests {
         let actions = kinds(app.take_actions());
         assert_eq!(actions.last(), Some(&ActionKind::Submitted("Hall".into())));
         assert_eq!(actions.len(), 7);
+    }
+
+    fn right_click(app: &mut App, pos: Point) {
+        for pressed in [true, false] {
+            app.handle(
+                Event::PointerButton {
+                    pos,
+                    button: MouseButton::Right,
+                    pressed,
+                },
+                Instant::now(),
+            );
+        }
+    }
+
+    #[test]
+    fn context_menu_edits_through_the_buffer() {
+        let (mut app, f) = app_with(TextField::new("eins zwei"));
+        key(&mut app, Keysym::A, Modifiers::CTRL);
+        right_click(&mut app, Point::new(20.0, 12.0));
+        assert_eq!(app.popup_count(), 1);
+        // The selection survives a right click inside it; K is "Kopieren".
+        typed(&mut app, "k");
+        assert_eq!(app.popup_count(), 0);
+        assert_eq!(app.take_clipboard().as_deref(), Some("eins zwei"));
+        right_click(&mut app, Point::new(20.0, 12.0));
+        typed(&mut app, "l");
+        let text = app.widget::<TextField>(f).map(|t| t.text().to_owned());
+        assert_eq!(text.as_deref(), Some(""));
+        // Nothing to cut now: the entry is greyed and its key does nothing.
+        key(&mut app, Keysym::MENU, Modifiers::NONE);
+        typed(&mut app, "s");
+        assert_eq!(app.popup_count(), 1);
+        key(&mut app, Keysym::ESCAPE, Modifiers::NONE);
+        typed(&mut app, "r");
+        let text = app.widget::<TextField>(f).map(|t| t.text().to_owned());
+        assert_eq!(text.as_deref(), Some("r"));
+    }
+
+    #[test]
+    fn password_menus_never_copy() {
+        let (mut app, _) = app_with(TextField::new("geheim").password(true));
+        key(&mut app, Keysym::A, Modifiers::CTRL);
+        right_click(&mut app, Point::new(20.0, 12.0));
+        typed(&mut app, "k");
+        assert_eq!(app.take_clipboard(), None);
     }
 
     #[test]
