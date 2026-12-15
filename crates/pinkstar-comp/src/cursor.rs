@@ -155,3 +155,89 @@ pub fn builtin_arrow(size: u32, scale: i32) -> CursorImage {
         hotspot: Point::from(((1.5 * unit) as i32, (1.5 * unit) as i32)),
     }
 }
+
+#[cfg(test)]
+mod shape_tests {
+    use super::*;
+
+    /// Every shape of wp-cursor-shape-v1 must exist in the PinkStarOS
+    /// theme under its CSS name or one of the alternative names the
+    /// compositor tries (`CursorIcon::alt_names`).
+    #[test]
+    fn every_cursor_shape_is_in_the_theme() {
+        let manifest = include_str!("../../../assets/cursors/cursors.toml");
+        let doc: toml::Table = toml::from_str(manifest).unwrap_or_default();
+        let mut names: Vec<String> = Vec::new();
+        for cursor in doc
+            .get("cursor")
+            .and_then(|c| c.as_array())
+            .into_iter()
+            .flatten()
+        {
+            if let Some(name) = cursor.get("name").and_then(|n| n.as_str()) {
+                names.push(name.to_owned());
+            }
+            for alias in cursor
+                .get("aliases")
+                .and_then(|a| a.as_array())
+                .into_iter()
+                .flatten()
+            {
+                if let Some(a) = alias.as_str() {
+                    names.push(a.to_owned());
+                }
+            }
+        }
+        assert!(names.len() > 30, "manifest not read");
+        let shapes = [
+            "default",
+            "context-menu",
+            "help",
+            "pointer",
+            "progress",
+            "wait",
+            "cell",
+            "crosshair",
+            "text",
+            "vertical-text",
+            "alias",
+            "copy",
+            "move",
+            "no-drop",
+            "not-allowed",
+            "grab",
+            "grabbing",
+            "e-resize",
+            "n-resize",
+            "ne-resize",
+            "nw-resize",
+            "s-resize",
+            "se-resize",
+            "sw-resize",
+            "w-resize",
+            "ew-resize",
+            "ns-resize",
+            "nesw-resize",
+            "nwse-resize",
+            "col-resize",
+            "row-resize",
+            "all-scroll",
+            "zoom-in",
+            "zoom-out",
+        ];
+        let mut missing = Vec::new();
+        for shape in shapes {
+            let Ok(icon) = shape.parse::<CursorIcon>() else {
+                missing.push(format!("{shape} (unknown)"));
+                continue;
+            };
+            let found = std::iter::once(icon.name())
+                .chain(icon.alt_names().iter().copied())
+                .any(|n| names.iter().any(|m| m == n));
+            if !found {
+                missing.push(shape.to_owned());
+            }
+        }
+        assert!(missing.is_empty(), "not in the theme: {missing:?}");
+    }
+}

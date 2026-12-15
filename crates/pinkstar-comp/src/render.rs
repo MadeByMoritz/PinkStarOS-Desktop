@@ -742,14 +742,16 @@ where
 
 /// Render a window (frame and content) into a texture, for the fade-out
 /// after it closed.
-pub fn snapshot_window<R, T>(
+/// `O` is the offscreen image type of the renderer; it becomes a texture
+/// (the same type with GLES, a wrapped image with Pixman).
+pub fn snapshot_window<R, O>(
     comp: &mut Comp,
     renderer: &mut R,
     id: crate::state::WinId,
-) -> Option<(String, Rect, TextureBuffer<T>)>
+) -> Option<(String, Rect, TextureBuffer<R::TextureId>)>
 where
-    R: Renderer<TextureId = T> + ImportAll + ImportMem + Offscreen<T> + Bind<T>,
-    T: Texture + Send + Clone + 'static,
+    R: Renderer + ImportAll + ImportMem + Offscreen<O> + Bind<O>,
+    R::TextureId: Texture + Send + Clone + From<O> + 'static,
 {
     let info = comp.windows.get_mut(&id)?;
     let (frame, _, mode) = info.frame?;
@@ -776,7 +778,7 @@ where
         &mut elements,
     );
     let buffer_size = size.to_logical(1).to_buffer(1, Transform::Normal);
-    let mut texture: T = renderer.create_buffer(Fourcc::Abgr8888, buffer_size).ok()?;
+    let mut texture: O = renderer.create_buffer(Fourcc::Abgr8888, buffer_size).ok()?;
     {
         let mut fb = renderer.bind(&mut texture).ok()?;
         let mut tracker = OutputDamageTracker::new(size, scale, Transform::Normal);
@@ -793,7 +795,7 @@ where
     Some((
         output_name,
         frame,
-        TextureBuffer::from_texture(renderer, texture, 1, Transform::Normal, None),
+        TextureBuffer::from_texture(renderer, texture.into(), 1, Transform::Normal, None),
     ))
 }
 

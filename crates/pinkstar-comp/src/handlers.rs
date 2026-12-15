@@ -419,13 +419,29 @@ impl smithay::wayland::pointer_constraints::PointerConstraintsHandler for Comp {
         _surface: &WlSurface,
         _pointer: &smithay::input::pointer::PointerHandle<Self>,
     ) {
+        // Becomes active once the pointer is over the surface (now or later).
+        self.activate_pointer_constraint();
     }
+
     fn cursor_position_hint(
         &mut self,
-        _surface: &WlSurface,
-        _pointer: &smithay::input::pointer::PointerHandle<Self>,
-        _location: smithay::utils::Point<f64, smithay::utils::Logical>,
+        surface: &WlSurface,
+        pointer: &smithay::input::pointer::PointerHandle<Self>,
+        location: smithay::utils::Point<f64, smithay::utils::Logical>,
     ) {
+        // Where a locked pointer should appear once the lock ends.
+        let active =
+            smithay::wayland::pointer_constraints::with_pointer_constraint(surface, pointer, |c| {
+                c.is_some_and(|c| c.is_active())
+            });
+        if !active {
+            return;
+        }
+        if let crate::input::Under::Surface(s, origin) = self.under(self.pointer_location()) {
+            if &s == surface {
+                self.pointer_pos = origin + location;
+            }
+        }
     }
 }
 
@@ -436,15 +452,38 @@ impl TabletSeatHandler for Comp {
 impl SelectionHandler for Comp {
     type SelectionUserData = crate::screenshot::ClipboardData;
 
+    fn new_selection(
+        &mut self,
+        ty: smithay::wayland::selection::SelectionTarget,
+        source: Option<smithay::wayland::selection::SelectionSource>,
+        _seat: Seat<Self>,
+    ) {
+        // A Wayland client owns the selection now: offer it to X11.
+        if let Some(xwm) = self.xwm.as_mut() {
+            if let Err(e) = xwm.new_selection(ty, source.map(|s| s.mime_types())) {
+                warn!("cannot hand the selection to X11: {e}");
+            }
+        }
+    }
+
     fn send_selection(
         &mut self,
-        _ty: smithay::wayland::selection::SelectionTarget,
+        ty: smithay::wayland::selection::SelectionTarget,
         mime_type: String,
         fd: std::os::fd::OwnedFd,
         _seat: Seat<Self>,
         user_data: &Self::SelectionUserData,
     ) {
-        self.send_clipboard(&mime_type, fd, user_data);
+        match user_data {
+            crate::screenshot::ClipboardData::X11 => {
+                if let Some(xwm) = self.xwm.as_mut() {
+                    if let Err(e) = xwm.send_selection(ty, mime_type, fd) {
+                        warn!("cannot read the X11 selection: {e}");
+                    }
+                }
+            }
+            data => self.send_clipboard(&mime_type, fd, data),
+        }
     }
 }
 

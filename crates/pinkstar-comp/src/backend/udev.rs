@@ -74,6 +74,8 @@ struct OutputSurface {
     output: Output,
     drm_output: Surface,
     global: GlobalId,
+    /// The last frame showed a client buffer directly on the primary plane.
+    scanout: bool,
 }
 
 struct Gpu {
@@ -551,6 +553,7 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
                 output: output.clone(),
                 drm_output,
                 global,
+                scanout: false,
             },
         );
     }
@@ -615,6 +618,15 @@ where
     R::Error: Send + Sync + 'static,
 {
     let t0 = std::time::Instant::now();
+    // A fullscreen window may go straight to the primary plane (no copy
+    // through the renderer) when its buffer fits; otherwise everything is
+    // composited as before.
+    let fullscreen = comp
+        .workspaces
+        .get(&output.name())
+        .and_then(|ws| ws.active().fullscreen_window())
+        .is_some()
+        && !comp.lock.is_locked();
     let elements: Vec<OutputElement<R>> = render::output_elements(comp, renderer, output, true);
     crate::perf::slow("build elements", t0);
     let t1 = std::time::Instant::now();
@@ -624,14 +636,26 @@ where
     else {
         return Rendered::Skipped;
     };
-    let result = surface.drm_output.render_frame(
-        renderer,
-        &elements,
-        render::clear_color(),
-        FrameFlags::DEFAULT,
-    );
+    let flags = if fullscreen {
+        FrameFlags::DEFAULT | FrameFlags::ALLOW_PRIMARY_PLANE_SCANOUT_ANY
+    } else {
+        FrameFlags::DEFAULT
+    };
+    let result = surface
+        .drm_output
+        .render_frame(renderer, &elements, render::clear_color(), flags);
     let (empty, states) = match result {
-        Ok(r) => (r.is_empty, r.states),
+        Ok(r) => {
+            let scanout = matches!(
+                r.primary_element,
+                smithay::backend::drm::compositor::PrimaryPlaneElement::Element(_)
+            );
+            if scanout != surface.scanout {
+                surface.scanout = scanout;
+                info!(output = %output.name(), scanout, "primary plane scanout");
+            }
+            (r.is_empty, r.states)
+        }
         Err(e) => {
             warn!("render failed: {e}");
             return Rendered::Skipped;
@@ -753,9 +777,13 @@ pub fn snapshot(
 ) -> Option<(String, crate::layout::Rect, Box<dyn std::any::Any>)> {
     let mut renderer = data(comp)?.renderer.take()?;
     let result = match &mut renderer {
-        Renderers::Gles(r) => render::snapshot_window(comp, r, id)
+        Renderers::Gles(r) => render::snapshot_window::<_, GlesTexture>(comp, r, id)
             .map(|(o, f, t)| (o, f, Box::new(t) as Box<dyn std::any::Any>)),
-        Renderers::Pixman(_) => None,
+        Renderers::Pixman(r) => render::snapshot_window::<
+            _,
+            smithay::reexports::pixman::Image<'static, 'static>,
+        >(comp, r, id)
+        .map(|(o, f, t)| (o, f, Box::new(t) as Box<dyn std::any::Any>)),
     };
     if let Some(d) = data(comp) {
         d.renderer = Some(renderer);

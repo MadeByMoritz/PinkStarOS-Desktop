@@ -75,6 +75,9 @@ pub struct WinInfo {
     pub opacity: Option<f32>,
     /// Committed size the frame was last laid out for.
     pub shown_size: Option<(i32, i32)>,
+    /// A Wayland window asked for attention (xdg-activation without the
+    /// right to take the focus); cleared when it gets the focus.
+    pub urgent: bool,
 }
 
 impl WinInfo {
@@ -178,6 +181,11 @@ pub struct Comp {
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<Comp>,
     pub idle_inhibit_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
+    pub pointer_constraints_state: smithay::wayland::pointer_constraints::PointerConstraintsState,
+    pub relative_pointer_state: smithay::wayland::relative_pointer::RelativePointerManagerState,
+    pub text_input_state: smithay::wayland::text_input::TextInputManagerState,
+    pub input_method_state: smithay::wayland::input_method::InputMethodManagerState,
+    pub activation_state: smithay::wayland::xdg_activation::XdgActivationState,
     pub lock: crate::lock::Lock,
     pub screenshots: crate::screenshot::Screenshots,
     pub capture: crate::capture::CaptureState,
@@ -317,6 +325,16 @@ impl Comp {
         let idle_notifier_state =
             smithay::wayland::idle_notify::IdleNotifierState::new(&dh, lh.clone());
         let capture = crate::capture::CaptureState::new(&dh);
+        let text_input_state =
+            smithay::wayland::text_input::TextInputManagerState::new::<Comp>(&dh);
+        let input_method_state =
+            smithay::wayland::input_method::InputMethodManagerState::new::<Comp, _>(&dh, |_| true);
+        let activation_state =
+            smithay::wayland::xdg_activation::XdgActivationState::new::<Comp>(&dh);
+        let pointer_constraints_state =
+            smithay::wayland::pointer_constraints::PointerConstraintsState::new::<Comp>(&dh);
+        let relative_pointer_state =
+            smithay::wayland::relative_pointer::RelativePointerManagerState::new::<Comp>(&dh);
         let idle_inhibit_state =
             smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Comp>(&dh);
         let xwayland_shell_state =
@@ -378,6 +396,11 @@ impl Comp {
             session_lock_state,
             idle_notifier_state,
             idle_inhibit_state,
+            pointer_constraints_state,
+            relative_pointer_state,
+            text_input_state,
+            input_method_state,
+            activation_state,
             lock: crate::lock::Lock::default(),
             screenshots: Default::default(),
             capture,

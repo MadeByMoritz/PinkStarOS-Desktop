@@ -332,9 +332,13 @@ pub fn snapshot(
 ) -> Option<(String, crate::layout::Rect, Box<dyn std::any::Any>)> {
     let (mut renderer, _) = take(comp)?;
     let result = match &mut renderer {
-        Renderers::Gles(r) => render::snapshot_window(comp, r, id)
+        Renderers::Gles(r) => render::snapshot_window::<_, GlesTexture>(comp, r, id)
             .map(|(o, f, t)| (o, f, Box::new(t) as Box<dyn std::any::Any>)),
-        Renderers::Pixman(_) => None,
+        Renderers::Pixman(r) => render::snapshot_window::<
+            _,
+            smithay::reexports::pixman::Image<'static, 'static>,
+        >(comp, r, id)
+        .map(|(o, f, t)| (o, f, Box::new(t) as Box<dyn std::any::Any>)),
     };
     put_back(comp, renderer);
     result

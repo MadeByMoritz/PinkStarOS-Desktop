@@ -289,6 +289,105 @@ impl XwmHandler for Comp {
     }
 
     fn allow_selection_access(&mut self, _xwm: XwmId, _selection: SelectionTarget) -> bool {
-        false
+        // Only the X11 program with the keyboard may read the selection,
+        // like on Wayland, where only the focused client gets offers.
+        let focus = self.seat.get_keyboard().and_then(|k| k.current_focus());
+        focus
+            .and_then(|surface| {
+                use smithay::reexports::wayland_server::Resource;
+                self.dh.get_client(surface.id()).ok()
+            })
+            .is_some_and(|client| {
+                client
+                    .get_data::<smithay::xwayland::XWaylandClientData>()
+                    .is_some()
+            })
+    }
+
+    fn send_selection(
+        &mut self,
+        _xwm: XwmId,
+        selection: SelectionTarget,
+        mime_type: String,
+        fd: std::os::fd::OwnedFd,
+    ) {
+        // An X11 program reads what a Wayland client (or the compositor)
+        // offers.
+        let result = match selection {
+            SelectionTarget::Clipboard => {
+                if matches!(
+                    smithay::wayland::selection::data_device::current_data_device_selection_userdata(&self.seat).as_deref(),
+                    Some(crate::screenshot::ClipboardData::Png(_))
+                ) {
+                    let data = smithay::wayland::selection::data_device::current_data_device_selection_userdata(&self.seat).map(|d| d.clone());
+                    if let Some(data) = data {
+                        self.send_clipboard(&mime_type, fd, &data);
+                    }
+                    return;
+                }
+                smithay::wayland::selection::data_device::request_data_device_client_selection(
+                    &self.seat, mime_type, fd,
+                )
+                .map_err(|e| e.to_string())
+            }
+            SelectionTarget::Primary => {
+                smithay::wayland::selection::primary_selection::request_primary_client_selection(
+                    &self.seat, mime_type, fd,
+                )
+                .map_err(|e| e.to_string())
+            }
+        };
+        if let Err(e) = result {
+            warn!("cannot pass the selection to X11: {e}");
+        }
+    }
+
+    fn new_selection(&mut self, _xwm: XwmId, selection: SelectionTarget, mime_types: Vec<String>) {
+        // An X11 program owns the selection: offer it to Wayland clients.
+        match selection {
+            SelectionTarget::Clipboard => {
+                smithay::wayland::selection::data_device::set_data_device_selection(
+                    &self.dh,
+                    &self.seat,
+                    mime_types,
+                    crate::screenshot::ClipboardData::X11,
+                )
+            }
+            SelectionTarget::Primary => {
+                smithay::wayland::selection::primary_selection::set_primary_selection(
+                    &self.dh,
+                    &self.seat,
+                    mime_types,
+                    crate::screenshot::ClipboardData::X11,
+                )
+            }
+        }
+    }
+
+    fn cleared_selection(&mut self, _xwm: XwmId, selection: SelectionTarget) {
+        match selection {
+            SelectionTarget::Clipboard => {
+                let ours = matches!(
+                    smithay::wayland::selection::data_device::current_data_device_selection_userdata(&self.seat).as_deref(),
+                    Some(crate::screenshot::ClipboardData::X11)
+                );
+                if ours {
+                    smithay::wayland::selection::data_device::clear_data_device_selection(
+                        &self.dh, &self.seat,
+                    );
+                }
+            }
+            SelectionTarget::Primary => {
+                let ours = matches!(
+                    smithay::wayland::selection::primary_selection::current_primary_selection_userdata(&self.seat).as_deref(),
+                    Some(crate::screenshot::ClipboardData::X11)
+                );
+                if ours {
+                    smithay::wayland::selection::primary_selection::clear_primary_selection(
+                        &self.dh, &self.seat,
+                    );
+                }
+            }
+        }
     }
 }

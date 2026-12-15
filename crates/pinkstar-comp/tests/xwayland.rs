@@ -116,3 +116,116 @@ fn xsettings_are_published() {
     assert!(text.contains("PinkStarOS"), "{text}");
     assert!(text.contains("Moritz Beat 10"), "{text}");
 }
+
+#[test]
+fn x11_clipboard_reaches_wayland_clients() {
+    use x11rb::protocol::xproto::{
+        Atom, AtomEnum, PropMode, SelectionNotifyEvent, SELECTION_NOTIFY_EVENT,
+    };
+    use x11rb::protocol::Event as XEvent;
+    use x11rb::wrapper::ConnectionExt as _;
+    if !std::path::Path::new("/usr/bin/Xwayland").exists() {
+        eprintln!("Xwayland not installed, skipped");
+        return;
+    }
+    let comp = start("x11-clipboard");
+    let display = x_display(&comp);
+    let mut w = open_window(&comp, "reader");
+    w.draw([30, 30, 30, 255]);
+    w.watch_clipboard();
+    w.wait_for("focus", |a| a.keyboard_focus);
+
+    let (conn, screen) = RustConnection::connect(Some(&format!(":{display}")))
+        .unwrap_or_else(|e| panic!("cannot connect to :{display}: {e}"));
+    let root = conn.setup().roots[screen].root;
+    let atom = |name: &str| -> Atom {
+        conn.intern_atom(false, name.as_bytes())
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .map(|r| r.atom)
+            .unwrap_or_else(|| panic!("atom {name}"))
+    };
+    let clipboard = atom("CLIPBOARD");
+    let utf8 = atom("UTF8_STRING");
+    let targets = atom("TARGETS");
+    let owner = conn.generate_id().unwrap_or_else(|e| panic!("{e}"));
+    conn.create_window(
+        x11rb::COPY_DEPTH_FROM_PARENT,
+        owner,
+        root,
+        0,
+        0,
+        1,
+        1,
+        0,
+        WindowClass::INPUT_ONLY,
+        x11rb::COPY_FROM_PARENT,
+        &CreateWindowAux::new(),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    conn.set_selection_owner(owner, clipboard, x11rb::CURRENT_TIME)
+        .unwrap_or_else(|e| panic!("{e}"));
+    conn.flush().unwrap_or_else(|e| panic!("{e}"));
+
+    // Answer selection requests like an X11 program would.
+    let text = "Grüße aus X11";
+    std::thread::spawn(move || {
+        while let Ok(event) = conn.wait_for_event() {
+            let XEvent::SelectionRequest(req) = event else {
+                continue;
+            };
+            let property = if req.target == targets {
+                let list = [targets, utf8];
+                let _ = conn.change_property32(
+                    PropMode::REPLACE,
+                    req.requestor,
+                    req.property,
+                    AtomEnum::ATOM,
+                    &list,
+                );
+                req.property
+            } else if req.target == utf8 {
+                let _ = conn.change_property8(
+                    PropMode::REPLACE,
+                    req.requestor,
+                    req.property,
+                    utf8,
+                    text.as_bytes(),
+                );
+                req.property
+            } else {
+                x11rb::NONE
+            };
+            let notify = SelectionNotifyEvent {
+                response_type: SELECTION_NOTIFY_EVENT,
+                sequence: 0,
+                time: req.time,
+                requestor: req.requestor,
+                selection: req.selection,
+                target: req.target,
+                property,
+            };
+            let _ = conn.send_event(
+                false,
+                req.requestor,
+                x11rb::protocol::xproto::EventMask::NO_EVENT,
+                notify,
+            );
+            let _ = conn.flush();
+        }
+    });
+
+    w.wait_for("offer from X11", |a| {
+        a.clipboard
+            .as_ref()
+            .is_some_and(|(_, t)| t.iter().any(|m| m.starts_with("text/plain")))
+    });
+    let mime = w
+        .app
+        .clipboard
+        .as_ref()
+        .and_then(|(_, t)| t.iter().find(|m| m.starts_with("text/plain")).cloned())
+        .unwrap_or_default();
+    let data = w.read_clipboard(&mime);
+    assert_eq!(String::from_utf8_lossy(&data), text);
+}

@@ -246,3 +246,70 @@ fn default_key_bindings_work() {
     }
     assert!(asked >= 1, "close of window {focused_id}");
 }
+
+/// Pixman too keeps a picture of a closing window and fades it out.
+#[test]
+fn closing_window_fades_out_with_pixman() {
+    let comp = start("close-fade");
+    let (x, y) = (SIZE.0 as u32 / 2 + 100, SIZE.1 as u32 / 2 + 60);
+    let background = pixel(&comp, x, y);
+    let mut w = open_window(&comp, "fading");
+    w.draw([255, 255, 255, 255]);
+    wait_pixel(&comp, x, y, [255, 255, 255], "window");
+    let Window {
+        conn,
+        toplevel,
+        xdg,
+        surface,
+        ..
+    } = w;
+    toplevel.destroy();
+    xdg.destroy();
+    surface.destroy();
+    let _ = conn.flush();
+    std::thread::sleep(Duration::from_millis(40));
+    let fading = pixel(&comp, x, y);
+    assert!(
+        fading[0] > background[0] + 40,
+        "no fade-out: {fading:?} vs background {background:?}"
+    );
+    std::thread::sleep(Duration::from_millis(500));
+    let gone = pixel(&comp, x, y);
+    assert!(
+        close_to(gone, [background[0], background[1], background[2]], 3),
+        "{gone:?}"
+    );
+}
+
+/// Everything the window menu offers works on a given window over IPC,
+/// also when that window is not the focused one.
+#[test]
+fn window_menu_actions_over_ipc() {
+    let comp = start("window-menu");
+    let mut target = open_window(&comp, "target");
+    target.draw([60, 60, 60, 255]);
+    let mut other = open_window(&comp, "other");
+    other.draw([90, 90, 90, 255]);
+    std::thread::sleep(Duration::from_millis(300));
+    let find = |comp: &Compositor| {
+        state(comp)
+            .windows
+            .into_iter()
+            .find(|w| w.app_id == "target")
+            .unwrap_or_else(|| panic!("target window missing"))
+    };
+    let id = find(&comp).id;
+    assert!(!find(&comp).focused);
+    action(&comp, &format!("window {id} keep-above"));
+    assert!(find(&comp).keep_above);
+    action(&comp, "toggle-tiling");
+    action(&comp, &format!("window {id} toggle-floating"));
+    assert!(find(&comp).floating);
+    action(&comp, &format!("window {id} toggle-floating"));
+    assert!(!find(&comp).floating);
+    action(&comp, "toggle-tiling");
+    action(&comp, &format!("window {id} move-to-desktop 4"));
+    assert_eq!(find(&comp).desktop, 4);
+    action(&comp, &format!("window {id} close"));
+    target.wait_for("close request", |a| a.close_requested);
+}

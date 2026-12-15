@@ -34,6 +34,8 @@ pub const SUBDIR: &str = "Bildschirmfotos";
 pub enum ClipboardData {
     /// A PNG picture (`image/png`).
     Png(Arc<Vec<u8>>),
+    /// The selection of an X11 program, read through XWayland on request.
+    X11,
 }
 
 /// The screenshot folder: `<XDG_PICTURES_DIR>/Bildschirmfotos`; without a
@@ -345,7 +347,9 @@ impl Comp {
 
     /// Hand clipboard data of the compositor to a client.
     pub fn send_clipboard(&self, mime_type: &str, fd: OwnedFd, data: &ClipboardData) {
-        let ClipboardData::Png(bytes) = data;
+        let ClipboardData::Png(bytes) = data else {
+            return;
+        };
         if mime_type != "image/png" {
             return;
         }

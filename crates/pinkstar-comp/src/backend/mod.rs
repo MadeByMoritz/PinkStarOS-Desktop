@@ -275,7 +275,7 @@ pub fn reset_redraw(comp: &mut Comp, output: &Output) {
     }
 }
 
-/// Keep a picture of a closing window for its fade-out (GLES only).
+/// Keep a picture of a closing window for its fade-out.
 pub fn snapshot_closing(comp: &mut Comp, id: crate::state::WinId) {
     if !comp.animations_enabled() {
         return;

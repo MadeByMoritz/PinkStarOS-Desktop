@@ -246,6 +246,7 @@ impl Comp {
                 deferred: false,
                 opacity: None,
                 shown_size: None,
+                urgent: false,
             },
         );
         if let Some(output) = output {
@@ -521,6 +522,9 @@ impl Comp {
             }
             self.active_output = Some(output.clone());
             outputs.push(output);
+        }
+        if let Some(info) = id.and_then(|id| self.windows.get_mut(&id)) {
+            info.urgent = false;
         }
         self.focused = id;
         self.apply_keyboard_focus();
@@ -1195,7 +1199,7 @@ impl Comp {
             focused: self.focused == Some(id),
             keep_above: desktop.is_some_and(|d| d.is_keep_above(id)),
             opacity: self.opacity_of(id),
-            urgent: info.window.urgent(),
+            urgent: info.window.urgent() || info.urgent,
             server_decorations: info.window.wants_ssd(),
             xwayland: info.window.is_x11(),
         })

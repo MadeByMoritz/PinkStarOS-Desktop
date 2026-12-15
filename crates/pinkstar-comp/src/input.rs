@@ -52,8 +52,11 @@ impl Comp {
         match event {
             InputEvent::Keyboard { event } => self.on_key::<B>(event),
             InputEvent::PointerMotion { event } => {
-                let pos = self.pointer_location() + event.delta();
-                self.pointer_moved(pos, Event::<B>::time(&event));
+                self.pointer_relative(
+                    event.delta(),
+                    event.delta_unaccel(),
+                    Event::<B>::time(&event),
+                );
             }
             InputEvent::PointerMotionAbsolute { event } => {
                 let Some(output) = self.space.outputs().next().cloned() else {
@@ -246,6 +249,90 @@ impl Comp {
             .unwrap_or(pos)
     }
 
+    /// Relative motion (mice, touchpads): honours pointer locks and
+    /// confinements of the focused surface and reports the raw motion to
+    /// clients that asked for it (games).
+    fn pointer_relative(
+        &mut self,
+        delta: Point<f64, Logical>,
+        unaccel: Point<f64, Logical>,
+        time: InputTime,
+    ) {
+        use smithay::wayland::pointer_constraints::{with_pointer_constraint, PointerConstraint};
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let old = self.pointer_location();
+        let focus = match self.under(old) {
+            Under::Surface(s, loc)
+                if self.screenshots.selection.is_none() && self.drag.is_none() =>
+            {
+                Some((s, loc))
+            }
+            _ => None,
+        };
+        let mut target = old + delta;
+        if let Some((surface, origin)) = &focus {
+            let (locked, confined_ok) = with_pointer_constraint(surface, &pointer, |c| match c {
+                Some(c) if c.is_active() => match &*c {
+                    PointerConstraint::Locked(_) => (true, true),
+                    PointerConstraint::Confined(confined) => {
+                        let inside = smithay::desktop::utils::under_from_surface_tree(
+                            surface,
+                            target - *origin,
+                            (0, 0),
+                            WindowSurfaceType::ALL,
+                        )
+                        .is_some_and(|(s, _)| s == *surface)
+                            && confined
+                                .region()
+                                .is_none_or(|r| r.contains((target - *origin).to_i32_round()));
+                        (false, inside)
+                    }
+                },
+                _ => (false, true),
+            });
+            if locked || !confined_ok {
+                target = old;
+            }
+        }
+        pointer.relative_motion(
+            self,
+            focus.clone(),
+            &smithay::input::pointer::RelativeMotionEvent {
+                delta,
+                delta_unaccel: unaccel,
+                time,
+            },
+        );
+        if target == old {
+            pointer.frame(self);
+            return;
+        }
+        self.pointer_moved(target, time);
+    }
+
+    /// Activate a constraint of the surface under the pointer.
+    pub fn activate_pointer_constraint(&mut self) {
+        use smithay::wayland::pointer_constraints::with_pointer_constraint;
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let pos = self.pointer_location();
+        if let Under::Surface(surface, origin) = self.under(pos) {
+            with_pointer_constraint(&surface, &pointer, |c| {
+                if let Some(c) = c {
+                    let inside = c
+                        .region()
+                        .is_none_or(|r| r.contains((pos - origin).to_i32_round()));
+                    if !c.is_active() && inside {
+                        c.activate();
+                    }
+                }
+            });
+        }
+    }
+
     fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: InputTime) {
         let old = self.pointer_location();
         let pos = self.clamp_to_outputs(pos);
@@ -279,6 +366,7 @@ impl Comp {
             },
         );
         pointer.frame(self);
+        self.activate_pointer_constraint();
         // Redraw where the cursor was and where it is now.
         for p in [old, pos] {
             let outputs: Vec<_> = self.space.output_under(p).cloned().collect();
