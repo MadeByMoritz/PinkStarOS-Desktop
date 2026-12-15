@@ -1222,6 +1222,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-shell"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "pinkstar-auth",
+ "pinkstar-ipc",
+ "pinkstar-kit",
+ "pinkstar-settings",
+ "pinkstar-system",
+ "pinkstar-xdg",
+ "png",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "pinkstar-sysmon"
 version = "0.1.0"
 dependencies = [

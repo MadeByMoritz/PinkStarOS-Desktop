@@ -1,0 +1,2342 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! The controller of `pinkstar-panel`: panel bar, status popups, window
+//! menus, start menu, logout dialog and run dialog in one process.
+//!
+//! It owns the models, turns compositor and system events into widget
+//! updates and widget actions into requests to its [`Backend`]. The
+//! surfaces come from a [`Surfaces`] host.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use pinkstar_kit::geom::{Insets, Point, Rect, Size};
+use pinkstar_kit::layout::{CrossAlign, Flex, Spacer};
+use pinkstar_kit::widgets::{
+    Button, ButtonKind, ComboBox, Dialog, Image, Label, LabelStyle, Menu, MenuItem, Slider, Switch,
+    TextField,
+};
+use pinkstar_kit::{Action, ActionKind, App, Placement, WidgetId};
+use pinkstar_system::audio::AudioState;
+use pinkstar_system::backlight::BacklightState;
+use pinkstar_system::bluetooth::{BluetoothEvent, BluetoothState};
+use pinkstar_system::network::{NetworkEvent, NetworkState};
+use pinkstar_system::power::{PowerEvent, PowerProfile, PowerState};
+use pinkstar_system::tray::{TrayItem, TrayState};
+use pinkstar_xdg::{BaseDirs, DesktopEntry, UserDir, UserDirs};
+
+use crate::backend::{Backend, NotifyCommand, SystemCommand};
+use crate::bridge::Summary;
+use crate::icons::{IconResolver, FALLBACK_APP};
+use crate::model::calendar::MonthGrid;
+use crate::model::clock::{self, LocalTime};
+use crate::model::start::{
+    category_name, Column, Item, LeftRow, Nav, Outcome, Place, Power, StartModel,
+};
+use crate::model::status::{self, Indicator};
+use crate::model::tasks::{MenuRow, TaskModel};
+use crate::surface::{Anchor, Keyboard, SurfaceId, SurfaceSpec, Surfaces};
+use crate::ui::bar::{
+    BarButton, Clock, DesktopSwitcher, PanelParts, PanelRoot, ShowDesktop, TaskList, TaskView,
+    SEARCH_WIDTH,
+};
+use crate::ui::common::{IconRef, BAR_HEIGHT, PANEL_HEIGHT};
+use crate::ui::orb::StartOrb;
+use crate::ui::rows::{CalendarView, ListRow, PopupFrame, RowStyle, POPUP_MARGIN};
+use crate::ui::start::{Footer, StartMenu, UserHeader, MENU_HEIGHT, MENU_MARGIN, MENU_WIDTH};
+
+/// Who is logged in, for the start menu header.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UserInfo {
+    pub name: String,
+    pub detail: String,
+    pub avatar: Option<PathBuf>,
+}
+
+/// The settings the panel follows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PanelSettings {
+    pub clock_24h: bool,
+    pub clock_seconds: bool,
+    pub clock_date: bool,
+    pub animations: bool,
+    pub keyboard_layouts: Vec<String>,
+    pub terminal: String,
+    pub file_manager: String,
+}
+
+impl Default for PanelSettings {
+    fn default() -> Self {
+        Self {
+            clock_24h: true,
+            clock_seconds: false,
+            clock_date: true,
+            animations: true,
+            keyboard_layouts: Vec::new(),
+            terminal: String::new(),
+            file_manager: String::new(),
+        }
+    }
+}
+
+/// Status popups of the bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PopupKind {
+    Network,
+    Volume,
+    Battery,
+    Bluetooth,
+    Layout,
+    Bell,
+    Clock,
+}
+
+/// What a widget inside a popup does.
+#[derive(Debug, Clone, PartialEq)]
+enum Cmd {
+    Wifi {
+        device: String,
+        ap: String,
+        secure: bool,
+        known: bool,
+        connected: bool,
+    },
+    WifiSwitch,
+    Airplane,
+    Scan(String),
+    Password,
+    PasswordGo,
+    OutVolume,
+    OutMute,
+    InVolume,
+    InMute,
+    OutDevice(Vec<String>),
+    Profile(Vec<String>),
+    Brightness,
+    BtSwitch(String),
+    BtDevice {
+        path: String,
+        connected: bool,
+    },
+    Dnd,
+    Clear,
+    Note(u32),
+    Calendar,
+}
+
+struct OpenPopup {
+    kind: PopupKind,
+    root: WidgetId,
+    content: WidgetId,
+    cmds: HashMap<WidgetId, Cmd>,
+}
+
+/// Widgets of the bar.
+struct BarIds {
+    parts: PanelParts,
+    tray: WidgetId,
+    tray_buttons: Vec<(WidgetId, String)>,
+    status: Vec<(PopupKind, WidgetId)>,
+    clock: WidgetId,
+}
+
+struct StartIds {
+    root: WidgetId,
+    list: WidgetId,
+    scroll: WidgetId,
+    places: WidgetId,
+    footer: WidgetId,
+    rows: HashMap<WidgetId, Item>,
+}
+
+/// What a context menu opened by the panel is about.
+#[derive(Debug, Clone, PartialEq)]
+enum MenuOwner {
+    Window,
+    Overflow,
+    Tray(String),
+}
+
+/// Volume step of the mouse wheel over the speaker icon.
+const WHEEL_STEP: f64 = 0.05;
+
+pub struct Panel {
+    backend: Box<dyn Backend>,
+    base: BaseDirs,
+    settings: PanelSettings,
+    user: UserInfo,
+    tasks: TaskModel,
+    start: StartModel,
+    /// All desktop entries including hidden ones, for window icons.
+    entries: Vec<DesktopEntry>,
+    icons: IconResolver,
+    user_dirs: UserDirs,
+    power: PowerState,
+    network: NetworkState,
+    audio: AudioState,
+    bluetooth: BluetoothState,
+    backlight: BacklightState,
+    tray: TrayState,
+    notes: Summary,
+    bar: Option<BarIds>,
+    start_ids: Option<StartIds>,
+    popup: Option<OpenPopup>,
+    menu: Option<(WidgetId, MenuOwner)>,
+    calendar: Option<MonthGrid>,
+    wifi_password: Option<(String, String)>,
+    password_text: String,
+    confirm: Option<(Power, WidgetId, WidgetId)>,
+    run: Option<crate::run::RunDialog>,
+    clock_deadline: Option<Instant>,
+    start_requested: Option<Instant>,
+    /// Signal to first frame of the last start menu opening.
+    pub last_open: Option<Duration>,
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0))
+}
+
+/// Convert model menu rows into kit menu items.
+fn menu_items(rows: &[MenuRow]) -> Vec<MenuItem> {
+    rows.iter()
+        .map(|r| {
+            if r.is_separator() {
+                MenuItem::separator()
+            } else if !r.children.is_empty() {
+                MenuItem::submenu(&r.label, menu_items(&r.children))
+            } else if let Some(c) = r.checked {
+                MenuItem::check(&r.label, &r.command, c).enabled(r.enabled)
+            } else {
+                MenuItem::action(&r.label, &r.command).enabled(r.enabled)
+            }
+        })
+        .collect()
+}
+
+fn tray_items(key: &str, item: &pinkstar_system::tray::MenuItem) -> Vec<MenuItem> {
+    item.children
+        .iter()
+        .filter(|c| c.visible)
+        .map(|c| {
+            if c.separator {
+                MenuItem::separator()
+            } else if !c.children.is_empty() {
+                MenuItem::submenu(&c.label, tray_items(key, c))
+            } else {
+                let cmd = format!("tray:{key}:{}", c.id);
+                let label = c.label.replace('_', "");
+                match c.toggle {
+                    pinkstar_system::tray::Toggle::Check(v)
+                    | pinkstar_system::tray::Toggle::Radio(v) => {
+                        MenuItem::check(&label, &cmd, v.unwrap_or(false)).enabled(c.enabled)
+                    }
+                    pinkstar_system::tray::Toggle::None => {
+                        MenuItem::action(&label, &cmd).enabled(c.enabled)
+                    }
+                }
+            }
+        })
+        .collect()
+}
+
+fn profile_label(p: &PowerProfile) -> String {
+    match p {
+        PowerProfile::PowerSaver => "Energiesparen".into(),
+        PowerProfile::Balanced => "Ausgewogen".into(),
+        PowerProfile::Performance => "Leistung".into(),
+        PowerProfile::Other(s) => s.clone(),
+    }
+}
+
+impl Panel {
+    pub fn new(
+        backend: Box<dyn Backend>,
+        base: BaseDirs,
+        settings: PanelSettings,
+        user: UserInfo,
+        entries: Vec<DesktopEntry>,
+        start: StartModel,
+        output: Option<String>,
+    ) -> Self {
+        let mut icons = IconResolver::new(&base);
+        icons.preload(start.entries());
+        let user_dirs = UserDirs::load(&base);
+        Self {
+            backend,
+            settings,
+            user,
+            tasks: TaskModel::new(output),
+            start,
+            entries,
+            icons,
+            user_dirs,
+            base,
+            power: PowerState::default(),
+            network: NetworkState::default(),
+            audio: AudioState::default(),
+            bluetooth: BluetoothState::default(),
+            backlight: BacklightState::default(),
+            tray: TrayState::default(),
+            notes: Summary::default(),
+            bar: None,
+            start_ids: None,
+            popup: None,
+            menu: None,
+            calendar: None,
+            wifi_password: None,
+            password_text: String::new(),
+            confirm: None,
+            run: None,
+            clock_deadline: None,
+            start_requested: None,
+            last_open: None,
+        }
+    }
+
+    pub fn backend_mut(&mut self) -> &mut dyn Backend {
+        self.backend.as_mut()
+    }
+
+    pub fn start_model(&self) -> &StartModel {
+        &self.start
+    }
+
+    pub fn tasks(&self) -> &TaskModel {
+        &self.tasks
+    }
+
+    pub fn settings(&self) -> &PanelSettings {
+        &self.settings
+    }
+
+    // --- surfaces ---------------------------------------------------------
+
+    fn panel_spec(screen: Size) -> SurfaceSpec {
+        SurfaceSpec {
+            size: Size::new(screen.w, PANEL_HEIGHT),
+            anchor: Anchor::BottomEdge {
+                exclusive: BAR_HEIGHT,
+            },
+            keyboard: Keyboard::OnDemand,
+            overlay: false,
+        }
+    }
+
+    /// Height of the start menu face on this screen.
+    fn menu_height(screen: Size) -> f32 {
+        MENU_HEIGHT.min(screen.h - PANEL_HEIGHT - 24.0).max(320.0)
+    }
+
+    fn start_spec(screen: Size) -> SurfaceSpec {
+        SurfaceSpec {
+            size: Size::new(
+                MENU_WIDTH + 2.0 * MENU_MARGIN,
+                Self::menu_height(screen) + 2.0 * MENU_MARGIN,
+            ),
+            anchor: Anchor::BottomCenter {
+                gap: PANEL_HEIGHT + 4.0 - MENU_MARGIN,
+            },
+            keyboard: Keyboard::Exclusive,
+            overlay: true,
+        }
+    }
+
+    /// Show the panel and build its widgets.
+    pub fn show(&mut self, s: &mut dyn Surfaces) {
+        let screen = s.screen();
+        let Some(app) = s.show(SurfaceId::Panel, Self::panel_spec(screen)) else {
+            return;
+        };
+        let root = app.add(PanelRoot::new());
+        let switcher = app.add_child(root, DesktopSwitcher::new());
+        let tasks = app.add_child(root, TaskList::new());
+        let search = app.add_child(
+            root,
+            TextField::new("")
+                .placeholder("Programme suchen")
+                .width(SEARCH_WIDTH),
+        );
+        let orb = app.add_child(root, StartOrb::new());
+        app.update_props(orb, |p| p.tooltip = Some("Startmenü".into()));
+        let right = app.add_child(root, Flex::row().spacing(2.0).cross(CrossAlign::Center));
+        let tray = app.add_child(right, Flex::row().spacing(2.0).cross(CrossAlign::Center));
+        let mut status_ids = Vec::new();
+        for kind in [
+            PopupKind::Network,
+            PopupKind::Bluetooth,
+            PopupKind::Volume,
+            PopupKind::Battery,
+            PopupKind::Layout,
+            PopupKind::Bell,
+        ] {
+            let b = if kind == PopupKind::Layout {
+                BarButton::text("")
+            } else {
+                BarButton::icon(IconRef::named("image-missing"))
+            };
+            let id = app.add_child(right, b);
+            app.update_props(id, |p| p.hidden = true);
+            status_ids.push((kind, id));
+        }
+        app.add_child(right, Spacer::new(4.0, 1.0));
+        let clock = app.add_child(right, Clock::new());
+        let strip = app.add_child(root, ShowDesktop::new());
+        app.update_props(strip, |p| p.tooltip = Some("Desktop zeigen".into()));
+        app.set_root(root);
+        self.bar = Some(BarIds {
+            parts: PanelParts {
+                switcher,
+                tasks,
+                search,
+                orb,
+                right,
+                strip,
+            },
+            tray,
+            tray_buttons: Vec::new(),
+            status: status_ids,
+            clock,
+        });
+        self.refresh_bar(s);
+        self.refresh_clock(s, Instant::now());
+    }
+
+    fn bar_app<'a>(&self, s: &'a mut dyn Surfaces) -> Option<&'a mut App> {
+        s.app(SurfaceId::Panel)
+    }
+
+    /// Push every model into the bar.
+    pub fn refresh_bar(&mut self, s: &mut dyn Surfaces) {
+        self.refresh_tasks(s);
+        self.refresh_status(s);
+        self.refresh_tray(s);
+    }
+
+    fn refresh_tasks(&mut self, s: &mut dyn Surfaces) {
+        let Some(bar) = &self.bar else {
+            return;
+        };
+        let (switcher, tasks_id) = (bar.parts.switcher, bar.parts.tasks);
+        let cells = self.tasks.desktops();
+        let views: Vec<TaskView> = self
+            .tasks
+            .tasks()
+            .into_iter()
+            .map(|t| TaskView {
+                icon: self.icons.for_window(&t.app_id, &self.entries),
+                id: t.id,
+                title: t.title,
+                active: t.active,
+                minimized: t.minimized,
+                urgent: t.urgent,
+            })
+            .collect();
+        let Some(app) = self.bar_app(s) else {
+            return;
+        };
+        app.with_widget::<DesktopSwitcher, _>(switcher, |w, cx| w.set_cells(cx, cells));
+        app.with_widget::<TaskList, _>(tasks_id, |w, cx| w.set_tasks(cx, views));
+    }
+
+    fn indicator(&self, kind: PopupKind) -> Option<Indicator> {
+        match kind {
+            PopupKind::Network => status::network(&self.network),
+            PopupKind::Bluetooth => status::bluetooth(&self.bluetooth),
+            PopupKind::Volume => status::volume(&self.audio),
+            PopupKind::Battery => status::battery(&self.power),
+            PopupKind::Layout => status::keyboard_layout(&self.settings.keyboard_layouts, 0),
+            PopupKind::Bell => Some(status::bell(
+                self.notes.history.len(),
+                self.notes.do_not_disturb,
+            )),
+            PopupKind::Clock => None,
+        }
+    }
+
+    fn refresh_status(&mut self, s: &mut dyn Surfaces) {
+        let Some(bar) = &self.bar else {
+            return;
+        };
+        let items: Vec<(PopupKind, WidgetId, Option<Indicator>)> = bar
+            .status
+            .iter()
+            .map(|&(k, id)| (k, id, self.indicator(k)))
+            .collect();
+        let count = self.notes.history.len();
+        let open = self.popup.as_ref().map(|p| p.kind);
+        let Some(app) = self.bar_app(s) else {
+            return;
+        };
+        for (kind, id, ind) in items {
+            let hidden = ind.is_none() || (kind == PopupKind::Bell && !self.notes.serving);
+            app.update_props(id, |p| {
+                p.hidden = hidden;
+                p.tooltip = ind.as_ref().map(|i| i.tooltip.clone());
+            });
+            if let Some(ind) = ind {
+                app.with_widget::<BarButton, _>(id, |w, cx| {
+                    if kind == PopupKind::Layout {
+                        w.set_text(cx, &ind.icon);
+                    } else {
+                        w.set_icon(cx, IconRef::Named(ind.icon.clone()));
+                    }
+                    if kind == PopupKind::Bell {
+                        w.set_badge(cx, count);
+                    }
+                    w.set_open(cx, open == Some(kind));
+                });
+            }
+        }
+    }
+
+    fn tray_icon(item: &TrayItem) -> IconRef {
+        let icon = if item.status == pinkstar_system::tray::ItemStatus::NeedsAttention
+            && !item.attention_icon.is_empty()
+        {
+            &item.attention_icon
+        } else {
+            &item.icon
+        };
+        if !icon.name.is_empty() {
+            if icon.name.starts_with('/') {
+                if let Some(i) = crate::icons::from_file(Path::new(&icon.name)) {
+                    return i;
+                }
+            }
+            if !item.icon_theme_path.is_empty() {
+                for ext in ["png", "svg"] {
+                    let p = Path::new(&item.icon_theme_path).join(format!("{}.{ext}", icon.name));
+                    if let Some(i) = crate::icons::from_file(&p) {
+                        return i;
+                    }
+                }
+            }
+            return IconRef::Named(icon.name.clone());
+        }
+        if let Some(px) = icon.best_pixmap(48) {
+            let mut rgba = px.to_rgba();
+            for c in rgba.as_chunks_mut::<4>().0 {
+                let a = u16::from(c[3]);
+                for v in &mut c[..3] {
+                    *v = ((u16::from(*v) * a + 127) / 255) as u8;
+                }
+            }
+            let size = pinkstar_kit::tiny_skia::IntSize::from_wh(
+                u32::try_from(px.width).unwrap_or(0),
+                u32::try_from(px.height).unwrap_or(0),
+            );
+            if let Some(pm) = size.and_then(|s| pinkstar_kit::tiny_skia::Pixmap::from_vec(rgba, s))
+            {
+                return IconRef::Raster(std::sync::Arc::new(pm));
+            }
+        }
+        IconRef::named(FALLBACK_APP)
+    }
+
+    fn refresh_tray(&mut self, s: &mut dyn Surfaces) {
+        let items: Vec<(String, IconRef, String)> = self
+            .tray
+            .items
+            .iter()
+            .filter(|i| i.status != pinkstar_system::tray::ItemStatus::Passive)
+            .map(|i| {
+                let tip = i
+                    .tooltip
+                    .as_ref()
+                    .map(|t| t.title.clone())
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or_else(|| i.title.clone());
+                (i.key.clone(), Self::tray_icon(i), tip)
+            })
+            .collect();
+        let Some(bar) = &mut self.bar else {
+            return;
+        };
+        let Some(app) = s.app(SurfaceId::Panel) else {
+            return;
+        };
+        let same = bar.tray_buttons.len() == items.len()
+            && bar
+                .tray_buttons
+                .iter()
+                .zip(&items)
+                .all(|((_, k), (key, _, _))| k == key);
+        if !same {
+            for (id, _) in bar.tray_buttons.drain(..) {
+                app.remove(id);
+            }
+            for (key, _, _) in &items {
+                let id = app.add_child(bar.tray, BarButton::icon(IconRef::named(FALLBACK_APP)));
+                bar.tray_buttons.push((id, key.clone()));
+            }
+        }
+        for ((id, _), (_, icon, tip)) in bar.tray_buttons.iter().zip(items) {
+            app.update_props(*id, |p| p.tooltip = (!tip.is_empty()).then_some(tip));
+            app.with_widget::<BarButton, _>(*id, |w, cx| w.set_icon(cx, icon));
+        }
+    }
+
+    // --- clock ----------------------------------------------------------
+
+    /// Update the clock text; returns when it has to change next.
+    pub fn refresh_clock(&mut self, s: &mut dyn Surfaces, now: Instant) -> Option<Instant> {
+        let lt = LocalTime::now()?;
+        let time = lt.time_text(self.settings.clock_24h, self.settings.clock_seconds);
+        let date = self.settings.clock_date.then(|| lt.date_text());
+        let tip = lt.long_date();
+        let id = self.bar.as_ref()?.clock;
+        let app = s.app(SurfaceId::Panel)?;
+        app.with_widget::<Clock, _>(id, |w, cx| w.set(cx, &time, date.as_deref()));
+        app.update_props(id, |p| p.tooltip = Some(tip));
+        let since = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+        let next = now + clock::until_next_tick(since, self.settings.clock_seconds);
+        self.clock_deadline = Some(next);
+        Some(next)
+    }
+
+    /// The next time [`Panel::tick`] must run: the clock's minute or
+    /// second.
+    pub fn next_deadline(&self) -> Option<Instant> {
+        self.clock_deadline
+    }
+
+    pub fn tick(&mut self, s: &mut dyn Surfaces, now: Instant) {
+        if self.clock_deadline.is_some_and(|d| now >= d) {
+            self.refresh_clock(s, now);
+        }
+    }
+
+    pub fn set_settings(&mut self, s: &mut dyn Surfaces, settings: PanelSettings) {
+        let clock_changed = settings.clock_24h != self.settings.clock_24h
+            || settings.clock_seconds != self.settings.clock_seconds
+            || settings.clock_date != self.settings.clock_date;
+        let anim = settings.animations != self.settings.animations;
+        self.settings = settings;
+        if anim {
+            let theme = crate::ui::common::shell_theme(self.settings.animations);
+            for id in [SurfaceId::Panel, SurfaceId::StartMenu] {
+                if let Some(app) = s.app(id) {
+                    app.set_theme(theme.clone());
+                }
+            }
+        }
+        if clock_changed {
+            self.refresh_clock(s, Instant::now());
+        }
+        self.refresh_status(s);
+    }
+
+    // --- incoming events --------------------------------------------------
+
+    pub fn set_compositor_state(&mut self, s: &mut dyn Surfaces, state: pinkstar_ipc::StateData) {
+        self.tasks.set_state(state);
+        self.refresh_tasks(s);
+    }
+
+    pub fn compositor_event(&mut self, s: &mut dyn Surfaces, event: &pinkstar_ipc::Event) {
+        if let pinkstar_ipc::Event::Custom { name } = event {
+            match name.as_str() {
+                "start-menu-toggle" => self.toggle_start(s, Instant::now()),
+                "run-dialog" => self.open_run(s),
+                _ => {}
+            }
+            return;
+        }
+        if self.tasks.apply(event) {
+            self.refresh_tasks(s);
+        }
+    }
+
+    pub fn system_event(&mut self, s: &mut dyn Surfaces, event: pinkstar_system::Event) {
+        use pinkstar_system::Event as E;
+        let kind = match event {
+            E::Power(PowerEvent::Changed(p)) => {
+                self.power = p;
+                Some(PopupKind::Battery)
+            }
+            E::Backlight(b) => {
+                self.backlight = b;
+                Some(PopupKind::Battery)
+            }
+            E::Network(NetworkEvent::Changed(n)) => {
+                self.network = n;
+                Some(PopupKind::Network)
+            }
+            E::Bluetooth(BluetoothEvent::Changed(b)) => {
+                self.bluetooth = b;
+                Some(PopupKind::Bluetooth)
+            }
+            E::Audio(a) => {
+                self.audio = a;
+                Some(PopupKind::Volume)
+            }
+            E::Tray(t) => {
+                self.tray = t;
+                self.refresh_tray(s);
+                None
+            }
+            E::ActionFinished { result: Err(e), .. } => {
+                tracing::warn!(error = %e, "system action failed");
+                None
+            }
+            _ => None,
+        };
+        if let Some(kind) = kind {
+            self.refresh_status(s);
+            if self.popup.as_ref().is_some_and(|p| p.kind == kind) {
+                self.update_popup(s);
+            }
+        }
+    }
+
+    /// Set every snapshot at once (start-up, previews).
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_system(
+        &mut self,
+        s: &mut dyn Surfaces,
+        power: PowerState,
+        network: NetworkState,
+        audio: AudioState,
+        bluetooth: BluetoothState,
+        backlight: BacklightState,
+        tray: TrayState,
+    ) {
+        self.power = power;
+        self.network = network;
+        self.audio = audio;
+        self.bluetooth = bluetooth;
+        self.backlight = backlight;
+        self.tray = tray;
+        self.refresh_status(s);
+        self.refresh_tray(s);
+    }
+
+    pub fn set_notifications(&mut self, s: &mut dyn Surfaces, summary: Summary) {
+        if self.notes == summary {
+            return;
+        }
+        self.notes = summary;
+        self.refresh_status(s);
+        if self
+            .popup
+            .as_ref()
+            .is_some_and(|p| p.kind == PopupKind::Bell)
+        {
+            self.update_popup(s);
+        }
+    }
+
+    /// Programs changed on disk.
+    pub fn set_entries(
+        &mut self,
+        s: &mut dyn Surfaces,
+        visible: Vec<DesktopEntry>,
+        all: Vec<DesktopEntry>,
+    ) {
+        self.icons.preload(&visible);
+        self.start.set_entries(visible);
+        self.entries = all;
+        self.refresh_tasks(s);
+        if s.is_shown(SurfaceId::StartMenu) {
+            self.refresh_start(s);
+        }
+    }
+
+    // --- actions ----------------------------------------------------------
+
+    /// Handle the actions of all surfaces after input.
+    pub fn process(&mut self, s: &mut dyn Surfaces) {
+        for id in [
+            SurfaceId::Panel,
+            SurfaceId::StartMenu,
+            SurfaceId::Confirm,
+            SurfaceId::Run,
+        ] {
+            let actions = match s.app(id) {
+                Some(app) => app.take_actions(),
+                None => continue,
+            };
+            for a in actions {
+                match id {
+                    SurfaceId::Panel => self.panel_action(s, a),
+                    SurfaceId::StartMenu => self.start_action(s, a),
+                    SurfaceId::Confirm => self.confirm_action(s, a),
+                    SurfaceId::Run => self.run_action(s, a),
+                    _ => {}
+                }
+            }
+        }
+        self.check_popup(s);
+    }
+
+    /// Notice popups and menus the kit closed (click outside, Escape).
+    fn check_popup(&mut self, s: &mut dyn Surfaces) {
+        let Some(app) = s.app(SurfaceId::Panel) else {
+            return;
+        };
+        let mut changed = false;
+        if let Some(p) = &self.popup {
+            if !app.contains(p.root) {
+                self.popup = None;
+                self.wifi_password = None;
+                changed = true;
+            }
+        }
+        if let Some((m, _)) = &self.menu {
+            if !app.contains(*m) {
+                self.menu = None;
+            }
+        }
+        if changed {
+            self.refresh_status(s);
+            self.set_clock_open(s, false);
+        }
+    }
+
+    fn panel_action(&mut self, s: &mut dyn Surfaces, a: Action) {
+        let Some(bar) = &self.bar else {
+            return;
+        };
+        let parts = bar.parts;
+        let status = bar.status.clone();
+        let clock = bar.clock;
+        let tray = bar.tray_buttons.clone();
+        if let Some(popup) = &self.popup {
+            if let Some(cmd) = popup.cmds.get(&a.source).cloned() {
+                self.popup_command(s, cmd, a.kind);
+                return;
+            }
+        }
+        if let ActionKind::Menu(cmd) = &a.kind {
+            if self.menu.as_ref().is_some_and(|(m, _)| *m == a.source) {
+                self.menu = None;
+                self.menu_command(s, cmd);
+                return;
+            }
+        }
+        if a.source == parts.switcher {
+            match a.kind {
+                ActionKind::Activated(i) => {
+                    let d = u8::try_from(i + 1).unwrap_or(1);
+                    if let Some(act) = self.tasks.switch_to(d) {
+                        self.backend.compositor(&act);
+                    }
+                }
+                ActionKind::ValueChanged(v) => {
+                    if let Some(act) = self.tasks.scroll(v < 0.0) {
+                        self.backend.compositor(&act);
+                    }
+                }
+                _ => {}
+            }
+        } else if a.source == parts.tasks {
+            self.task_action(s, a.kind);
+        } else if a.source == parts.orb {
+            if let ActionKind::Clicked = a.kind {
+                self.toggle_start(s, Instant::now());
+            }
+        } else if a.source == parts.search {
+            match a.kind {
+                ActionKind::TextChanged(t) if !t.is_empty() => {
+                    if s.is_shown(SurfaceId::StartMenu) {
+                        self.set_query(s, &t);
+                    } else {
+                        self.open_start(s, &t, Instant::now());
+                    }
+                }
+                ActionKind::Submitted(_) => {
+                    let out = self.start.activate_selection();
+                    self.start_outcome(s, out);
+                }
+                _ => {}
+            }
+        } else if a.source == parts.strip {
+            if let ActionKind::Clicked = a.kind {
+                for act in self.tasks.toggle_show_desktop() {
+                    self.backend.compositor(&act);
+                }
+            }
+        } else if a.source == clock {
+            if let ActionKind::Clicked = a.kind {
+                self.toggle_popup(s, PopupKind::Clock);
+            }
+        } else if let Some(&(kind, _)) = status.iter().find(|(_, id)| *id == a.source) {
+            match a.kind {
+                ActionKind::Clicked => self.toggle_popup(s, kind),
+                ActionKind::ValueChanged(v) if kind == PopupKind::Volume => {
+                    if let Some(out) = self.audio.output() {
+                        let vol = (out.volume + v * WHEEL_STEP).clamp(0.0, 1.0);
+                        self.backend.system(SystemCommand::OutputVolume(vol));
+                    }
+                }
+                ActionKind::Menu(_) if kind == PopupKind::Volume => {
+                    let muted = self.audio.output().is_some_and(|o| o.muted);
+                    self.backend.system(SystemCommand::OutputMute(!muted));
+                }
+                _ => {}
+            }
+        } else if let Some((_, key)) = tray.iter().find(|(id, _)| *id == a.source) {
+            self.tray_action(s, key, a.source, a.kind);
+        }
+    }
+
+    fn task_action(&mut self, s: &mut dyn Surfaces, kind: ActionKind) {
+        let Some(id) = self.bar.as_ref().map(|b| b.parts.tasks) else {
+            return;
+        };
+        let shown: Vec<u64> = s
+            .app(SurfaceId::Panel)
+            .and_then(|app| app.widget::<TaskList>(id))
+            .map(|t| t.tasks().iter().map(|t| t.id).collect())
+            .unwrap_or_default();
+        match kind {
+            ActionKind::Activated(i) => {
+                if let Some(act) = shown.get(i).and_then(|&w| self.tasks.click(w)) {
+                    self.backend.compositor(&act);
+                }
+            }
+            ActionKind::Menu(cmd) => {
+                if let Some(w) = cmd.strip_prefix("close:").and_then(|w| w.parse().ok()) {
+                    if let Some(act) = self.tasks.middle_click(w) {
+                        self.backend.compositor(&act);
+                    }
+                }
+            }
+            ActionKind::ContextMenu { pos, row: Some(i) } => {
+                if let Some(&w) = shown.get(i) {
+                    let rows = self.tasks.window_menu(w);
+                    self.open_menu(s, menu_items(&rows), pos, MenuOwner::Window);
+                }
+            }
+            ActionKind::ContextMenu { pos, row: None } => {
+                let hidden: Vec<MenuItem> = s
+                    .app(SurfaceId::Panel)
+                    .and_then(|app| app.widget::<TaskList>(id))
+                    .map(|t| {
+                        t.hidden()
+                            .iter()
+                            .map(|v| {
+                                let mut item =
+                                    MenuItem::action(&v.title, &format!("show:{}", v.id));
+                                if let IconRef::Named(n) = &v.icon {
+                                    item = item.icon(n);
+                                }
+                                item
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if !hidden.is_empty() {
+                    self.open_menu(s, hidden, pos, MenuOwner::Overflow);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn tray_action(&mut self, s: &mut dyn Surfaces, key: &str, source: WidgetId, kind: ActionKind) {
+        let Some(item) = self.tray.items.iter().find(|i| i.key == key).cloned() else {
+            return;
+        };
+        let pos = s
+            .app(SurfaceId::Panel)
+            .and_then(|a| a.rect(source))
+            .unwrap_or(Rect::ZERO);
+        match kind {
+            ActionKind::Clicked if !item.item_is_menu => {
+                self.backend.system(SystemCommand::TrayActivate {
+                    key: key.to_owned(),
+                    x: pos.x as i32,
+                    y: pos.y as i32,
+                });
+            }
+            ActionKind::Clicked | ActionKind::ContextMenu { .. } => {
+                if let Some(menu) = &item.menu {
+                    let items = tray_items(key, menu);
+                    if !items.is_empty() {
+                        self.open_menu(
+                            s,
+                            items,
+                            Point::new(pos.x, pos.y),
+                            MenuOwner::Tray(key.to_owned()),
+                        );
+                    }
+                }
+            }
+            ActionKind::ValueChanged(v) => {
+                self.backend.system(SystemCommand::TrayScroll {
+                    key: key.to_owned(),
+                    delta: (v * -120.0) as i32,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    fn open_menu(
+        &mut self,
+        s: &mut dyn Surfaces,
+        items: Vec<MenuItem>,
+        pos: Point,
+        owner: MenuOwner,
+    ) {
+        let Some(app) = s.app(SurfaceId::Panel) else {
+            return;
+        };
+        if let Some(p) = self.popup.take() {
+            app.remove(p.root);
+        }
+        let bar_top = app.size().h - BAR_HEIGHT;
+        let id = app.open_popup(
+            Menu::new(items),
+            Placement::At(Point::new(pos.x, bar_top.min(pos.y))),
+        );
+        self.menu = Some((id, owner));
+    }
+
+    fn menu_command(&mut self, s: &mut dyn Surfaces, cmd: &str) {
+        if let Some(rest) = cmd.strip_prefix("show:") {
+            if let Ok(w) = rest.parse::<u64>() {
+                self.backend.compositor(
+                    &pinkstar_ipc::Action::Window(w, Box::new(pinkstar_ipc::Action::Activate))
+                        .to_string(),
+                );
+            }
+        } else if let Some(rest) = cmd.strip_prefix("tray:") {
+            if let Some((key, id)) = rest.rsplit_once(':') {
+                if let Ok(id) = id.parse() {
+                    self.backend.system(SystemCommand::TrayMenu {
+                        key: key.to_owned(),
+                        id,
+                    });
+                }
+            }
+        } else if cmd.starts_with("window ") {
+            self.backend.compositor(cmd);
+        }
+        let _ = s;
+    }
+
+    // --- status popups ------------------------------------------------------
+
+    fn set_clock_open(&mut self, s: &mut dyn Surfaces, open: bool) {
+        let Some(id) = self.bar.as_ref().map(|b| b.clock) else {
+            return;
+        };
+        if let Some(app) = s.app(SurfaceId::Panel) {
+            app.with_widget::<Clock, _>(id, |w, cx| w.set_open(cx, open));
+        }
+    }
+
+    pub fn popup_kind(&self) -> Option<PopupKind> {
+        self.popup.as_ref().map(|p| p.kind)
+    }
+
+    pub fn toggle_popup(&mut self, s: &mut dyn Surfaces, kind: PopupKind) {
+        if self.popup.as_ref().is_some_and(|p| p.kind == kind) {
+            self.close_popup(s);
+        } else {
+            self.open_popup(s, kind);
+        }
+    }
+
+    pub fn close_popup(&mut self, s: &mut dyn Surfaces) {
+        if let Some(p) = self.popup.take() {
+            if let Some(app) = s.app(SurfaceId::Panel) {
+                app.remove(p.root);
+            }
+        }
+        self.wifi_password = None;
+        self.refresh_status(s);
+        self.set_clock_open(s, false);
+    }
+
+    fn popup_title(kind: PopupKind) -> (&'static str, f32) {
+        match kind {
+            PopupKind::Network => ("Netzwerk", 320.0),
+            PopupKind::Volume => ("Lautstärke", 320.0),
+            PopupKind::Battery => ("Energie", 300.0),
+            PopupKind::Bluetooth => ("Bluetooth", 300.0),
+            PopupKind::Layout => ("Tastaturbelegung", 260.0),
+            PopupKind::Bell => ("Benachrichtigungen", 360.0),
+            PopupKind::Clock => ("", 292.0),
+        }
+    }
+
+    pub fn open_popup(&mut self, s: &mut dyn Surfaces, kind: PopupKind) {
+        if s.is_shown(SurfaceId::StartMenu) {
+            self.close_start(s);
+        }
+        let anchor = self.bar.as_ref().and_then(|b| {
+            if kind == PopupKind::Clock {
+                Some(b.clock)
+            } else {
+                b.status.iter().find(|(k, _)| *k == kind).map(|(_, id)| *id)
+            }
+        });
+        let Some(anchor) = anchor else {
+            return;
+        };
+        if kind == PopupKind::Clock {
+            let today = LocalTime::now().map(|t| (t.year, t.month, t.day));
+            self.calendar = today.map(|(y, m, d)| MonthGrid::new(y, m, Some((y, m, d))));
+        }
+        let Some(app) = s.app(SurfaceId::Panel) else {
+            return;
+        };
+        if let Some(p) = self.popup.take() {
+            app.remove(p.root);
+        }
+        if let Some((m, _)) = self.menu.take() {
+            app.remove(m);
+        }
+        let (title, width) = Self::popup_title(kind);
+        let frame = PopupFrame::new(title, width);
+        let outer = frame.outer_width();
+        let screen = app.size();
+        let ar = app.rect(anchor).unwrap_or(Rect::ZERO);
+        let x = (ar.x + ar.w / 2.0 - outer / 2.0)
+            .round()
+            .clamp(0.0, (screen.w - outer).max(0.0));
+        let y = screen.h - BAR_HEIGHT + POPUP_MARGIN - 2.0;
+        let root = app.open_popup(frame, Placement::At(Point::new(x, y)));
+        let content = app.add_child(root, Flex::column().spacing(8.0));
+        self.popup = Some(OpenPopup {
+            kind,
+            root,
+            content,
+            cmds: HashMap::new(),
+        });
+        self.fill_popup(s);
+        if kind == PopupKind::Clock {
+            self.set_clock_open(s, true);
+        }
+        self.refresh_status(s);
+    }
+
+    /// Rebuild the content of the open popup from the models.
+    fn update_popup(&mut self, s: &mut dyn Surfaces) {
+        let Some(p) = &mut self.popup else {
+            return;
+        };
+        let content = p.content;
+        p.cmds.clear();
+        let Some(app) = s.app(SurfaceId::Panel) else {
+            return;
+        };
+        let kids: Vec<WidgetId> = app.children(content).to_vec();
+        for k in kids {
+            app.remove(k);
+        }
+        self.fill_popup(s);
+    }
+
+    fn fill_popup(&mut self, s: &mut dyn Surfaces) {
+        let Some(kind) = self.popup.as_ref().map(|p| p.kind) else {
+            return;
+        };
+        let Some(content) = self.popup.as_ref().map(|p| p.content) else {
+            return;
+        };
+        let mut cmds = HashMap::new();
+        let Some(app) = s.app(SurfaceId::Panel) else {
+            return;
+        };
+        match kind {
+            PopupKind::Network => self.fill_network(app, content, &mut cmds),
+            PopupKind::Volume => self.fill_volume(app, content, &mut cmds),
+            PopupKind::Battery => self.fill_battery(app, content, &mut cmds),
+            PopupKind::Bluetooth => self.fill_bluetooth(app, content, &mut cmds),
+            PopupKind::Layout => self.fill_layout(app, content),
+            PopupKind::Bell => self.fill_bell(app, content, &mut cmds),
+            PopupKind::Clock => self.fill_clock(app, content, &mut cmds),
+        }
+        if let Some(p) = &mut self.popup {
+            p.cmds = cmds;
+        }
+    }
+
+    fn dim(app: &mut App, parent: WidgetId, text: &str) -> WidgetId {
+        app.add_child(parent, Label::paragraph(text).style(LabelStyle::Dim))
+    }
+
+    fn section(app: &mut App, parent: WidgetId, title: &str) {
+        app.add_child(parent, ListRow::new(RowStyle::Header, title));
+    }
+
+    fn fill_network(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        let n = &self.network;
+        if !n.available.is_available() {
+            Self::dim(app, content, "Der Netzwerkdienst ist nicht verfügbar.");
+            return;
+        }
+        let wifi_dev = n
+            .devices
+            .iter()
+            .find(|d| d.kind == pinkstar_system::network::DeviceKind::Wifi);
+        let row = app.add_child(content, Flex::row().spacing(16.0).cross(CrossAlign::Center));
+        if wifi_dev.is_some_and(|d| d.managed) {
+            let sw = app.add_child(row, Switch::new("WLAN").on(n.wireless_enabled));
+            cmds.insert(sw, Cmd::WifiSwitch);
+        }
+        let air = app.add_child(row, Switch::new("Flugmodus").on(n.airplane_mode()));
+        cmds.insert(air, Cmd::Airplane);
+        if let Some(ind) = status::network(n) {
+            let r = app.add_child(
+                content,
+                ListRow::new(RowStyle::Entry, &ind.tooltip)
+                    .icon(IconRef::Named(ind.icon))
+                    .current(true),
+            );
+            let _ = r;
+        }
+        match wifi_dev {
+            Some(d) if !d.managed => {
+                Self::dim(
+                    app,
+                    content,
+                    &format!(
+                        "Das WLAN-Gerät {} wird nicht von NetworkManager verwaltet; Netze lassen sich hier nicht wählen.",
+                        d.interface
+                    ),
+                );
+            }
+            Some(d) if n.wireless_enabled => {
+                let head =
+                    app.add_child(content, Flex::row().spacing(8.0).cross(CrossAlign::Center));
+                app.add_child(head, Label::new("Verfügbare Netze").style(LabelStyle::Bold));
+                let sp = app.add_child(head, Spacer::flexible());
+                let _ = sp;
+                let scan = app.add_child(head, Button::tool("view-refresh").kind(ButtonKind::Tool));
+                app.update_props(scan, |p| p.tooltip = Some("Neu suchen".into()));
+                cmds.insert(scan, Cmd::Scan(d.path.clone()));
+                let nets = n.wifi_networks();
+                if nets.is_empty() {
+                    Self::dim(app, content, "Keine Netze gefunden.");
+                }
+                let list = app.add_child(content, Flex::column().spacing(2.0));
+                for net in nets.iter().take(7) {
+                    let ap = &net.access_point;
+                    let secure = ap.security.needs_password();
+                    let sub = if ap.connected {
+                        "Verbunden"
+                    } else if ap.known {
+                        "Gespeichert"
+                    } else if secure {
+                        "Gesichert"
+                    } else {
+                        "Offen"
+                    };
+                    let name = if ap.ssid.is_empty() {
+                        "(verborgen)"
+                    } else {
+                        ap.ssid.as_str()
+                    };
+                    let mut r = ListRow::new(RowStyle::Entry, name)
+                        .icon(IconRef::Named(status::wifi_row_icon(ap.strength, false)))
+                        .subtitle(sub)
+                        .trailing(&format!("{} %", ap.strength))
+                        .current(ap.connected);
+                    if secure {
+                        r = r.trailing_icon(IconRef::named("network-wireless-encrypted"));
+                    }
+                    let id = app.add_child(list, r);
+                    cmds.insert(
+                        id,
+                        Cmd::Wifi {
+                            device: net.device.clone(),
+                            ap: ap.path.clone(),
+                            secure,
+                            known: ap.known,
+                            connected: ap.connected,
+                        },
+                    );
+                    if self
+                        .wifi_password
+                        .as_ref()
+                        .is_some_and(|(_, a)| *a == ap.path)
+                    {
+                        let pw =
+                            app.add_child(list, Flex::row().spacing(6.0).cross(CrossAlign::Center));
+                        let field = app.add_child(
+                            pw,
+                            TextField::new(&self.password_text)
+                                .password(true)
+                                .placeholder("Passwort")
+                                .width(180.0),
+                        );
+                        app.update_props(field, |p| p.flex = 1.0);
+                        cmds.insert(field, Cmd::Password);
+                        let go =
+                            app.add_child(pw, Button::new("Verbinden").kind(ButtonKind::Default));
+                        cmds.insert(go, Cmd::PasswordGo);
+                        app.set_focus(Some(field));
+                    }
+                }
+            }
+            Some(_) => {
+                Self::dim(app, content, "WLAN ist ausgeschaltet.");
+            }
+            None => {}
+        }
+    }
+
+    fn slider_row(
+        app: &mut App,
+        parent: WidgetId,
+        icon: &str,
+        tip: &str,
+        value: f64,
+        muted: Option<bool>,
+    ) -> (WidgetId, WidgetId) {
+        let row = app.add_child(parent, Flex::row().spacing(8.0).cross(CrossAlign::Center));
+        let mute = match muted {
+            Some(m) => {
+                let b = app.add_child(
+                    row,
+                    Button::tool(icon).kind(ButtonKind::ToolToggle).checked(m),
+                );
+                app.update_props(b, |p| p.tooltip = Some(tip.to_owned()));
+                b
+            }
+            None => app.add_child(row, Image::icon(icon, 24.0)),
+        };
+        let slider = app.add_child(
+            row,
+            Slider::new(0.0, 100.0, (value * 100.0).round()).step(1.0),
+        );
+        app.update_props(slider, |p| p.flex = 1.0);
+        let pct = app.add_child(row, Label::new(&status::percent(value)));
+        app.update_props(pct, |p| p.min = Size::new(44.0, 0.0));
+        (mute, slider)
+    }
+
+    fn fill_volume(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        let a = &self.audio;
+        let Some(out) = a.output() else {
+            Self::dim(app, content, "Kein Soundserver verfügbar.");
+            return;
+        };
+        Self::section(app, content, "Ausgabe");
+        let (mute, slider) = Self::slider_row(
+            app,
+            content,
+            status::volume_icon(out.volume, out.muted),
+            "Stumm",
+            out.volume.min(1.0),
+            Some(out.muted),
+        );
+        cmds.insert(mute, Cmd::OutMute);
+        cmds.insert(slider, Cmd::OutVolume);
+        if a.sinks.len() > 1 {
+            let names: Vec<String> = a.sinks.iter().map(|d| d.name.clone()).collect();
+            let labels: Vec<String> = a.sinks.iter().map(|d| d.description.clone()).collect();
+            let sel = a.sinks.iter().position(|d| d.is_default).unwrap_or(0);
+            let combo = app.add_child(content, ComboBox::new(&labels).selected(sel).width(296.0));
+            cmds.insert(combo, Cmd::OutDevice(names));
+        } else {
+            Self::dim(app, content, &out.description);
+        }
+        if let Some(inp) = a.input() {
+            Self::section(app, content, "Eingabe");
+            let icon = if inp.muted {
+                "microphone-sensitivity-muted"
+            } else {
+                "microphone-sensitivity-high"
+            };
+            let (mute, slider) = Self::slider_row(
+                app,
+                content,
+                icon,
+                "Mikrofon stumm",
+                inp.volume.min(1.0),
+                Some(inp.muted),
+            );
+            cmds.insert(mute, Cmd::InMute);
+            cmds.insert(slider, Cmd::InVolume);
+            Self::dim(app, content, &inp.description);
+        }
+    }
+
+    fn fill_battery(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        let p = &self.power;
+        if let Some(b) = p.battery.as_ref().filter(|_| p.upower.is_available()) {
+            let row = app.add_child(content, Flex::row().spacing(12.0).cross(CrossAlign::Center));
+            let charging = matches!(b.state, pinkstar_system::power::BatteryState::Charging);
+            app.add_child(
+                row,
+                Image::icon(&status::battery_icon(b.percentage, charging), 48.0),
+            );
+            let col = app.add_child(row, Flex::column().spacing(2.0));
+            app.add_child(
+                col,
+                Label::new(&format!("{} %", b.percentage.round() as u32))
+                    .style(LabelStyle::Heading),
+            );
+            app.add_child(col, Label::new(status::battery_state_text(b.state)));
+            let rest = match (b.time_to_empty, b.time_to_full) {
+                (Some(d), _) if !p.on_battery_is_charging(b) => {
+                    Some(format!("Noch {}", status::duration_text(d)))
+                }
+                (_, Some(d)) => Some(format!("Voll in {}", status::duration_text(d))),
+                _ => None,
+            };
+            if let Some(rest) = rest {
+                app.add_child(col, Label::new(&rest).style(LabelStyle::Dim));
+            }
+        }
+        if p.profiles.is_available() && !p.available_profiles.is_empty() {
+            Self::section(app, content, "Energieprofil");
+            let names: Vec<String> = p
+                .available_profiles
+                .iter()
+                .map(|x| x.name().to_owned())
+                .collect();
+            let labels: Vec<String> = p.available_profiles.iter().map(profile_label).collect();
+            let sel = p
+                .active_profile
+                .as_ref()
+                .and_then(|a| p.available_profiles.iter().position(|x| x == a))
+                .unwrap_or(0);
+            let combo = app.add_child(content, ComboBox::new(&labels).selected(sel).width(276.0));
+            cmds.insert(combo, Cmd::Profile(names));
+        }
+        if let Some(dev) = self
+            .backlight
+            .primary()
+            .filter(|_| self.backlight.available.is_available())
+        {
+            Self::section(app, content, "Helligkeit");
+            let (_, slider) =
+                Self::slider_row(app, content, "display-brightness", "", dev.fraction(), None);
+            cmds.insert(slider, Cmd::Brightness);
+        }
+    }
+
+    fn fill_bluetooth(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        let b = &self.bluetooth;
+        let Some(adapter) = b.adapters.first() else {
+            Self::dim(app, content, "Kein Bluetooth-Adapter gefunden.");
+            return;
+        };
+        let sw = app.add_child(content, Switch::new("Bluetooth").on(adapter.powered));
+        cmds.insert(sw, Cmd::BtSwitch(adapter.path.clone()));
+        if !adapter.powered {
+            return;
+        }
+        let paired: Vec<_> = b.devices.iter().filter(|d| d.paired).collect();
+        Self::section(app, content, "Geräte");
+        if paired.is_empty() {
+            Self::dim(app, content, "Keine gekoppelten Geräte.");
+        }
+        for d in paired {
+            let sub = match (d.connected, d.battery) {
+                (true, Some(b)) => format!("Verbunden, Akku {b} %"),
+                (true, None) => "Verbunden".into(),
+                (false, _) => "Nicht verbunden".into(),
+            };
+            let icon = if d.icon.is_empty() {
+                "bluetooth"
+            } else {
+                d.icon.as_str()
+            };
+            let id = app.add_child(
+                content,
+                ListRow::new(RowStyle::Entry, &d.name)
+                    .icon(IconRef::named(icon))
+                    .subtitle(&sub)
+                    .current(d.connected),
+            );
+            cmds.insert(
+                id,
+                Cmd::BtDevice {
+                    path: d.path.clone(),
+                    connected: d.connected,
+                },
+            );
+        }
+    }
+
+    fn fill_layout(&self, app: &mut App, content: WidgetId) {
+        for (i, l) in self.settings.keyboard_layouts.iter().enumerate() {
+            app.add_child(
+                content,
+                ListRow::new(RowStyle::Entry, &l.to_uppercase())
+                    .icon(IconRef::named("input-keyboard"))
+                    .subtitle(if i == 0 { "Erste Belegung" } else { "" })
+                    .current(i == 0),
+            );
+        }
+        Self::dim(
+            app,
+            content,
+            "Belegungen werden in den Einstellungen festgelegt.",
+        );
+    }
+
+    fn fill_bell(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        let sw = app.add_child(
+            content,
+            Switch::new("Nicht stören").on(self.notes.do_not_disturb),
+        );
+        cmds.insert(sw, Cmd::Dnd);
+        if self.notes.history.is_empty() {
+            Self::dim(app, content, "Keine Benachrichtigungen.");
+            return;
+        }
+        let now = unix_now();
+        let list = app.add_child(content, Flex::column().spacing(2.0));
+        for n in self.notes.history.iter().take(6) {
+            let body = crate::model::markup::plain(&crate::model::markup::parse(&n.body));
+            let body = body.lines().next().unwrap_or("").to_owned();
+            let title = if n.summary.is_empty() {
+                n.app.clone()
+            } else {
+                n.summary.clone()
+            };
+            let icon = if n.icon.is_empty() {
+                "dialog-information".to_owned()
+            } else {
+                n.icon.clone()
+            };
+            let id = app.add_child(
+                list,
+                ListRow::new(RowStyle::Entry, &title)
+                    .icon(IconRef::Named(icon))
+                    .subtitle(&body)
+                    .trailing(&clock::relative_time(n.received, now))
+                    .current(n.critical),
+            );
+            cmds.insert(id, Cmd::Note(n.id));
+        }
+        if self.notes.history.len() > 6 {
+            Self::dim(
+                app,
+                content,
+                &format!("und {} weitere", self.notes.history.len() - 6),
+            );
+        }
+        let row = app.add_child(
+            content,
+            Flex::row().main(pinkstar_kit::layout::MainAlign::End),
+        );
+        let clear = app.add_child(row, Button::new("Alle löschen").icon("edit-clear-all"));
+        cmds.insert(clear, Cmd::Clear);
+    }
+
+    fn fill_clock(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        if let Some(t) = LocalTime::now() {
+            let head = app.add_child(content, Flex::column().spacing(0.0));
+            app.add_child(
+                head,
+                Label::new(&t.time_text(self.settings.clock_24h, false)).style(LabelStyle::Heading),
+            );
+            app.add_child(head, Label::new(&t.long_date()).style(LabelStyle::Dim));
+        }
+        if let Some(grid) = &self.calendar {
+            let cal = app.add_child(content, CalendarView::new(grid.clone()));
+            cmds.insert(cal, Cmd::Calendar);
+        }
+    }
+
+    fn popup_command(&mut self, s: &mut dyn Surfaces, cmd: Cmd, kind: ActionKind) {
+        match (cmd, kind) {
+            (Cmd::WifiSwitch, ActionKind::Toggled(on)) => {
+                self.backend.system(SystemCommand::Wireless(on))
+            }
+            (Cmd::Airplane, ActionKind::Toggled(on)) => {
+                self.backend.system(SystemCommand::Airplane(on))
+            }
+            (Cmd::Scan(device), ActionKind::Clicked) => {
+                self.backend.system(SystemCommand::ScanWifi { device })
+            }
+            (
+                Cmd::Wifi {
+                    device,
+                    ap,
+                    secure,
+                    known,
+                    connected,
+                },
+                ActionKind::Clicked,
+            ) => {
+                if connected {
+                    return;
+                }
+                if secure && !known {
+                    self.wifi_password = Some((device, ap));
+                    self.password_text.clear();
+                    self.update_popup(s);
+                } else {
+                    self.backend.system(SystemCommand::ConnectWifi {
+                        device,
+                        access_point: ap,
+                        password: None,
+                    });
+                }
+            }
+            (Cmd::Password, ActionKind::TextChanged(t)) => self.password_text = t,
+            (Cmd::Password, ActionKind::Submitted(_)) | (Cmd::PasswordGo, ActionKind::Clicked) => {
+                if let Some((device, ap)) = self.wifi_password.take() {
+                    let password = std::mem::take(&mut self.password_text);
+                    self.backend.system(SystemCommand::ConnectWifi {
+                        device,
+                        access_point: ap,
+                        password: Some(password),
+                    });
+                    self.update_popup(s);
+                }
+            }
+            (Cmd::OutVolume, ActionKind::ValueChanged(v)) => {
+                self.backend.notify(NotifyCommand::QuietOsd);
+                self.backend.system(SystemCommand::OutputVolume(v / 100.0));
+            }
+            (Cmd::OutMute, ActionKind::Toggled(m)) => {
+                self.backend.system(SystemCommand::OutputMute(m))
+            }
+            (Cmd::InVolume, ActionKind::ValueChanged(v)) => {
+                self.backend.system(SystemCommand::InputVolume(v / 100.0));
+            }
+            (Cmd::InMute, ActionKind::Toggled(m)) => {
+                self.backend.system(SystemCommand::InputMute(m))
+            }
+            (Cmd::OutDevice(names), ActionKind::Selected(Some(i))) => {
+                if let Some(n) = names.get(i) {
+                    self.backend.system(SystemCommand::DefaultOutput(n.clone()));
+                }
+            }
+            (Cmd::Profile(names), ActionKind::Selected(Some(i))) => {
+                if let Some(n) = names.get(i) {
+                    self.backend.system(SystemCommand::PowerProfile(n.clone()));
+                }
+            }
+            (Cmd::Brightness, ActionKind::ValueChanged(v)) => {
+                self.backend.notify(NotifyCommand::QuietOsd);
+                self.backend
+                    .system(SystemCommand::Brightness((v / 100.0).max(0.01)));
+            }
+            (Cmd::BtSwitch(adapter), ActionKind::Toggled(on)) => {
+                self.backend
+                    .system(SystemCommand::Bluetooth { adapter, on });
+            }
+            (Cmd::BtDevice { path, connected }, ActionKind::Clicked) => {
+                self.backend.system(SystemCommand::BluetoothDevice {
+                    device: path,
+                    connect: !connected,
+                });
+            }
+            (Cmd::Dnd, ActionKind::Toggled(on)) => {
+                self.backend.notify(NotifyCommand::DoNotDisturb(on))
+            }
+            (Cmd::Clear, ActionKind::Clicked) => self.backend.notify(NotifyCommand::ClearHistory),
+            (Cmd::Note(id), ActionKind::Clicked) => {
+                self.backend
+                    .notify(NotifyCommand::Invoke(id, "default".into()));
+                self.close_popup(s);
+            }
+            (Cmd::Calendar, ActionKind::ValueChanged(v)) => {
+                let today = LocalTime::now().map(|t| (t.year, t.month, t.day));
+                let grid = match (&self.calendar, v as i32) {
+                    (_, 0) | (None, _) => today.map(|(y, m, _)| MonthGrid::new(y, m, today)),
+                    (Some(g), d) => Some(g.step(d, today)),
+                };
+                if let (Some(grid), Some(p)) = (grid, &self.popup) {
+                    let cal = p
+                        .cmds
+                        .iter()
+                        .find(|(_, c)| **c == Cmd::Calendar)
+                        .map(|(id, _)| *id);
+                    if let (Some(cal), Some(app)) = (cal, s.app(SurfaceId::Panel)) {
+                        app.with_widget::<CalendarView, _>(cal, |w, cx| {
+                            w.set_grid(cx, grid.clone())
+                        });
+                    }
+                    self.calendar = Some(grid);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // --- start menu ---------------------------------------------------------
+
+    pub fn start_open(&self, s: &dyn Surfaces) -> bool {
+        s.is_shown(SurfaceId::StartMenu)
+    }
+
+    pub fn toggle_start(&mut self, s: &mut dyn Surfaces, signal: Instant) {
+        if s.is_shown(SurfaceId::StartMenu) {
+            self.close_start(s);
+        } else {
+            self.open_start(s, "", signal);
+        }
+    }
+
+    /// Open the start menu; `signal` is when the request came in, for the
+    /// time to the first frame.
+    pub fn open_start(&mut self, s: &mut dyn Surfaces, query: &str, signal: Instant) {
+        self.start_requested = Some(signal);
+        self.close_popup(s);
+        if let Some(app) = s.app(SurfaceId::Panel) {
+            if let Some((m, _)) = self.menu.take() {
+                app.remove(m);
+            }
+        }
+        self.start.reset();
+        self.start.set_query(query);
+        let screen = s.screen();
+        let spec = Self::start_spec(screen);
+        let Some(app) = s.show(SurfaceId::StartMenu, spec) else {
+            return;
+        };
+        if self.start_ids.is_none() || app.root().is_none() {
+            self.start_ids = Some(self.build_start(app));
+        }
+        if let Some(ids) = &self.start_ids {
+            let root = ids.root;
+            app.with_widget::<StartMenu, _>(root, |w, cx| {
+                w.set_query(query);
+                w.opening(cx);
+            });
+        }
+        self.refresh_start(s);
+        if let Some(bar) = &self.bar {
+            let orb = bar.parts.orb;
+            if let Some(app) = s.app(SurfaceId::Panel) {
+                app.with_widget::<StartOrb, _>(orb, |w, cx| w.set_open(cx, true));
+            }
+        }
+    }
+
+    /// Call after the first frame of the start menu was rendered.
+    pub fn start_frame_done(&mut self, now: Instant) {
+        if let Some(t) = self.start_requested.take() {
+            self.last_open = Some(now.saturating_duration_since(t));
+        }
+    }
+
+    pub fn close_start(&mut self, s: &mut dyn Surfaces) {
+        s.hide(SurfaceId::StartMenu);
+        self.start_ids = None;
+        self.start.reset();
+        if let Some(bar) = &self.bar {
+            let (orb, search) = (bar.parts.orb, bar.parts.search);
+            if let Some(app) = s.app(SurfaceId::Panel) {
+                app.with_widget::<StartOrb, _>(orb, |w, cx| w.set_open(cx, false));
+                app.with_widget::<TextField, _>(search, |w, cx| w.set_text(cx, ""));
+            }
+        }
+    }
+
+    fn build_start(&self, app: &mut App) -> StartIds {
+        let root = app.add(StartMenu::new());
+        let host = std::env::var("HOSTNAME").unwrap_or_default();
+        let detail = if host.is_empty() {
+            self.user.detail.clone()
+        } else {
+            format!("{} auf {host}", self.user.detail)
+        };
+        let avatar = self
+            .user
+            .avatar
+            .as_deref()
+            .and_then(crate::icons::from_file)
+            .unwrap_or_else(|| IconRef::named("avatar-default"));
+        app.add_child(root, UserHeader::new(avatar, &self.user.name, &detail));
+        let scroll = app.add_child(root, crate::ui::scroll::ScrollColumn::new());
+        let list = app.add_child(
+            scroll,
+            Flex::column().spacing(1.0).padding(Insets::xy(2.0, 2.0)),
+        );
+        let places = app.add_child(root, Flex::column().spacing(1.0));
+        let footer = app.add_child(root, Footer);
+        app.set_root(root);
+        StartIds {
+            root,
+            list,
+            scroll,
+            places,
+            footer,
+            rows: HashMap::new(),
+        }
+    }
+
+    fn row_for_app(&mut self, id: &str, style: RowStyle, selected: bool) -> Option<ListRow> {
+        let app = self.start.app(id)?;
+        let (name, desc, icon) = (
+            app.name.to_owned(),
+            app.description.map(str::to_owned),
+            app.icon.map(str::to_owned),
+        );
+        let icon = self.icons.resolve(icon.as_deref());
+        let mut row = ListRow::new(style, &name).icon(icon).selected(selected);
+        if style == RowStyle::Result {
+            row = row.subtitle(desc.as_deref().unwrap_or(""));
+        }
+        Some(row)
+    }
+
+    /// Rebuild the rows of the start menu from the model.
+    pub fn refresh_start(&mut self, s: &mut dyn Surfaces) {
+        let Some(ids) = self.start_ids.take() else {
+            return;
+        };
+        let (places, footer, root, scroll) = (ids.places, ids.footer, ids.root, ids.scroll);
+        let mut rows: HashMap<WidgetId, Item> = HashMap::new();
+        let sel = self.start.selected_item();
+        // Collect the rows first: building them needs `&mut self` for icons.
+        let mut left: Vec<(ListRow, Option<Item>)> = Vec::new();
+        if self.start.searching() {
+            let q = self.start.query().to_owned();
+            left.push((
+                ListRow::new(RowStyle::Header, &format!("Suchergebnisse für „{q}“")),
+                None,
+            ));
+            for id in self.start.results().to_vec() {
+                let item = Item::App(id.clone());
+                if let Some(r) =
+                    self.row_for_app(&id, RowStyle::Result, sel.as_ref() == Some(&item))
+                {
+                    left.push((r, Some(item)));
+                }
+            }
+        } else {
+            for row in self.start.left_rows() {
+                match row {
+                    LeftRow::Header(h) => left.push((ListRow::new(RowStyle::Header, h), None)),
+                    LeftRow::App(id) => {
+                        let item = Item::App(id.clone());
+                        if let Some(r) =
+                            self.row_for_app(&id, RowStyle::Item, sel.as_ref() == Some(&item))
+                        {
+                            left.push((r, Some(item)));
+                        }
+                    }
+                    LeftRow::Category {
+                        category,
+                        open,
+                        count,
+                    } => {
+                        let item = Item::Category(category);
+                        let r = ListRow::new(RowStyle::Category { open }, category_name(category))
+                            .icon(IconRef::named(pinkstar_xdg::MenuCategory::icon_name(
+                                category,
+                            )))
+                            .trailing(&count.to_string())
+                            .selected(sel.as_ref() == Some(&item));
+                        left.push((r, Some(item)));
+                    }
+                }
+            }
+        }
+        let empty_search = self.start.searching() && self.start.results().is_empty();
+        let right: Vec<(ListRow, Item)> = {
+            let mut v = vec![];
+            let mut last_folder = true;
+            for p in self.start.places().to_vec() {
+                let is_folder = matches!(p, Place::Home | Place::Folder(_));
+                if last_folder && !is_folder {
+                    v.push((
+                        ListRow::new(RowStyle::Header, "System"),
+                        Item::Power(Power::Lock),
+                    ));
+                }
+                last_folder = is_folder;
+                let item = Item::Place(p);
+                v.push((
+                    ListRow::new(RowStyle::Item, p.label())
+                        .icon(IconRef::named(p.icon()))
+                        .selected(sel.as_ref() == Some(&item)),
+                    item,
+                ));
+            }
+            v
+        };
+        let power: Vec<(ListRow, Item)> = Power::ALL
+            .iter()
+            .map(|&p| {
+                let item = Item::Power(p);
+                (
+                    ListRow::new(RowStyle::Item, p.label())
+                        .icon(IconRef::named(p.icon()))
+                        .selected(sel.as_ref() == Some(&item)),
+                    item,
+                )
+            })
+            .collect();
+        let query = self.start.query().to_owned();
+        let Some(app) = s.app(SurfaceId::StartMenu) else {
+            self.start_ids = Some(ids);
+            return;
+        };
+        app.with_widget::<StartMenu, _>(root, |w, _| w.set_query(&query));
+        let list = ids.list;
+        let _ = scroll;
+        for parent in [list, places, footer] {
+            let kids: Vec<WidgetId> = app.children(parent).to_vec();
+            for k in kids {
+                app.remove(k);
+            }
+        }
+        let mut focus = None;
+        for (row, item) in left {
+            let id = app.add_child(list, row);
+            if let Some(item) = item {
+                if sel.as_ref() == Some(&item) {
+                    focus = Some(id);
+                }
+                rows.insert(id, item);
+            }
+        }
+        if empty_search {
+            app.add_child(
+                list,
+                Label::paragraph("Keine Programme gefunden. Enter startet den Text als Befehl im Ausführen-Dialog.")
+                    .style(LabelStyle::Dim),
+            );
+        }
+        app.add_child(places, ListRow::new(RowStyle::Header, "Orte"));
+        for (row, item) in right {
+            let header = row.is_header();
+            let id = app.add_child(places, row);
+            if !header {
+                if sel.as_ref() == Some(&item) {
+                    focus = Some(id);
+                }
+                rows.insert(id, item);
+            }
+        }
+        for (row, item) in power {
+            let id = app.add_child(footer, row);
+            if sel.as_ref() == Some(&item) {
+                focus = Some(id);
+            }
+            rows.insert(id, item);
+        }
+        app.set_focus(focus);
+        self.start_ids = Some(StartIds { rows, list, ..ids });
+    }
+
+    fn set_query(&mut self, s: &mut dyn Surfaces, q: &str) {
+        if self.start.set_query(q) == Outcome::Redraw {
+            self.refresh_start(s);
+        }
+        if let Some(bar) = &self.bar {
+            let search = bar.parts.search;
+            if let Some(app) = s.app(SurfaceId::Panel) {
+                let current = app.widget::<TextField>(search).map(|f| f.text().to_owned());
+                if current.as_deref() != Some(q) {
+                    app.with_widget::<TextField, _>(search, |w, cx| w.set_text(cx, q));
+                }
+            }
+        }
+    }
+
+    fn start_action(&mut self, s: &mut dyn Surfaces, a: Action) {
+        let Some(ids) = &self.start_ids else {
+            return;
+        };
+        if let Some(item) = ids.rows.get(&a.source).cloned() {
+            match a.kind {
+                ActionKind::Selected(_) => {
+                    if self.start.select(&item) {
+                        self.update_selection(s);
+                    }
+                }
+                ActionKind::Clicked => {
+                    let out = self.start.activate(&item);
+                    self.start_outcome(s, out);
+                }
+                ActionKind::ContextMenu { pos, .. } => {
+                    if let Item::App(id) = item {
+                        self.app_menu(s, &id, pos);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        if a.source == ids.root {
+            match a.kind {
+                ActionKind::TextChanged(q) => self.set_query(s, &q),
+                ActionKind::Menu(cmd) => {
+                    let (k, _) = crate::ui::common::parse_command(&cmd);
+                    let out = match (k, cmd.as_str()) {
+                        ("nav", c) => {
+                            let nav = match c {
+                                "nav:up" => Nav::Up,
+                                "nav:down" => Nav::Down,
+                                "nav:left" => Nav::Left,
+                                "nav:right" => Nav::Right,
+                                "nav:home" => Nav::Home,
+                                "nav:end" => Nav::End,
+                                "nav:prev" => Nav::Prev,
+                                _ => Nav::Next,
+                            };
+                            self.start.navigate(nav)
+                        }
+                        ("enter", _) => {
+                            if self.start.selected_item().is_none() && self.start.searching() {
+                                let q = self.start.query().to_owned();
+                                self.close_start(s);
+                                self.open_run_with(s, &q);
+                                return;
+                            }
+                            self.start.activate_selection()
+                        }
+                        ("escape", _) => self.start.escape(),
+                        ("context", _) => {
+                            if let Some(Item::App(id)) = self.start.selected_item() {
+                                let pos = Point::new(MENU_WIDTH / 2.0, 120.0);
+                                self.app_menu(s, &id, pos);
+                            }
+                            Outcome::Nothing
+                        }
+                        _ => Outcome::Nothing,
+                    };
+                    self.start_outcome(s, out);
+                }
+                _ => {}
+            }
+            return;
+        }
+        if let ActionKind::Menu(cmd) = a.kind {
+            self.app_menu_command(s, &cmd);
+        }
+    }
+
+    fn update_selection(&mut self, s: &mut dyn Surfaces) {
+        let sel = self.start.selected_item();
+        let Some(ids) = &self.start_ids else {
+            return;
+        };
+        let rows: Vec<(WidgetId, Item)> = ids.rows.iter().map(|(k, v)| (*k, v.clone())).collect();
+        let Some(app) = s.app(SurfaceId::StartMenu) else {
+            return;
+        };
+        let mut focus = None;
+        for (id, item) in rows {
+            let on = sel.as_ref() == Some(&item);
+            if on {
+                focus = Some(id);
+            }
+            app.with_widget::<ListRow, _>(id, |w, cx| w.set_selected(cx, on));
+        }
+        if focus.is_some() {
+            app.set_focus(focus);
+        }
+    }
+
+    fn start_outcome(&mut self, s: &mut dyn Surfaces, out: Outcome) {
+        match out {
+            Outcome::Nothing => {}
+            Outcome::Redraw => {
+                if self.start.searching()
+                    || matches!(self.start.selected_item(), Some(Item::Category(_)))
+                {
+                    self.refresh_start(s);
+                } else {
+                    self.update_selection(s);
+                }
+            }
+            Outcome::Launch(id) => {
+                self.launch(&id, None);
+                self.close_start(s);
+            }
+            Outcome::Open(place) => {
+                self.open_place(place);
+                self.close_start(s);
+            }
+            Outcome::Power(p) => {
+                self.close_start(s);
+                self.power_request(s, p);
+            }
+            Outcome::Close => self.close_start(s),
+        }
+    }
+
+    fn launch(&mut self, id: &str, action: Option<&str>) {
+        if let Some(e) = self.start.entry(id).cloned() {
+            self.backend.launch(&e, action, &[]);
+            self.start.record_launch(id);
+        }
+    }
+
+    fn app_menu(&mut self, s: &mut dyn Surfaces, id: &str, pos: Point) {
+        let items: Vec<MenuItem> = self
+            .start
+            .app_menu(id)
+            .into_iter()
+            .map(|(label, cmd)| {
+                if label.is_empty() {
+                    MenuItem::separator()
+                } else {
+                    MenuItem::action(&label, &cmd)
+                }
+            })
+            .collect();
+        if let Some(app) = s.app(SurfaceId::StartMenu) {
+            app.open_popup(Menu::new(items), Placement::At(pos));
+        }
+    }
+
+    fn app_menu_command(&mut self, s: &mut dyn Surfaces, cmd: &str) {
+        if let Some(id) = cmd.strip_prefix("launch:") {
+            let id = id.to_owned();
+            self.launch(&id, None);
+            self.close_start(s);
+        } else if let Some(id) = cmd.strip_prefix("pin:") {
+            let list = self.start.toggle_pin(id);
+            let path = crate::model::start::pins_path(&self.base.config_home);
+            if let Err(e) = crate::model::start::save_pins(&path, &list) {
+                tracing::warn!(error = %e, "pins not saved");
+            }
+            self.refresh_start(s);
+        } else if let Some(rest) = cmd.strip_prefix("action:") {
+            if let Some((id, action)) = rest.rsplit_once(':') {
+                let (id, action) = (id.to_owned(), action.to_owned());
+                self.launch(&id, Some(&action));
+                self.close_start(s);
+            }
+        }
+    }
+
+    /// Open a place: folders in the file manager, the rest by their app.
+    fn open_place(&mut self, place: Place) {
+        let entry = |id: &str, me: &Self| -> Option<DesktopEntry> {
+            (!id.is_empty())
+                .then(|| {
+                    me.entries
+                        .iter()
+                        .find(|e| e.id.as_deref() == Some(id))
+                        .cloned()
+                })
+                .flatten()
+        };
+        let file_manager = entry(&self.settings.file_manager, self).or_else(|| {
+            self.entries
+                .iter()
+                .find(|e| e.categories.iter().any(|c| c == "FileManager"))
+                .cloned()
+        });
+        match place {
+            Place::Home | Place::Folder(_) => {
+                let dir = match place {
+                    Place::Folder(d) => self.user_dirs.get(d).map(Path::to_path_buf),
+                    _ => Some(self.base.home.clone()),
+                };
+                let (Some(fm), Some(dir)) = (file_manager, dir) else {
+                    return;
+                };
+                let uri = pinkstar_xdg::uri::path_to_uri(&dir).unwrap_or_default();
+                self.backend.launch(&fm, None, &[uri]);
+            }
+            Place::FileManager => {
+                if let Some(fm) = file_manager {
+                    self.backend.launch(&fm, None, &[]);
+                }
+            }
+            Place::Terminal => {
+                let term = entry(&self.settings.terminal, self).or_else(|| {
+                    self.entries
+                        .iter()
+                        .find(|e| e.categories.iter().any(|c| c == "TerminalEmulator"))
+                        .cloned()
+                });
+                if let Some(t) = term {
+                    self.backend.launch(&t, None, &[]);
+                }
+            }
+            Place::Settings => {
+                if let Some(e) = settings_entry(&self.entries) {
+                    self.backend.launch(&e.clone(), None, &[]);
+                }
+            }
+        }
+    }
+
+    // --- power and logout dialog --------------------------------------------
+
+    fn power_request(&mut self, s: &mut dyn Surfaces, p: Power) {
+        let Some((title, text)) = p.question() else {
+            self.backend.power(p);
+            return;
+        };
+        let spec = SurfaceSpec {
+            size: Size::new(440.0, 180.0),
+            anchor: Anchor::Center,
+            keyboard: Keyboard::Exclusive,
+            overlay: true,
+        };
+        let Some(app) = s.show(SurfaceId::Confirm, spec) else {
+            return;
+        };
+        let frame = app.add(PopupFrame::new("", 428.0).padding(0.0));
+        let dialog = app.add_child(frame, Dialog::new().default_button(1).cancel_button(0));
+        let top = app.add_child(dialog, Flex::row().spacing(16.0).cross(CrossAlign::Start));
+        app.add_child(top, Image::icon(p.icon(), 48.0));
+        let texts = app.add_child(top, Flex::column().spacing(6.0));
+        app.update_props(texts, |pr| pr.flex = 1.0);
+        app.add_child(texts, Label::new(title).style(LabelStyle::Heading));
+        app.add_child(texts, Label::paragraph(text));
+        let cancel = app.add_child(dialog, Button::new("Abbrechen"));
+        let ok = app.add_child(dialog, Button::new(p.label()).kind(ButtonKind::Default));
+        app.set_root(frame);
+        app.set_focus(Some(ok));
+        self.confirm = Some((p, ok, cancel));
+    }
+
+    pub fn confirm_open(&self) -> Option<Power> {
+        self.confirm.map(|(p, _, _)| p)
+    }
+
+    fn confirm_action(&mut self, s: &mut dyn Surfaces, a: Action) {
+        let Some((p, ok, cancel)) = self.confirm else {
+            return;
+        };
+        if a.kind != ActionKind::Clicked {
+            return;
+        }
+        if a.source == ok {
+            self.confirm = None;
+            s.hide(SurfaceId::Confirm);
+            self.backend.power(p);
+        } else if a.source == cancel {
+            self.confirm = None;
+            s.hide(SurfaceId::Confirm);
+        }
+    }
+
+    /// Escape in the confirmation dialog.
+    pub fn cancel_confirm(&mut self, s: &mut dyn Surfaces) {
+        if self.confirm.take().is_some() {
+            s.hide(SurfaceId::Confirm);
+        }
+    }
+
+    // --- run dialog -------------------------------------------------------
+
+    pub fn open_run(&mut self, s: &mut dyn Surfaces) {
+        self.open_run_with(s, "");
+    }
+
+    fn open_run_with(&mut self, s: &mut dyn Surfaces, text: &str) {
+        let names: Vec<(String, String)> = self
+            .start
+            .entries()
+            .iter()
+            .filter_map(|e| Some((e.name.clone(), e.id.clone()?)))
+            .collect();
+        let history_path = crate::model::run::history_path(&self.base.pinkstar_state_dir());
+        let dialog = crate::run::RunDialog::open(s, &history_path, names, text);
+        self.run = dialog;
+    }
+
+    fn run_action(&mut self, s: &mut dyn Surfaces, a: Action) {
+        let Some(dialog) = &mut self.run else {
+            return;
+        };
+        match dialog.action(s, a) {
+            crate::run::RunResult::Pending => {}
+            crate::run::RunResult::Cancel => {
+                s.hide(SurfaceId::Run);
+                self.run = None;
+            }
+            crate::run::RunResult::Start(target) => {
+                s.hide(SurfaceId::Run);
+                self.run = None;
+                match target {
+                    crate::model::run::RunTarget::App(id) => self.launch(&id, None),
+                    crate::model::run::RunTarget::Command(argv) => self.backend.spawn(&argv),
+                }
+            }
+        }
+    }
+
+    /// Widgets of the bar, for hosts that drive it (tests, previews).
+    pub fn bar_parts(&self) -> Option<PanelParts> {
+        self.bar.as_ref().map(|b| b.parts)
+    }
+
+    pub fn status_button(&self, kind: PopupKind) -> Option<WidgetId> {
+        let bar = self.bar.as_ref()?;
+        if kind == PopupKind::Clock {
+            return Some(bar.clock);
+        }
+        bar.status
+            .iter()
+            .find(|(k, _)| *k == kind)
+            .map(|(_, id)| *id)
+    }
+
+    /// The row of an item in the open start menu.
+    pub fn start_row(&self, item: &Item) -> Option<WidgetId> {
+        let ids = self.start_ids.as_ref()?;
+        ids.rows.iter().find(|(_, i)| *i == item).map(|(id, _)| *id)
+    }
+
+    /// Widget of a popup command row, by the label shown.
+    pub fn popup_root(&self) -> Option<WidgetId> {
+        self.popup.as_ref().map(|p| p.root)
+    }
+
+    /// Selection in the start menu, for tests and the preview.
+    pub fn start_selection(&self) -> Option<(Column, usize)> {
+        self.start.selection()
+    }
+
+    /// Places of the right column available on this machine.
+    pub fn places(
+        base: &BaseDirs,
+        entries: &[DesktopEntry],
+        settings: &PanelSettings,
+    ) -> Vec<Place> {
+        let dirs = UserDirs::load(base);
+        let mut out = vec![Place::Home];
+        for d in crate::model::start::FOLDERS {
+            if dirs.get(d).is_some_and(|p| p.is_dir() && p != base.home) {
+                out.push(Place::Folder(d));
+            }
+        }
+        if settings_entry(entries).is_some() {
+            out.push(Place::Settings);
+        }
+        let has = |cat: &str, id: &str| {
+            (!id.is_empty() && entries.iter().any(|e| e.id.as_deref() == Some(id)))
+                || entries
+                    .iter()
+                    .any(|e| e.categories.iter().any(|c| c == cat))
+        };
+        if has("FileManager", &settings.file_manager) {
+            out.push(Place::FileManager);
+        }
+        if has("TerminalEmulator", &settings.terminal) {
+            out.push(Place::Terminal);
+        }
+        let _ = UserDir::ALL;
+        out
+    }
+}
+
+/// The settings program: an entry with the `Settings` and
+/// `DesktopSettings` categories (Desktop Menu Specification).
+pub fn settings_entry(entries: &[DesktopEntry]) -> Option<&DesktopEntry> {
+    entries.iter().find(|e| {
+        e.categories.iter().any(|c| c == "DesktopSettings")
+            && e.categories.iter().any(|c| c == "Settings")
+            && !e.no_display
+    })
+}
+
+trait ChargingHint {
+    fn on_battery_is_charging(&self, b: &pinkstar_system::power::Battery) -> bool;
+}
+
+impl ChargingHint for PowerState {
+    fn on_battery_is_charging(&self, b: &pinkstar_system::power::Battery) -> bool {
+        !self.on_battery && matches!(b.state, pinkstar_system::power::BatteryState::Charging)
+    }
+}

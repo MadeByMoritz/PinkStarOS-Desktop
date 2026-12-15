@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! The panel driven headless with simulated input; every request lands in
+//! a recorder, nothing on the machine is touched.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use pinkstar_kit::event::{Event, KeyEvent, Keysym, Modifiers, MouseButton, ScrollDelta};
+use pinkstar_kit::geom::{Point, Size};
+use pinkstar_shell::backend::{Backend, NotifyCommand, SystemCommand};
+use pinkstar_shell::headless::Headless;
+use pinkstar_shell::model::start::{Item, Place, Power, StartModel};
+use pinkstar_shell::panel::{Panel, PanelSettings, PopupKind, UserInfo};
+use pinkstar_shell::surface::{SurfaceId, Surfaces};
+use pinkstar_xdg::{BaseDirs, DesktopEntry, Env, RecentApps};
+
+/// A recorder the test can read while the panel owns it.
+#[derive(Clone, Default)]
+struct Shared(Rc<RefCell<Vec<String>>>);
+
+impl Shared {
+    fn take(&self) -> Vec<String> {
+        std::mem::take(&mut self.0.borrow_mut())
+    }
+}
+
+impl Backend for Shared {
+    fn compositor(&mut self, action: &str) {
+        self.0.borrow_mut().push(format!("comp: {action}"));
+    }
+    fn system(&mut self, c: SystemCommand) {
+        self.0.borrow_mut().push(format!("system: {c:?}"));
+    }
+    fn notify(&mut self, c: NotifyCommand) {
+        self.0.borrow_mut().push(format!("notify: {c:?}"));
+    }
+    fn launch(&mut self, e: &DesktopEntry, action: Option<&str>, targets: &[String]) {
+        self.0.borrow_mut().push(format!(
+            "launch: {} {:?} {targets:?}",
+            e.id.as_deref().unwrap_or("?"),
+            action
+        ));
+    }
+    fn spawn(&mut self, argv: &[String]) {
+        self.0
+            .borrow_mut()
+            .push(format!("spawn: {}", argv.join(" ")));
+    }
+    fn power(&mut self, p: Power) {
+        self.0.borrow_mut().push(format!("power: {p:?}"));
+    }
+}
+
+fn entry(id: &str, name: &str, cats: &str) -> DesktopEntry {
+    let text = format!(
+        "[Desktop Entry]\nType=Application\nName={name}\nExec={id}\nCategories={cats}\nIcon={id}\n"
+    );
+    let mut e = DesktopEntry::parse(text.as_bytes(), Path::new("/x.desktop"), None).unwrap();
+    e.id = Some(format!("{id}.desktop"));
+    e
+}
+
+struct Rig {
+    h: Headless,
+    p: Panel,
+    log: Shared,
+    t: Instant,
+    _dir: tempfile::TempDir,
+}
+
+fn window(id: u64, desktop: u8, title: &str, focused: bool) -> pinkstar_ipc::WindowInfo {
+    pinkstar_ipc::WindowInfo {
+        id,
+        title: title.into(),
+        app_id: "foot".into(),
+        output: "OUT".into(),
+        desktop,
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+        floating: false,
+        fullscreen: false,
+        maximized: false,
+        minimized: false,
+        focused,
+        keep_above: false,
+        opacity: 1.0,
+        urgent: false,
+        server_decorations: true,
+        xwayland: false,
+    }
+}
+
+fn rig() -> Rig {
+    let dir = tempfile::tempdir().unwrap();
+    let env = Env::from_pairs([
+        ("HOME", dir.path().to_str().unwrap()),
+        ("XDG_CONFIG_HOME", dir.path().join("c").to_str().unwrap()),
+        ("XDG_STATE_HOME", dir.path().join("s").to_str().unwrap()),
+        ("XDG_DATA_HOME", dir.path().join("d").to_str().unwrap()),
+    ]);
+    let base = BaseDirs::from_env(&env);
+    let entries = vec![
+        entry("foot", "Terminal", "System;TerminalEmulator;"),
+        entry("browser", "Netz", "Network;WebBrowser;"),
+        entry("editor", "Texteditor", "Utility;TextEditor;"),
+        entry("calc", "Rechner", "Utility;"),
+        entry("files", "Dateien", "System;FileManager;"),
+    ];
+    let settings = PanelSettings {
+        keyboard_layouts: vec!["de".into(), "us".into()],
+        ..PanelSettings::default()
+    };
+    let places = Panel::places(&base, &entries, &settings);
+    let model = StartModel::new(
+        entries.clone(),
+        RecentApps::load(dir.path().join("recent.json")),
+        vec!["browser.desktop".into()],
+        places,
+    );
+    let log = Shared::default();
+    let user = UserInfo {
+        name: "Test Person".into(),
+        detail: "test".into(),
+        avatar: None,
+    };
+    let mut h = Headless::new(Size::new(1280.0, 800.0), 1.0, false);
+    let mut p = Panel::new(
+        Box::new(log.clone()),
+        base,
+        settings,
+        user,
+        entries,
+        model,
+        None,
+    );
+    p.show(&mut h);
+    p.set_compositor_state(
+        &mut h,
+        pinkstar_ipc::StateData {
+            outputs: vec![pinkstar_ipc::OutputInfo {
+                name: "OUT".into(),
+                x: 0,
+                y: 0,
+                width: 1280,
+                height: 800,
+                scale: 1.0,
+                refresh_mhz: 60_000,
+                active_desktop: 1,
+                desktops: Vec::new(),
+            }],
+            windows: vec![window(1, 1, "Eins", false), window(2, 1, "Zwei", true)],
+            focused: Some(2),
+        },
+    );
+    h.render_all();
+    Rig {
+        h,
+        p,
+        log,
+        t: Instant::now(),
+        _dir: dir,
+    }
+}
+
+impl Rig {
+    fn later(&mut self) -> Instant {
+        self.t += Duration::from_millis(500);
+        self.t
+    }
+
+    fn click(&mut self, at: Point, b: MouseButton) {
+        let t = self.later();
+        self.h.click(at, b, t);
+        self.p.process(&mut self.h);
+        self.h.render_all();
+    }
+
+    fn center(&self, s: SurfaceId, w: Option<pinkstar_kit::WidgetId>) -> Point {
+        self.h.widget_center(s, w.unwrap()).unwrap()
+    }
+
+    fn key(&mut self, s: SurfaceId, k: KeyEvent) {
+        let t = self.later();
+        self.h.event(s, Event::Key(k), t);
+        self.p.process(&mut self.h);
+        self.h.render_all();
+    }
+}
+
+#[test]
+fn orb_toggles_the_start_menu() {
+    let mut r = rig();
+    let orb = r.center(SurfaceId::Panel, r.p.bar_parts().map(|b| b.orb));
+    r.click(orb, MouseButton::Left);
+    assert!(r.h.is_shown(SurfaceId::StartMenu));
+    r.p.toggle_start(&mut r.h, Instant::now());
+    assert!(!r.h.is_shown(SurfaceId::StartMenu));
+    r.p.compositor_event(
+        &mut r.h,
+        &pinkstar_ipc::Event::Custom {
+            name: "start-menu-toggle".into(),
+        },
+    );
+    assert!(r.h.is_shown(SurfaceId::StartMenu));
+    r.key(
+        SurfaceId::StartMenu,
+        KeyEvent::press(Keysym::ESCAPE, Modifiers::NONE),
+    );
+    assert!(!r.h.is_shown(SurfaceId::StartMenu));
+}
+
+#[test]
+fn typing_in_the_search_field_searches_and_enter_launches() {
+    let mut r = rig();
+    let field = r.center(SurfaceId::Panel, r.p.bar_parts().map(|b| b.search));
+    r.click(field, MouseButton::Left);
+    r.key(SurfaceId::Panel, KeyEvent::typed('r'));
+    assert!(r.h.is_shown(SurfaceId::StartMenu));
+    r.key(SurfaceId::StartMenu, KeyEvent::typed('e'));
+    r.key(SurfaceId::StartMenu, KeyEvent::typed('c'));
+    assert_eq!(r.p.start_model().query(), "rec");
+    assert_eq!(r.p.start_model().results(), ["calc.desktop"]);
+    r.key(
+        SurfaceId::StartMenu,
+        KeyEvent::press(Keysym::RETURN, Modifiers::NONE),
+    );
+    assert_eq!(r.log.take(), ["launch: calc.desktop None []"]);
+    assert!(!r.h.is_shown(SurfaceId::StartMenu));
+}
+
+#[test]
+fn clicking_a_program_and_a_place() {
+    let mut r = rig();
+    r.p.toggle_start(&mut r.h, Instant::now());
+    r.h.render_all();
+    let row = r.p.start_row(&Item::App("browser.desktop".into()));
+    let at = r.center(SurfaceId::StartMenu, row);
+    r.click(at, MouseButton::Left);
+    assert_eq!(r.log.take(), ["launch: browser.desktop None []"]);
+    r.p.toggle_start(&mut r.h, Instant::now());
+    r.h.render_all();
+    let row = r.p.start_row(&Item::Place(Place::Home));
+    let at = r.center(SurfaceId::StartMenu, row);
+    r.click(at, MouseButton::Left);
+    let calls = r.log.take();
+    assert_eq!(calls.len(), 1);
+    assert!(calls[0].starts_with("launch: files.desktop None [\"file://"));
+}
+
+#[test]
+fn right_click_pins_a_program() {
+    let mut r = rig();
+    r.p.toggle_start(&mut r.h, Instant::now());
+    r.h.render_all();
+    // Open "Zubehör" and pin the calculator from its context menu.
+    let cat =
+        r.p.start_row(&Item::Category(pinkstar_xdg::MenuCategory::Accessories));
+    let at = r.center(SurfaceId::StartMenu, cat);
+    r.click(at, MouseButton::Left);
+    let row = r.p.start_row(&Item::App("calc.desktop".into()));
+    let at = r.center(SurfaceId::StartMenu, row);
+    r.click(at, MouseButton::Right);
+    assert_eq!(r.h.app(SurfaceId::StartMenu).unwrap().popup_count(), 1);
+    // Second entry of the menu is "Anheften".
+    let menu_y = at.y + 4.0 + 24.0 + 12.0;
+    r.click(Point::new(at.x + 20.0, menu_y), MouseButton::Left);
+    assert!(r.p.start_model().is_pinned("calc.desktop"));
+    assert!(r.log.take().is_empty());
+}
+
+#[test]
+fn logout_asks_and_cancel_does_nothing() {
+    let mut r = rig();
+    r.p.toggle_start(&mut r.h, Instant::now());
+    r.h.render_all();
+    let row = r.p.start_row(&Item::Power(Power::Shutdown));
+    let at = r.center(SurfaceId::StartMenu, row);
+    r.click(at, MouseButton::Left);
+    assert_eq!(r.p.confirm_open(), Some(Power::Shutdown));
+    assert!(r.log.take().is_empty());
+    r.p.cancel_confirm(&mut r.h);
+    assert!(!r.h.is_shown(SurfaceId::Confirm));
+    assert!(r.log.take().is_empty());
+    r.p.toggle_start(&mut r.h, Instant::now());
+    r.h.render_all();
+    let row = r.p.start_row(&Item::Power(Power::Logout));
+    let at = r.center(SurfaceId::StartMenu, row);
+    r.click(at, MouseButton::Left);
+    r.key(
+        SurfaceId::Confirm,
+        KeyEvent::press(Keysym::RETURN, Modifiers::NONE),
+    );
+    assert_eq!(r.log.take(), ["power: Logout"]);
+    assert!(!r.h.is_shown(SurfaceId::Confirm));
+}
+
+#[test]
+fn lock_needs_no_question() {
+    let mut r = rig();
+    r.p.toggle_start(&mut r.h, Instant::now());
+    r.h.render_all();
+    let row = r.p.start_row(&Item::Power(Power::Lock));
+    let at = r.center(SurfaceId::StartMenu, row);
+    r.click(at, MouseButton::Left);
+    assert_eq!(r.log.take(), ["power: Lock"]);
+}
+
+#[test]
+fn window_list_and_desktop_switcher_send_actions() {
+    let mut r = rig();
+    let tasks = r.p.bar_parts().unwrap().tasks;
+    let rect = r.h.app(SurfaceId::Panel).unwrap().rect(tasks).unwrap();
+    let first = Point::new(rect.x + 20.0, rect.y + rect.h / 2.0);
+    r.click(first, MouseButton::Left);
+    assert_eq!(r.log.take(), ["comp: window 1 activate"]);
+    let second = Point::new(rect.x + rect.w * 0.75, rect.y + rect.h / 2.0);
+    r.click(second, MouseButton::Left);
+    assert_eq!(r.log.take(), ["comp: window 2 minimize"]);
+    r.click(first, MouseButton::Middle);
+    assert_eq!(r.log.take(), ["comp: window 1 close"]);
+    r.click(first, MouseButton::Right);
+    assert_eq!(r.h.app(SurfaceId::Panel).unwrap().popup_count(), 1);
+    let sw = r.p.bar_parts().unwrap().switcher;
+    let srect = r.h.app(SurfaceId::Panel).unwrap().rect(sw).unwrap();
+    let third = Point::new(srect.x + 2.0 + 2.5 * 15.0, srect.y + srect.h / 2.0);
+    r.click(third, MouseButton::Left);
+    r.click(third, MouseButton::Left);
+    assert_eq!(r.log.take(), ["comp: desktop 3"]);
+}
+
+#[test]
+fn volume_wheel_and_popups() {
+    let mut r = rig();
+    let mut audio = pinkstar_system::audio::AudioState {
+        available: pinkstar_system::Availability::Available,
+        default_sink: Some("s".into()),
+        ..Default::default()
+    };
+    audio.sinks.push(pinkstar_system::audio::AudioDevice {
+        name: "s".into(),
+        description: "Lautsprecher".into(),
+        volume: 0.5,
+        is_default: true,
+        ..Default::default()
+    });
+    r.p.system_event(&mut r.h, pinkstar_system::Event::Audio(audio));
+    r.h.render_all();
+    let vol = r.center(SurfaceId::Panel, r.p.status_button(PopupKind::Volume));
+    let t = r.later();
+    r.h.pointer(vol, t);
+    r.h.event(
+        SurfaceId::Panel,
+        Event::Scroll {
+            pos: vol,
+            delta: ScrollDelta::Lines { x: 0.0, y: 1.0 },
+        },
+        t,
+    );
+    r.p.process(&mut r.h);
+    assert_eq!(r.log.take(), ["system: OutputVolume(0.55)"]);
+    r.click(vol, MouseButton::Left);
+    assert_eq!(r.p.popup_kind(), Some(PopupKind::Volume));
+    let clock = r.center(SurfaceId::Panel, r.p.status_button(PopupKind::Clock));
+    // A click outside closes the volume popup first, the next opens the
+    // calendar.
+    r.click(clock, MouseButton::Left);
+    r.click(clock, MouseButton::Left);
+    assert_eq!(r.p.popup_kind(), Some(PopupKind::Clock));
+    // Layout indicator shows with two layouts.
+    assert!(
+        !r.h.app(SurfaceId::Panel)
+            .unwrap()
+            .props(r.p.status_button(PopupKind::Layout).unwrap())
+            .unwrap()
+            .hidden
+    );
+}
+
+#[test]
+fn run_dialog_completes_and_starts() {
+    let mut r = rig();
+    r.p.open_run(&mut r.h);
+    assert!(r.h.is_shown(SurfaceId::Run));
+    for c in "echo hallo".chars() {
+        r.key(SurfaceId::Run, KeyEvent::typed(c));
+    }
+    r.key(
+        SurfaceId::Run,
+        KeyEvent::press(Keysym::RETURN, Modifiers::NONE),
+    );
+    assert_eq!(r.log.take(), ["spawn: echo hallo"]);
+    assert!(!r.h.is_shown(SurfaceId::Run));
+}

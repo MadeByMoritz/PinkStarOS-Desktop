@@ -26,6 +26,7 @@ Prozesse laufen als gewöhnliche Clients.
 | `crates/pinkstar-greeterd` | Login-Dienst `pinkstar-greeterd` und Text-Client `pinkstar-greeter-cli` |
 | `crates/pinkstar-system` | UI-unabhängige Anbindung der Systemdienste: Energie, Helligkeit, Netzwerk, Bluetooth, Audio, Zeit, Benachrichtigungs-Server, Tray. Beschrieben in [SYSTEM.md](SYSTEM.md) |
 | `crates/pinkstar-term` | UI-unabhängiger Kern des Terminals: PTY und Kindprozess, VT/xterm-Emulation, Scrollback mit Reflow, Auswahl, Suche, Tastatur- und Mauskodierung, Farbschema. Beschrieben in [TERMINAL.md](TERMINAL.md) |
+| `crates/pinkstar-shell` | Leiste mit Startmenü (`pinkstar-panel`), Benachrichtigungen und OSD (`pinkstar-notifyd`); reine Modelle getrennt von den Kit-Widgets. Beschrieben in [SHELL.md](SHELL.md) |
 | `crates/pinkstar-settings` | Gemeinsame Benutzer-Einstellungen aller Teile (typisierte Abschnitte, Migration, atomisches Schreiben, Live-Reload) und die Hintergrund-Rotation samt Auswahl der Bildvariante pro Ausgabe |
 
 ## Anmeldung

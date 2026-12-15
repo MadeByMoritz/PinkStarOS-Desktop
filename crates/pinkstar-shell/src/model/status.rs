@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! The status icons of the panel: which icon from the PinkStarOS theme and
+//! which tooltip each service gets. A missing service yields `None` and its
+//! icon simply disappears.
+
+use std::time::Duration;
+
+use pinkstar_system::audio::AudioState;
+use pinkstar_system::bluetooth::BluetoothState;
+use pinkstar_system::network::{Connectivity, DeviceKind, NetworkState, NmState};
+use pinkstar_system::power::{BatteryState, PowerState};
+
+/// Icon and tooltip of one status icon.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Indicator {
+    pub icon: String,
+    pub tooltip: String,
+}
+
+impl Indicator {
+    fn new(icon: impl Into<String>, tooltip: impl Into<String>) -> Self {
+        Self {
+            icon: icon.into(),
+            tooltip: tooltip.into(),
+        }
+    }
+}
+
+/// Rounded percentage text: `76 %`.
+pub fn percent(fraction: f64) -> String {
+    format!("{} %", (fraction * 100.0).round().clamp(0.0, 999.0) as u32)
+}
+
+/// Remaining time: `3:05 h`, `45 min`.
+pub fn duration_text(d: Duration) -> String {
+    let minutes = d.as_secs().div_ceil(60);
+    if minutes >= 60 {
+        format!("{}:{:02} h", minutes / 60, minutes % 60)
+    } else {
+        format!("{minutes} min")
+    }
+}
+
+/// Signal strength word of the theme: `none`, `weak`, `ok`, `good`,
+/// `excellent`.
+pub fn signal_level(strength: u8) -> &'static str {
+    match strength {
+        0..=19 => "none",
+        20..=39 => "weak",
+        40..=59 => "ok",
+        60..=79 => "good",
+        _ => "excellent",
+    }
+}
+
+pub fn network(state: &NetworkState) -> Option<Indicator> {
+    if !state.available.is_available() {
+        return None;
+    }
+    if state.airplane_mode() {
+        return Some(Indicator::new("airplane-mode", "Flugmodus"));
+    }
+    let limited = matches!(
+        state.connectivity,
+        Connectivity::Limited | Connectivity::Portal | Connectivity::None
+    );
+    let primary = state.primary();
+    let wifi = state
+        .wifi_networks()
+        .into_iter()
+        .find(|n| n.access_point.connected);
+    let wired = primary.is_some_and(|p| p.kind.contains("ethernet"))
+        || (wifi.is_none()
+            && state
+                .devices
+                .iter()
+                .any(|d| d.kind == DeviceKind::Ethernet && d.active_connection.is_some()));
+    let connecting = matches!(state.state, NmState::Connecting);
+    let has_wifi_device = state.devices.iter().any(|d| d.kind == DeviceKind::Wifi);
+    if let Some(net) = wifi.filter(|_| !wired) {
+        let ap = &net.access_point;
+        let (icon, extra) = if limited {
+            ("network-wireless-no-route".to_owned(), ", eingeschränkt")
+        } else {
+            (
+                format!("network-wireless-signal-{}", signal_level(ap.strength)),
+                "",
+            )
+        };
+        return Some(Indicator::new(
+            icon,
+            format!("WLAN: {} ({} %{extra})", ap.ssid, ap.strength),
+        ));
+    }
+    if wired {
+        let name = primary.map(|p| p.id.clone()).unwrap_or_default();
+        let icon = if limited {
+            "network-wired-no-route"
+        } else {
+            "network-wired"
+        };
+        let text = if name.is_empty() {
+            "Kabelnetzwerk verbunden".to_owned()
+        } else {
+            format!("Kabelnetzwerk: {name}")
+        };
+        return Some(Indicator::new(icon, text));
+    }
+    // Devices NetworkManager leaves alone (ifupdown, wpa_supplicant) can
+    // still carry the connection; an address with a gateway tells.
+    let unmanaged = state.devices.iter().find(|d| {
+        !d.managed
+            && matches!(d.kind, DeviceKind::Wifi | DeviceKind::Ethernet)
+            && d.ip4
+                .as_ref()
+                .is_some_and(|ip| !ip.addresses.is_empty() && ip.gateway.is_some())
+    });
+    if let Some(d) = unmanaged {
+        let (icon, kind) = if d.kind == DeviceKind::Wifi {
+            ("network-wireless-connected", "WLAN")
+        } else {
+            ("network-wired", "Kabelnetzwerk")
+        };
+        return Some(Indicator::new(
+            icon,
+            format!("{kind} {} verbunden (ohne NetworkManager)", d.interface),
+        ));
+    }
+    if connecting {
+        let icon = if has_wifi_device {
+            "network-wireless-acquiring"
+        } else {
+            "network-wired-acquiring"
+        };
+        return Some(Indicator::new(icon, "Verbindung wird hergestellt …"));
+    }
+    if has_wifi_device && !state.wireless_enabled {
+        return Some(Indicator::new("network-wireless-offline", "WLAN ist aus"));
+    }
+    if has_wifi_device {
+        return Some(Indicator::new(
+            "network-wireless-disconnected",
+            "Nicht verbunden",
+        ));
+    }
+    Some(Indicator::new("network-offline", "Nicht verbunden"))
+}
+
+pub fn bluetooth(state: &BluetoothState) -> Option<Indicator> {
+    if !state.available.is_available() || state.adapters.is_empty() {
+        return None;
+    }
+    if !state.powered() {
+        return Some(Indicator::new("bluetooth-disabled", "Bluetooth ist aus"));
+    }
+    let connected: Vec<&str> = state
+        .devices
+        .iter()
+        .filter(|d| d.connected)
+        .map(|d| d.name.as_str())
+        .collect();
+    Some(match connected.as_slice() {
+        [] => Indicator::new("bluetooth-active", "Bluetooth ist an"),
+        [one] => Indicator::new("bluetooth-connected", format!("Bluetooth: {one}")),
+        many => Indicator::new(
+            "bluetooth-connected",
+            format!("Bluetooth: {} Geräte verbunden", many.len()),
+        ),
+    })
+}
+
+/// Theme icon for an output volume.
+pub fn volume_icon(volume: f64, muted: bool) -> &'static str {
+    if muted || volume <= 0.005 {
+        "audio-volume-muted"
+    } else if volume < 0.34 {
+        "audio-volume-low"
+    } else if volume < 0.67 {
+        "audio-volume-medium"
+    } else if volume <= 1.005 {
+        "audio-volume-high"
+    } else {
+        "audio-volume-overamplified"
+    }
+}
+
+pub fn volume(state: &AudioState) -> Option<Indicator> {
+    if !state.available.is_available() {
+        return None;
+    }
+    let out = state.output()?;
+    let tip = if out.muted {
+        format!("Lautstärke: stumm ({})", out.description)
+    } else {
+        format!("Lautstärke: {} ({})", percent(out.volume), out.description)
+    };
+    Some(Indicator::new(volume_icon(out.volume, out.muted), tip))
+}
+
+/// Battery level icon with the face of the PinkStarOS theme, in steps of
+/// ten percent.
+pub fn battery_icon(percentage: f64, charging: bool) -> String {
+    let step = ((percentage / 10.0).round() * 10.0).clamp(0.0, 100.0) as u32;
+    if charging {
+        format!("battery-level-{step}-charging")
+    } else {
+        format!("battery-level-{step}")
+    }
+}
+
+pub fn battery(state: &PowerState) -> Option<Indicator> {
+    if !state.upower.is_available() {
+        return None;
+    }
+    let b = state.battery.as_ref()?;
+    let pct = format!("{} %", b.percentage.round().clamp(0.0, 100.0) as u32);
+    let charging = matches!(
+        b.state,
+        BatteryState::Charging | BatteryState::PendingCharge
+    );
+    let tip = match b.state {
+        BatteryState::Full => format!("Akku: {pct}, vollständig geladen"),
+        BatteryState::Charging => match b.time_to_full {
+            Some(d) => format!("Akku: {pct}, wird geladen, voll in {}", duration_text(d)),
+            None => format!("Akku: {pct}, wird geladen"),
+        },
+        BatteryState::Discharging => match b.time_to_empty {
+            Some(d) => format!("Akku: {pct}, noch {}", duration_text(d)),
+            None => format!("Akku: {pct}"),
+        },
+        BatteryState::PendingCharge | BatteryState::PendingDischarge => {
+            format!("Akku: {pct}, am Netzteil, lädt nicht")
+        }
+        BatteryState::Empty => format!("Akku: {pct}, leer"),
+        BatteryState::Unknown => format!("Akku: {pct}"),
+    };
+    Some(Indicator::new(battery_icon(b.percentage, charging), tip))
+}
+
+/// German state word of the battery for the battery popup.
+pub fn battery_state_text(state: BatteryState) -> &'static str {
+    match state {
+        BatteryState::Charging => "Wird geladen",
+        BatteryState::Discharging => "Akkubetrieb",
+        BatteryState::Full => "Vollständig geladen",
+        BatteryState::Empty => "Leer",
+        BatteryState::PendingCharge | BatteryState::PendingDischarge => "Am Netzteil, lädt nicht",
+        BatteryState::Unknown => "Unbekannt",
+    }
+}
+
+/// Short layout label (`DE`, `US`) when more than one layout is set up.
+pub fn keyboard_layout(layouts: &[String], active: usize) -> Option<Indicator> {
+    if layouts.len() < 2 {
+        return None;
+    }
+    let current = layouts.get(active).or(layouts.first())?;
+    let all = layouts
+        .iter()
+        .map(|l| l.to_uppercase())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(Indicator::new(
+        current.to_uppercase(),
+        format!(
+            "Tastaturbelegung: {} (eingerichtet: {all})",
+            current.to_uppercase()
+        ),
+    ))
+}
+
+/// The bell: count of notifications in the history and do-not-disturb.
+pub fn bell(count: usize, dnd: bool) -> Indicator {
+    let icon = if dnd {
+        "notifications-disabled"
+    } else if count > 0 {
+        "notification-new"
+    } else {
+        "notification"
+    };
+    let tip = match (count, dnd) {
+        (0, false) => "Keine Benachrichtigungen".to_owned(),
+        (0, true) => "Nicht stören ist an".to_owned(),
+        (1, d) => format!(
+            "1 Benachrichtigung{}",
+            if d { ", nicht stören" } else { "" }
+        ),
+        (n, d) => format!(
+            "{n} Benachrichtigungen{}",
+            if d { ", nicht stören" } else { "" }
+        ),
+    };
+    Indicator::new(icon, tip)
+}
+
+/// Strength icon for a row of the WLAN list.
+pub fn wifi_row_icon(strength: u8, secure: bool) -> String {
+    let lvl = signal_level(strength);
+    if secure && lvl != "none" {
+        format!("network-wireless-signal-{lvl}-secure")
+    } else {
+        format!("network-wireless-signal-{lvl}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pinkstar_system::power::{Battery, WarningLevel};
+    use pinkstar_system::Availability;
+
+    #[test]
+    fn text_helpers() {
+        assert_eq!(percent(0.456), "46 %");
+        assert_eq!(
+            duration_text(Duration::from_secs(3 * 3600 + 5 * 60)),
+            "3:05 h"
+        );
+        assert_eq!(duration_text(Duration::from_secs(44 * 60 + 1)), "45 min");
+        assert_eq!(signal_level(85), "excellent");
+        assert_eq!(signal_level(10), "none");
+        assert_eq!(wifi_row_icon(50, true), "network-wireless-signal-ok-secure");
+        assert_eq!(wifi_row_icon(5, true), "network-wireless-signal-none");
+    }
+
+    #[test]
+    fn volume_icons_follow_the_level() {
+        assert_eq!(volume_icon(0.5, true), "audio-volume-muted");
+        assert_eq!(volume_icon(0.0, false), "audio-volume-muted");
+        assert_eq!(volume_icon(0.2, false), "audio-volume-low");
+        assert_eq!(volume_icon(0.5, false), "audio-volume-medium");
+        assert_eq!(volume_icon(1.0, false), "audio-volume-high");
+        assert_eq!(volume_icon(1.3, false), "audio-volume-overamplified");
+    }
+
+    #[test]
+    fn battery_icon_and_tooltip() {
+        assert_eq!(battery_icon(76.0, false), "battery-level-80");
+        assert_eq!(battery_icon(3.0, true), "battery-level-0-charging");
+        assert_eq!(battery_icon(100.0, false), "battery-level-100");
+        let mut s = PowerState {
+            upower: Availability::Available,
+            ..PowerState::default()
+        };
+        assert_eq!(battery(&s), None);
+        s.battery = Some(Battery {
+            percentage: 64.4,
+            state: BatteryState::Discharging,
+            time_to_empty: Some(Duration::from_secs(2 * 3600 + 10 * 60)),
+            time_to_full: None,
+            icon_name: String::new(),
+            warning: WarningLevel::None,
+        });
+        let b = battery(&s);
+        assert_eq!(
+            b,
+            Some(Indicator::new(
+                "battery-level-60",
+                "Akku: 64 %, noch 2:10 h"
+            ))
+        );
+        s.upower = Availability::Unavailable;
+        assert_eq!(battery(&s), None);
+    }
+
+    #[test]
+    fn missing_services_hide_their_icons() {
+        assert_eq!(network(&NetworkState::default()), None);
+        assert_eq!(bluetooth(&BluetoothState::default()), None);
+        assert_eq!(volume(&AudioState::default()), None);
+        assert_eq!(keyboard_layout(&["de".into()], 0), None);
+        let k = keyboard_layout(&["de".into(), "us".into()], 1);
+        assert_eq!(k.map(|k| k.icon), Some("US".to_owned()));
+    }
+
+    #[test]
+    fn bell_counts() {
+        assert_eq!(bell(0, false).icon, "notification");
+        assert_eq!(bell(3, false).tooltip, "3 Benachrichtigungen");
+        assert_eq!(bell(1, true).icon, "notifications-disabled");
+    }
+}
