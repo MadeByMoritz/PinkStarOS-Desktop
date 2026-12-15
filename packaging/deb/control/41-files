@@ -1,0 +1,8 @@
+# requires: bin:pinkstar-files
+Package: pinkstaros-files
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: file manager of the PinkStarOS desktop
+ File manager with tabs, trash, drives, search and thumbnails.

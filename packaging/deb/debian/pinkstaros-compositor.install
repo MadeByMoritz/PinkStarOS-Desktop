@@ -1,0 +1,3 @@
+usr/bin/pinkstar-comp
+usr/bin/pinkstarctl
+packaging/deb/files/pinkstaros.desktop usr/share/wayland-sessions/

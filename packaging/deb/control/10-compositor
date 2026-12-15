@@ -1,0 +1,27 @@
+# requires: bin:pinkstar-comp bin:pinkstarctl
+# Smithay opens libEGL.so.1 with dlopen (GLES renderer), so dpkg-shlibdeps
+# cannot see it: libegl1 is listed by hand.
+Package: pinkstaros-compositor
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ libegl1,
+ xkb-data,
+Recommends:
+ foot | x-terminal-emulator,
+ pinkstaros-backgrounds,
+ pinkstaros-fonts,
+ pinkstaros-theme-cursors,
+ pinkstaros-theme-icons,
+ xwayland,
+Suggests:
+ pinkstaros-desktop,
+Description: Wayland compositor of the PinkStarOS desktop
+ pinkstar-comp is the Wayland compositor of PinkStarOS: outputs, input,
+ window management with free placement and tiling, server side decorations,
+ backgrounds and an IPC socket. It runs on DRM/KMS through libseat (logind
+ or seatd) and has a headless mode for tests and screenshots.
+ .
+ The package also contains pinkstarctl, the command line client of the IPC
+ socket, and a wayland-sessions entry for display managers.

@@ -1,0 +1,8 @@
+# requires: bin:pinkstar-calc
+Package: pinkstaros-calc
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: calculator of the PinkStarOS desktop
+ Desktop calculator.

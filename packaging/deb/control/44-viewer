@@ -1,0 +1,8 @@
+# requires: bin:pinkstar-viewer
+Package: pinkstaros-viewer
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: image viewer of the PinkStarOS desktop
+ Shows pictures with zoom, rotation and a slide show.

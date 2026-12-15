@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PinkStarOS
+Comment=PinkStarOS desktop on Wayland
+Exec=pinkstar-comp
+TryExec=pinkstar-comp
+DesktopNames=PinkStarOS

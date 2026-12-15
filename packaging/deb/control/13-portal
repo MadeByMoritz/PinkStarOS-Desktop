@@ -1,0 +1,10 @@
+# requires: bin:pinkstar-portal path:packaging/portal
+Package: pinkstaros-portal
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ xdg-desktop-portal,
+Description: desktop portal backend of the PinkStarOS desktop
+ xdg-desktop-portal backend of PinkStarOS: file chooser, screenshots and
+ settings for sandboxed and regular applications.

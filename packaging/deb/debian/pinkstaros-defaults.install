@@ -1,0 +1,4 @@
+packaging/deb/files/defaults/50-pinkstaros-dns.conf usr/lib/systemd/resolved.conf.d/
+packaging/deb/files/defaults/pinkstaros.sources etc/chrony/sources.d/
+packaging/deb/files/defaults/cursor.theme usr/share/pinkstaros/defaults/
+packaging/deb/files/defaults/90_pinkstaros-defaults.gschema.override usr/share/glib-2.0/schemas/

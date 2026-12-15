@@ -1,0 +1,8 @@
+# requires: bin:pinkstar-sysmon
+Package: pinkstaros-sysmon
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: system monitor of the PinkStarOS desktop
+ Shows processes, processor, memory, disks, network and sensors.

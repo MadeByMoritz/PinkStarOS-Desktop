@@ -1,0 +1,9 @@
+# requires: path:packaging/themes
+Package: pinkstaros-theme-gtk-qt
+Section: graphics
+Architecture: all
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+Description: GTK and Qt themes of the PinkStarOS desktop
+ Makes GTK and Qt applications look like the rest of the PinkStarOS desktop.

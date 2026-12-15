@@ -1,0 +1,49 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH PINKSTARCTL 1 2026-12-15 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+pinkstarctl \- control the PinkStarOS compositor
+.SH SYNOPSIS
+.B pinkstarctl
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+.B pinkstarctl
+sends requests to the IPC socket of
+.BR pinkstar-comp (1)
+and prints the answer.
+.SH COMMANDS
+.TP
+.BR state " [" \-\-json ]
+Show outputs, desktops and windows.
+.TP
+.BI action " action ..."
+Run an action, for example
+.B action desktop 2
+or
+.BR "action window 7 close" .
+The actions are the same as in the key bindings of compositor.toml.
+.TP
+.BI screenshot " file " [ output ]
+Save a PNG of an output.
+.TP
+.B subscribe
+Print events as JSON lines until interrupted.
+.TP
+.B reload
+Reload compositor.toml.
+.TP
+.B quit
+Leave the compositor.
+.TP
+.BR help ", " \-h ", " \-\-help
+Show a short help.
+.SH ENVIRONMENT
+.TP
+.B PINKSTAR_SOCKET
+Path of the socket; default
+.IR $XDG_RUNTIME_DIR/pinkstaros/comp.sock .
+.SH EXIT STATUS
+0 on success, 1 when the compositor cannot be reached or rejects the
+request.
+.SH SEE ALSO
+.BR pinkstar-comp (1)

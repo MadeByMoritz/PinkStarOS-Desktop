@@ -1,0 +1,8 @@
+# requires: bin:pinkstar-settings
+Package: pinkstaros-settings
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: settings application of the PinkStarOS desktop
+ Settings for appearance, display, input, network, sound, power and users.

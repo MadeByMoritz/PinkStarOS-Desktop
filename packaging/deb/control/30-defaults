@@ -1,0 +1,21 @@
+# requires: path:assets/icons path:assets/cursors path:assets/fonts
+Package: pinkstaros-defaults
+Section: misc
+Architecture: all
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+ chrony,
+ gsettings-desktop-schemas,
+ pinkstaros-fonts,
+ pinkstaros-theme-cursors,
+ pinkstaros-theme-icons,
+Recommends:
+ systemd-resolved,
+Description: default settings of the PinkStarOS desktop
+ System wide defaults of PinkStarOS, each as a drop-in that the
+ administrator can override:
+  - DNS over TLS through dns.moritzlabs.de (systemd-resolved),
+  - time from the MoritzLabs NTP and NTS servers (chrony),
+  - PinkStarOS as default cursor theme (x-cursor-theme alternative),
+  - icon theme, cursor theme and fonts for GTK applications (GSettings).

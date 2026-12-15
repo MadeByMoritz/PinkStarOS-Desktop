@@ -1,0 +1,10 @@
+# requires: bin:pinkstar-session path:packaging/session
+Package: pinkstaros-session
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ pinkstaros-compositor (= ${binary:Version}),
+Description: session startup of the PinkStarOS desktop
+ Starts the PinkStarOS desktop session: compositor, shell processes and the
+ user services of a graphical login.

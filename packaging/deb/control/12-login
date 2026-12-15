@@ -1,0 +1,21 @@
+# requires: bin:pinkstar-greeterd bin:pinkstar-greeter-cli path:packaging/login
+Package: pinkstaros-login
+Section: admin
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ libpam-runtime,
+ libpam-systemd,
+ pinkstaros-compositor (= ${binary:Version}),
+Recommends:
+ accountsservice,
+Description: login daemon of the PinkStarOS desktop
+ pinkstar-greeterd runs the graphical login screen of PinkStarOS on a
+ virtual terminal, authenticates users with PAM and starts their sessions.
+ pinkstar-greeter-cli is a text front end for tests.
+ .
+ The systemd unit pinkstar-greeterd.service is installed but neither
+ enabled nor started, and it is no display-manager.service alias. Using it
+ as the login screen is a deliberate step, see
+ /usr/share/doc/pinkstaros-login/README.Debian.

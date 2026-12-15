@@ -1,0 +1,26 @@
+Source: pinkstaros-desktop
+Section: x11
+Priority: optional
+Maintainer: Moritz Eckhard Nickel <166907943+moritz-eckhard-nickel@users.noreply.github.com>
+Rules-Requires-Root: no
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-sequence-installsysusers,
+ jq,
+ pkgconf,
+ libdrm-dev,
+ libegl-dev,
+ libgbm-dev,
+ libgles-dev,
+ libinput-dev,
+ libpam0g-dev,
+ libpixman-1-dev,
+ libseat-dev,
+ libudev-dev,
+ libwayland-dev,
+ libxkbcommon-dev,
+ dbus-daemon <!nocheck>,
+Standards-Version: 4.7.2
+Homepage: https://github.com/MadeByMoritz/PinkStarOS-Desktop
+Vcs-Browser: https://github.com/MadeByMoritz/PinkStarOS-Desktop
+Vcs-Git: https://github.com/MadeByMoritz/PinkStarOS-Desktop.git

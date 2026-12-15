@@ -1,0 +1,8 @@
+# requires: bin:pinkstar-shell
+Package: pinkstaros-shell
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: shell of the PinkStarOS desktop
+ Panel, start menu, notifications and lock screen of the desktop.
