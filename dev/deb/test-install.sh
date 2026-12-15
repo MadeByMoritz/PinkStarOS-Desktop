@@ -1,0 +1,166 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+# Installation test of the PinkStarOS packages in a fresh Debian 13 container.
+#
+#   dev/deb/test-install.sh <debs of version N> [<debs of version N+1>]
+#
+# Recreates the container pinkstar-trixie-test (images:debian/13), installs
+# every .deb of the first directory with apt (dependencies from Debian),
+# checks files, programs, a headless frame of the compositor (Pixman),
+# themes, fonts, DNS and time defaults, then removes and purges everything
+# and checks what is left. With a second directory it installs N again and
+# upgrades to N+1. The container is stopped at the end, not deleted.
+# Results: dist/deb-test/ (report.txt, screenshot, logs).
+#
+# Every check is reported as [ok] or [FEHLER]; the exit status is 1 when one
+# of them failed.
+set -eu
+
+REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+CT=${CONTAINER:-pinkstar-trixie-test}
+IMAGE=images:debian/13
+[ $# -ge 1 ] || { echo "usage: $0 <debs N> [<debs N+1>]" >&2; exit 2; }
+DEBS_N=$(CDPATH= cd -- "$1" && pwd)
+DEBS_NEXT=${2:+$(CDPATH= cd -- "$2" && pwd)}
+OUT=$REPO/dist/deb-test
+rm -rf "$OUT"
+mkdir -p "$OUT"
+REPORT=$OUT/report.txt
+: >"$REPORT"
+FAILED=0
+
+say() { printf '%s\n' "$*" | tee -a "$REPORT"; }
+in_ct() { incus exec "$CT" -- "$@"; }
+# check <description> <shell code run as root in the container>
+check() {
+    desc=$1
+    shift
+    if in_ct sh -c "$1" >>"$OUT/checks.log" 2>&1; then
+        say "[ok] $desc"
+    else
+        say "[FEHLER] $desc"
+        FAILED=1
+    fi
+}
+
+push_debs() {
+    in_ct rm -rf "/root/$2"
+    in_ct mkdir -p "/root/$2"
+    for f in "$1"/*.deb; do
+        incus file push "$f" "$CT/root/$2/"
+    done
+}
+
+install_all() {
+    in_ct sh -c "DEBIAN_FRONTEND=noninteractive apt-get install -y /root/$1/*.deb" \
+        >"$OUT/apt-install-$1.log" 2>&1
+}
+
+pkg_names() { in_ct sh -c "for f in /root/$1/*.deb; do dpkg-deb -f \"\$f\" Package; done"; }
+
+say "== Container $CT"
+incus delete --force "$CT" >/dev/null 2>&1 || true
+incus launch "$IMAGE" "$CT" >/dev/null
+i=0
+until in_ct getent hosts deb.debian.org >/dev/null 2>&1; do
+    i=$((i + 1))
+    [ $i -lt 60 ] || { echo "kein Netz im Container" >&2; exit 1; }
+    sleep 1
+done
+in_ct sh -c 'apt-get update -qq'
+push_debs "$DEBS_N" n
+
+say "== Paketgrößen (Datei / installiert)"
+for f in "$DEBS_N"/*.deb; do
+    size=$(stat -c %s "$f")
+    inst=$(dpkg-deb -f "$f" Installed-Size)
+    printf '%-44s %8s KiB  %8s KiB\n' "$(basename "$f")" $((size / 1024)) "$inst" | tee -a "$REPORT"
+done
+
+say "== Installation (apt, Version N)"
+if install_all n; then say "[ok] apt install aller Pakete"; else say "[FEHLER] apt install (siehe apt-install-n.log)"; FAILED=1; fi
+in_ct sh -c 'dpkg-query -W -f="\${Installed-Size}\n" | awk "{s+=\$1} END {print s}"' >"$OUT/installed-total-kib.txt"
+say "Gesamt installiert im Container inkl. Debian-Abhängigkeiten: $(cat "$OUT/installed-total-kib.txt") KiB"
+check "dpkg --audit sauber" 'test -z "$(dpkg --audit)"'
+
+say "== Dateien"
+check "Compositor und pinkstarctl in /usr/bin" 'test -x /usr/bin/pinkstar-comp && test -x /usr/bin/pinkstarctl'
+check "Session-Datei" 'grep -q "^Exec=pinkstar-comp" /usr/share/wayland-sessions/pinkstaros.desktop'
+check "greeterd in /usr/sbin, CLI in /usr/bin" 'test -x /usr/sbin/pinkstar-greeterd && test -x /usr/bin/pinkstar-greeter-cli'
+check "PAM-Dienste" 'test -f /etc/pam.d/pinkstar-login && test -f /etc/pam.d/pinkstar-greeter'
+check "greeter.toml als Conffile" 'test -f /etc/pinkstaros/greeter.toml && dpkg-query -W -f="\${Conffiles}" pinkstaros-login | grep -q /etc/pinkstaros/greeter.toml'
+check "systemd-Unit, sysusers, tmpfiles" 'test -f /usr/lib/systemd/system/pinkstar-greeterd.service && test -f /usr/lib/sysusers.d/pinkstar-greeter.conf && test -f /usr/lib/tmpfiles.d/pinkstar-greeter.conf'
+check "Systembenutzer pinkstar-greeter angelegt" 'getent passwd pinkstar-greeter | grep -q ":/var/lib/pinkstar-greeter:/usr/sbin/nologin$"'
+check "Verzeichnis /var/lib/pinkstar-greeter" 'test "$(stat -c %U:%a /var/lib/pinkstar-greeter)" = pinkstar-greeter:750'
+check "greeterd-Dienst NICHT aktiviert, nicht gestartet" 'test "$(systemctl is-enabled pinkstar-greeterd.service)" = disabled && ! systemctl is-active -q pinkstar-greeterd.service'
+check "kein display-manager.service" '! systemctl cat display-manager.service >/dev/null 2>&1'
+check "Manpages" 'for m in man1/pinkstar-comp.1 man1/pinkstarctl.1 man1/pinkstar-greeter-cli.1 man8/pinkstar-greeterd.8; do test -f /usr/share/man/$m.gz || exit 1; done'
+check "THIRD-PARTY-LICENSES und CREDITS in jedem Paket" 'for p in $(dpkg-query -W -f="\${Package}\n" "pinkstaros-*"); do test -f /usr/share/doc/$p/THIRD-PARTY-LICENSES.gz && ls /usr/share/doc/$p/CREDITS.md* >/dev/null && test -f /usr/share/doc/$p/copyright || { echo $p; exit 1; }; done'
+check "45 Hintergründe" 'test "$(ls /usr/share/backgrounds/pinkstaros/*.jpg | wc -l)" = 45'
+check "Avatare" 'ls /usr/share/pinkstaros/avatars/*.png >/dev/null'
+
+say "== Programme"
+check "pinkstar-comp --help" 'pinkstar-comp --help | grep -q headless'
+check "pinkstarctl --help" 'pinkstarctl --help | grep -q screenshot'
+check "pinkstar-greeter-cli startet (ohne Daemon: Verbindungsfehler)" 'pinkstar-greeter-cli --socket /nonexistent users 2>&1 | grep -q nonexistent'
+check "pinkstar-greeterd --help (Usage auf stderr)" 'pinkstar-greeterd --help 2>&1 | grep -q usage'
+check "greeterd Testmodus + CLI: Benutzerliste" 'useradd -m tester 2>/dev/null || true; runuser -u tester -- sh -c "pinkstar-greeterd --test-mode --socket /tmp/g.sock & p=\$!; sleep 1; pinkstar-greeter-cli --socket /tmp/g.sock users; r=\$?; kill \$p; exit \$r" | grep -q alice'
+
+say "== Compositor headless (Pixman)"
+in_ct sh -c 'useradd -m tester 2>/dev/null || true; install -d -o tester -m 700 /run/user/tester'
+check "Bildschirmfoto 1280x720" 'runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/tester PINKSTAR_LOG=info pinkstar-comp --headless --software --size 1280x720 --screenshot /tmp/shot.png --screenshot-delay 2500 >/tmp/comp.log 2>&1 && test -s /tmp/shot.png'
+incus file pull "$CT/tmp/shot.png" "$OUT/headless.png" 2>/dev/null || true
+incus file pull "$CT/tmp/comp.log" "$OUT/comp.log" 2>/dev/null || true
+check "Hintergründe aus /usr/share/backgrounds gefunden" 'grep -q "pictures=45" /tmp/comp.log'
+check "Cursor-Thema PinkStarOS geladen" 'grep -q "cursor theme" /tmp/comp.log && grep -q PinkStarOS /tmp/comp.log'
+check "IPC: pinkstarctl state gegen laufenden Compositor" 'runuser -u tester -- sh -c "export XDG_RUNTIME_DIR=/run/user/tester; pinkstar-comp --headless --software >/tmp/comp2.log 2>&1 & p=\$!; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; pinkstarctl state >/tmp/state.txt 2>&1 && break; done; pinkstarctl quit; wait \$p; grep -q HEADLESS-1 /tmp/state.txt"'
+
+say "== Themen und Schriften"
+check "x-cursor-theme zeigt auf PinkStarOS (Standard aus pinkstaros-defaults)" 'update-alternatives --query x-cursor-theme | grep -q "^Value: /usr/share/pinkstaros/defaults/cursor.theme" && grep -q "^Inherits=PinkStarOS" /usr/share/icons/default/index.theme && test -f /usr/share/icons/PinkStarOS/cursors/left_ptr'
+check "Icon-Thema mit Cache und index.theme" 'test -f /usr/share/icons/PinkStarOS/index.theme && test -f /usr/share/icons/PinkStarOS/icon-theme.cache && test -f /usr/share/icons/PinkStarOS/48x48/places/folder.png'
+check "GSettings-Standard icon-theme/cursor-theme" 'command -v gsettings >/dev/null || apt-get install -y -qq libglib2.0-bin >/dev/null; test "$(runuser -u tester -- gsettings get org.gnome.desktop.interface icon-theme)" = "'"'"'PinkStarOS'"'"'" && test "$(runuser -u tester -- gsettings get org.gnome.desktop.interface cursor-theme)" = "'"'"'PinkStarOS'"'"'"'
+check "fc-list zeigt Moritz Beat, Pulse, Code" 'fc-list | grep -q "Moritz Beat" && fc-list | grep -q "Moritz Pulse" && fc-list | grep -q "Moritz Code"'
+check "fc-match sans-serif -> Moritz Beat, monospace -> Moritz Code" 'fc-match sans-serif | grep -q "Moritz Beat" && fc-match monospace | grep -q "Moritz Code"'
+in_ct sh -c 'fc-list | grep -i moritz | sort' >"$OUT/fc-list.txt" 2>&1 || true
+
+say "== DNS und Zeit"
+check "resolved-Drop-in aktiv (DNS over TLS)" 'systemctl is-active -q systemd-resolved && resolvectl dns | grep -q "85.121.53.68#1.dns.frankfurt.moritzlabs.de" && resolvectl status | grep -q "+DNSOverTLS"'
+check "Namensauflösung über DNS over TLS" 'resolvectl query --cache=no debian.org'
+# chronyd cannot set the clock in an unprivileged container, the service
+# stays down there. chronyd -Q only measures; each server line of the
+# package file on its own (the test network has no IPv6, hence -4).
+check "jede Quelle aus pinkstaros.sources liefert Zeit (inkl. NTS)" 'grep -q "^server nts.moritzlabs.de .*nts" /etc/chrony/sources.d/pinkstaros.sources && grep "^server" /etc/chrony/sources.d/pinkstaros.sources | while read -r line; do timeout 60 chronyd -4 -Q -t 45 "$line" 2>&1 | grep -q "System clock wrong by" || { echo "keine Zeit: $line"; exit 1; }; done'
+in_ct sh -c 'resolvectl status; cat /etc/chrony/sources.d/pinkstaros.sources' >"$OUT/dns-time.txt" 2>&1 || true
+
+say "== Entfernen"
+PKGS=$(pkg_names n | tr '\n' ' ')
+check "apt remove" "DEBIAN_FRONTEND=noninteractive apt-get remove -y $PKGS"
+check "nach remove: Programme weg, Conffiles bleiben" 'test ! -e /usr/bin/pinkstar-comp && test ! -e /usr/share/icons/PinkStarOS && test -f /etc/pinkstaros/greeter.toml && test -f /etc/chrony/sources.d/pinkstaros.sources'
+check "nach remove: Alternative und DNS-Drop-in weg" '! update-alternatives --query x-cursor-theme 2>/dev/null | grep -q pinkstaros && test ! -e /usr/lib/systemd/resolved.conf.d/50-pinkstaros-dns.conf'
+check "dpkg --purge" "dpkg --purge $PKGS"
+check "nach purge: nichts mehr im dpkg-Bestand" 'test -z "$(dpkg -l "pinkstaros-*" 2>/dev/null | grep "^[a-z][a-z] ")"'
+in_ct sh -c 'find / -xdev \( -path /proc -o -path /sys -o -path /root/n -o -path /root/next \) -prune -o \( -iname "*pinkstar*" -print \) 2>/dev/null' >"$OUT/leftovers.txt" || true
+say "Reste nach purge (erwartet: Benutzer pinkstar-greeter samt /var/lib, Testdateien):"
+sed 's/^/  /' "$OUT/leftovers.txt" | tee -a "$REPORT"
+check "nach purge: /etc/pinkstaros und chrony-Quelle weg" 'test ! -e /etc/pinkstaros && test ! -e /etc/chrony/sources.d/pinkstaros.sources'
+
+if [ -n "$DEBS_NEXT" ]; then
+    say "== Upgrade N -> N+1"
+    push_debs "$DEBS_NEXT" next
+    v_n=$(in_ct sh -c 'dpkg-deb -f /root/n/pinkstaros-desktop_*.deb Version')
+    v_next=$(in_ct sh -c 'dpkg-deb -f /root/next/pinkstaros-desktop_*.deb Version')
+    say "N = $v_n, N+1 = $v_next"
+    check "N wieder installieren" "DEBIAN_FRONTEND=noninteractive apt-get install -y /root/n/*.deb"
+    in_ct sh -c 'echo "# lokale Änderung" >>/etc/pinkstaros/greeter.toml'
+    check "apt install N+1 (Upgrade, geänderte Conffile behalten)" "DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold /root/next/*.deb"
+    check "alle Pakete auf N+1" "test -z \"\$(dpkg-query -W -f='\${Package} \${Version}\n' 'pinkstaros-*' | grep -v ' $v_next\$')\""
+    check "lokale Conffile-Änderung erhalten" 'grep -q "lokale Änderung" /etc/pinkstaros/greeter.toml'
+    check "nach Upgrade: Dienst weiter nicht aktiviert, Alternative gesetzt" 'test "$(systemctl is-enabled pinkstar-greeterd.service)" = disabled && update-alternatives --query x-cursor-theme | grep -q "^Value: /usr/share/pinkstaros/defaults/cursor.theme"'
+    check "dpkg --audit nach Upgrade" 'test -z "$(dpkg --audit)"'
+fi
+
+say "== Container"
+incus stop "$CT"
+say "$CT gestoppt (nicht gelöscht)."
+[ "$FAILED" -eq 0 ] && say "Alle Prüfungen bestanden." || say "Es gab Fehler, siehe $OUT/checks.log."
+exit "$FAILED"
