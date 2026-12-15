@@ -23,9 +23,16 @@ default = ["wayland"]
 # which is all tests and asset tools need.
 wayland = ["dep:smithay-client-toolkit"]
 
+[dev-dependencies]
+libc = "=0.2.191"
+
 [[example]]
 name = "gallery_window"
 path = "examples/gallery_window/main.rs"
+required-features = ["wayland"]
+
+[[example]]
+name = "layer_bar"
 required-features = ["wayland"]
 
 [lints]

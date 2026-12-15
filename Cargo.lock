@@ -1168,6 +1168,7 @@ name = "pinkstar-kit"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
+ "libc",
  "png",
  "resvg",
  "smithay-client-toolkit",
