@@ -1130,8 +1130,14 @@ version = "0.1.0"
 dependencies = [
  "pinkstar-files",
  "pinkstar-kit",
+ "pinkstar-settings",
  "pinkstar-xdg",
+ "png",
+ "rustix 1.1.6",
+ "serde",
  "tempfile",
+ "tiny-skia",
+ "toml",
 ]
 
 [[package]]
