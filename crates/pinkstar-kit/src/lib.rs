@@ -18,6 +18,8 @@ pub mod layout;
 pub mod painter;
 pub mod text;
 pub mod theme;
+#[cfg(feature = "wayland")]
+pub mod wayland;
 pub mod widget;
 pub mod widgets;
 
