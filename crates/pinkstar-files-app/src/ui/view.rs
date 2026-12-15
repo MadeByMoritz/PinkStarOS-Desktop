@@ -35,6 +35,7 @@ use crate::model::DirModel;
 use crate::state::{ViewMode, COLUMN_MIN};
 use crate::thumbs::{ThumbStore, Thumbnailer};
 
+pub use paint::tilde;
 pub use rename::Rename;
 
 use super::icons::Icons;
@@ -71,19 +72,31 @@ pub struct ViewDeps {
     pub thumbs: Rc<RefCell<ThumbStore>>,
     pub thumbnailer: Option<Rc<Thumbnailer>>,
     pub cache_root: PathBuf,
+    /// Shown as `~` in places.
+    pub home: PathBuf,
 }
 
 /// Columns of the details view.
 pub const COLUMN_COUNT: usize = 4;
 
-fn column_title(column: usize, trash: bool) -> &'static str {
-    match (column, trash) {
+/// What the rows of the view are: a folder, the trash, or search hits
+/// from many folders, which show where they are instead of their type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Listing {
+    Folder,
+    Trash,
+    Search,
+}
+
+fn column_title(column: usize, listing: Listing) -> &'static str {
+    match (column, listing) {
         (0, _) => "Name",
         (1, _) => "Größe",
-        (2, false) => "Typ",
-        (2, true) => "Ursprünglicher Ort",
-        (_, false) => "Geändert",
-        (_, true) => "Gelöscht",
+        (2, Listing::Folder) => "Typ",
+        (2, Listing::Trash) => "Ursprünglicher Ort",
+        (2, Listing::Search) => "Ort",
+        (_, Listing::Trash) => "Gelöscht",
+        (_, _) => "Geändert",
     }
 }
 
@@ -339,6 +352,14 @@ impl FileView {
         self.scroller.scroll_to(cx, Point::new(0.0, 0.0), false);
         cx.request_layout();
         cx.request_paint();
+    }
+
+    fn listing(&self) -> Listing {
+        match (self.trash, &self.dir) {
+            (true, _) => Listing::Trash,
+            (false, Some(_)) => Listing::Folder,
+            (false, None) => Listing::Search,
+        }
     }
 
     pub fn dir(&self) -> Option<&PathBuf> {

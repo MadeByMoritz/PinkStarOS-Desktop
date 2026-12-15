@@ -1,0 +1,8 @@
+# Makes the PinkStarOS file manager the default for folders. Installed as
+# /usr/share/applications/pinkstaros-mimeapps.list and listed in the
+# desktop's mimeapps.list search path (XDG_CURRENT_DESKTOP=PinkStarOS).
+[Default Applications]
+inode/directory=pinkstaros-files.desktop
+
+[Added Associations]
+inode/directory=pinkstaros-files.desktop;

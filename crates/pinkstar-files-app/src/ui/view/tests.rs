@@ -72,8 +72,18 @@ fn columns_map_to_sort_keys_and_back() {
     for c in 0..COLUMN_COUNT {
         assert_eq!(key_column(column_key(c)), c);
     }
-    assert_eq!(column_title(2, false), "Typ");
-    assert_eq!(column_title(3, true), "Gelöscht");
+    assert_eq!(column_title(2, Listing::Folder), "Typ");
+    assert_eq!(column_title(2, Listing::Search), "Ort");
+    assert_eq!(column_title(3, Listing::Trash), "Gelöscht");
+    assert_eq!(column_title(3, Listing::Search), "Geändert");
+}
+
+#[test]
+fn places_show_home_as_tilde() {
+    let home = Path::new("/home/u");
+    assert_eq!(paint::tilde(Path::new("/home/u"), home), "~");
+    assert_eq!(paint::tilde(Path::new("/home/u/Bilder"), home), "~/Bilder");
+    assert_eq!(paint::tilde(Path::new("/etc"), home), "/etc");
 }
 
 fn entry(name: &str, dir: bool, size: u64) -> Entry {
@@ -113,6 +123,7 @@ fn deps() -> ViewDeps {
         thumbs: Rc::new(RefCell::new(ThumbStore::new(1 << 20))),
         thumbnailer: None,
         cache_root: PathBuf::from("/nirgendwo/.cache/thumbnails"),
+        home: PathBuf::from("/nirgendwo"),
     }
 }
 

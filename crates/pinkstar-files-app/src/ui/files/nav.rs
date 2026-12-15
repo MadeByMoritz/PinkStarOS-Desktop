@@ -230,6 +230,9 @@ impl Files {
                 }
                 v.refresh(cx);
             });
+            if self.clipboard.has_cut() {
+                self.mark_cut(rt, wi);
+            }
             if self.opts.stats && wi == 0 {
                 let total = self.view(rt, wi, |v, _| v.model().total()).unwrap_or(0);
                 println!(
@@ -371,6 +374,7 @@ impl Files {
         });
         let open = self.wins[wi].tabs.current().search.is_some();
         self.show_search_bar(rt, wi, open);
+        self.mark_cut(rt, wi);
         self.update_chrome(rt, wi);
     }
 
@@ -848,14 +852,14 @@ impl Files {
         let tab = w.tabs.current();
         let loc = tab.location.clone();
         let title = match &tab.search {
-            Some(s) => format!("Suche nach „{}“ – {}", s.query, loc.title(&self.home)),
-            None => loc.title(&self.home),
+            Some(s) => format!("Suche nach „{}“ – {}", s.query, self.title_of(&loc)),
+            None => self.title_of(&loc),
         };
         let infos: Vec<TabInfo> = w
             .tabs
             .iter()
             .map(|t| TabInfo {
-                title: t.location.title(&self.home),
+                title: self.title_of(&t.location),
                 icon: self.location_icon(&t.location).to_owned(),
             })
             .collect();
@@ -882,6 +886,21 @@ impl Files {
         }
         self.mark_sidebar(rt, wi);
         self.update_status(rt, wi);
+    }
+
+    /// Name of a location for tabs and the title: a mounted drive goes
+    /// by its name rather than the folder it is mounted on.
+    pub(crate) fn title_of(&self, loc: &Location) -> String {
+        if let Some(d) = loc.dir() {
+            if let Some(v) = self
+                .volumes
+                .iter()
+                .find(|v| v.mount_points.iter().any(|m| m == d))
+            {
+                return v.name.clone();
+            }
+        }
+        loc.title(&self.home)
     }
 
     /// Icon of a location, with the trash full or empty.

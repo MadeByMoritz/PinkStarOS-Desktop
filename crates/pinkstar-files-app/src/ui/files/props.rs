@@ -176,16 +176,13 @@ impl Files {
         let any_dir = infos.iter().any(|i| i.is_dir_like());
         let all_files = infos.iter().all(|i| !i.is_dir_like());
         let mime = common_mime(infos.iter().map(|i| i.mime.as_str())).map(str::to_owned);
-        let type_text = match &mime {
-            Some(m) => {
-                let d = self.deps.describe.borrow_mut().describe(m).to_string();
-                if d == *m {
-                    d
-                } else {
-                    format!("{d} ({m})")
-                }
-            }
+        let kind_text = match &mime {
+            Some(m) => self.deps.describe.borrow_mut().describe(m).to_string(),
             None => "Verschiedene Typen".to_owned(),
+        };
+        let type_text = match &mime {
+            Some(m) if kind_text != *m => format!("{kind_text} ({m})"),
+            _ => kind_text.clone(),
         };
         let icon = if single {
             let home_icon = self.deps.icons.borrow().special(&first.path);
@@ -204,7 +201,7 @@ impl Files {
         let location = first
             .path
             .parent()
-            .map(|p| p.display().to_string())
+            .map(|p| crate::ui::view::tilde(p, &self.home))
             .unwrap_or_default();
         let modes: Vec<(u32, bool)> = infos.iter().map(|i| (i.mode, i.is_dir_like())).collect();
         let start_levels = [
@@ -345,7 +342,7 @@ impl Files {
             } else {
                 app.add_child(
                     with_page,
-                    Label::paragraph(&format!("Dateien vom Typ „{type_text}“ öffnen mit:")),
+                    Label::paragraph(&format!("Dateien vom Typ „{kind_text}“ öffnen mit:")),
                 );
                 let mut c = ComboBox::new(&app_names);
                 if let Some(s) = start_app {

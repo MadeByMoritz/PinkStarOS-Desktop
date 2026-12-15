@@ -73,6 +73,7 @@ impl Files {
         let Some(wi) = self.win_index(win) else {
             return;
         };
+        tracing::debug!(?action, "main window");
         let ids = self.wins[wi].ids;
         let src = action.source;
         match action.kind {
@@ -633,13 +634,17 @@ impl Files {
         let picked = self.picked(rt, wi);
         let target = if on_item && !picked.is_empty() {
             let folder = picked.len() == 1 && picked[0].dir_like;
-            let apps = if picked.iter().all(|p| !p.dir_like) {
+            let mut apps = if picked.iter().all(|p| !p.dir_like) {
                 common_mime(picked.iter().map(|p| p.mime.as_str()))
                     .map(|m| self.launcher.candidates(m))
                     .unwrap_or_default()
             } else {
                 Vec::new()
             };
+            // The same program often ships under two desktop ids; one
+            // entry per name is enough in a menu.
+            let mut seen = HashSet::new();
+            apps.retain(|a| seen.insert(a.name.clone()));
             Target::Items {
                 count: picked.len(),
                 folder,

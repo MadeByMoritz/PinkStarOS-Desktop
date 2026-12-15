@@ -226,6 +226,7 @@ impl Files {
             thumbs: Rc::new(RefCell::new(ThumbStore::new(STORE_BYTES))),
             thumbnailer: None,
             cache_root: cache.root().to_path_buf(),
+            home: home.clone(),
         };
         let settings = pinkstar_settings::Store::from_base(&base)
             .load::<pinkstar_settings::DesktopSettings>()

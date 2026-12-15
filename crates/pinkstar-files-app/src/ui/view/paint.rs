@@ -11,7 +11,7 @@ use pinkstar_kit::painter::{Align, Direction, Fill, Painter};
 use pinkstar_kit::widget::PaintCx;
 
 use super::{
-    break_name, column_title, key_column, FileView, HeaderPart, HeaderPress, CELL_PAD,
+    break_name, column_title, key_column, FileView, HeaderPart, HeaderPress, Listing, CELL_PAD,
     COLUMN_COUNT, EXPANDED_LINES, ICON_PAD, NAME_LINES, PAD, PLATE_PAD, PLATE_PAD_Y, SORT_ARROW,
 };
 use crate::entry::Entry;
@@ -22,6 +22,15 @@ use crate::ui::icons;
 
 /// Thumbnails only replace icons this large or larger.
 const THUMB_MIN: f32 = 48.0;
+
+/// `path` with the home folder written as `~`.
+pub fn tilde(path: &Path, home: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+        Ok(rest) if home != Path::new("/") => format!("~/{}", rest.display()),
+        _ => path.display().to_string(),
+    }
+}
 
 /// Text of a details cell.
 fn cell_text(
@@ -40,13 +49,16 @@ fn cell_text(
     match column {
         1 if e.dir_like => None,
         1 => Some(Arc::from(format::size(e.size))),
-        2 => match &e.trash {
-            Some(t) => t
+        2 => match (&e.trash, view.listing()) {
+            (Some(t), _) => t
                 .item
                 .original_path
                 .parent()
-                .map(|p| Arc::from(p.to_string_lossy().as_ref())),
-            None => Some(view.deps.describe.borrow_mut().describe(&e.mime)),
+                .map(|p| Arc::from(tilde(p, &view.deps.home).as_str())),
+            (None, Listing::Search) => e
+                .location()
+                .map(|p| Arc::from(tilde(p, &view.deps.home).as_str())),
+            (None, _) => Some(view.deps.describe.borrow_mut().describe(&e.mime)),
         },
         3 => match &e.trash {
             Some(t) => date(t.deleted),
@@ -248,7 +260,7 @@ impl FileView {
             let align = if i == 1 { Align::End } else { Align::Start };
             p.text_shadowed(
                 title,
-                column_title(i, self.trash),
+                column_title(i, self.listing()),
                 font,
                 pal.text,
                 Some(pal.ink.with_alpha(180)),

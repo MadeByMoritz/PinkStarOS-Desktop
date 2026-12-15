@@ -267,7 +267,7 @@ impl Files {
                 self.open_dialog(
                     rt,
                     "Konflikt",
-                    Size::new(540.0, 400.0),
+                    Size::new(540.0, 360.0),
                     move |app| dialogs::conflict(app, &name, folders, &new, &old),
                     DlgKind::Conflict { reply },
                 );

@@ -1,0 +1,28 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[de]=Dateien
+GenericName=File Manager
+GenericName[de]=Dateimanager
+Comment=Browse and organise files
+Comment[de]=Dateien ansehen und ordnen
+Icon=system-file-manager
+Exec=pinkstar-files %U
+TryExec=pinkstar-files
+Terminal=false
+StartupNotify=true
+StartupWMClass=pinkstaros-files
+Categories=System;FileTools;FileManager;Utility;Core;
+MimeType=inode/directory;
+Keywords=Folder;Explorer;Ordner;Dateien;
+Actions=new-window;trash;
+
+[Desktop Action new-window]
+Name=New Window
+Name[de]=Neues Fenster
+Exec=pinkstar-files
+
+[Desktop Action trash]
+Name=Trash
+Name[de]=Papierkorb
+Exec=pinkstar-files trash:///
