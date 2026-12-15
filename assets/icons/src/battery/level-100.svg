@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Charge level 100 %. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<defs><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="114" x2="0" y2="162"><stop offset="0" stop-color="#9BEA8C"/><stop offset="0.5" stop-color="#3FBF4A"/><stop offset="1" stop-color="#1E7F2A"/></linearGradient><linearGradient id="gw" gradientUnits="userSpaceOnUse" x1="0" y1="114" x2="0" y2="140"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/></linearGradient></defs>
-<rect x="36" y="114" width="150" height="48" rx="2" fill="url(#l)"/><path d="M36,114 H186 V128 C136,132 86,132 36,128 Z" fill="url(#gw)"/>
+<defs><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="82" x2="0" y2="184"><stop offset="0" stop-color="#9BEA8C"/><stop offset="0.5" stop-color="#3FBF4A"/><stop offset="1" stop-color="#1E7F2A"/></linearGradient><linearGradient id="gw" gradientUnits="userSpaceOnUse" x1="0" y1="82" x2="0" y2="130"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/></linearGradient></defs>
+<rect x="30" y="82" width="160" height="102" rx="3" fill="url(#l)"/><path d="M30,82 H190 V108 C136,114 83,114 30,108 Z" fill="url(#gw)"/><path d="M190,84 V182" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="2"/>
 </svg>
