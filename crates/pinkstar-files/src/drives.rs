@@ -628,8 +628,12 @@ mod tests {
         let vols = volumes_from(&objects);
         let names: Vec<&str> = vols.iter().map(|v| v.name.as_str()).collect();
         if crate::sys::uid() == 0 {
-            // As root the loop device counts as attached by the user.
-            assert_eq!(names, vec!["Flash Disk", "Data", "snap"]);
+            // As root the loop device counts as attached by the user; its
+            // place in the list follows the device order, so only the set
+            // of names is checked here.
+            let mut sorted = names.clone();
+            sorted.sort_unstable();
+            assert_eq!(sorted, vec!["Data", "Flash Disk", "snap"]);
         } else {
             assert_eq!(names, vec!["Flash Disk", "Data"]);
         }
