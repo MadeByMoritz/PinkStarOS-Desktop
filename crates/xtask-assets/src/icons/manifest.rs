@@ -85,6 +85,24 @@ pub struct Label {
     pub text: String,
     /// `#rrggbb`
     pub color: String,
+    /// Two characters for 24 px; the first two of `text` when missing.
+    pub short: Option<String>,
+    /// File family, shown as a symbol at 16 px where text would not fit.
+    #[serde(default)]
+    pub kind: Kind,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Code,
+    Audio,
+    Video,
+    Archive,
+    #[default]
+    Document,
+    /// No symbol: the tag is left out at 16 px.
+    Plain,
 }
 
 #[derive(Debug, Deserialize)]
@@ -99,6 +117,9 @@ pub struct Icon {
     pub layers: Vec<String>,
     /// A generated tag with a short text on top of the layers.
     pub label: Option<Label>,
+    /// Replacement layers for 16 px, where shared building blocks would
+    /// make different icons look alike.
+    pub small: Option<Vec<String>>,
     #[serde(default)]
     pub aliases: Vec<String>,
 }
@@ -204,7 +225,7 @@ impl Manifest {
             if icon.layers.is_empty() {
                 return Err(what("needs at least one layer"));
             }
-            for layer in &icon.layers {
+            for layer in icon.layers.iter().chain(icon.small.iter().flatten()) {
                 let valid =
                     !layer.is_empty() && layer.split('/').all(|part| check_name(part).is_ok());
                 if !valid {

@@ -3,6 +3,7 @@
 //! layer. The text uses a small built-in stroke font, so no font files are
 //! needed and every size stays crisp.
 
+use super::manifest::Kind;
 use crate::raster::Rgba;
 use crate::{Error, Result};
 
@@ -96,27 +97,114 @@ fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba {
     )
 }
 
+/// A 3 x 5 pixel glyph, one row per entry, bit 2 is the left column.
+fn pixel_glyph(c: char) -> Option<[u8; 5]> {
+    Some(match c {
+        'A' => [2, 5, 7, 5, 5],
+        'B' => [6, 5, 6, 5, 6],
+        'C' => [3, 4, 4, 4, 3],
+        'D' => [6, 5, 5, 5, 6],
+        'E' => [7, 4, 6, 4, 7],
+        'F' => [7, 4, 6, 4, 4],
+        'G' => [3, 4, 5, 5, 3],
+        'H' => [5, 5, 7, 5, 5],
+        'I' => [7, 2, 2, 2, 7],
+        'J' => [1, 1, 1, 5, 2],
+        'K' => [5, 5, 6, 5, 5],
+        'L' => [4, 4, 4, 4, 7],
+        'M' => [5, 7, 7, 5, 5],
+        'N' => [6, 5, 5, 5, 5],
+        'O' => [2, 5, 5, 5, 2],
+        'P' => [6, 5, 6, 4, 4],
+        'Q' => [2, 5, 5, 6, 3],
+        'R' => [6, 5, 6, 5, 5],
+        'S' => [3, 4, 2, 1, 6],
+        'T' => [7, 2, 2, 2, 2],
+        'U' => [5, 5, 5, 5, 7],
+        'V' => [5, 5, 5, 5, 2],
+        'W' => [5, 5, 7, 7, 5],
+        'X' => [5, 5, 2, 5, 5],
+        'Y' => [5, 5, 2, 2, 2],
+        'Z' => [7, 1, 2, 4, 7],
+        '0' => [7, 5, 5, 5, 7],
+        '1' => [2, 6, 2, 2, 7],
+        '2' => [6, 1, 2, 4, 7],
+        '3' => [6, 1, 2, 1, 6],
+        '4' => [5, 5, 7, 1, 1],
+        '5' => [7, 4, 6, 1, 6],
+        '6' => [3, 4, 7, 5, 7],
+        '7' => [7, 1, 2, 2, 2],
+        '8' => [7, 5, 7, 5, 7],
+        '9' => [7, 5, 7, 1, 6],
+        '+' => [0, 2, 7, 2, 0],
+        '#' => [5, 7, 5, 7, 5],
+        '-' => [0, 0, 7, 0, 0],
+        '.' => [0, 0, 0, 0, 2],
+        '/' => [1, 1, 2, 4, 4],
+        _ => return None,
+    })
+}
+
+/// A white symbol for the file family inside the 16 px corner badge.
+fn kind_symbol(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Code => "M11,10 h1 v1 h-1 Z M10,11 h1 v1 h-1 Z M11,12 h1 v1 h-1 Z M13,10 h1 v1 h-1 Z M14,11 h-1 v1 h1 Z M13,12 h1 v1 h-1 Z",
+        Kind::Audio => "M12,10 h2 v1 h-1 v3 h-3 v-2 h2 Z",
+        Kind::Video => "M11,10 h1 v1 h1 v1 h1 v1 h-1 v1 h-1 v1 h-1 Z",
+        Kind::Archive => "M10,10 h5 v1 h-5 Z M10,12 h5 v3 h-5 Z M12,11 h1 v2 h-1 Z",
+        Kind::Document => "M10,10 h5 v1 h-5 Z M10,12 h5 v1 h-5 Z M10,14 h3 v1 h-3 Z",
+        Kind::Plain => "",
+    }
+}
+
 const HEADER: &str = "<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->\n";
 
 /// A label tag as a standalone SVG for the given pixel size: a glossy tag
-/// with the text on the 256 unit master, a plain coloured strip on the 16
-/// and 24 px grids where text would not be legible.
-pub fn svg(text: &str, color: Rgba, size: u32) -> Result<String> {
+/// with the text on the 256 unit master, the first two characters in a
+/// 3 x 5 pixel font on a strip at 24 px, and a coloured corner with a
+/// symbol for the file family at 16 px.
+pub fn svg(text: &str, short: Option<&str>, color: Rgba, kind: Kind, size: u32) -> Result<String> {
     let light = hex(mix(color, Rgba::opaque(255, 255, 255), 0.45));
     let base = hex(color);
     let dark = hex(mix(color, Rgba::opaque(0, 0, 0), 0.45));
-    if size <= 24 {
-        let (canvas, x, y, w, h) = if size <= 16 {
-            (16, 2.5, 9.5, 11.0, 4.0)
-        } else {
-            (24, 3.5, 14.5, 17.0, 6.0)
-        };
+    if size <= 16 && kind == Kind::Plain {
         return Ok(format!(
-            "{HEADER}<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{canvas}\" height=\"{canvas}\" viewBox=\"0 0 {canvas} {canvas}\">\
-             <defs><linearGradient id=\"t\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"{y}\" x2=\"0\" y2=\"{y2}\">\
+            "{HEADER}<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"/>\n"
+        ));
+    }
+    if size <= 16 {
+        return Ok(format!(
+            "{HEADER}<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\">\
+             <defs><linearGradient id=\"t\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"9\" x2=\"0\" y2=\"16\">\
              <stop offset=\"0\" stop-color=\"{light}\"/><stop offset=\"1\" stop-color=\"{dark}\"/></linearGradient></defs>\
-             <rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"url(#t)\" stroke=\"#0B0B0F\" stroke-width=\"1\"/></svg>\n",
-            y2 = y + h,
+             <rect x=\"8.5\" y=\"8.5\" width=\"7\" height=\"7\" rx=\"1\" fill=\"url(#t)\" stroke=\"#0B0B0F\" stroke-width=\"1\"/>\
+             <path d=\"{symbol}\" fill=\"#FFFFFF\"/></svg>\n",
+            symbol = kind_symbol(kind),
+        ));
+    }
+    if size <= 24 {
+        let shown: String = short.unwrap_or(text).chars().take(2).collect();
+        let n = shown.chars().count() as i32;
+        let mut x = 12 - (4 * n - 1) / 2;
+        let mut pixels = String::new();
+        for c in shown.chars() {
+            let rows = pixel_glyph(c.to_ascii_uppercase())
+                .ok_or_else(|| Error::new(format!("label character `{c}` is not in the font")))?;
+            for (row, bits) in rows.iter().enumerate() {
+                for col in 0..3 {
+                    if bits & (0b100 >> col) != 0 {
+                        pixels.push_str(&format!("M{},{} h1 v1 h-1 Z ", x + col, 15 + row as i32));
+                    }
+                }
+            }
+            x += 4;
+        }
+        return Ok(format!(
+            "{HEADER}<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\
+             <defs><linearGradient id=\"t\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"14\" x2=\"0\" y2=\"21\">\
+             <stop offset=\"0\" stop-color=\"{light}\"/><stop offset=\"1\" stop-color=\"{dark}\"/></linearGradient></defs>\
+             <rect x=\"3.5\" y=\"14.5\" width=\"17\" height=\"6\" fill=\"url(#t)\" stroke=\"#0B0B0F\" stroke-width=\"1\"/>\
+             <path d=\"{pixels}\" fill=\"#FFFFFF\"/></svg>\n"
         ));
     }
 
@@ -161,7 +249,14 @@ mod tests {
     #[test]
     fn labels_parse_at_all_sizes() {
         for size in [16, 24, 256] {
-            let text = svg("C++", Rgba::opaque(0x3d, 0x8b, 0xeb), size).unwrap();
+            let text = svg(
+                "C++",
+                None,
+                Rgba::opaque(0x3d, 0x8b, 0xeb),
+                Kind::Code,
+                size,
+            )
+            .unwrap();
             Document::parse(&text, Path::new("label.svg"), None).unwrap();
         }
     }
@@ -172,5 +267,8 @@ mod tests {
         let path = text_path(all, 0.0, 0.0, 1.0).unwrap();
         assert!(path.starts_with('M'));
         assert!(text_path("ä", 0.0, 0.0, 1.0).is_err());
+        for c in all.chars() {
+            assert!(pixel_glyph(c).is_some(), "{c}");
+        }
     }
 }

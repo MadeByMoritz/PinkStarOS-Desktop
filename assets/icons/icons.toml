@@ -1223,56 +1223,56 @@ aliases = ["network-cellular-no-route-symbolic"]
 name = "network-cellular-2g"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "2G", color = "#2F7BE0" }
+label = { text = "2G", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-2g-symbolic"]
 
 [[icon]]
 name = "network-cellular-3g"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "3G", color = "#2F7BE0" }
+label = { text = "3G", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-3g-symbolic"]
 
 [[icon]]
 name = "network-cellular-4g"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "4G", color = "#2F7BE0" }
+label = { text = "4G", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-4g-symbolic"]
 
 [[icon]]
 name = "network-cellular-5g"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "5G", color = "#2F7BE0" }
+label = { text = "5G", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-5g-symbolic"]
 
 [[icon]]
 name = "network-cellular-lte"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "LTE", color = "#2F7BE0" }
+label = { text = "LTE", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-lte-symbolic"]
 
 [[icon]]
 name = "network-cellular-edge"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "EDGE", color = "#2F7BE0" }
+label = { text = "EDGE", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-edge-symbolic"]
 
 [[icon]]
 name = "network-cellular-hspa"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "HSPA", color = "#2F7BE0" }
+label = { text = "HSPA", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-hspa-symbolic"]
 
 [[icon]]
 name = "network-cellular-umts"
 context = "status"
 layers = ["panel/cell-0", "panel/cell-1", "panel/cell-2", "panel/cell-3"]
-label = { text = "UMTS", color = "#2F7BE0" }
+label = { text = "UMTS", color = "#2F7BE0", kind = "plain" }
 aliases = ["network-cellular-umts-symbolic"]
 
 # Panel: Bluetooth, sound, light, input
@@ -1395,7 +1395,7 @@ aliases = ["num-lock-symbolic", "numlock-enabled"]
 name = "keyboard-layout"
 context = "status"
 layers = ["panel/keycap"]
-label = { text = "EN", color = "#6E6E7E" }
+label = { text = "EN", color = "#6E6E7E", kind = "plain" }
 aliases = ["input-keyboard-symbolic", "keyboard-layout-symbolic"]
 
 [[icon]]
@@ -1934,210 +1934,210 @@ aliases = ["emblem-noread-symbolic"]
 name = "text-x-csrc"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "C", color = "#6E6E7E" }
+label = { text = "C", color = "#6E6E7E", kind = "code" }
 aliases = ["text-x-c"]
 
 [[icon]]
 name = "text-x-chdr"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "H", color = "#8C8C9C" }
+label = { text = "H", color = "#8C8C9C", kind = "code" }
 aliases = ["text-x-c-header"]
 
 [[icon]]
 name = "text-x-c++src"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "C++", color = "#2F7BE0" }
+label = { text = "C++", color = "#2F7BE0", kind = "code" }
 aliases = ["text-x-cpp"]
 
 [[icon]]
 name = "text-x-c++hdr"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "HPP", color = "#4E8ACB" }
+label = { text = "HPP", color = "#4E8ACB", kind = "code" }
 aliases = ["text-x-c++-header"]
 
 [[icon]]
 name = "text-x-python"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "PY", color = "#3D8BEB" }
+label = { text = "PY", color = "#3D8BEB", kind = "code" }
 aliases = ["text-x-python3", "application-x-python-code"]
 
 [[icon]]
 name = "text-rust"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "RS", color = "#B4561E" }
+label = { text = "RS", color = "#B4561E", kind = "code" }
 aliases = ["text-x-rust"]
 
 [[icon]]
 name = "text-x-java"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "JAVA", color = "#E07800" }
+label = { text = "JAVA", color = "#E07800", kind = "code" }
 aliases = ["text-x-java-source"]
 
 [[icon]]
 name = "application-javascript"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "JS", color = "#D9A400" }
+label = { text = "JS", color = "#D9A400", kind = "code" }
 aliases = ["text-javascript", "application-x-javascript"]
 
 [[icon]]
 name = "application-typescript"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "TS", color = "#2F7BE0" }
+label = { text = "TS", color = "#2F7BE0", kind = "code" }
 aliases = ["text-x-typescript"]
 
 [[icon]]
 name = "text-x-go"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "GO", color = "#1E9EC8" }
+label = { text = "GO", color = "#1E9EC8", kind = "code" }
 aliases = ["text-go"]
 
 [[icon]]
 name = "application-x-ruby"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "RB", color = "#C42B2B" }
+label = { text = "RB", color = "#C42B2B", kind = "code" }
 aliases = ["text-x-ruby"]
 
 [[icon]]
 name = "application-x-php"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "PHP", color = "#6E6EC4" }
+label = { text = "PHP", color = "#6E6EC4", kind = "code" }
 aliases = ["text-x-php"]
 
 [[icon]]
 name = "application-x-perl"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "PL", color = "#3A6EA5" }
+label = { text = "PL", color = "#3A6EA5", kind = "code" }
 aliases = ["text-x-perl"]
 
 [[icon]]
 name = "text-x-lua"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "LUA", color = "#2A2A8A" }
+label = { text = "LUA", color = "#2A2A8A", kind = "code" }
 aliases = ["text-lua"]
 
 [[icon]]
 name = "application-x-shellscript"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "SH", color = "#3FBF4A" }
+label = { text = "SH", color = "#3FBF4A", kind = "code" }
 aliases = ["text-x-sh", "application-x-sh"]
 
 [[icon]]
 name = "text-css"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "CSS", color = "#2F7BE0" }
+label = { text = "CSS", color = "#2F7BE0", kind = "code" }
 aliases = ["text-x-css"]
 
 [[icon]]
 name = "application-json"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "JSON", color = "#6E6E7E" }
+label = { text = "JSON", short = "JN", color = "#6E6E7E", kind = "code" }
 aliases = ["application-ld+json"]
 
 [[icon]]
 name = "application-xml"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "XML", color = "#E07800" }
+label = { text = "XML", color = "#E07800", kind = "code" }
 aliases = ["text-xml"]
 
 [[icon]]
 name = "application-x-yaml"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "YAML", color = "#C4304A" }
+label = { text = "YAML", color = "#C4304A", kind = "code" }
 aliases = ["text-x-yaml", "application-yaml"]
 
 [[icon]]
 name = "application-toml"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "TOML", color = "#9A5A30" }
+label = { text = "TOML", color = "#9A5A30", kind = "code" }
 aliases = ["text-x-toml"]
 
 [[icon]]
 name = "application-sql"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "SQL", color = "#3A6EA5" }
+label = { text = "SQL", color = "#3A6EA5", kind = "code" }
 aliases = ["text-x-sql"]
 
 [[icon]]
 name = "text-markdown"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "MD", color = "#24242C" }
+label = { text = "MD", color = "#24242C", kind = "code" }
 aliases = ["text-x-markdown"]
 
 [[icon]]
 name = "text-csv"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "CSV", color = "#3FBF4A" }
+label = { text = "CSV", color = "#3FBF4A", kind = "code" }
 aliases = ["text-x-csv"]
 
 [[icon]]
 name = "text-x-tex"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "TEX", color = "#3A8A5A" }
+label = { text = "TEX", color = "#3A8A5A", kind = "code" }
 aliases = ["application-x-tex"]
 
 [[icon]]
 name = "text-x-patch"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "DIFF", color = "#7A1535" }
+label = { text = "DIFF", color = "#7A1535", kind = "code" }
 aliases = ["text-x-diff"]
 
 [[icon]]
 name = "text-x-makefile"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "MAKE", color = "#6E6E7E" }
+label = { text = "MAKE", color = "#6E6E7E", kind = "code" }
 aliases = ["text-x-cmake"]
 
 [[icon]]
 name = "text-x-kotlin"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "KT", color = "#7F52FF" }
+label = { text = "KT", color = "#7F52FF", kind = "code" }
 aliases = ["application-x-kotlin"]
 
 [[icon]]
 name = "text-x-haskell"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "HS", color = "#5E5086" }
+label = { text = "HS", color = "#5E5086", kind = "code" }
 aliases = ["text-x-literate-haskell"]
 
 [[icon]]
 name = "text-x-csharp"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "C#", color = "#68217A" }
+label = { text = "C#", color = "#68217A", kind = "code" }
 aliases = ["text-x-c-sharp"]
 
 [[icon]]
 name = "text-x-log"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/code"]
-label = { text = "LOG", color = "#8C8C9C" }
+label = { text = "LOG", color = "#8C8C9C", kind = "code" }
 aliases = ["text-log"]
 
 # MIME types: media formats
@@ -2146,175 +2146,175 @@ aliases = ["text-log"]
 name = "audio-mpeg"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "MP3", color = "#FF3D81" }
+label = { text = "MP3", short = "M3", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-x-mp3", "audio-mp3"]
 
 [[icon]]
 name = "audio-flac"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "FLAC", color = "#FF3D81" }
+label = { text = "FLAC", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-x-flac"]
 
 [[icon]]
 name = "audio-x-vorbis+ogg"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "OGG", color = "#FF3D81" }
+label = { text = "OGG", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-ogg", "audio-vorbis"]
 
 [[icon]]
 name = "audio-x-wav"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "WAV", color = "#FF3D81" }
+label = { text = "WAV", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-wav", "audio-x-pn-wav"]
 
 [[icon]]
 name = "audio-aac"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "AAC", color = "#FF3D81" }
+label = { text = "AAC", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-x-aac"]
 
 [[icon]]
 name = "audio-mp4"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "M4A", color = "#FF3D81" }
+label = { text = "M4A", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-x-m4a"]
 
 [[icon]]
 name = "audio-x-opus+ogg"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "OPUS", color = "#FF3D81" }
+label = { text = "OPUS", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-opus"]
 
 [[icon]]
 name = "audio-midi"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/audio"]
-label = { text = "MIDI", color = "#FF3D81" }
+label = { text = "MIDI", color = "#FF3D81", kind = "audio" }
 aliases = ["audio-x-midi"]
 
 [[icon]]
 name = "video-mp4"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/video"]
-label = { text = "MP4", color = "#3A3A44" }
+label = { text = "MP4", short = "M4", color = "#3A3A44", kind = "video" }
 aliases = ["video-x-m4v"]
 
 [[icon]]
 name = "video-x-matroska"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/video"]
-label = { text = "MKV", color = "#3A3A44" }
+label = { text = "MKV", color = "#3A3A44", kind = "video" }
 aliases = ["video-mkv"]
 
 [[icon]]
 name = "video-webm"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/video"]
-label = { text = "WEBM", color = "#3A3A44" }
+label = { text = "WEBM", short = "WM", color = "#3A3A44", kind = "video" }
 aliases = ["video-x-webm"]
 
 [[icon]]
 name = "video-x-msvideo"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/video"]
-label = { text = "AVI", color = "#3A3A44" }
+label = { text = "AVI", color = "#3A3A44", kind = "video" }
 aliases = ["video-avi"]
 
 [[icon]]
 name = "video-quicktime"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/video"]
-label = { text = "MOV", color = "#3A3A44" }
+label = { text = "MOV", short = "MV", color = "#3A3A44", kind = "video" }
 aliases = ["video-x-quicktime"]
 
 [[icon]]
 name = "video-ogg"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/video"]
-label = { text = "OGV", color = "#3A3A44" }
+label = { text = "OGV", short = "OV", color = "#3A3A44", kind = "video" }
 aliases = ["video-x-theora+ogg"]
 
 [[icon]]
 name = "video-mpeg"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/video"]
-label = { text = "MPG", color = "#3A3A44" }
+label = { text = "MPG", color = "#3A3A44", kind = "video" }
 aliases = ["video-x-mpeg"]
 
 [[icon]]
 name = "image-png"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "PNG", color = "#2F7BE0" }
+label = { text = "PNG", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-png"]
 
 [[icon]]
 name = "image-jpeg"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "JPG", color = "#2F7BE0" }
+label = { text = "JPG", color = "#2F7BE0", kind = "document" }
 aliases = ["image-jpg"]
 
 [[icon]]
 name = "image-gif"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "GIF", color = "#2F7BE0" }
+label = { text = "GIF", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-gif"]
 
 [[icon]]
 name = "image-svg+xml"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "SVG", color = "#2F7BE0" }
+label = { text = "SVG", color = "#2F7BE0", kind = "document" }
 aliases = ["image-svg", "image-svg+xml-compressed"]
 
 [[icon]]
 name = "image-webp"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "WEBP", color = "#2F7BE0" }
+label = { text = "WEBP", short = "WP", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-webp"]
 
 [[icon]]
 name = "image-bmp"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "BMP", color = "#2F7BE0" }
+label = { text = "BMP", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-bmp"]
 
 [[icon]]
 name = "image-tiff"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "TIFF", color = "#2F7BE0" }
+label = { text = "TIFF", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-tiff"]
 
 [[icon]]
 name = "image-x-dcraw"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "RAW", color = "#2F7BE0" }
+label = { text = "RAW", short = "RW", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-raw", "image-x-adobe-dng"]
 
 [[icon]]
 name = "image-vnd.microsoft.icon"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "ICO", color = "#2F7BE0" }
+label = { text = "ICO", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-ico"]
 
 [[icon]]
 name = "image-x-xcf"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/image"]
-label = { text = "XCF", color = "#2F7BE0" }
+label = { text = "XCF", color = "#2F7BE0", kind = "document" }
 aliases = ["image-x-compressed-xcf"]
 
 # MIME types: archives, packages and disc images
@@ -2323,91 +2323,91 @@ aliases = ["image-x-compressed-xcf"]
 name = "application-zip"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "ZIP", color = "#FF3D81" }
+label = { text = "ZIP", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-zip", "application-x-zip-compressed"]
 
 [[icon]]
 name = "application-x-tar"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "TAR", color = "#FF3D81" }
+label = { text = "TAR", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-gtar"]
 
 [[icon]]
 name = "application-x-compressed-tar"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "TGZ", color = "#FF3D81" }
+label = { text = "TGZ", color = "#FF3D81", kind = "archive" }
 aliases = ["application-gzip", "application-x-gzip"]
 
 [[icon]]
 name = "application-x-bzip-compressed-tar"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "BZ2", color = "#FF3D81" }
+label = { text = "BZ2", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-bzip", "application-x-bzip2"]
 
 [[icon]]
 name = "application-x-xz-compressed-tar"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "XZ", color = "#FF3D81" }
+label = { text = "XZ", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-xz"]
 
 [[icon]]
 name = "application-x-7z-compressed"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "7Z", color = "#FF3D81" }
+label = { text = "7Z", color = "#FF3D81", kind = "archive" }
 aliases = ["application-7z"]
 
 [[icon]]
 name = "application-vnd.rar"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "RAR", color = "#FF3D81" }
+label = { text = "RAR", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-rar"]
 
 [[icon]]
 name = "application-zstd"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "ZST", color = "#FF3D81" }
+label = { text = "ZST", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-zstd-compressed-tar"]
 
 [[icon]]
 name = "application-vnd.debian.binary-package"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "DEB", color = "#FF3D81" }
+label = { text = "DEB", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-deb"]
 
 [[icon]]
 name = "application-x-rpm"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "RPM", color = "#FF3D81" }
+label = { text = "RPM", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-redhat-package-manager"]
 
 [[icon]]
 name = "application-java-archive"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "JAR", color = "#FF3D81" }
+label = { text = "JAR", color = "#FF3D81", kind = "archive" }
 aliases = ["application-x-java-archive"]
 
 [[icon]]
 name = "application-vnd.flatpak"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "FLAT", color = "#FF3D81" }
+label = { text = "FLAT", short = "FP", color = "#FF3D81", kind = "archive" }
 aliases = ["application-vnd.flatpak.ref"]
 
 [[icon]]
 name = "application-x-cd-image"
 context = "mimetypes"
 layers = ["devices/media-optical"]
-label = { text = "ISO", color = "#6E6E7E" }
+label = { text = "ISO", color = "#6E6E7E", kind = "archive" }
 aliases = ["application-x-iso9660-image", "application-x-iso"]
 
 # MIME types: documents and others
@@ -2452,76 +2452,76 @@ aliases = ["x-office-address-book-symbolic", "text-vcard", "text-x-vcard"]
 name = "x-office-document-template"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/text"]
-label = { text = "TPL", color = "#8C8C9C" }
+label = { text = "TPL", color = "#8C8C9C", kind = "document" }
 aliases = ["application-vnd.oasis.opendocument.text-template"]
 
 [[icon]]
 name = "x-office-spreadsheet-template"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/sheet"]
-label = { text = "TPL", color = "#8C8C9C" }
+label = { text = "TPL", color = "#8C8C9C", kind = "document" }
 aliases = ["application-vnd.oasis.opendocument.spreadsheet-template"]
 
 [[icon]]
 name = "x-office-presentation-template"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/slides"]
-label = { text = "TPL", color = "#8C8C9C" }
+label = { text = "TPL", color = "#8C8C9C", kind = "document" }
 aliases = ["application-vnd.oasis.opendocument.presentation-template"]
 
 [[icon]]
 name = "x-office-drawing-template"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/drawing"]
-label = { text = "TPL", color = "#8C8C9C" }
+label = { text = "TPL", color = "#8C8C9C", kind = "document" }
 aliases = ["application-vnd.oasis.opendocument.graphics-template"]
 
 [[icon]]
 name = "text-x-generic-template"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/text"]
-label = { text = "TPL", color = "#8C8C9C" }
+label = { text = "TPL", color = "#8C8C9C", kind = "document" }
 
 [[icon]]
 name = "application-x-sharedlib"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/exec"]
-label = { text = "SO", color = "#6E6E7E" }
+label = { text = "SO", color = "#6E6E7E", kind = "document" }
 aliases = ["application-x-sharedlib-symbolic"]
 
 [[icon]]
 name = "application-x-desktop"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/exec"]
-label = { text = "APP", color = "#FF3D81" }
+label = { text = "APP", color = "#FF3D81", kind = "document" }
 aliases = ["application-x-desktop-symbolic"]
 
 [[icon]]
 name = "application-vnd.appimage"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/exec"]
-label = { text = "AIMG", color = "#2F7BE0" }
+label = { text = "AIMG", color = "#2F7BE0", kind = "document" }
 aliases = ["application-x-appimage"]
 
 [[icon]]
 name = "application-x-ms-dos-executable"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/exec"]
-label = { text = "EXE", color = "#3A3A44" }
+label = { text = "EXE", color = "#3A3A44", kind = "document" }
 aliases = ["application-x-msdownload", "application-x-msi"]
 
 [[icon]]
 name = "application-epub+zip"
 context = "mimetypes"
 layers = ["mimetypes/book"]
-label = { text = "EPUB", color = "#3FBF4A" }
+label = { text = "EPUB", color = "#3FBF4A", kind = "document" }
 aliases = ["application-x-epub"]
 
 [[icon]]
 name = "application-x-mobipocket-ebook"
 context = "mimetypes"
 layers = ["mimetypes/book"]
-label = { text = "MOBI", color = "#2F7BE0" }
+label = { text = "MOBI", short = "MB", color = "#2F7BE0", kind = "document" }
 
 [[icon]]
 name = "application-x-trash"
@@ -2533,55 +2533,55 @@ aliases = ["application-x-trash-symbolic"]
 name = "font-ttf"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/font"]
-label = { text = "TTF", color = "#3A3A44" }
+label = { text = "TTF", color = "#3A3A44", kind = "document" }
 aliases = ["application-x-font-ttf", "font-x-ttf"]
 
 [[icon]]
 name = "font-otf"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/font"]
-label = { text = "OTF", color = "#3A3A44" }
+label = { text = "OTF", color = "#3A3A44", kind = "document" }
 aliases = ["application-x-font-otf"]
 
 [[icon]]
 name = "font-woff"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/font"]
-label = { text = "WOFF", color = "#3A3A44" }
+label = { text = "WOFF", color = "#3A3A44", kind = "document" }
 aliases = ["font-woff2"]
 
 [[icon]]
 name = "application-x-bittorrent"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/text"]
-label = { text = "TORR", color = "#3FBF4A" }
+label = { text = "TORR", short = "TR", color = "#3FBF4A", kind = "document" }
 
 [[icon]]
 name = "application-pgp-keys"
 context = "mimetypes"
 layers = ["parts/page", "status/password"]
-label = { text = "KEY", color = "#FFC21A" }
+label = { text = "KEY", color = "#FFC21A", kind = "document" }
 aliases = ["application-pgp-encrypted"]
 
 [[icon]]
 name = "application-pgp-signature"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/text"]
-label = { text = "SIG", color = "#3FBF4A" }
+label = { text = "SIG", color = "#3FBF4A", kind = "document" }
 aliases = ["application-pkcs7-signature"]
 
 [[icon]]
 name = "application-x-x509-ca-cert"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/text"]
-label = { text = "CRT", color = "#2F7BE0" }
+label = { text = "CRT", color = "#2F7BE0", kind = "document" }
 aliases = ["application-pkix-cert", "application-x-pem-file"]
 
 [[icon]]
 name = "application-vnd.sqlite3"
 context = "mimetypes"
 layers = ["parts/page", "mimetypes/sheet"]
-label = { text = "DB", color = "#6E6E7E" }
+label = { text = "DB", color = "#6E6E7E", kind = "document" }
 aliases = ["application-x-sqlite3", "application-x-sqlite2"]
 
 [[icon]]
@@ -2600,13 +2600,13 @@ aliases = ["inode-symlink-symbolic"]
 name = "application-x-firmware"
 context = "mimetypes"
 layers = ["mimetypes/package"]
-label = { text = "FW", color = "#6E6E7E" }
+label = { text = "FW", color = "#6E6E7E", kind = "archive" }
 
 [[icon]]
 name = "application-x-virtualbox-vdi"
 context = "mimetypes"
 layers = ["devices/drive-harddisk"]
-label = { text = "VDI", color = "#6E6E7E" }
+label = { text = "VDI", color = "#6E6E7E", kind = "archive" }
 aliases = ["application-x-qemu-disk", "application-x-raw-disk-image"]
 
 # Places: more folders
@@ -3175,14 +3175,14 @@ aliases = ["accessibility", "org.gnome.Orca", "orca", "preferences-desktop-acces
 name = "accessories-character-map"
 context = "apps"
 layers = ["apps/grid"]
-label = { text = "ABC", color = "#6E6E7E" }
+label = { text = "ABC", color = "#6E6E7E", kind = "plain" }
 aliases = ["gucharmap", "org.gnome.Characters", "kcharselect", "character-map"]
 
 [[icon]]
 name = "preferences-desktop-locale"
 context = "categories"
 layers = ["parts/globe"]
-label = { text = "ABC", color = "#2F7BE0" }
+label = { text = "ABC", color = "#2F7BE0", kind = "plain" }
 aliases = ["preferences-desktop-locale-symbolic", "locale"]
 
 [[icon]]

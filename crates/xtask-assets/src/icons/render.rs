@@ -77,14 +77,23 @@ impl<'a> Renderer<'a> {
     }
 
     pub fn render(&self, icon: &Icon, size: u32) -> Result<Pixmap> {
-        let mut documents = icon
-            .layers
+        let layers = match &icon.small {
+            Some(small) if size <= 16 => small,
+            _ => &icon.layers,
+        };
+        let mut documents = layers
             .iter()
             .map(|layer| self.parse(&self.source(layer, size)?, size))
             .collect::<Result<Vec<_>>>()
             .context(|| format!("icon `{}`", icon.name))?;
         if let Some(spec) = &icon.label {
-            let text = label::svg(&spec.text, hex(&spec.color)?, size)?;
+            let text = label::svg(
+                &spec.text,
+                spec.short.as_deref(),
+                hex(&spec.color)?,
+                spec.kind,
+                size,
+            )?;
             documents.push(Document::parse(&text, Path::new(&icon.name), None)?);
         }
         let layers: Vec<&Document> = documents.iter().collect();
@@ -145,7 +154,13 @@ impl<'a> Renderer<'a> {
         }
         let canvas = canvas.unwrap_or(64.0);
         if let Some(spec) = &icon.label {
-            let text = label::svg(&spec.text, hex(&spec.color)?, 256)?;
+            let text = label::svg(
+                &spec.text,
+                spec.short.as_deref(),
+                hex(&spec.color)?,
+                spec.kind,
+                256,
+            )?;
             body.push_str(&nest(&text, "label-", canvas)?);
         }
         let svg = format!(
