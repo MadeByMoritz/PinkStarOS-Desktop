@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Little devil horns. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<path d="M62,62 C48,40 50,18 60,4 C70,26 84,40 96,48 Z M194,62 C208,40 206,18 196,4 C186,26 172,40 160,48 Z" fill="#7A1535" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><path d="M62,62 C48,40 50,18 60,4 C70,26 84,40 96,48 Z M194,62 C208,40 206,18 196,4 C186,26 172,40 160,48 Z" fill="#7A1535" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</g>
 </svg>

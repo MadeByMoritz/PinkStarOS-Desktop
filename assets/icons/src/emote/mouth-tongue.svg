@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Sticking out the tongue. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<path d="M82,160 Q128,194 174,160" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/><path d="M112,178 H150 V196 C150,212 140,220 131,220 C122,220 112,212 112,196 Z" fill="#FF5A8A" stroke="#7A1535" stroke-width="4"/><path d="M131,182 V206" stroke="#C13A5C" stroke-width="3"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><path d="M82,160 Q128,194 174,160" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/><path d="M112,178 H150 V196 C150,212 140,220 131,220 C122,220 112,212 112,196 Z" fill="#FF5A8A" stroke="#7A1535" stroke-width="4"/><path d="M131,182 V206" stroke="#C13A5C" stroke-width="3"/>
+</g>
 </svg>

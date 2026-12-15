@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Pursed lips with a pink heart. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<path d="M116,160 Q140,170 120,178 Q142,186 116,196" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/><path d="M184,170 C176,158 160,162 164,174 C166,182 176,186 184,192 C192,186 202,182 204,174 C208,162 192,158 184,170 Z" fill="#FF3D81" stroke="#7A1535" stroke-width="3"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><path d="M116,160 Q140,170 120,178 Q142,186 116,196" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/><path d="M184,170 C176,158 160,162 164,174 C166,182 176,186 184,192 C192,186 202,182 204,174 C208,162 192,158 184,170 Z" fill="#FF3D81" stroke="#7A1535" stroke-width="3"/>
+</g>
 </svg>

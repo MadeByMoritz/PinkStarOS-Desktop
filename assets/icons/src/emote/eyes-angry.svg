@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Eyes with angry brows. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<ellipse cx="98" cy="114" rx="11" ry="14" fill="#2A1E10"/><ellipse cx="158" cy="114" rx="11" ry="14" fill="#2A1E10"/><path d="M76,82 L116,98 M180,82 L140,98" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><ellipse cx="98" cy="114" rx="11" ry="14" fill="#2A1E10"/><ellipse cx="158" cy="114" rx="11" ry="14" fill="#2A1E10"/><path d="M76,82 L116,98 M180,82 L140,98" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+</g>
 </svg>

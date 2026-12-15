@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Big open smile. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<path d="M70,150 H186 C186,186 160,206 128,206 C96,206 70,186 70,150 Z" fill="#5A1A1A" stroke="#2A1E10" stroke-width="6" stroke-linejoin="round"/><path d="M74,152 H182 V166 H74 Z" fill="#FFFFFF"/><path d="M100,196 C116,184 140,184 156,196 C146,204 110,204 100,196 Z" fill="#FF7A9A"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><path d="M70,150 H186 C186,186 160,206 128,206 C96,206 70,186 70,150 Z" fill="#5A1A1A" stroke="#2A1E10" stroke-width="6" stroke-linejoin="round"/><path d="M74,152 H182 V166 H74 Z" fill="#FFFFFF"/><path d="M100,196 C116,184 140,184 156,196 C146,204 110,204 100,196 Z" fill="#FF7A9A"/>
+</g>
 </svg>

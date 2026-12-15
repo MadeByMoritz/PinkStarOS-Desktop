@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Monkey ears and a light muzzle, hands over the eyes. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<circle cx="26" cy="124" r="26" fill="#B07A48" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="230" cy="124" r="26" fill="#B07A48" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><ellipse cx="128" cy="170" rx="62" ry="44" fill="#F2D2A8"/><path d="M60,92 C70,78 116,78 126,92 V120 C110,130 76,130 60,120 Z M130,92 C140,78 186,78 196,92 V120 C180,130 146,130 130,120 Z" fill="#8A5A30" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><circle cx="26" cy="124" r="26" fill="#B07A48" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><circle cx="230" cy="124" r="26" fill="#B07A48" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/><ellipse cx="128" cy="170" rx="62" ry="44" fill="#F2D2A8"/><path d="M60,92 C70,78 116,78 126,92 V120 C110,130 76,130 60,120 Z M130,92 C140,78 186,78 196,92 V120 C180,130 146,130 130,120 Z" fill="#8A5A30" class="outline" stroke="#0B0B0F" stroke-linejoin="round"/>
+</g>
 </svg>

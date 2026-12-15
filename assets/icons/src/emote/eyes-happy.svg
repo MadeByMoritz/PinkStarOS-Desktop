@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Eyes closed with joy. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<path d="M82,114 Q98,92 114,114 M142,114 Q158,92 174,114" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><path d="M82,114 Q98,92 114,114 M142,114 Q158,92 174,114" fill="none" stroke="#2A1E10" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+</g>
 </svg>

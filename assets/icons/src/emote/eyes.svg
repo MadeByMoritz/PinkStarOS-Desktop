@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
 <!-- Round eyes. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<ellipse cx="98" cy="108" rx="12" ry="18" fill="#2A1E10"/><ellipse cx="158" cy="108" rx="12" ry="18" fill="#2A1E10"/><circle cx="94" cy="100" r="4" fill="#FFFFFF"/><circle cx="154" cy="100" r="4" fill="#FFFFFF"/>
+<defs><filter id="fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#5A2A00" flood-opacity="0.45"/></filter></defs>
+<g filter="url(#fs)"><ellipse cx="98" cy="108" rx="12" ry="18" fill="#2A1E10"/><ellipse cx="158" cy="108" rx="12" ry="18" fill="#2A1E10"/><circle cx="94" cy="100" r="4" fill="#FFFFFF"/><circle cx="154" cy="100" r="4" fill="#FFFFFF"/>
+</g>
 </svg>
