@@ -27,6 +27,11 @@ opacity = 0.90
 # App-IDs, die als Terminal gelten.
 app_ids = ["foot", "footclient", "pinkstar-terminal"]
 
+[lock]
+# Sperrprogramm (ext-session-lock-Client) für Super+L, Inaktivität und vor dem
+# Ruhezustand. Fehlt es, bleibt die Sitzung entsperrt und das Log warnt.
+command = ["pinkstar-lock"]
+
 # Ausgaben (Monitore). Namen zeigt "pinkstarctl state".
 # [[output]]
 # name = "eDP-1"
@@ -45,7 +50,7 @@ app_ids = ["foot", "footclient", "pinkstar-terminal"]
 # opacity <up|down> (nur Terminals), focus-output|move-to-output <richtung>,
 # focus|move|swap|resize <left|right|up|down> (resize: im Kachelmodus die
 # Trennlinie, sonst die Fenstergröße in 5-%-Schritten),
-# desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot,
+# desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot, lock, screen-off,
 # emit <name> (Ereignis für Shell-Programme über IPC), reload-config, quit.
 #
 # Strg+Alt+F1 bis F12 wechseln immer die Konsole und sind nicht belegbar.
@@ -56,7 +61,6 @@ app_ids = ["foot", "footclient", "pinkstar-terminal"]
 #
 # Vorbereitet, aber erst mit der Shell sinnvoll:
 # "Super+e" = "emit files"
-# "Super+l" = "emit lock"
 # "Super+F1" = "emit help"
 "Super+Return"      = "terminal"
 "Super+q"           = "close"
@@ -73,6 +77,7 @@ app_ids = ["foot", "footclient", "pinkstar-terminal"]
 "Super"             = "emit start-menu-toggle"
 "Super+Shift+space" = "toggle-floating"
 "Print"             = "screenshot"
+"Super+l"           = "lock"
 "Super+Left"        = "focus left"
 "Super+Shift+Left"  = "move left"
 "Super+Ctrl+Left"   = "resize left"

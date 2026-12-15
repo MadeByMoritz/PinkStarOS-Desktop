@@ -3,6 +3,8 @@
 //! directory and a small Wayland client.
 #![allow(dead_code)]
 
+pub mod lock_client;
+
 use std::io::Write;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
@@ -56,6 +58,7 @@ pub fn start_with(name: &str, args: &[&str], files: &[(&str, &str)]) -> Composit
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).unwrap_or_default();
         }
+        let text = text.replace("{dir}", &dir.to_string_lossy());
         std::fs::write(path, text).unwrap_or_default();
     }
     let child = Command::new(env!("CARGO_BIN_EXE_pinkstar-comp"))
@@ -135,6 +138,8 @@ pub struct App {
     pub keys: Vec<(u32, bool)>,
     /// Pointer focus is on this client's surface.
     pub pointer_focus: bool,
+    /// Every global as (name, interface).
+    pub globals: Vec<(u32, String)>,
 }
 
 impl Dispatch<wl_seat::WlSeat, ()> for App {
@@ -224,6 +229,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for App {
             name, interface, ..
         } = event
         {
+            app.globals.push((name, interface.clone()));
             match interface.as_str() {
                 "wl_compositor" => app.compositor = Some(registry.bind(name, 4, qh, ())),
                 "wl_shm" => app.shm = Some(registry.bind(name, 1, qh, ())),
@@ -286,6 +292,7 @@ impl Dispatch<xdg_toplevel::XdgToplevel, ()> for App {
 }
 
 pub struct Window {
+    pub registry: wl_registry::WlRegistry,
     pub conn: Connection,
     pub queue: EventQueue<App>,
     pub app: App,
@@ -299,7 +306,7 @@ pub fn open_window(comp: &Compositor, app_id: &str) -> Window {
     let conn = Connection::from_socket(stream).unwrap_or_else(|e| panic!("{e}"));
     let mut queue = conn.new_event_queue();
     let qh = queue.handle();
-    conn.display().get_registry(&qh, ());
+    let registry = conn.display().get_registry(&qh, ());
     let mut app = App::default();
     queue.roundtrip(&mut app).unwrap_or_else(|e| panic!("{e}"));
     let (Some(compositor), Some(wm)) = (app.compositor.clone(), app.wm.clone()) else {
@@ -318,6 +325,7 @@ pub fn open_window(comp: &Compositor, app_id: &str) -> Window {
     }
 
     Window {
+        registry,
         conn,
         queue,
         app,
@@ -412,3 +420,62 @@ impl Window {
         }
     }
 }
+
+/// Subscribe to IPC events; they arrive on the returned channel.
+pub fn subscribe(comp: &Compositor) -> std::sync::mpsc::Receiver<pinkstar_ipc::Event> {
+    let socket = comp.dir.join("comp.sock");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok(mut c) = Ipc::connect(&socket) else {
+            return;
+        };
+        if c.request(&Request::Subscribe).is_err() {
+            return;
+        }
+        let _ = ready_tx.send(());
+        while let Ok(event) = c.next_event() {
+            if tx.send(event).is_err() {
+                return;
+            }
+        }
+    });
+    let _ = ready_rx.recv_timeout(Duration::from_secs(5));
+    rx
+}
+
+/// Wait for an event matching `want`.
+pub fn expect_event(
+    rx: &std::sync::mpsc::Receiver<pinkstar_ipc::Event>,
+    what: &str,
+    want: impl Fn(&pinkstar_ipc::Event) -> bool,
+) -> pinkstar_ipc::Event {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(left) {
+            Ok(e) if want(&e) => return e,
+            Ok(_) => {}
+            Err(_) => panic!("no event: {what}"),
+        }
+    }
+}
+
+/// Poll the presented frame until the pixel matches.
+pub fn wait_pixel(comp: &Compositor, x: u32, y: u32, rgb: [u8; 3], what: &str) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let p = pixel(comp, x, y);
+        if close_to(p, rgb, 6) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "{what}: pixel is {p:?}, want {rgb:?}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+delegate_noop!(App: ignore wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1);
+delegate_noop!(App: ignore wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1);

@@ -122,11 +122,27 @@ fn redraw(comp: &mut Comp, output: &Output) {
         with_state(output, |s| *s = RedrawState::Idle);
         return;
     }
+    comp.check_lock_client();
     let started = std::time::Instant::now();
-    let result = match &comp.backend {
-        Backend::Udev(_) => udev::render(comp, output),
-        Backend::Headless(_) => headless::render(comp, output),
+    let result = if comp.idle.screen_off {
+        // A blank screen shows nothing; the next input wakes it.
+        Rendered::Skipped
+    } else {
+        match &comp.backend {
+            Backend::Udev(_) => udev::render(comp, output),
+            Backend::Headless(_) => headless::render(comp, output),
+        }
     };
+    if comp.lock.is_locked() {
+        let name = output.name();
+        if result == Rendered::Submitted {
+            comp.lock.pending_frames.insert(name);
+        } else {
+            // Nothing changed, or nothing is shown at all: the screen
+            // already hides the desktop.
+            comp.lock_frame_shown(&name);
+        }
+    }
     comp.frame_stats.rendered(&output.name(), started.elapsed());
     debug!(result = ?result, "rendered");
     match result {
@@ -208,6 +224,9 @@ fn estimate_elapsed(comp: &mut Comp, output: &Output) {
 
 /// The frame queued on `output` is on screen now.
 pub fn vblank(comp: &mut Comp, output: &Output) {
+    if comp.lock.pending_frames.remove(&output.name()) {
+        comp.lock_frame_shown(&output.name());
+    }
     let duration = frame_duration(output);
     let wants = animation_wants_frame(comp, output);
     comp.frame_stats.vblank(&output.name(), duration, wants);
@@ -327,6 +346,18 @@ pub fn create_dmabuf_global(comp: &mut Comp, formats: Vec<smithay::backend::allo
     let mut state = smithay::wayland::dmabuf::DmabufState::new();
     let global = state.create_global::<Comp>(&comp.dh, formats);
     comp.dmabuf = Some((state, global));
+}
+
+/// Turn the screens on or off (DPMS on real outputs).
+pub fn set_screen_power(comp: &mut Comp, on: bool) {
+    if let Backend::Udev(_) = comp.backend {
+        udev::set_screen_power(comp, on);
+    }
+    if on {
+        for output in comp.outputs() {
+            reset_redraw(comp, &output);
+        }
+    }
 }
 
 pub fn apply_input_config(comp: &mut Comp) {

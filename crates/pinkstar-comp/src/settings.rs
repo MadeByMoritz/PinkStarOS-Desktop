@@ -156,8 +156,12 @@ impl Comp {
                 f if f == DesktopSettings::SCHEMA.file_name => {
                     // Running animations end within 200 ms by themselves;
                     // the flag only decides about new ones.
+                    let old_idle = self.settings.desktop.idle.clone();
                     self.settings.desktop = load(&self.settings.store);
                     self.refresh_xsettings();
+                    if old_idle != self.settings.desktop.idle {
+                        self.idle_settings_changed();
+                    }
                 }
                 f if f == pinkstar_settings::BackgroundSettings::SCHEMA.file_name => {
                     self.background.reload();

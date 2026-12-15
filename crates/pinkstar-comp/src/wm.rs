@@ -457,7 +457,16 @@ impl Comp {
         None
     }
 
-    fn apply_keyboard_focus(&mut self) {
+    pub fn apply_keyboard_focus(&mut self) {
+        if self.lock.is_locked() {
+            let target = self.lock_focus();
+            if let Some(keyboard) = self.seat.get_keyboard() {
+                if keyboard.current_focus() != target {
+                    keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
+                }
+            }
+            return;
+        }
         let target = self.exclusive_layer().or_else(|| {
             self.focused
                 .and_then(|id| self.windows.get(&id))
@@ -477,6 +486,9 @@ impl Comp {
 
     /// Give a layer surface the keyboard after a click (on-demand focus).
     pub fn focus_layer_surface(&mut self, surface: &WlSurface) {
+        if self.lock.is_locked() {
+            return;
+        }
         let wants = self.space.outputs().any(|o| {
             layer_map_for_output(o)
                 .layer_for_surface(surface, WindowSurfaceType::ALL)
@@ -810,6 +822,19 @@ impl Comp {
     }
 
     fn run_action_inner(&mut self, action: &Action) -> Result<(), String> {
+        self.check_lock_client();
+        let allowed_while_locked = matches!(
+            action,
+            Action::Vt(_)
+                | Action::Lock
+                | Action::ScreenOff
+                | Action::Emit(_)
+                | Action::ReloadConfig
+                | Action::Quit
+        );
+        if self.lock.is_locked() && !allowed_while_locked {
+            return Err(format!("the session is locked, '{action}' is not allowed"));
+        }
         let gap = self.gap();
         if let Action::Window(id, inner) = action {
             if self.run_window_action(*id, inner)? {
@@ -924,6 +949,14 @@ impl Comp {
                 Ok(())
             }
             Action::Vt(n) => crate::backend::change_vt(self, i32::from(*n)),
+            Action::Lock => {
+                self.start_lock_program();
+                Ok(())
+            }
+            Action::ScreenOff => {
+                self.set_screen_power(false);
+                Ok(())
+            }
             Action::Screenshot => self.screenshot_to_pictures(),
             Action::Emit(name) => {
                 self.ipc_broadcast(Event::Custom { name: name.clone() });
@@ -1204,6 +1237,7 @@ impl Comp {
                 scale: output.current_scale().fractional_scale(),
                 refresh_mhz: output.current_mode().map(|m| m.refresh).unwrap_or(0),
                 active_desktop: ws.map(|w| w.active_index() as u8 + 1).unwrap_or(1),
+                powered: !self.idle.screen_off,
                 desktops: ws
                     .map(|w| {
                         w.desktops()
@@ -1227,6 +1261,7 @@ impl Comp {
                 .filter_map(|id| self.window_info(id))
                 .collect(),
             focused: self.focused,
+            locked: self.lock.is_locked(),
             xwayland_display: self.x_display,
         }
     }

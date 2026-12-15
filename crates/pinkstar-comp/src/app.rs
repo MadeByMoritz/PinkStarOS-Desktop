@@ -28,6 +28,7 @@ Usage: pinkstar-comp [options]
   --screenshot-delay MS   Delay before the screenshot (default 1500)
   --spawn COMMAND         Start a program once the compositor runs (repeatable)
   --config FILE           Use this file instead of compositor.toml
+  --idle-minute-ms MS     Length of one minute of the idle times (tests)
   -h, --help              Show this help";
 
 struct Args {
@@ -40,6 +41,7 @@ struct Args {
     spawn: Vec<String>,
     config: Option<PathBuf>,
     outputs: u8,
+    idle_minute: Duration,
 }
 
 fn parse_args() -> Result<Option<Args>, String> {
@@ -53,6 +55,7 @@ fn parse_args() -> Result<Option<Args>, String> {
         spawn: Vec::new(),
         config: None,
         outputs: 1,
+        idle_minute: Duration::from_secs(60),
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -95,6 +98,15 @@ fn parse_args() -> Result<Option<Args>, String> {
                 args.outputs = n;
             }
             "--config" => args.config = Some(PathBuf::from(value("--config")?)),
+            "--idle-minute-ms" => {
+                let ms: u64 = value("--idle-minute-ms")?
+                    .parse()
+                    .map_err(|_| "bad idle minute")?;
+                if ms == 0 {
+                    return Err("--idle-minute-ms must be positive".into());
+                }
+                args.idle_minute = Duration::from_millis(ms);
+            }
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return Ok(None);
@@ -197,6 +209,7 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         event_loop.get_signal(),
         backend,
         crate::state::Setup {
+            idle_minute: args.idle_minute,
             config: cfg,
             config_path: config_path.clone(),
             settings,
@@ -210,8 +223,13 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         watch::watch_config(&event_loop.handle(), path);
     }
 
+    comp.arm_idle_timer();
     match finish_udev {
-        Some(finish) => finish(&mut comp)?,
+        Some(finish) => {
+            finish(&mut comp)?;
+            // Tests and screenshots run without logind.
+            crate::logind::start(&mut comp);
+        }
         None => {
             for n in 1..=args.outputs {
                 backend::headless::init(&mut comp, n, args.size, args.scale);

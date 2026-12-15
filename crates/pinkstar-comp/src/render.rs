@@ -96,6 +96,30 @@ where
         elements.extend(cursor_elements(comp, renderer, output, out_geo.loc));
     }
 
+    // Locked: the lock surface of this output on black, nothing else.
+    if comp.lock.is_locked() {
+        if let Some(surface) = comp.lock.surface(&name) {
+            elements.extend(render_elements_from_surface_tree(
+                renderer,
+                surface.wl_surface(),
+                Point::<i32, Physical>::from((0, 0)),
+                scale,
+                1.0,
+                Kind::Unspecified,
+            ));
+        }
+        let buffer = comp.lock_backdrops.entry(name.clone()).or_default();
+        buffer.update(out_geo.size, Color32F::new(0.0, 0.0, 0.0, 1.0));
+        elements.push(OutputElement::Solid(SolidColorRenderElement::from_buffer(
+            buffer,
+            Point::<i32, Physical>::from((0, 0)),
+            s,
+            1.0,
+            Kind::Unspecified,
+        )));
+        return elements;
+    }
+
     let fullscreen = comp
         .workspaces
         .get(&name)
@@ -441,6 +465,16 @@ pub fn post_repaint(comp: &mut Comp, output: &Output, states: Option<&RenderElem
         layer.send_frame(output, time, throttle, surface_primary_scanout_output);
     }
     drop(map);
+    if let Some(lock) = comp.lock.surface(&output.name()) {
+        with_surfaces_surface_tree(lock.wl_surface(), |s, d| update(s, d));
+        send_frames_surface_tree(
+            lock.wl_surface(),
+            output,
+            time,
+            throttle,
+            surface_primary_scanout_output,
+        );
+    }
     if let CursorImageStatus::Surface(surface) = &comp.cursor_status {
         with_surfaces_surface_tree(surface, |s, d| update(s, d));
         send_frames_surface_tree(

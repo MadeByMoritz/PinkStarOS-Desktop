@@ -41,6 +41,7 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Mod+Shift+1` bis `9` | Aktives Fenster auf Desktop 1 bis 9 schieben |
 | `Mod+Bild auf` / `Mod+Bild ab` | Terminal deckender / durchsichtiger (5-%-Schritte, 40 bis 100 %) |
 | `Druck` | Screenshot des Bildschirms nach `~/Pictures/Screenshots` |
+| `Mod+L` | Sperren (startet das Sperrprogramm, Standard `pinkstar-lock`) |
 | `Mod` allein | Startmenü (sendet das Signal; das Menü selbst ist in Arbeit) |
 | `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
 
@@ -68,7 +69,21 @@ In `input.toml`:
 | `[pointer] speed = 0.0` | Zeigergeschwindigkeit, -1.0 bis 1.0 |
 | `[pointer] natural_scroll`, `tap_to_click` | Natürliches Scrollen, Antippen klickt (Touchpad) |
 
-In `desktop.toml`: `[appearance] animations = false` schaltet Animationen aus.
+In `desktop.toml`: `[appearance] animations = false` schaltet Animationen aus,
+`[idle] lock_after_minutes` und `screen_off_after_minutes` sperren bzw.
+schalten den Bildschirm nach so vielen Minuten ohne Eingabe ab (0 = nie).
+Jede Eingabe schaltet ihn wieder ein. Programme, die eine Inaktivitätssperre
+setzen (Videos), halten beides auf, solange ihr Fenster sichtbar ist.
+
+### Sperren
+
+Gesperrt zeigt jeder Bildschirm nur das Sperrprogramm (oder Schwarz), alle
+Tasten gehen an das Sperrprogramm, Tastenkürzel außer `Strg+Alt+F1` bis `F12`
+sind aus. Stürzt das Sperrprogramm ab, bleibt der Bildschirm gesperrt und
+schwarz, bis ein neu gestartetes Sperrprogramm entsperrt (`Mod+L` startet
+es erneut). Fehlt das Sperrprogramm, sperrt der Compositor nicht und meldet
+das im Log und per IPC-Ereignis `lock-failed`. Vor dem Ruhezustand wird
+gesperrt.
 
 In `compositor.toml`:
 
@@ -79,6 +94,7 @@ In `compositor.toml`:
 | `[terminal] app_ids = [...]` | Programme, die als Terminal gelten |
 | `[terminal] command = ["foot"]` | Programm für `Mod+Enter` |
 | `[cursor] theme`, `size` | Zeiger-Thema und -Größe |
+| `[lock] command = ["pinkstar-lock"]` | Sperrprogramm |
 | `[[output]]` mit `name`, `scale`, `x`, `y` | Skalierung und Anordnung pro Bildschirm |
 | `[keys]` | Tastenbelegung, eine Zeile pro Kombination |
 
@@ -95,7 +111,8 @@ Aktionen für `[keys]`: `terminal`, `spawn <befehl>`, `close`, `fullscreen`,
 `maximize`, `minimize`, `unminimize`, `toggle-floating`, `toggle-tiling`,
 `keep-above`, `opacity <up|down>`, `focus|move|swap|resize <left|right|up|down>`,
 `focus-output|move-to-output <richtung>`, `desktop <1-9>`,
-`move-to-desktop <1-9>`, `screenshot`, `emit <name>`, `reload-config`, `quit`.
+`move-to-desktop <1-9>`, `screenshot`, `lock`, `screen-off`, `emit <name>`,
+`reload-config`, `quit`.
 
 ### Kommandozeile
 

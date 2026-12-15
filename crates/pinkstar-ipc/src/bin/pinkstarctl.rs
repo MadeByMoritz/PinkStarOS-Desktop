@@ -108,16 +108,20 @@ fn run(args: &[String]) -> Result<(), String> {
 }
 
 fn print_state(state: &StateData) {
+    if state.locked {
+        println!("Gesperrt");
+    }
     for output in &state.outputs {
         println!(
-            "Ausgabe {} {}x{}+{}+{} Scale {} Desktop {}",
+            "Ausgabe {} {}x{}+{}+{} Scale {} Desktop {}{}",
             output.name,
             output.width,
             output.height,
             output.x,
             output.y,
             output.scale,
-            output.active_desktop
+            output.active_desktop,
+            if output.powered { "" } else { " (aus)" }
         );
         for desktop in output.desktops.iter().filter(|d| !d.windows.is_empty()) {
             let ids: Vec<String> = desktop.windows.iter().map(u64::to_string).collect();

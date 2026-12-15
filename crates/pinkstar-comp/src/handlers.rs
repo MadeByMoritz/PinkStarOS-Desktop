@@ -74,6 +74,9 @@ impl CompositorHandler for Comp {
 impl Comp {
     fn commit_inner(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
+        if self.lock_surface_committed(surface) {
+            return;
+        }
 
         let mut root = surface.clone();
         while let Some(parent) = get_parent(&root) {

@@ -127,6 +127,22 @@ pub enum Event {
     Custom {
         name: String,
     },
+    /// The session is locked: only the lock program's surfaces are shown.
+    Locked,
+    /// The lock program unlocked the session.
+    Unlocked,
+    /// The lock program ended without unlocking. The screen stays locked
+    /// and black until a new lock program unlocks it.
+    LockClientGone,
+    /// Locking was asked for but could not start (e.g. the lock program
+    /// is not installed). The session is NOT locked.
+    LockFailed {
+        reason: String,
+    },
+    /// Screens went off (idle or `screen-off`) or came back on.
+    ScreenPower {
+        on: bool,
+    },
 }
 
 /// State snapshot returned by [`Request::State`].
@@ -135,6 +151,9 @@ pub struct StateData {
     pub outputs: Vec<OutputInfo>,
     pub windows: Vec<WindowInfo>,
     pub focused: Option<u64>,
+    /// The session is locked.
+    #[serde(default)]
+    pub locked: bool,
     /// X display number of XWayland once it runs (`DISPLAY=:<n>`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xwayland_display: Option<u32>,
@@ -151,6 +170,13 @@ pub struct OutputInfo {
     pub refresh_mhz: i32,
     pub active_desktop: u8,
     pub desktops: Vec<DesktopInfo>,
+    /// The screen is on (not blanked by idle or `screen-off`).
+    #[serde(default = "powered_default")]
+    pub powered: bool,
+}
+
+fn powered_default() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

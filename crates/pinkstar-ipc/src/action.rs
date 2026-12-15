@@ -98,6 +98,10 @@ pub enum Action {
     /// Set a fixed background picture; it stays until the rotation is
     /// switched on again.
     BackgroundSet(String),
+    /// Start the configured lock program (ext-session-lock client).
+    Lock,
+    /// Turn all screens off until the next input.
+    ScreenOff,
     Quit,
 }
 
@@ -284,6 +288,8 @@ impl FromStr for Action {
                     "background-set needs one path (quote it if it contains spaces)".into(),
                 )),
             },
+            "lock" => no_arg(Action::Lock),
+            "screen-off" => no_arg(Action::ScreenOff),
             "quit" => no_arg(Action::Quit),
             "" => Err(ParseActionError("empty action".into())),
             other => Err(ParseActionError(format!("unknown action '{other}'"))),
@@ -324,6 +330,8 @@ impl fmt::Display for Action {
             Action::ReloadConfig => f.write_str("reload-config"),
             Action::BackgroundNext => f.write_str("background-next"),
             Action::BackgroundSet(path) => write!(f, "background-set {}", quote_word(path)),
+            Action::Lock => f.write_str("lock"),
+            Action::ScreenOff => f.write_str("screen-off"),
             Action::Quit => f.write_str("quit"),
         }
     }
@@ -374,6 +382,7 @@ mod tests {
             "background-next now",
             "background-set",
             "background-set a b",
+            "lock now",
         ] {
             assert!(bad.parse::<Action>().is_err(), "accepted '{bad}'");
         }
@@ -410,6 +419,8 @@ mod tests {
             Action::Vt(1),
             Action::Emit("lock".into()),
             Action::Screenshot,
+            Action::Lock,
+            Action::ScreenOff,
             Action::ReloadConfig,
             Action::Quit,
             Action::Unminimize,

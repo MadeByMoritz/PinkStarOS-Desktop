@@ -39,6 +39,16 @@ pub enum Under {
 
 impl Comp {
     pub fn process_input<B: InputBackend>(&mut self, event: InputEvent<B>) {
+        if matches!(
+            event,
+            InputEvent::PointerMotion { .. }
+                | InputEvent::PointerMotionAbsolute { .. }
+                | InputEvent::PointerButton { .. }
+                | InputEvent::PointerAxis { .. }
+        ) {
+            self.activity();
+        }
+        self.check_lock_client();
         match event {
             InputEvent::Keyboard { event } => self.on_key::<B>(event),
             InputEvent::PointerMotion { event } => {
@@ -75,6 +85,8 @@ impl Comp {
         state: KeyState,
         time: InputTime,
     ) {
+        self.activity();
+        self.check_lock_client();
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
@@ -95,7 +107,7 @@ impl Comp {
                         comp.suppressed_keys.remove(pos);
                         return FilterResult::Intercept(None);
                     }
-                    if is_logo && comp.logo_tap {
+                    if is_logo && comp.logo_tap && !comp.lock.is_locked() {
                         comp.logo_tap = false;
                         if let Some(action) = comp.config.binding(Mods::default(), Trigger::LogoTap)
                         {
@@ -114,6 +126,12 @@ impl Comp {
                     comp.suppressed_keys.push(code);
                     let vt = (modified - keysyms::KEY_XF86Switch_VT_1 + 1) as u8;
                     return FilterResult::Intercept(Some(Action::Vt(vt)));
+                }
+
+                // Locked: every other key belongs to the lock program.
+                if comp.lock.is_locked() {
+                    comp.logo_tap = false;
+                    return FilterResult::Forward;
                 }
 
                 let m = Mods::from_state(mods);
@@ -266,6 +284,21 @@ impl Comp {
             return Under::Nothing;
         };
         let name = output.name();
+        if self.lock.is_locked() {
+            // Only the lock surface of this output can be reached.
+            let Some(lock) = self.lock.surface(&name) else {
+                return Under::Nothing;
+            };
+            let rel = pos - out_geo.loc.to_f64();
+            return smithay::desktop::utils::under_from_surface_tree(
+                lock.wl_surface(),
+                rel,
+                (0, 0),
+                WindowSurfaceType::ALL,
+            )
+            .map(|(s, loc)| Under::Surface(s, (loc + out_geo.loc).to_f64()))
+            .unwrap_or(Under::Nothing);
+        }
         let fullscreen = self
             .workspaces
             .get(&name)
@@ -397,7 +430,10 @@ impl Comp {
         let pos = self.pointer_location();
         let serial = SERIAL_COUNTER.next_serial();
         let under = self.under(pos);
+        let locked = self.lock.is_locked();
         match state {
+            ButtonState::Pressed if locked => {}
+            ButtonState::Released if locked => {}
             ButtonState::Pressed => {
                 let logo = self
                     .seat

@@ -660,6 +660,21 @@ where
     }
 }
 
+/// DPMS: turn every output off (a cleared CRTC) or back on. The first frame
+/// after waking redraws everything and re-enables the CRTC.
+pub fn set_screen_power(comp: &mut Comp, on: bool) {
+    let Some(gpu) = data(comp).and_then(|d| d.gpu.as_mut()) else {
+        return;
+    };
+    for surface in gpu.surfaces.values_mut() {
+        if on {
+            surface.drm_output.reset_buffers();
+        } else if let Err(e) = surface.drm_output.with_compositor(|c| c.clear()) {
+            warn!(output = %surface.output.name(), "cannot turn the screen off: {e}");
+        }
+    }
+}
+
 pub fn render(comp: &mut Comp, output: &Output) -> Rendered {
     let Some(CrtcId(crtc)) = output.user_data().get::<CrtcId>().copied() else {
         return Rendered::Skipped;

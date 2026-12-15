@@ -73,6 +73,21 @@ impl Default for TerminalConfig {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LockConfig {
+    /// The ext-session-lock client started by `lock`, idle and logind.
+    pub command: Vec<String>,
+}
+
+impl Default for LockConfig {
+    fn default() -> Self {
+        Self {
+            command: vec!["pinkstar-lock".into()],
+        }
+    }
+}
+
 /// Lowest and highest terminal opacity and the step of the shortcuts.
 pub const OPACITY_RANGE: (f32, f32) = (0.4, 1.0);
 pub const OPACITY_STEP: f32 = 0.05;
@@ -174,6 +189,7 @@ pub struct Config {
     pub cursor: CursorConfig,
     pub layout: LayoutConfig,
     pub terminal: TerminalConfig,
+    pub lock: LockConfig,
     pub outputs: Vec<OutputConfig>,
     pub bindings: Vec<Binding>,
     /// Settings of a version 1 file that moved to the shared settings files.
@@ -186,6 +202,7 @@ impl Default for Config {
             cursor: CursorConfig::default(),
             layout: LayoutConfig::default(),
             terminal: TerminalConfig::default(),
+            lock: LockConfig::default(),
             outputs: Vec::new(),
             bindings: default_bindings(),
             legacy: Legacy::default(),
@@ -225,6 +242,7 @@ pub fn default_binding_text() -> Vec<(String, String)> {
         ("Super", "emit start-menu-toggle"),
         ("Super+Shift+space", "toggle-floating"),
         ("Print", "screenshot"),
+        ("Super+l", "lock"),
     ]
     .into_iter()
     .map(|(a, b)| (a.to_owned(), b.to_owned()))
@@ -555,6 +573,7 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         cursor: section(&mut doc, "cursor", &mut warnings),
         layout: section(&mut doc, "layout", &mut warnings),
         terminal: section(&mut doc, "terminal", &mut warnings),
+        lock: section(&mut doc, "lock", &mut warnings),
         outputs: Vec::new(),
         bindings: default_bindings(),
         legacy,
@@ -574,6 +593,10 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
             config.cursor.size
         ));
         config.cursor.size = 24;
+    }
+    if config.lock.command.is_empty() {
+        warnings.push("[lock] command is empty, using pinkstar-lock".into());
+        config.lock.command = LockConfig::default().command;
     }
     if config.terminal.command.is_empty() {
         warnings.push("[terminal] command is empty, using foot".into());

@@ -1093,6 +1093,7 @@ dependencies = [
  "image",
  "pinkstar-ipc",
  "pinkstar-settings",
+ "pinkstar-system",
  "pinkstar-xdg",
  "png",
  "rustix 1.1.6",

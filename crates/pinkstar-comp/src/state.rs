@@ -129,15 +129,24 @@ pub struct DecoPress {
 #[derive(Default)]
 pub struct ClientState {
     pub compositor_state: CompositorClientState,
+    /// Wakes the compositor when the client goes away, so that a lock
+    /// program that died is noticed at once (see `lock`).
+    pub gone: Option<smithay::reexports::calloop::ping::Ping>,
 }
 
 impl ClientData for ClientState {
     fn initialized(&self, _client_id: ClientId) {}
-    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {
+        if let Some(ping) = &self.gone {
+            ping.ping();
+        }
+    }
 }
 
 /// What the compositor reads before it starts.
 pub struct Setup {
+    /// Length of one idle minute (shorter in tests).
+    pub idle_minute: std::time::Duration,
     pub config: Config,
     /// `compositor.toml` (or the file given with `--config`).
     pub config_path: Option<PathBuf>,
@@ -166,6 +175,15 @@ pub struct Comp {
     pub fractional_scale_state: FractionalScaleManagerState,
     pub presentation_state: PresentationState,
     pub cursor_shape_state: CursorShapeManagerState,
+    pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
+    pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<Comp>,
+    pub idle_inhibit_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
+    pub lock: crate::lock::Lock,
+    pub idle: crate::idle::Idle,
+    pub logind: Option<crate::logind::Logind>,
+    /// Black behind lock surfaces, per output.
+    pub lock_backdrops:
+        HashMap<String, smithay::backend::renderer::element::solid::SolidColorBuffer>,
     pub dmabuf: Option<(DmabufState, DmabufGlobal)>,
     pub xwayland_shell_state: smithay::wayland::xwayland_shell::XWaylandShellState,
     pub xwm: Option<smithay::xwayland::X11Wm>,
@@ -240,6 +258,7 @@ impl Comp {
         start: Instant,
     ) -> Result<Comp, String> {
         let Setup {
+            idle_minute,
             config,
             config_path,
             settings,
@@ -250,11 +269,16 @@ impl Comp {
         let socket = ListeningSocketSource::new_auto()
             .map_err(|e| format!("cannot create Wayland socket: {e}"))?;
         let socket_name = socket.socket_name().to_string_lossy().into_owned();
-        lh.insert_source(socket, |stream, _, comp| {
-            if let Err(e) = comp
-                .dh
-                .insert_client(stream, Arc::new(ClientState::default()))
-            {
+        let (gone, gone_source) = smithay::reexports::calloop::ping::make_ping()
+            .map_err(|e| format!("cannot watch clients: {e}"))?;
+        lh.insert_source(gone_source, |_, _, comp| comp.check_lock_client())
+            .map_err(|e| format!("cannot watch clients: {e}"))?;
+        lh.insert_source(socket, move |stream, _, comp| {
+            let data = ClientState {
+                gone: Some(gone.clone()),
+                ..ClientState::default()
+            };
+            if let Err(e) = comp.dh.insert_client(stream, Arc::new(data)) {
                 warn!("cannot add Wayland client: {e}");
             }
         })
@@ -286,6 +310,12 @@ impl Comp {
         let fractional_scale_state = FractionalScaleManagerState::new::<Comp>(&dh);
         let presentation_state = PresentationState::new::<Comp>(&dh, clock.id() as u32);
         let cursor_shape_state = CursorShapeManagerState::new::<Comp>(&dh);
+        let session_lock_state =
+            smithay::wayland::session_lock::SessionLockManagerState::new::<Comp, _>(&dh, |_| true);
+        let idle_notifier_state =
+            smithay::wayland::idle_notify::IdleNotifierState::new(&dh, lh.clone());
+        let idle_inhibit_state =
+            smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Comp>(&dh);
         let xwayland_shell_state =
             smithay::wayland::xwayland_shell::XWaylandShellState::new::<Comp>(&dh);
 
@@ -342,6 +372,13 @@ impl Comp {
             fractional_scale_state,
             presentation_state,
             cursor_shape_state,
+            session_lock_state,
+            idle_notifier_state,
+            idle_inhibit_state,
+            lock: crate::lock::Lock::default(),
+            idle: crate::idle::Idle::new(idle_minute),
+            logind: None,
+            lock_backdrops: HashMap::new(),
             dmabuf: None,
             xwayland_shell_state,
             xwm: None,
