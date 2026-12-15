@@ -7,7 +7,6 @@ use std::process::{Command, Stdio};
 
 use pinkstar_ipc::{Action, DesktopInfo, Event, OutputInfo, StateData, WindowInfo};
 use smithay::desktop::{layer_map_for_output, Window, WindowSurfaceType};
-use smithay::input::keyboard::XkbConfig;
 use smithay::output::{Output, Scale};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::SERIAL_COUNTER;
@@ -60,10 +59,6 @@ impl Comp {
             .into_iter()
             .map(|p| (p.window, p.rect, p.mode))
             .collect()
-    }
-
-    pub fn animations_enabled(&self) -> bool {
-        self.config.animations.enabled
     }
 
     /// Apply the layout of an output: configure sizes and states, map the
@@ -291,7 +286,7 @@ impl Comp {
 
     /// Called on every commit of a window's main surface.
     pub fn window_committed(&mut self, id: WinId) {
-        let animate_enabled = self.config.animations.enabled;
+        let animate_enabled = self.animations_enabled();
         let Some(info) = self.windows.get_mut(&id) else {
             return;
         };
@@ -1115,32 +1110,27 @@ impl Comp {
         let Some(path) = self.config_path.clone() else {
             return;
         };
-        let (config, warnings) = crate::config::load(&path, false);
+        let mut warnings = Vec::new();
+        if self.migrate_config {
+            match crate::migrate::migrate_file(&path, &self.settings.store) {
+                Ok(notes) => notes.iter().for_each(|n| info!("config: {n}")),
+                Err(e) => warnings.push(e),
+            }
+            // A migration may have written input.toml or desktop.toml; the
+            // watcher reports that too, reading them here keeps it in order.
+            self.settings.input = self.settings.store.load().value;
+            self.settings.desktop = self.settings.store.load().value;
+        }
+        let (config, more) = crate::config::load(&path, false);
+        warnings.extend(more);
         for w in &warnings {
             warn!("config: {w}");
         }
-        let input_changed = config.input != self.config.input;
+        let input_changed = config.legacy.input != self.config.legacy.input;
         let cursor_changed = config.cursor != self.config.cursor;
         self.config = config;
         if input_changed {
-            let input = self.config.input.clone();
-            if let Some(keyboard) = self.seat.get_keyboard() {
-                let xkb = XkbConfig {
-                    rules: "",
-                    model: &input.keyboard_model,
-                    layout: &input.keyboard_layout,
-                    variant: &input.keyboard_variant,
-                    options: (!input.keyboard_options.is_empty())
-                        .then(|| input.keyboard_options.clone()),
-                };
-                if let Err(e) = keyboard.set_xkb_config(self, xkb) {
-                    warn!(
-                        "keyboard layout '{}' rejected: {e:?}",
-                        input.keyboard_layout
-                    );
-                }
-                keyboard.change_repeat_info(input.repeat_rate, input.repeat_delay);
-            }
+            self.apply_keyboard_settings();
             crate::backend::apply_input_config(self);
         }
         if cursor_changed {

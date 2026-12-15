@@ -15,7 +15,7 @@ use smithay::backend::drm::compositor::FrameFlags;
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
 use smithay::backend::drm::{
-    DrmDevice, DrmDeviceFd, DrmEvent, DrmEventMetadata, DrmEventTime, DrmNode, NodeType,
+    DrmDevice, DrmDeviceFd, DrmEvent, DrmEventMetadata, DrmEventTime, DrmNode,
 };
 use smithay::backend::egl::{EGLContext, EGLDisplay};
 use smithay::backend::input::InputEvent;
@@ -37,14 +37,13 @@ use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
 use smithay::reexports::wayland_server::backend::GlobalId;
 use smithay::utils::{DeviceFd, Transform};
-use smithay::wayland::dmabuf::{DmabufFeedbackBuilder, DmabufState};
 use smithay::wayland::presentation::Refresh;
 use tracing::{debug, error, info, warn};
 
 use super::{frame_duration, Backend, Rendered};
-use crate::config::InputConfig;
 use crate::render::{self, OutputElement};
 use crate::state::Comp;
+use pinkstar_settings::Pointer;
 
 type Manager = DrmOutputManager<
     GbmAllocator<DrmDeviceFd>,
@@ -114,22 +113,33 @@ impl UdevData {
         }
     }
 
-    pub fn apply_input_config(&mut self, config: &InputConfig) {
+    pub fn apply_input_config(&mut self, config: &Pointer) {
         for device in &mut self.input_devices {
             configure_device(device, config);
         }
     }
 }
 
-fn configure_device(device: &mut input::Device, config: &InputConfig) {
-    if device.config_tap_finger_count() > 0 {
-        let _ = device.config_tap_set_enabled(config.tap_to_click);
+fn configure_device(device: &mut input::Device, config: &Pointer) {
+    // Each option exists only on some devices; libinput refuses the others.
+    let mut applied = Vec::new();
+    if device.config_tap_finger_count() > 0
+        && device.config_tap_set_enabled(config.tap_to_click).is_ok()
+    {
+        applied.push("tap");
     }
-    if device.config_scroll_has_natural_scroll() {
-        let _ = device.config_scroll_set_natural_scroll_enabled(config.natural_scroll);
+    if device.config_scroll_has_natural_scroll()
+        && device
+            .config_scroll_set_natural_scroll_enabled(config.natural_scroll)
+            .is_ok()
+    {
+        applied.push("natural-scroll");
     }
-    if device.config_accel_is_available() {
-        let _ = device.config_accel_set_speed(config.pointer_speed);
+    if device.config_accel_is_available() && device.config_accel_set_speed(config.speed).is_ok() {
+        applied.push("speed");
+    }
+    if !applied.is_empty() {
+        debug!(device = %device.name(), ?applied, "pointer settings applied");
     }
 }
 
@@ -162,7 +172,7 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
             LibinputInputBackend::new(libinput.clone()),
             |mut event, _, comp| {
                 if let InputEvent::DeviceAdded { device } = &mut event {
-                    let config = comp.config.input.clone();
+                    let config = comp.pointer_settings().clone();
                     configure_device(device, &config);
                     if let Backend::Udev(data) = &mut comp.backend {
                         data.input_devices.push(device.clone());
@@ -340,16 +350,8 @@ fn add_gpu(comp: &mut Comp, node: DrmNode, path: &Path) -> Result<(), String> {
     };
     comp.shm_state.update_formats(shm);
     if let Renderers::Gles(r) = &renderer {
-        let dev = node
-            .node_with_type(NodeType::Render)
-            .and_then(Result::ok)
-            .unwrap_or(node)
-            .dev_id();
-        if let Ok(feedback) = DmabufFeedbackBuilder::new(dev, r.dmabuf_formats()).build() {
-            let mut state = DmabufState::new();
-            let global = state.create_global_with_default_feedback::<Comp>(&comp.dh, &feedback);
-            comp.dmabuf = Some((state, global));
-        }
+        let formats: Vec<_> = r.dmabuf_formats().into_iter().collect();
+        super::create_dmabuf_global(comp, formats);
     }
 
     if let Some(d) = data(comp) {

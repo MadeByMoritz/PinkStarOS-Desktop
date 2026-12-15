@@ -71,7 +71,19 @@ in [LOGIN.md](LOGIN.md).
 ## Konfiguration
 
 - Ort: `~/.config/pinkstaros/*.toml` (genauer `$XDG_CONFIG_HOME/pinkstaros`).
-  Der Compositor liest `compositor.toml`.
+  Der Compositor liest `compositor.toml` (Tastenkürzel, Terminal,
+  Zeiger-Thema, Kachel-Abstand, Ausgaben) und aus `pinkstar-settings`
+  `input.toml` (Tastatur, Maus, Touchpad), `desktop.toml` (Animationen, später
+  Inaktivität) und `background.toml`.
+- Umzug aus `compositor.toml` (Version 1 auf 2, Modul `migrate`): `[input]`,
+  `[animations]` und ein gesetzter `[background]` werden beim Start in die
+  gemeinsamen Dateien geschrieben, aber nur, wenn es diese noch nicht gibt
+  (eine vorhandene gemeinsame Datei ist neuer und gewinnt). Die alte Datei
+  bleibt als `compositor.toml.v1` liegen; aus dem Text werden nur die
+  umgezogenen Abschnitte herausgeschnitten, Kommentare und alle anderen Werte
+  bleiben stehen. Ergibt der neue Text nicht exakt dieselbe Konfiguration,
+  wird nichts umgeschrieben. Eine mit `--config` übergebene Datei wird nie
+  umgeschrieben; ihre alten Abschnitte gelten dann im Speicher weiter.
 - Jede Datei hat ein Feld `version`. Fehlt es, gilt die Datei als Version 0 und
   wird beim Laden schrittweise auf die aktuelle Version migriert. Die Datei
   selbst wird dabei nicht umgeschrieben, nur eine Warnung ins Log geschrieben.
@@ -80,6 +92,11 @@ in [LOGIN.md](LOGIN.md).
   `[input]` lässt `[keys]` unberührt. Ein schwarzer Bildschirm wegen einer
   Config ist ausgeschlossen.
 - Änderungen werden live übernommen (inotify auf das Config-Verzeichnis).
+  Für die gemeinsamen Dateien nutzt der Compositor einen einzigen `Watcher`
+  der Bibliothek: Eine neue Belegung setzt sofort die XKB-Keymap neu (alle
+  Clients bekommen sie), Wiederholrate und Zeigeroptionen gelten sofort für
+  alle libinput-Geräte. Natürliches Scrollen ist eine libinput-Option des
+  Geräts; der Compositor dreht die Werte nicht zusätzlich um.
 
 ### Gemeinsame Einstellungen (`pinkstar-settings`)
 
@@ -118,6 +135,8 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `window`, `xwayland` | Gemeinsame Schnittstelle für Wayland- und X11-Fenster, XWayland-Fensterverwaltung |
 | `icons` | App-Symbole aus dem Icon-Thema für die Titelleiste |
 | `config` | Laden, Migration, Standardwerte, Tastenbelegung |
+| `migrate` | Umzug alter Abschnitte aus `compositor.toml` in die gemeinsamen Dateien |
+| `settings` | `input.toml`, `desktop.toml`, `background.toml` lesen, beobachten und sofort anwenden |
 | `state` | Zentraler Zustand und die Smithay-Handler aller Protokolle |
 | `input` | Tastatur, Maus, Touchpad, Tastenkürzel, VT-Wechsel |
 | `render` | Zusammenstellen der Render-Elemente pro Ausgabe |
@@ -260,16 +279,9 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
   wird `deco::theme` auf die Theme-Quelle des Kits umgestellt und die
   doppelten Zeichenhilfen entfallen.
 
-- Umstellung des Compositors auf `pinkstar-settings`: `compositor.toml`
-  lädt und beobachtet der Compositor noch selbst (`config`, `watch`). Die
-  Bibliothek bildet sein Verhalten nach (`document::load` mit
-  `LoadOptions { create_with: Some(DEFAULT_FILE), backup_broken: false }`,
-  `migrate` mit seiner Kette, `take_section`, `Watcher` mit eigenem `Schema`
-  für beliebige Pfade), sodass die Umstellung ohne Verhaltensänderung möglich
-  ist. Dabei klären: Tastatur und Zeiger stehen dann doppelt
-  (`[input]` in `compositor.toml` und `input.toml`), `[animations]` gegenüber
-  `appearance.animations`; Ziel ist `input.toml`/`desktop.toml` als einzige
-  Quelle mit einer Migration, die alte Werte aus `compositor.toml` übernimmt.
+- `compositor.toml` lädt und beobachtet der Compositor weiter selbst
+  (`config`, `watch`), weil ihr Text beim Ändern der Terminal-Deckkraft
+  zeilengenau mit allen Kommentaren erhalten bleiben muss.
 
 ## Terminal
 

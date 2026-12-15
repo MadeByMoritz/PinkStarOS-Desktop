@@ -136,6 +136,14 @@ impl ClientData for ClientState {
     fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
 }
 
+/// What the compositor reads before it starts.
+pub struct Setup {
+    pub config: Config,
+    /// `compositor.toml` (or the file given with `--config`).
+    pub config_path: Option<PathBuf>,
+    pub settings: crate::settings::Settings,
+}
+
 pub struct Comp {
     pub dh: DisplayHandle,
     pub lh: LoopHandle<'static, Comp>,
@@ -183,6 +191,9 @@ pub struct Comp {
 
     pub config: Config,
     pub config_path: Option<PathBuf>,
+    /// `config_path` is the user's own file, which may be migrated in place.
+    pub migrate_config: bool,
+    pub settings: crate::settings::Settings,
     pub text: TextRenderer,
     pub icons: crate::icons::IconCache,
     /// Dark layer between the background and tiled windows, per output.
@@ -223,10 +234,14 @@ impl Comp {
         lh: LoopHandle<'static, Comp>,
         signal: LoopSignal,
         backend: Backend,
-        config: Config,
-        config_path: Option<PathBuf>,
+        setup: Setup,
         start: Instant,
     ) -> Result<Comp, String> {
+        let Setup {
+            config,
+            config_path,
+            settings,
+        } = setup;
         let dh = display.handle();
         let clock = Clock::<Monotonic>::new();
 
@@ -274,24 +289,27 @@ impl Comp {
 
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(&dh, backend.seat_name());
-        let input = &config.input;
-        let options = (!input.keyboard_options.is_empty()).then(|| input.keyboard_options.clone());
+        let keyboard = config
+            .legacy
+            .input
+            .as_ref()
+            .map(|i| &i.keyboard)
+            .unwrap_or(&settings.input.keyboard);
+        let (layout, variant, options) = crate::settings::xkb_names(keyboard);
         let xkb = XkbConfig {
             rules: "",
-            model: &input.keyboard_model,
-            layout: &input.keyboard_layout,
-            variant: &input.keyboard_variant,
+            model: "",
+            layout: &layout,
+            variant: &variant,
             options,
         };
-        if seat
-            .add_keyboard(xkb, input.repeat_delay, input.repeat_rate)
-            .is_err()
-        {
+        let (delay, rate) = (keyboard.repeat_delay as i32, keyboard.repeat_rate as i32);
+        if seat.add_keyboard(xkb, delay, rate).is_err() {
             warn!(
-                layout = %input.keyboard_layout,
+                %layout,
                 "keyboard layout not accepted by xkb, falling back to the default layout"
             );
-            seat.add_keyboard(XkbConfig::default(), input.repeat_delay, input.repeat_rate)
+            seat.add_keyboard(XkbConfig::default(), delay, rate)
                 .map_err(|e| format!("cannot set up a keyboard: {e:?}"))?;
         }
         seat.add_pointer();
@@ -338,6 +356,8 @@ impl Comp {
             focused: None,
             config,
             config_path,
+            migrate_config: false,
+            settings,
             text: TextRenderer::new(),
             icons: crate::icons::IconCache::default(),
             scrims: HashMap::new(),

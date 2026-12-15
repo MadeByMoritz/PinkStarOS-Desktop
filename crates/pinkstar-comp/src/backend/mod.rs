@@ -311,8 +311,26 @@ pub fn import_dmabuf(comp: &mut Comp, dmabuf: &Dmabuf) -> bool {
     }
 }
 
+/// Offer dmabuf client buffers with the formats the renderer can sample.
+///
+/// The global is created in version 3 (formats and modifiers as events)
+/// instead of 6 with default feedback: the pinned Smithay always announces
+/// version 6 together with feedback, and from version 6 on it leaves out the
+/// deprecated `main_device` event. GTK 4.18 (Debian 13) binds version 6 and
+/// still reads `main_device` in `linux_dmabuf_tranche_done`, so every GTK 4
+/// program crashed on start (seen on the device with GLES). Version 3 is
+/// understood by every client; per-surface feedback is not used here.
+pub fn create_dmabuf_global(comp: &mut Comp, formats: Vec<smithay::backend::allocator::Format>) {
+    if comp.dmabuf.is_some() || formats.is_empty() {
+        return;
+    }
+    let mut state = smithay::wayland::dmabuf::DmabufState::new();
+    let global = state.create_global::<Comp>(&comp.dh, formats);
+    comp.dmabuf = Some((state, global));
+}
+
 pub fn apply_input_config(comp: &mut Comp) {
-    let input = comp.config.input.clone();
+    let input = comp.pointer_settings().clone();
     if let Backend::Udev(data) = &mut comp.backend {
         data.apply_input_config(&input);
     }

@@ -24,13 +24,12 @@ use pinkstar_settings::background::{
     self as bg, choose_after_change, choose_at_login, choose_next, default_dirs, load_state,
     save_state, state_path, system_rng, Catalog, Choice, RotationState, Source,
 };
-use pinkstar_settings::{BackgroundSettings, SettingsFile, Store, Watcher};
+use pinkstar_settings::{BackgroundSettings, Store};
 use pinkstar_xdg::BaseDirs;
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
 use smithay::reexports::calloop::channel::{self, Channel, Event as ChannelEvent};
-use smithay::reexports::calloop::generic::Generic;
-use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
+use smithay::reexports::calloop::LoopHandle;
 use smithay::utils::{Rectangle, Transform};
 use tracing::{debug, info, warn};
 
@@ -84,7 +83,6 @@ pub struct Background {
     slots: HashMap<String, Slot>,
     jobs: Option<mpsc::Sender<Job>>,
     next_ticket: u64,
-    watcher: Option<Watcher>,
 }
 
 fn worker(jobs: mpsc::Receiver<Job>, done: channel::Sender<Done>) {
@@ -197,12 +195,10 @@ impl Background {
             slots: HashMap::new(),
             jobs: None,
             next_ticket: 1,
-            watcher: None,
         };
         this.save_state();
         info!(choice = ?this.choice, pictures = this.catalog.images().len(), "background");
         this.start_worker(lh);
-        this.watch(lh);
         if let Source::Image { path, .. } = this.source(LIKELY_ASPECT) {
             this.submit(Job::Prefetch(path));
         }
@@ -227,44 +223,6 @@ impl Background {
         match inserted {
             Ok(_) => self.jobs = Some(job_tx),
             Err(e) => warn!("cannot receive backgrounds: {e}"),
-        }
-    }
-
-    fn watch(&mut self, lh: &LoopHandle<'static, Comp>) {
-        let watcher = match Watcher::new(self.store.dir(), &[BackgroundSettings::SCHEMA]) {
-            Ok(w) => w,
-            Err(e) => {
-                warn!("background live reload disabled: {e}");
-                return;
-            }
-        };
-        let fd = match std::os::fd::AsFd::as_fd(&watcher).try_clone_to_owned() {
-            Ok(fd) => fd,
-            Err(e) => {
-                warn!("background live reload disabled: {e}");
-                return;
-            }
-        };
-        let inserted = lh.insert_source(
-            Generic::new(fd, Interest::READ, Mode::Level),
-            |_, _, comp| {
-                let changed = comp
-                    .background
-                    .watcher
-                    .as_mut()
-                    .map(|w| !w.dispatch().is_empty())
-                    .unwrap_or(false);
-                if changed {
-                    info!("background.toml changed");
-                    comp.background.reload();
-                    crate::backend::queue_redraw_all(comp);
-                }
-                Ok(PostAction::Continue)
-            },
-        );
-        match inserted {
-            Ok(_) => self.watcher = Some(watcher),
-            Err(e) => warn!("background live reload disabled: {e}"),
         }
     }
 
@@ -299,7 +257,7 @@ impl Background {
     }
 
     /// Re-read `background.toml` and the picture folders.
-    fn reload(&mut self) {
+    pub fn reload(&mut self) {
         let loaded = self.store.load::<BackgroundSettings>();
         for w in &loaded.warnings {
             warn!("settings: {w}");

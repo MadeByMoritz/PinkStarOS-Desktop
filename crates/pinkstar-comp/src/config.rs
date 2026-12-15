@@ -7,47 +7,15 @@
 use std::path::{Path, PathBuf};
 
 use pinkstar_ipc::Action;
+use pinkstar_settings::{InputSettings, SettingsFile};
 use serde::Deserialize;
 use smithay::input::keyboard::{xkb, Keysym, ModifiersState};
 
 /// Version written by this compositor.
-pub const CURRENT_VERSION: i64 = 1;
+pub const CURRENT_VERSION: i64 = 2;
 
 /// The commented default file, written on first start.
 pub const DEFAULT_FILE: &str = include_str!("../compositor.toml");
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct InputConfig {
-    pub keyboard_layout: String,
-    pub keyboard_variant: String,
-    pub keyboard_model: String,
-    pub keyboard_options: String,
-    /// Delay before key repeat starts, in milliseconds.
-    pub repeat_delay: i32,
-    /// Repeats per second.
-    pub repeat_rate: i32,
-    pub tap_to_click: bool,
-    pub natural_scroll: bool,
-    /// Pointer acceleration from -1.0 to 1.0.
-    pub pointer_speed: f64,
-}
-
-impl Default for InputConfig {
-    fn default() -> Self {
-        Self {
-            keyboard_layout: "de".into(),
-            keyboard_variant: String::new(),
-            keyboard_model: String::new(),
-            keyboard_options: String::new(),
-            repeat_delay: 600,
-            repeat_rate: 25,
-            tap_to_click: true,
-            natural_scroll: false,
-            pointer_speed: 0.0,
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -78,18 +46,6 @@ impl Default for LayoutConfig {
         Self {
             gaps: crate::deco::theme::metrics::GAP,
         }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct AnimationConfig {
-    pub enabled: bool,
-}
-
-impl Default for AnimationConfig {
-    fn default() -> Self {
-        Self { enabled: true }
     }
 }
 
@@ -215,25 +171,24 @@ pub struct Binding {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
-    pub input: InputConfig,
     pub cursor: CursorConfig,
     pub layout: LayoutConfig,
-    pub animations: AnimationConfig,
     pub terminal: TerminalConfig,
     pub outputs: Vec<OutputConfig>,
     pub bindings: Vec<Binding>,
+    /// Settings of a version 1 file that moved to the shared settings files.
+    pub legacy: Legacy,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
-            input: InputConfig::default(),
             cursor: CursorConfig::default(),
             layout: LayoutConfig::default(),
-            animations: AnimationConfig::default(),
             terminal: TerminalConfig::default(),
             outputs: Vec::new(),
             bindings: default_bindings(),
+            legacy: Legacy::default(),
         }
     }
 }
@@ -370,13 +325,108 @@ fn parse_binding(combo: &str, action: &str, warnings: &mut Vec<String>) -> Optio
     }
 }
 
-/// Bring an older document to [`CURRENT_VERSION`].
-///
-/// Version 0 is the draft format without a `version` field: keyboard
-/// settings lived in `[keyboard]` (`layout`, `variant`, `options`) and the
-/// gap was a top level `gaps` key.
-pub fn migrate(mut doc: toml::Table, warnings: &mut Vec<String>) -> toml::Table {
-    let version = match doc.get("version") {
+/// Settings that lived in `compositor.toml` up to version 1 and now belong
+/// to the shared settings files of `pinkstar-settings`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Legacy {
+    /// `[input]`: keyboard and pointer, now `input.toml`.
+    pub input: Option<InputSettings>,
+    /// `[animations] enabled`, now `[appearance] animations` in `desktop.toml`.
+    pub animations: Option<bool>,
+    /// `[background]` with at least one non-empty value, now `background.toml`.
+    pub background: Option<toml::Table>,
+}
+
+impl Legacy {
+    pub fn is_empty(&self) -> bool {
+        self.input.is_none() && self.animations.is_none() && self.background.is_none()
+    }
+}
+
+/// `[input]` as written by version 1.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct InputV1 {
+    keyboard_layout: String,
+    keyboard_variant: String,
+    keyboard_model: String,
+    keyboard_options: String,
+    repeat_delay: i64,
+    repeat_rate: i64,
+    tap_to_click: bool,
+    natural_scroll: bool,
+    pointer_speed: f64,
+}
+
+impl Default for InputV1 {
+    fn default() -> Self {
+        Self {
+            keyboard_layout: "de".into(),
+            keyboard_variant: String::new(),
+            keyboard_model: String::new(),
+            keyboard_options: String::new(),
+            repeat_delay: 600,
+            repeat_rate: 25,
+            tap_to_click: true,
+            natural_scroll: false,
+            pointer_speed: 0.0,
+        }
+    }
+}
+
+fn split_list(text: &str) -> Vec<String> {
+    text.split(',').map(|s| s.trim().to_owned()).collect()
+}
+
+/// Translate a version 1 `[input]` section into `input.toml` settings.
+fn input_from_v1(value: toml::Value, warnings: &mut Vec<String>) -> Option<InputSettings> {
+    let old: InputV1 = match value.try_into() {
+        Ok(v) => v,
+        Err(e) => {
+            warnings.push(format!(
+                "[input] is invalid, using input.toml: {}",
+                e.to_string().trim()
+            ));
+            return None;
+        }
+    };
+    if !old.keyboard_model.is_empty() {
+        warnings.push(format!(
+            "[input] keyboard_model = '{}' is no longer supported; XKB picks the model",
+            old.keyboard_model
+        ));
+    }
+    let variants = split_list(&old.keyboard_variant);
+    let variants = if variants.iter().all(String::is_empty) {
+        Vec::new()
+    } else {
+        variants
+    };
+    let mut keyboard = toml::Table::new();
+    keyboard.insert(
+        "layouts".into(),
+        toml::Value::try_from(split_list(&old.keyboard_layout)).ok()?,
+    );
+    keyboard.insert("variants".into(), toml::Value::try_from(variants).ok()?);
+    keyboard.insert("options".into(), old.keyboard_options.into());
+    keyboard.insert("repeat_delay".into(), old.repeat_delay.max(0).into());
+    keyboard.insert("repeat_rate".into(), old.repeat_rate.max(0).into());
+    let mut pointer = toml::Table::new();
+    pointer.insert("speed".into(), old.pointer_speed.into());
+    pointer.insert("natural_scroll".into(), old.natural_scroll.into());
+    pointer.insert("tap_to_click".into(), old.tap_to_click.into());
+    let mut doc = toml::Table::new();
+    doc.insert("keyboard".into(), keyboard.into());
+    doc.insert("pointer".into(), pointer.into());
+    let mut notes = Vec::new();
+    let settings = InputSettings::from_table(&mut doc, &mut notes);
+    warnings.extend(notes.into_iter().map(|n| format!("[input]: {n}")));
+    Some(settings)
+}
+
+/// Version of a parsed document: missing means the draft format 0.
+fn version_of(doc: &toml::Table, warnings: &mut Vec<String>) -> i64 {
+    match doc.get("version") {
         None => 0,
         Some(toml::Value::Integer(v)) => *v,
         Some(other) => {
@@ -386,7 +436,17 @@ pub fn migrate(mut doc: toml::Table, warnings: &mut Vec<String>) -> toml::Table 
             ));
             CURRENT_VERSION
         }
-    };
+    }
+}
+
+/// Bring an older document to [`CURRENT_VERSION`].
+///
+/// Version 0 is the draft format without a `version` field: keyboard
+/// settings lived in `[keyboard]` (`layout`, `variant`, `options`) and the
+/// gap was a top level `gaps` key. Version 1 still held `[input]`,
+/// `[animations]` and `[background]`; they are taken out into [`Legacy`].
+pub fn migrate(mut doc: toml::Table, warnings: &mut Vec<String>) -> (toml::Table, Legacy) {
+    let version = version_of(&doc, warnings);
     if version > CURRENT_VERSION {
         warnings.push(format!(
             "file has version {version}, this compositor knows {CURRENT_VERSION}; newer settings are ignored"
@@ -422,11 +482,38 @@ pub fn migrate(mut doc: toml::Table, warnings: &mut Vec<String>) -> toml::Table 
             }
         }
     }
+    let mut legacy = Legacy::default();
+    if version < 2 {
+        if let Some(input) = doc.remove("input") {
+            legacy.input = input_from_v1(input, warnings);
+        }
+        if let Some(animations) = doc.remove("animations") {
+            match animations.get("enabled").and_then(toml::Value::as_bool) {
+                Some(enabled) => legacy.animations = Some(enabled),
+                None => warnings.push("[animations] enabled must be true or false, ignored".into()),
+            }
+        }
+        if let Some(toml::Value::Table(old)) = doc.remove("background") {
+            if old.values().any(|v| v.as_str() != Some("")) {
+                legacy.background = Some(old);
+            }
+        }
+    } else {
+        for (name, file) in [
+            ("input", "input.toml"),
+            ("animations", "desktop.toml ([appearance] animations)"),
+            ("background", "background.toml"),
+        ] {
+            if doc.remove(name).is_some() {
+                warnings.push(format!("[{name}] moved to {file}, ignored here"));
+            }
+        }
+    }
     doc.insert(
         "version".into(),
         toml::Value::Integer(CURRENT_VERSION.max(version)),
     );
-    doc
+    (doc, legacy)
 }
 
 fn section<T>(doc: &mut toml::Table, name: &str, warnings: &mut Vec<String>) -> T
@@ -461,17 +548,16 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
             return (Config::default(), warnings);
         }
     };
-    let mut doc = migrate(doc, &mut warnings);
+    let (mut doc, legacy) = migrate(doc, &mut warnings);
     doc.remove("version");
 
     let mut config = Config {
-        input: section(&mut doc, "input", &mut warnings),
         cursor: section(&mut doc, "cursor", &mut warnings),
         layout: section(&mut doc, "layout", &mut warnings),
-        animations: section(&mut doc, "animations", &mut warnings),
         terminal: section(&mut doc, "terminal", &mut warnings),
         outputs: Vec::new(),
         bindings: default_bindings(),
+        legacy,
     };
 
     if !(0..=64).contains(&config.layout.gaps) {
@@ -500,14 +586,6 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         ));
         config.terminal.opacity = TerminalConfig::default().opacity;
     }
-    if !(1..=10_000).contains(&config.input.repeat_delay)
-        || !(0..=1000).contains(&config.input.repeat_rate)
-    {
-        warnings.push("[input] repeat_delay or repeat_rate out of range, using 600 and 25".into());
-        config.input.repeat_delay = 600;
-        config.input.repeat_rate = 25;
-    }
-    config.input.pointer_speed = config.input.pointer_speed.clamp(-1.0, 1.0);
 
     if let Some(outputs) = doc.remove("output") {
         match outputs {
@@ -560,15 +638,6 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         }
     }
 
-    // The background moved to `background.toml` of pinkstar-settings; an
-    // old section only deserves a word if it held a setting.
-    if let Some(toml::Value::Table(old)) = doc.remove("background") {
-        if old.values().any(|v| v.as_str() != Some("")) {
-            warnings.push(
-                "[background] moved to background.toml (see pinkstarctl action background-set), ignored here".into(),
-            );
-        }
-    }
     for unknown in doc.keys() {
         warnings.push(format!("unknown setting '{unknown}' ignored"));
     }
@@ -637,10 +706,9 @@ mod tests {
         let (config, warnings) = parse(DEFAULT_FILE);
         assert!(warnings.is_empty(), "{warnings:?}");
         let defaults = Config::default();
-        assert_eq!(config.input, defaults.input);
         assert_eq!(config.cursor, defaults.cursor);
         assert_eq!(config.layout, defaults.layout);
-        assert_eq!(config.animations, defaults.animations);
+        assert!(config.legacy.is_empty());
         assert_eq!(config.terminal, defaults.terminal);
         assert_eq!(config.outputs, defaults.outputs);
         assert_eq!(config.bindings.len(), defaults.bindings.len());
@@ -658,7 +726,7 @@ mod tests {
 
     #[test]
     fn broken_file_falls_back_to_defaults() {
-        let (config, warnings) = parse("version = 1\n[input\nkeyboard_layout = 'us'");
+        let (config, warnings) = parse("version = 2\n[layout\ngaps = 3");
         assert_eq!(config, Config::default());
         assert!(warnings[0].contains("cannot parse"));
     }
@@ -675,7 +743,7 @@ mod tests {
             colour = "pink"
         "#;
         let (config, warnings) = parse(text);
-        assert_eq!(config.input, InputConfig::default());
+        assert_eq!(config.legacy.input, None);
         assert_eq!(config.layout.gaps, 8);
         assert_eq!(config.cursor, CursorConfig::default());
         assert_eq!(warnings.len(), 2, "{warnings:?}");
@@ -701,8 +769,9 @@ mod tests {
             options = "caps:escape"
         "#;
         let (config, warnings) = parse(text);
-        assert_eq!(config.input.keyboard_layout, "us");
-        assert_eq!(config.input.keyboard_options, "caps:escape");
+        let input = config.legacy.input.unwrap_or_default();
+        assert_eq!(input.keyboard.layouts, vec!["us".to_owned()]);
+        assert_eq!(input.keyboard.options, "caps:escape");
         assert_eq!(config.layout.gaps, 12);
         assert!(warnings.iter().any(|w| w.contains("version 0")));
         assert!(
@@ -717,13 +786,10 @@ mod tests {
         let doc: toml::Table =
             toml::from_str("[keyboard]\nlayout = 'us'\n[input]\nkeyboard_layout = 'fr'\n")
                 .unwrap_or_default();
-        let doc = migrate(doc, &mut warnings);
-        let layout = doc
-            .get("input")
-            .and_then(|i| i.get("keyboard_layout"))
-            .and_then(|v| v.as_str());
-        assert_eq!(layout, Some("fr"));
-        assert_eq!(doc.get("version").and_then(|v| v.as_integer()), Some(1));
+        let (doc, legacy) = migrate(doc, &mut warnings);
+        let layouts = legacy.input.map(|i| i.keyboard.layouts);
+        assert_eq!(layouts, Some(vec!["fr".to_owned()]));
+        assert_eq!(doc.get("version").and_then(|v| v.as_integer()), Some(2));
     }
 
     #[test]
@@ -857,11 +923,19 @@ mod tests {
     }
 
     #[test]
-    fn old_background_section_is_dropped() {
-        let (_, warnings) = parse("version = 1\n[background]\nimage = \"\"\ndirectory = \"\"\n");
+    fn moved_sections() {
+        let (config, warnings) =
+            parse("version = 1\n[background]\nimage = \"\"\ndirectory = \"\"\n");
         assert!(warnings.is_empty(), "{warnings:?}");
-        let (_, warnings) = parse("version = 1\n[background]\nimage = \"/a.jpg\"\n");
-        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(config.legacy.is_empty());
+        let (config, _) = parse("version = 1\n[background]\nimage = \"/a.jpg\"\n");
+        assert!(config.legacy.background.is_some());
+        // In the current version they are no longer read.
+        let (config, warnings) = parse(
+            "version = 2\n[input]\nkeyboard_layout = \"us\"\n[animations]\nenabled = false\n",
+        );
+        assert!(config.legacy.is_empty());
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
     }
 
     #[test]

@@ -19,7 +19,6 @@ use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Sub
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
 use smithay::utils::{Physical, Size, Transform};
-use smithay::wayland::dmabuf::{DmabufFeedbackBuilder, DmabufState};
 use smithay::wayland::presentation::Refresh;
 use tracing::{info, warn};
 
@@ -129,15 +128,15 @@ pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
         None,
     );
 
+    let dmabuf_formats: Vec<_> = match &comp.backend {
+        Backend::Headless(data) => match data.renderer.as_ref() {
+            Some(Renderers::Gles(r)) => r.dmabuf_formats().into_iter().collect(),
+            _ => Vec::new(),
+        },
+        Backend::Udev(_) => Vec::new(),
+    };
+    super::create_dmabuf_global(comp, dmabuf_formats);
     if let Backend::Headless(data) = &mut comp.backend {
-        if let (Some(Renderers::Gles(r)), true) = (data.renderer.as_ref(), comp.dmabuf.is_none()) {
-            let formats = r.dmabuf_formats();
-            if let Ok(feedback) = DmabufFeedbackBuilder::new(0, formats).build() {
-                let mut state = DmabufState::new();
-                let global = state.create_global_with_default_feedback::<Comp>(&comp.dh, &feedback);
-                comp.dmabuf = Some((state, global));
-            }
-        }
         let shm = match data.renderer.as_ref() {
             Some(Renderers::Gles(r)) => r.shm_formats().collect::<Vec<_>>(),
             Some(Renderers::Pixman(r)) => r.shm_formats().collect::<Vec<_>>(),

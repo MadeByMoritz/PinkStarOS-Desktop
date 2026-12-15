@@ -11,6 +11,8 @@ Das Projekt ist im Aufbau. Architektur, Crate-Wahl und Designsprache stehen in
 
 Mod ist die Super-Taste. Alle Belegungen stehen in
 `~/.config/pinkstaros/compositor.toml` und greifen beim Speichern ohne Neustart.
+Tastatur, Maus und Touchpad stehen in `input.toml`, Animationen in
+`desktop.toml` im selben Ordner; auch sie gelten sofort.
 
 ### Freier Modus und Kachelmodus
 
@@ -55,17 +57,34 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 
 ### Ein- und ausschalten
 
+In `input.toml`:
+
+| Einstellung | Bedeutung |
+|---|---|
+| `[keyboard] layouts = ["de", "us"]` | Tastaturbelegungen, die erste gilt |
+| `[keyboard] variants = ["nodeadkeys"]` | Variante je Belegung |
+| `[keyboard] options = "caps:escape"` | XKB-Optionen, z. B. `grp:alt_shift_toggle` zum Umschalten |
+| `[keyboard] repeat_delay`, `repeat_rate` | Tastenwiederholung (ms, pro Sekunde) |
+| `[pointer] speed = 0.0` | Zeigergeschwindigkeit, -1.0 bis 1.0 |
+| `[pointer] natural_scroll`, `tap_to_click` | Natürliches Scrollen, Antippen klickt (Touchpad) |
+
+In `desktop.toml`: `[appearance] animations = false` schaltet Animationen aus.
+
 In `compositor.toml`:
 
 | Einstellung | Bedeutung |
 |---|---|
-| `[animations] enabled = false` | Animationen aus |
 | `[layout] gaps = 8` | Abstand zwischen Kacheln in Pixeln |
 | `[terminal] opacity = 0.95` | Deckkraft neuer Terminal-Fenster (`1.0` = deckend) |
 | `[terminal] app_ids = [...]` | Programme, die als Terminal gelten |
 | `[terminal] command = ["foot"]` | Programm für `Mod+Enter` |
+| `[cursor] theme`, `size` | Zeiger-Thema und -Größe |
 | `[[output]]` mit `name`, `scale`, `x`, `y` | Skalierung und Anordnung pro Bildschirm |
 | `[keys]` | Tastenbelegung, eine Zeile pro Kombination |
+
+Eine ältere `compositor.toml` mit `[input]` und `[animations]` wird beim
+ersten Start einmal umgezogen; die alte Fassung bleibt als
+`compositor.toml.v1` liegen.
 
 Eine Standard-Belegung schaltet man ab, indem man der Kombination die Aktion
 `"none"` gibt, zum Beispiel `"Super+t" = "none"`. Eine kaputte Datei

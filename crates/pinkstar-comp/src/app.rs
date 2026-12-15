@@ -13,7 +13,7 @@ use tracing_subscriber::EnvFilter;
 
 use crate::backend::{self, Backend};
 use crate::state::Comp;
-use crate::{config, watch};
+use crate::{config, migrate, settings, watch};
 
 const USAGE: &str = "\
 Usage: pinkstar-comp [options]
@@ -156,8 +156,19 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         .config
         .clone()
         .or_else(|| config::config_dir().map(|d| d.join("compositor.toml")));
+    // Only the user's own file is migrated in place; a file given with
+    // --config (tests, other tools) keeps its old sections in effect.
+    let own_file = args.config.is_none();
+    let store = pinkstar_settings::Store::from_env();
+    if let (true, Some(path)) = (own_file, &config_path) {
+        match migrate::migrate_file(path, &store) {
+            Ok(notes) => notes.iter().for_each(|n| info!("config: {n}")),
+            Err(e) => warn!("config: {e}"),
+        }
+    }
+    let settings = settings::Settings::load(store);
     let (cfg, warnings) = match &config_path {
-        Some(p) => config::load(p, args.config.is_none()),
+        Some(p) => config::load(p, own_file),
         None => (config::Config::default(), Vec::new()),
     };
     for w in &warnings {
@@ -185,10 +196,15 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         event_loop.handle(),
         event_loop.get_signal(),
         backend,
-        cfg,
-        config_path.clone(),
+        crate::state::Setup {
+            config: cfg,
+            config_path: config_path.clone(),
+            settings,
+        },
         start,
     )?;
+    comp.migrate_config = own_file;
+    settings::Settings::watch(&event_loop.handle(), &mut comp);
 
     if let Some(path) = &config_path {
         watch::watch_config(&event_loop.handle(), path);

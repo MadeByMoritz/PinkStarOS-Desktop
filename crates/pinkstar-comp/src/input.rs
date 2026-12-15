@@ -144,15 +144,14 @@ impl Comp {
         if !matches!(self.backend, crate::backend::Backend::Headless(_)) {
             return Err("inject-key only works in the headless backend".into());
         }
-        let input = &self.config.input;
+        let (layout, variant, options) = crate::settings::xkb_names(self.keyboard_settings());
         let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
-        let options = (!input.keyboard_options.is_empty()).then(|| input.keyboard_options.clone());
         let keymap = xkb::Keymap::new_from_names(
             &context,
             "",
-            &input.keyboard_model,
-            &input.keyboard_layout,
-            &input.keyboard_variant,
+            "",
+            &layout,
+            &variant,
             options,
             xkb::COMPILE_NO_FLAGS,
         )
@@ -536,9 +535,9 @@ impl Comp {
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
+        // Natural scrolling is a libinput option of the device (see
+        // backend::udev), so the values arrive already turned around.
         let source = event.source();
-        let natural = self.config.input.natural_scroll && source != AxisSource::Wheel;
-        let sign = if natural { -1.0 } else { 1.0 };
         let mut frame = AxisFrame::new(Event::<B>::time(&event)).source(source);
         for axis in [Axis::Horizontal, Axis::Vertical] {
             let v120 = event.amount_v120(axis);
@@ -549,9 +548,9 @@ impl Comp {
             if amount != 0.0 {
                 frame = frame
                     .relative_direction(axis, event.relative_direction(axis))
-                    .value(axis, amount * sign);
+                    .value(axis, amount);
                 if let Some(v) = v120 {
-                    frame = frame.v120(axis, (v * sign) as i32);
+                    frame = frame.v120(axis, v as i32);
                 }
             } else if source == AxisSource::Finger {
                 frame = frame.stop(axis);

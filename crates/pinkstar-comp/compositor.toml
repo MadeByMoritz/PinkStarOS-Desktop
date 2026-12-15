@@ -4,23 +4,11 @@
 # gelten dort die Standardwerte und das Log (journalctl --user oder stderr)
 # nennt den Fehler.
 
-version = 1
+version = 2
 
-[input]
-# Tastaturbelegung nach XKB, z. B. "de", "us", "de(nodeadkeys)".
-keyboard_layout = "de"
-keyboard_variant = ""
-keyboard_model = ""
-# Zusatzoptionen, z. B. "caps:escape,compose:ralt".
-keyboard_options = ""
-# Tastenwiederholung: Verzögerung in ms, Wiederholungen pro Sekunde.
-repeat_delay = 600
-repeat_rate = 25
-# Touchpad: Antippen klickt, natürliche Scrollrichtung.
-tap_to_click = true
-natural_scroll = false
-# Zeigerbeschleunigung von -1.0 bis 1.0.
-pointer_speed = 0.0
+# Tastatur, Maus und Touchpad stehen in input.toml, Animationen in
+# desktop.toml ([appearance]) und der Hintergrund in background.toml, alle im
+# selben Ordner. Sie gelten ebenfalls sofort nach dem Speichern.
 
 [cursor]
 # Xcursor-Thema. Leer: XCURSOR_THEME, sonst PinkStarOS, sonst der eingebaute Pfeil.
@@ -30,12 +18,6 @@ size = 24
 [layout]
 # Abstand zwischen Kacheln und zum Bildschirmrand in Pixeln.
 gaps = 8
-
-[animations]
-# Kurze Übergänge beim Öffnen, Schließen, Umsortieren und Desktop-Wechsel.
-enabled = true
-
-# Der Hintergrund steht in background.toml im selben Ordner.
 
 [terminal]
 command = ["foot"]
