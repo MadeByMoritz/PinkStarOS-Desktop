@@ -24,26 +24,35 @@ pub struct TestBus {
 }
 
 impl TestBus {
-    pub fn start() -> Self {
+    /// Starts a private bus, or returns `None` (and says so) when
+    /// `dbus-daemon` is not installed, so the test can be skipped.
+    pub fn start() -> Option<Self> {
         let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("tempdir: {e}"));
         let socket: PathBuf = dir.path().join("bus");
-        let mut child = Command::new("dbus-daemon")
+        let spawned = Command::new("dbus-daemon")
             .args(["--session", "--nofork", "--print-address=1"])
             .arg(format!("--address=unix:path={}", socket.display()))
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .spawn()
-            .unwrap_or_else(|e| panic!("dbus-daemon: {e}"));
+            .spawn();
+        let mut child = match spawned {
+            Ok(c) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                eprintln!("dbus-daemon not installed, skipping this bus test");
+                return None;
+            }
+            Err(e) => panic!("dbus-daemon: {e}"),
+        };
         let stdout = child.stdout.take().unwrap_or_else(|| panic!("no stdout"));
         let mut line = String::new();
         BufReader::new(stdout)
             .read_line(&mut line)
             .unwrap_or_else(|e| panic!("read address: {e}"));
-        Self {
+        Some(Self {
             child,
             address: line.trim().to_owned(),
             _dir: dir,
-        }
+        })
     }
 
     /// A config with every module off and both buses pointing here.
@@ -51,17 +60,26 @@ impl TestBus {
         Config {
             system_bus: Bus::Address(self.address.clone()),
             session_bus: Bus::Address(self.address.clone()),
-            power: false,
-            backlight: false,
-            backlight_uevents: false,
-            network: false,
-            bluetooth: false,
-            audio: None,
-            time: false,
-            notifications: None,
-            tray: None,
-            ..Config::default()
+            ..no_bus_config()
         }
+    }
+}
+
+/// A config with every module off and no bus.
+pub fn no_bus_config() -> Config {
+    Config {
+        system_bus: Bus::None,
+        session_bus: Bus::None,
+        power: false,
+        backlight: false,
+        backlight_uevents: false,
+        network: false,
+        bluetooth: false,
+        audio: None,
+        time: false,
+        notifications: None,
+        tray: None,
+        ..Config::default()
     }
 }
 

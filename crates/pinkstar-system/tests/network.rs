@@ -505,7 +505,7 @@ fn get_secrets(address: String, agent: String) -> std::thread::JoinHandle<Result
 
 #[test]
 fn network_snapshot_and_actions() {
-    let bus = TestBus::start();
+    let Some(bus) = TestBus::start() else { return };
     let calls = calls();
     let _nm = start_nm(&bus.address, &calls);
     let (sys, rx) = System::start(pinkstar_system::Config {

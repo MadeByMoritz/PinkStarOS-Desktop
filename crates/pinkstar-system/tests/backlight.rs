@@ -17,12 +17,11 @@ fn device(dir: &std::path::Path, name: &str, cur: u32, max: u32) {
 #[test]
 fn backlight_follows_writes_and_hotplug() {
     let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
-    let bus = TestBus::start();
     let (sys, rx) = System::start(pinkstar_system::Config {
         backlight: true,
         backlight_dir: dir.path().to_owned(),
         backlight_uevents: false,
-        ..bus.config()
+        ..no_bus_config()
     })
     .unwrap_or_else(|e| panic!("{e}"));
     let bl = sys.backlight();

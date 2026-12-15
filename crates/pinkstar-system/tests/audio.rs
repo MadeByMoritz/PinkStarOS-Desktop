@@ -232,14 +232,13 @@ fn audio_devices_volume_and_restart() {
     let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
     let socket = dir.path().join("pulse").join("native");
     let state = Arc::new(Mutex::new(initial()));
-    let bus = TestBus::start();
     // The server is not there yet: the module waits for the socket.
     let (sys, rx) = System::start(pinkstar_system::Config {
         audio: Some(AudioConfig {
             socket: socket.clone(),
             cookie: None,
         }),
-        ..bus.config()
+        ..no_bus_config()
     })
     .unwrap_or_else(|e| panic!("{e}"));
     let audio = sys.audio();

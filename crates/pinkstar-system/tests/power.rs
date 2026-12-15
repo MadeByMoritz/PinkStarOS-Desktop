@@ -236,7 +236,7 @@ fn start_mocks(address: &str, calls: &Calls) -> Mock {
 
 #[test]
 fn power_follows_services() {
-    let bus = TestBus::start();
+    let Some(bus) = TestBus::start() else { return };
     let calls = calls();
     let (sys, rx) = System::start(pinkstar_system::Config {
         power: true,

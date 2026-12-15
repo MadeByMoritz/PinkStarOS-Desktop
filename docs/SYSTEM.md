@@ -112,7 +112,9 @@ Benutzerkonten deckt `pinkstar-auth` ab; dieses Crate enthält dafür nichts.
   Agent, BlueZ mit Agent, timedated, localed, Tray-Element mit dbusmenu,
   Notification-Client), ein Mock-Soundserver mit dem PulseAudio-Protokoll
   samt Neustart und ein falsches sysfs-Verzeichnis für die Helligkeit.
-  Schreibende Aktionen laufen nur gegen diese Mocks.
+  Schreibende Aktionen laufen nur gegen diese Mocks. Ohne installiertes
+  `dbus-daemon` (Paket `dbus-daemon`) werden die Bus-Tests mit Hinweis
+  übersprungen; Audio- und Helligkeitstests brauchen keinen Bus.
 - `cargo run -p pinkstar-system --example sysdump -- [--secs N] [--serve]`
   gibt alle Snapshots des echten Rechners nur lesend aus, schreibt danach
   N Sekunden (Standard 30) Ereignisse mit und misst die CPU-Zeit.

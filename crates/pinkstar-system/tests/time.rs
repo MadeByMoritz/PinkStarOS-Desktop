@@ -75,7 +75,7 @@ impl Locale {
 
 #[test]
 fn time_and_locale() {
-    let bus = TestBus::start();
+    let Some(bus) = TestBus::start() else { return };
     let (sys, rx) = System::start(pinkstar_system::Config {
         time: true,
         ..bus.config()

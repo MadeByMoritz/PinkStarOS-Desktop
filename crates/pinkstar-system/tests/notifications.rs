@@ -108,7 +108,7 @@ fn next_signal(rx: &mpsc::Receiver<(String, u32, String)>) -> (String, u32, Stri
 
 #[test]
 fn notification_server_protocol_and_model() {
-    let bus = TestBus::start();
+    let Some(bus) = TestBus::start() else { return };
     let (sys, rx) = System::start(pinkstar_system::Config {
         notifications: Some(ServerConfig {
             max_popups: 2,
@@ -251,7 +251,7 @@ fn notification_server_protocol_and_model() {
 
 #[test]
 fn notification_server_waits_for_the_name() {
-    let bus = TestBus::start();
+    let Some(bus) = TestBus::start() else { return };
     let address = bus.address.clone();
     let (release_tx, release_rx) = mpsc::channel::<()>();
     let (owned_tx, owned_rx) = mpsc::channel::<()>();

@@ -124,7 +124,7 @@ impl AgentManager {
 
 #[test]
 fn bluetooth_devices_actions_and_agent() {
-    let bus = TestBus::start();
+    let Some(bus) = TestBus::start() else { return };
     let calls = calls();
     let (sys, rx) = System::start(pinkstar_system::Config {
         bluetooth: true,

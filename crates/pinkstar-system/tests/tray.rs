@@ -130,7 +130,7 @@ impl Menu {
 
 #[test]
 fn tray_watcher_host_and_menu() {
-    let bus = TestBus::start();
+    let Some(bus) = TestBus::start() else { return };
     let calls = calls();
     let (sys, rx) = System::start(pinkstar_system::Config {
         tray: Some(TrayMode::WatcherAndHost),
