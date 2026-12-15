@@ -310,37 +310,21 @@ impl Widget for Tabs {
         };
         let top = pal.panel.mix(pal.white, 0.08);
         p.tab(sel, m.radius, &[(0.0, top), (0.6, pal.panel)], true);
+        // Keyboard focus only lifts title and underline a little; a ring
+        // around the title would be a second pink shape next to the line.
+        let keyboard = cx.focused && cx.focus_visible && !cx.disabled;
+        let text_r = Rect::new(sel.x, sel.y + 1.0, sel.w, sel.h - LOWER);
         if !cx.disabled {
-            // The accent line along the top, inside the corner curves.
-            let d = p.dev(sel);
-            let h = p.hair();
-            let inset = p.px(m.radius);
-            let line = p.px(m.accent_line);
-            p.fill_dev(
-                IRect::new(d.x + inset, d.y + h, d.w - 2 * inset, line),
-                pal.pink,
-            );
+            paint_underline(p, sel, text_r, keyboard);
         }
         let (color, shadow) = if cx.disabled {
             (pal.text_disabled, None)
+        } else if keyboard {
+            (pal.white, Some(pal.ink.with_alpha(200)))
         } else {
             (pal.text, Some(pal.ink.with_alpha(200)))
         };
-        let text_r = Rect::new(sel.x, sel.y + 1.0, sel.w, sel.h - LOWER);
-        let covered = label(p, text_r, title, color, shadow, cx.mnemonics);
-        if cx.focused && cx.focus_visible {
-            // The ring hugs the title so it stays clear of the accent line.
-            let pad = m.spacing_small;
-            let left = (covered.x - pad).max(sel.x + WIDEN + pad);
-            let right = (covered.right() + pad).min(sel.right() - WIDEN - pad);
-            let ring = Rect::new(
-                left,
-                text_r.y + pad + m.focus_width,
-                (right - left).max(0.0),
-                text_r.h - 2.0 * (pad + m.focus_width),
-            );
-            p.focus_ring(ring, m.radius - 1.0);
-        }
+        let _ = label(p, text_r, title, color, shadow, cx.mnemonics);
     }
 
     fn event(&mut self, cx: &mut Cx<'_>, event: WidgetEvent) -> Response {
@@ -402,6 +386,40 @@ impl Widget for Tabs {
         cx.request_paint();
         self.fade.running(now)
     }
+}
+
+/// Alpha of the underline glow right at the bottom edge, about 60 %.
+const GLOW_ALPHA: u8 = 153;
+/// The glow with keyboard focus, a little brighter.
+const GLOW_ALPHA_FOCUS: u8 = 184;
+
+/// The mark of the selected tab: a crisp pink line along the bottom edge
+/// and a pink glow rising from it, fading out at half the title height, so
+/// the line seems to shine up behind the text.
+fn paint_underline(p: &mut Painter<'_>, sel: Rect, text_r: Rect, keyboard: bool) {
+    let theme = p.theme();
+    let (pal, m) = (&theme.palette, &theme.metrics);
+    let (pink, line_color, glow) = if keyboard {
+        (pal.pink, pal.pink.mix(pal.white, 0.3), GLOW_ALPHA_FOCUS)
+    } else {
+        (pal.pink, pal.pink, GLOW_ALPHA)
+    };
+    let d = p.dev(sel);
+    let h = p.hair();
+    // Clear of the bevel lines down the sides.
+    let x = d.x + 2 * h;
+    let w = d.w - 4 * h;
+    let bottom = d.bottom();
+    let line = p.px(m.accent_line).max(h);
+    let mid = p
+        .dev(Rect::new(text_r.x, text_r.y + text_r.h / 2.0, 1.0, 1.0))
+        .y;
+    let glow_r = IRect::new(x, mid, w, (bottom - line - mid).max(0));
+    p.fill_dev_gradient(
+        glow_r,
+        &[(0.0, pink.with_alpha(0)), (1.0, pink.with_alpha(glow))],
+    );
+    p.fill_dev(IRect::new(x, bottom - line, w, line), line_color);
 }
 
 /// A tab title centred in `r`, with its mnemonic underlined while Alt is
