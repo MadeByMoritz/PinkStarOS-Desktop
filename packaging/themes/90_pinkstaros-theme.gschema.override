@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+# Voreinstellungen des PinkStarOS-Desktops für GTK- und GNOME-Programme.
+# Ziel: /usr/share/glib-2.0/schemas/ (der dpkg-Trigger von libglib2.0
+# ruft danach glib-compile-schemas auf). Benutzer können jeden Wert mit
+# gsettings überschreiben.
+
+[org.gnome.desktop.interface]
+gtk-theme='PinkStarOS'
+icon-theme='PinkStarOS'
+cursor-theme='PinkStarOS'
+cursor-size=24
+font-name='Moritz Beat 10'
+document-font-name='Moritz Beat 10'
+monospace-font-name='Moritz Code 10'
+color-scheme='prefer-dark'
+accent-color='pink'
+gtk-enable-primary-paste=true
+
+[org.gnome.desktop.wm.preferences]
+theme='PinkStarOS'
+button-layout=':minimize,maximize,close'
+titlebar-font='Moritz Beat Semi-Bold 10'

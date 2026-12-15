@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
+  <g transform="translate(0 1)" fill="{{ink}}" stroke="{{ink}}" fill-opacity="{{alpha-glyph-shadow}}" stroke-opacity="{{alpha-glyph-shadow}}"><rect x="6" y="12" width="8" height="2" stroke="none"/></g>
+  <g fill="{{titlebar-text-inactive}}" stroke="{{titlebar-text-inactive}}"><rect x="6" y="12" width="8" height="2" stroke="none"/></g>
+</svg>

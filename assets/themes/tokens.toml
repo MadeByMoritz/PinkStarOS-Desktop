@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+#
+# Werte für das GTK- und Qt-Theme, die das Widget-Kit nicht kennt.
+# Farben, Verläufe, Radien und Maße der Widgets kommen ausschließlich aus
+# crates/pinkstar-kit/src/theme.rs (Theme::default()); hier steht nur, was
+# darüber hinausgeht. `xtask-assets themes` liest beide Quellen.
+
+[theme]
+name = "PinkStarOS"
+comment = "Dunkles, plastisches Theme des PinkStarOS-Desktops"
+icon_theme = "PinkStarOS"
+cursor_theme = "PinkStarOS"
+cursor_size = 24
+
+# Titelleiste und Fensterknöpfe des Compositors (pinkstar-comp, deco::theme).
+# Gilt für Headerbars von Programmen mit Client-Side-Decorations, damit sie
+# wie die Rahmen des Compositors aussehen. Wird mit der geplanten Umstellung
+# von deco::theme auf das Kit (docs/DESIGN.md, Offene Punkte) ins Kit
+# übernommen.
+[titlebar]
+height = 28
+accent_line = 2
+top = "#3A3A44"
+mid = "#1C1C22"
+bottom = "#0B0B0F"
+gloss = 110
+gloss_inactive = 80
+text_inactive = "#C4C4D2"
+button_size = 20
+button_spacing = 4
+button_margin = 4
+button_radius = 4
+button_top = "#5A5A68"
+button_mid = "#2A2A32"
+button_bottom = "#14141A"
+close_hot_top = "#FF8FB3"
+
+# Zustandsfarben für Infobars, Pegelanzeigen und Fehlermeldungen. Das Kit
+# kennt keine eigenen; Fehler nutzen das Pink der Marke, Warnung und Erfolg
+# sind gedeckte Töne, die neben Pink nicht schreien.
+[status]
+success = "#4FB37A"
+warning = "#E8A33D"
+error = "#FF3D81"
+link = "#FF8FB3"
+link_visited = "#C9A0B4"

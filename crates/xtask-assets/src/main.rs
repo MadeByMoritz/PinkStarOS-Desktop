@@ -12,6 +12,7 @@ mod raster;
 mod sheet;
 mod svg;
 mod theme;
+mod themes;
 mod xcursor;
 
 use std::path::PathBuf;
@@ -25,6 +26,7 @@ commands:
   cursors   build the Xcursor theme into dist/cursors/
   icons     build the icon theme and avatars into dist/icons/
   theme     build both and merge them into dist/theme/
+  themes    build the GTK 3, GTK 4 and Kvantum themes into dist/themes/
   help      show this text
 
 --preview also writes contact sheets as PNG next to the output";
@@ -44,6 +46,7 @@ fn main() -> Result<()> {
         Some("cursors") => cursors::build(&root, preview).map(drop),
         Some("icons") => icons::build(&root, preview).map(drop),
         Some("theme") => theme::build(&root, preview),
+        Some("themes") => themes::build(&root).map(drop),
         Some("help" | "--help" | "-h") => {
             println!("{USAGE}");
             Ok(())

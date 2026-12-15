@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
+  <g transform="translate(0 1)" fill="{{ink}}" stroke="{{ink}}" fill-opacity="{{alpha-glyph-shadow}}" stroke-opacity="{{alpha-glyph-shadow}}"><path stroke="none" d="M8 5 H15 V12 H14 V7 H8 Z"/><path stroke="none" d="M5 8 H12 V15 H5 Z M6 10 V14 H11 V10 Z" fill-rule="evenodd"/></g>
+  <g fill="{{white}}" stroke="{{white}}"><path stroke="none" d="M8 5 H15 V12 H14 V7 H8 Z"/><path stroke="none" d="M5 8 H12 V15 H5 Z M6 10 V14 H11 V10 Z" fill-rule="evenodd"/></g>
+</svg>

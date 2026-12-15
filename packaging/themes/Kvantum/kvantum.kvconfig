@@ -1,0 +1,6 @@
+; SPDX-License-Identifier: LicenseRef-MOL-1.0
+; Systemweite Wahl des Kvantum-Themes (Kvantum liest
+; $XDG_CONFIG_DIRS/Kvantum/kvantum.kvconfig, wenn der Benutzer keine eigene
+; Datei hat). Ziel: /etc/xdg/Kvantum/kvantum.kvconfig.
+[General]
+theme=PinkStarOS
