@@ -65,6 +65,14 @@ impl CompositorHandler for Comp {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        let started = std::time::Instant::now();
+        self.commit_inner(surface);
+        crate::perf::slow("commit", started);
+    }
+}
+
+impl Comp {
+    fn commit_inner(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
 
         let mut root = surface.clone();
@@ -98,6 +106,15 @@ impl CompositorHandler for Comp {
         }
 
         self.layer_committed(surface);
+
+        // Menus and tooltips of X11 apps are not managed windows.
+        if self
+            .x11_overrides
+            .iter()
+            .any(|w| crate::window::WindowExt::surface(w).as_ref() == Some(&root))
+        {
+            crate::backend::queue_redraw_all(self);
+        }
 
         if matches!(&self.cursor_status, CursorImageStatus::Surface(s) if *s == root) {
             self.redraw_pointer_outputs();

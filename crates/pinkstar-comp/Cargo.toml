@@ -13,7 +13,6 @@ publish.workspace = true
 cosmic-text.workspace = true
 pinkstar-ipc.workspace = true
 tiny-skia.workspace = true
-smithay-drm-extras.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
@@ -40,6 +39,12 @@ features = [
     "wayland_frontend",
     "xwayland",
 ]
+
+[dev-dependencies]
+wayland-client = "=0.31.15"
+wayland-protocols = { version = "=0.32.13", features = ["client"] }
+png.workspace = true
+rustix.workspace = true
 
 [lints]
 workspace = true

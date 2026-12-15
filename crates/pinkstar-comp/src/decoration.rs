@@ -6,9 +6,10 @@
 //! renderer and only again after a repaint. A repaint happens only when the
 //! size, scale, title or state of the frame changes.
 
+use crate::deco::text::FontSpec;
 use crate::deco::text::TextRenderer;
 use crate::deco::theme::metrics;
-use crate::deco::titlebar::{self, Button, FrameStyle};
+use crate::deco::titlebar::{self, Button, FrameStyle, Part};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::memory::{
     MemoryRenderBuffer, MemoryRenderBufferRenderElement,
@@ -39,31 +40,27 @@ pub fn pixmap_to_buffer_scaled(pixmap: &Pixmap, scale: i32, opaque: bool) -> Mem
     )
 }
 
-#[derive(Debug, Clone, PartialEq)]
-struct Key {
-    width: i32,
-    height: i32,
-    scale: u64,
-    title: String,
-    icon: Option<u64>,
-    style: FrameStyle,
-}
-
 struct Piece {
     buffer: MemoryRenderBuffer,
-    /// Pixel size of the buffer.
+    /// Pixels of the buffer shown, from its top-left corner.
     pixels: (i32, i32),
-    /// Offset from the frame origin and size, in logical pixels.
-    area: Rect,
 }
 
-/// Cached frame of one window.
-#[derive(Default)]
-pub struct Decoration {
-    key: Option<Key>,
-    pieces: Vec<Piece>,
-    pub hovered: Option<Button>,
-    pub pressed: Option<Button>,
+fn piece(pixmap: &Pixmap, opaque: bool) -> Piece {
+    Piece {
+        pixels: (pixmap.width() as i32, pixmap.height() as i32),
+        buffer: pixmap_to_buffer(pixmap, opaque),
+    }
+}
+
+/// The wide left title bar part, reused while the frame width changes.
+struct LeftPart {
+    key: (String, Option<u64>, bool, u64),
+    buffer: MemoryRenderBuffer,
+    /// Logical width it was painted for.
+    width: i32,
+    /// Title room it was painted with when the title had to be shortened.
+    clipped: Option<i32>,
 }
 
 /// What the title bar shows.
@@ -74,8 +71,24 @@ pub struct Caption<'a> {
     pub maximized: bool,
 }
 
+/// Cached frame of one window.
+#[derive(Default)]
+pub struct Decoration {
+    left: Option<LeftPart>,
+    right: Option<(FrameStyle, u64, Piece)>,
+    sides: Option<((i32, bool, u64), Piece, Piece)>,
+    bottom: Option<((i32, bool, u64), Piece)>,
+    natural: Option<(String, f32)>,
+    width: i32,
+    scale: f64,
+    pub hovered: Option<Button>,
+    pub pressed: Option<Button>,
+}
+
 impl Decoration {
-    /// Make sure the textures match the frame; repaints only on change.
+    /// Make sure the textures match the frame. Only parts whose look changed
+    /// are painted again; a pure width change usually only crops the wide
+    /// left part differently.
     pub fn update(
         &mut self,
         text: &mut TextRenderer,
@@ -83,72 +96,140 @@ impl Decoration {
         scale: f64,
         caption: Caption<'_>,
     ) {
-        let Caption {
-            title,
-            icon,
-            active,
-            maximized,
-        } = caption;
+        let started = std::time::Instant::now();
+        let s = scale as f32;
+        let sb = scale.to_bits();
+        let t = metrics::TITLEBAR_HEIGHT;
+        let b = metrics::BORDER;
         let style = FrameStyle {
-            active,
-            maximized,
+            active: caption.active,
+            maximized: caption.maximized,
             hovered: self.hovered,
             pressed: self.pressed,
         };
-        let key = Key {
-            width: frame.w,
-            height: frame.h,
-            scale: scale.to_bits(),
-            title: title.to_owned(),
-            icon: icon.map(icon_id),
-            style,
+        let left_w = (frame.w - titlebar::RIGHT_PART).max(1);
+
+        // Title room and whether the title must be shortened.
+        let natural = match &self.natural {
+            Some((title, w)) if title == caption.title => *w,
+            _ => {
+                let w = text.measure(caption.title, FontSpec::semibold(metrics::UI_FONT_PX));
+                self.natural = Some((caption.title.to_owned(), w));
+                w
+            }
         };
-        if self.key.as_ref() == Some(&key) {
-            return;
+        let room =
+            left_w as f32 - titlebar::title_x(caption.icon.is_some()) - metrics::TITLE_INSET as f32;
+        let clip = natural > room;
+        let key = (
+            caption.title.to_owned(),
+            caption.icon.map(icon_id),
+            caption.active,
+            sb,
+        );
+        let repaint_left = match &self.left {
+            None => true,
+            Some(l) => {
+                l.key != key
+                    || left_w > l.width
+                    || (clip && l.clipped != Some(room.floor() as i32))
+                    || (!clip && l.clipped.is_some())
+            }
+        };
+        if repaint_left {
+            // Without shortening, paint wider than needed so that growing
+            // the window does not repaint on every step.
+            let width = if clip {
+                left_w
+            } else {
+                (left_w / 256 + 1) * 256
+            };
+            let cap = titlebar::Caption {
+                title: caption.title,
+                icon: caption.icon,
+                room: Some(if clip { room } else { natural.ceil() + 2.0 }),
+            };
+            if let Some(p) = titlebar::paint_titlebar(text, width, s, &cap, &style, Part::Left) {
+                self.left = Some(LeftPart {
+                    key,
+                    buffer: pixmap_to_buffer(&p, false),
+                    width,
+                    clipped: clip.then_some(room.floor() as i32),
+                });
+            }
         }
-        let s = scale as f32;
-        let t = metrics::TITLEBAR_HEIGHT;
-        let b = metrics::BORDER;
+
+        let repaint_right = !matches!(&self.right, Some((st, k, _)) if *st == style && *k == sb);
+        if repaint_right {
+            let cap = titlebar::Caption {
+                title: "",
+                icon: None,
+                room: None,
+            };
+            if let Some(p) =
+                titlebar::paint_titlebar(text, titlebar::RIGHT_PART, s, &cap, &style, Part::Right)
+            {
+                self.right = Some((style.clone(), sb, piece(&p, false)));
+            }
+        }
+
         let side_h = (frame.h - t - b).max(0);
-        let mut pieces = Vec::with_capacity(4);
-        if let Some(p) = titlebar::paint_titlebar(text, frame.w, s, title, icon, &key.style) {
-            pieces.push(Piece {
-                pixels: (p.width() as i32, p.height() as i32),
-                buffer: pixmap_to_buffer(&p, false),
-                area: Rect::new(0, 0, frame.w, t),
-            });
+        let side_key = (side_h, caption.active, sb);
+        if !matches!(&self.sides, Some((k, _, _)) if *k == side_key) {
+            if let (Some(l), Some(r)) = (
+                titlebar::paint_side(side_h, s, caption.active, false),
+                titlebar::paint_side(side_h, s, caption.active, true),
+            ) {
+                self.sides = Some((side_key, piece(&l, true), piece(&r, true)));
+            }
         }
-        if let Some(p) = titlebar::paint_side(side_h, s, active, false) {
-            pieces.push(Piece {
-                pixels: (p.width() as i32, p.height() as i32),
-                buffer: pixmap_to_buffer(&p, true),
-                area: Rect::new(0, t, b, side_h),
-            });
+        let bottom_key = (frame.w, caption.active, sb);
+        if !matches!(&self.bottom, Some((k, _)) if *k == bottom_key) {
+            if let Some(p) = titlebar::paint_bottom(frame.w, s, caption.active) {
+                self.bottom = Some((bottom_key, piece(&p, true)));
+            }
         }
-        if let Some(p) = titlebar::paint_side(side_h, s, active, true) {
-            pieces.push(Piece {
-                pixels: (p.width() as i32, p.height() as i32),
-                buffer: pixmap_to_buffer(&p, true),
-                area: Rect::new(frame.w - b, t, b, side_h),
-            });
-        }
-        if let Some(p) = titlebar::paint_bottom(frame.w, s, active) {
-            pieces.push(Piece {
-                pixels: (p.width() as i32, p.height() as i32),
-                buffer: pixmap_to_buffer(&p, true),
-                area: Rect::new(0, frame.h - b, frame.w, b),
-            });
-        }
-        self.pieces = pieces;
-        self.key = Some(key);
+        self.width = frame.w;
+        self.scale = scale;
+        crate::perf::slow("decoration paint", started);
     }
 
-    /// Render elements for a frame whose origin is `origin` (logical,
-    /// relative to the output).
+    /// The pieces placed for the current frame.
+    fn pieces(&self, height: i32) -> Vec<(&MemoryRenderBuffer, (i32, i32), Rect)> {
+        let t = metrics::TITLEBAR_HEIGHT;
+        let b = metrics::BORDER;
+        let w = self.width;
+        let px = |v: i32| (f64::from(v) * self.scale).round() as i32;
+        let left_w = (w - titlebar::RIGHT_PART).max(1);
+        let mut out = Vec::with_capacity(5);
+        if let Some(l) = &self.left {
+            out.push((&l.buffer, (px(left_w), px(t)), Rect::new(0, 0, left_w, t)));
+        }
+        if let Some((_, _, p)) = &self.right {
+            out.push((
+                &p.buffer,
+                p.pixels,
+                Rect::new(w - titlebar::RIGHT_PART, 0, titlebar::RIGHT_PART, t),
+            ));
+        }
+        let side_h = (height - t - b).max(0);
+        if let Some((_, l, r)) = &self.sides {
+            out.push((&l.buffer, l.pixels, Rect::new(0, t, b, side_h)));
+            out.push((&r.buffer, r.pixels, Rect::new(w - b, t, b, side_h)));
+        }
+        if let Some((_, p)) = &self.bottom {
+            out.push((&p.buffer, p.pixels, Rect::new(0, height - b, w, b)));
+        }
+        out
+    }
+
+    /// Render elements for a frame of `height` whose origin is `origin`
+    /// (logical, relative to the output).
     pub fn elements<R>(
         &self,
         renderer: &mut R,
         origin: Point<i32, Logical>,
+        height: i32,
         scale: f64,
         alpha: f32,
     ) -> Vec<MemoryRenderBufferRenderElement<R>>
@@ -156,19 +237,18 @@ impl Decoration {
         R: ImportMem,
         R::TextureId: Send + Clone + 'static,
     {
-        self.pieces
-            .iter()
-            .filter_map(|piece| {
-                let loc =
-                    Point::<i32, Logical>::from((origin.x + piece.area.x, origin.y + piece.area.y))
-                        .to_f64()
-                        .to_physical(scale);
+        self.pieces(height)
+            .into_iter()
+            .filter_map(|(buffer, pixels, area)| {
+                let loc = Point::<i32, Logical>::from((origin.x + area.x, origin.y + area.y))
+                    .to_f64()
+                    .to_physical(scale);
                 stretched(
                     renderer,
                     loc,
-                    &piece.buffer,
-                    piece.pixels,
-                    Size::from((piece.area.w, piece.area.h)),
+                    buffer,
+                    pixels,
+                    Size::from((area.w, area.h)),
                     alpha,
                 )
             })
@@ -302,11 +382,12 @@ mod tests {
         let mut deco = Decoration::default();
         let frame = Rect::new(0, 0, 300, 200);
         deco.update(&mut text, frame, 1.0, caption(true));
-        assert_eq!(deco.pieces.len(), 4);
-        let before = deco.key.clone();
-        deco.update(&mut text, frame, 1.0, caption(true));
-        assert_eq!(deco.key, before);
+        assert_eq!(deco.pieces(200).len(), 5);
+        let width = deco.left.as_ref().map(|l| l.width);
+        // Growing a little keeps the wide left part.
+        deco.update(&mut text, Rect::new(0, 0, 320, 200), 1.0, caption(true));
+        assert_eq!(deco.left.as_ref().map(|l| l.width), width);
         deco.update(&mut text, frame, 1.0, caption(false));
-        assert_ne!(deco.key, before);
+        assert!(deco.left.as_ref().is_some_and(|l| !l.key.2));
     }
 }

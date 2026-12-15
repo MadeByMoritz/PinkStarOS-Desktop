@@ -15,6 +15,9 @@ use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
 use tracing::{info, warn};
 
 use crate::anim::{self, Animation, WindowAnim};
+
+/// How long a configure may wait for the client to catch up.
+const CONFIGURE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(150);
 use crate::decoration::{client_rect, frame_size_for_client, Decoration};
 use crate::layout::{Mode, Rect, Workspace};
 use crate::state::{Comp, WinId, WinInfo};
@@ -66,6 +69,12 @@ impl Comp {
     /// Apply the layout of an output: configure sizes and states, map the
     /// visible windows into the space and update decorations.
     pub fn relayout(&mut self, output_name: &str) {
+        let started = std::time::Instant::now();
+        self.relayout_inner(output_name);
+        crate::perf::slow("relayout", started);
+    }
+
+    fn relayout_inner(&mut self, output_name: &str) {
         let Some(output) = self.output_by_name(output_name) else {
             return;
         };
@@ -102,17 +111,39 @@ impl Comp {
             let client = if ssd { client_rect(p.rect) } else { p.rect };
             let let_client_choose = info.float_from_client && p.mode == Mode::Floating;
             let active = focused == Some(p.window);
-            info.window.configure(
-                client,
-                !let_client_choose,
-                (work.w, work.h),
-                Configure {
-                    activated: active,
-                    fullscreen: p.mode == Mode::Fullscreen,
-                    maximized: p.mode == Mode::Maximized,
-                    tiled: matches!(p.mode, Mode::Tiled | Mode::Maximized),
-                },
-            );
+            if let Some((old, _, _)) = info.frame {
+                if old != p.rect {
+                    info.anchor_right = old.right() == p.rect.right() && old.x != p.rect.x;
+                    info.anchor_bottom = old.bottom() == p.rect.bottom() && old.y != p.rect.y;
+                }
+            }
+            // Hold back a new size while the client has not drawn the last
+            // one; a short time limit keeps a stuck client from blocking.
+            let wanted = (client.w, client.h);
+            let committed = info.window.geometry().size;
+            let behind = info.last_sent.is_some_and(|(size, at)| {
+                size != (committed.w, committed.h) && at.elapsed() < CONFIGURE_TIMEOUT
+            });
+            let new_size = info.last_sent.is_none_or(|(size, _)| size != wanted);
+            if info.mapped && !info.window.is_x11() && !let_client_choose && new_size && behind {
+                info.deferred = true;
+            } else {
+                info.window.configure(
+                    client,
+                    !let_client_choose,
+                    (work.w, work.h),
+                    Configure {
+                        activated: active,
+                        fullscreen: p.mode == Mode::Fullscreen,
+                        maximized: p.mode == Mode::Maximized,
+                        tiled: matches!(p.mode, Mode::Tiled | Mode::Maximized),
+                    },
+                );
+                info.deferred = false;
+                if !let_client_choose && new_size {
+                    info.last_sent = Some((wanted, std::time::Instant::now()));
+                }
+            }
             // Animate moves of windows that were already on screen; while
             // the pointer drags, geometry follows it directly.
             if let Some((old, _, _)) = info.frame {
@@ -128,13 +159,16 @@ impl Comp {
                 }
             }
             info.frame = Some((p.rect, client, p.mode));
+            let committed = info.window.geometry().size;
+            info.shown_size = Some((committed.w, committed.h));
+            let (shown_frame, shown_client) = info.display(p.rect, p.mode);
             if ssd {
                 let icon_px =
                     (f64::from(crate::deco::theme::metrics::ICON_SIZE) * scale).round() as u32;
                 let icon = self.icons.get(&info.app_id, icon_px);
                 info.decoration.update(
                     &mut self.text,
-                    p.rect,
+                    shown_frame,
                     scale,
                     crate::decoration::Caption {
                         title: &info.title,
@@ -144,6 +178,7 @@ impl Comp {
                     },
                 );
             }
+            let client = shown_client;
             self.space
                 .map_element(info.window.clone(), (client.x, client.y), false);
         }
@@ -179,6 +214,12 @@ impl Comp {
 
     /// Manage a new window (xdg toplevel or X11 window).
     pub fn add_window(&mut self, window: Window) {
+        let started = std::time::Instant::now();
+        self.add_window_inner(window);
+        crate::perf::slow("add window", started);
+    }
+
+    fn add_window_inner(&mut self, window: Window) {
         let id = self.next_window_id;
         self.next_window_id += 1;
         let (title, app_id) = window.title_and_app();
@@ -204,6 +245,12 @@ impl Comp {
                 frame: None,
                 decoration: Decoration::default(),
                 anim: None,
+                anchor_right: false,
+                anchor_bottom: false,
+                last_sent: None,
+                deferred: false,
+                opacity: None,
+                shown_size: None,
             },
         );
         if let Some(output) = output {
@@ -305,8 +352,16 @@ impl Comp {
                 }
             }
         }
-        if first_map {
-            self.redraw_window(id);
+        // A new buffer size, or a configure that waited for this commit:
+        // update frame and send what was held back.
+        let Some(info) = self.windows.get(&id) else {
+            return;
+        };
+        let size = info.window.geometry().size;
+        let resized = info.shown_size != Some((size.w, size.h));
+        if info.deferred || resized || first_map {
+            let output = info.output.clone();
+            self.relayout(&output);
         }
     }
 
@@ -672,6 +727,54 @@ impl Comp {
         self.focus_window(Some(id));
     }
 
+    /// Opacity a window's content is drawn with.
+    pub fn opacity_of(&self, id: WinId) -> f32 {
+        let Some(info) = self.windows.get(&id) else {
+            return 1.0;
+        };
+        if !self.config.terminal.app_ids.contains(&info.app_id) {
+            return 1.0;
+        }
+        info.opacity.unwrap_or(self.config.terminal.opacity)
+    }
+
+    /// Step the opacity of a terminal window and keep the new value as the
+    /// default for new terminals in compositor.toml.
+    fn change_opacity(&mut self, id: WinId, up: bool) {
+        let Some(app_id) = self.windows.get(&id).map(|i| i.app_id.clone()) else {
+            return;
+        };
+        if !self.config.terminal.app_ids.contains(&app_id) {
+            return;
+        }
+        let (min, max) = crate::config::OPACITY_RANGE;
+        let step = if up {
+            crate::config::OPACITY_STEP
+        } else {
+            -crate::config::OPACITY_STEP
+        };
+        let value = ((self.opacity_of(id) + step) * 20.0).round() / 20.0;
+        let value = value.clamp(min, max);
+        if let Some(info) = self.windows.get_mut(&id) {
+            info.opacity = Some(value);
+        }
+        self.config.terminal.opacity = value;
+        if let Some(path) = self.config_path.clone() {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let new = crate::config::set_terminal_opacity(&text, value);
+            let tmp = path.with_extension("toml.tmp");
+            let written = std::fs::write(&tmp, new).and_then(|()| std::fs::rename(&tmp, &path));
+            if let Err(e) = written {
+                warn!("cannot store terminal opacity: {e}");
+            }
+        }
+        self.redraw_window(id);
+        let output = self.windows.get(&id).map(|i| i.output.clone());
+        if let Some(output) = output {
+            self.notify_changes(&output);
+        }
+    }
+
     /// Run an action for one window. Returns `false` for actions that do not
     /// target a single window.
     fn run_window_action(&mut self, id: WinId, action: &Action) -> Result<bool, String> {
@@ -699,13 +802,20 @@ impl Comp {
 
     /// Run an action from a key binding or IPC.
     pub fn run_action(&mut self, action: &Action) -> Result<(), String> {
+        let started = std::time::Instant::now();
+        let result = self.run_action_inner(action);
+        crate::perf::slow("action", started);
+        result
+    }
+
+    fn run_action_inner(&mut self, action: &Action) -> Result<(), String> {
         let gap = self.gap();
         if let Action::Window(id, inner) = action {
             if self.run_window_action(*id, inner)? {
                 return Ok(());
             }
             self.activate(*id);
-            return self.run_action(inner);
+            return self.run_action_inner(inner);
         }
         if let (Some(id), false) = (
             self.focused,
@@ -790,6 +900,12 @@ impl Comp {
             }
             Action::ToggleTiling => {
                 self.toggle_tiling();
+                Ok(())
+            }
+            Action::Opacity(up) => {
+                if let Some(id) = self.focused {
+                    self.change_opacity(id, *up);
+                }
                 Ok(())
             }
             Action::FocusOutput(dir) => {
@@ -1021,8 +1137,8 @@ impl Comp {
         if cursor_changed {
             self.cursor = crate::cursor::CursorManager::new(&self.config.cursor);
         }
-        if background_changed {
-            self.background.reload(&self.config.background);
+        if background_changed && self.background.reload(&self.config.background) {
+            crate::backend::queue_redraw_all(self);
         }
         for output in self.outputs() {
             let Some(scale) = self.config.output(&output.name()).map(|c| c.scale) else {
@@ -1068,6 +1184,7 @@ impl Comp {
             minimized: desktop.is_some_and(|d| d.is_minimized(id)),
             focused: self.focused == Some(id),
             keep_above: desktop.is_some_and(|d| d.is_keep_above(id)),
+            opacity: self.opacity_of(id),
             urgent: info.window.urgent(),
             server_decorations: info.window.wants_ssd(),
             xwayland: info.window.is_x11(),

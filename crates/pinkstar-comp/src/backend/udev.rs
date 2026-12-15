@@ -39,7 +39,6 @@ use smithay::reexports::wayland_server::backend::GlobalId;
 use smithay::utils::{DeviceFd, Transform};
 use smithay::wayland::dmabuf::{DmabufFeedbackBuilder, DmabufState};
 use smithay::wayland::presentation::Refresh;
-use smithay_drm_extras::drm_scanner::{DrmScanEvent, DrmScanner};
 use tracing::{debug, error, info, warn};
 
 use super::{frame_duration, Backend, Rendered};
@@ -81,7 +80,8 @@ struct OutputSurface {
 struct Gpu {
     node: DrmNode,
     manager: Manager,
-    scanner: DrmScanner,
+    /// Connected connectors and the CRTC driving each.
+    connectors: HashMap<connector::Handle, crtc::Handle>,
     surfaces: HashMap<crtc::Handle, OutputSurface>,
     token: RegistrationToken,
 }
@@ -268,7 +268,9 @@ fn add_gpu(comp: &mut Comp, node: DrmNode, path: &Path) -> Result<(), String> {
         )
         .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
     let fd = DrmDeviceFd::new(DeviceFd::from(fd));
-    let (drm, notifier) = DrmDevice::new(fd.clone(), true).map_err(|e| format!("DRM: {e}"))?;
+    // Keep the current display state: the mode the console already uses can
+    // be taken over without switching the screen off and on.
+    let (drm, notifier) = DrmDevice::new(fd.clone(), false).map_err(|e| format!("DRM: {e}"))?;
     let gbm = GbmDevice::new(fd).map_err(|e| format!("GBM: {e}"))?;
 
     let renderer = if std::env::var_os("PINKSTAR_SOFTWARE").is_some() {
@@ -356,7 +358,7 @@ fn add_gpu(comp: &mut Comp, node: DrmNode, path: &Path) -> Result<(), String> {
         d.gpu = Some(Gpu {
             node,
             manager,
-            scanner: DrmScanner::new(),
+            connectors: HashMap::new(),
             surfaces: HashMap::new(),
             token,
         });
@@ -385,31 +387,79 @@ fn remove_gpu(comp: &mut Comp) {
     }
 }
 
+/// Compare the connectors with what is known and set up or tear down
+/// outputs.
+///
+/// The kernel's cached connector state is used instead of a forced probe:
+/// a forced probe checks every DDC line and took almost two seconds at start
+/// on the test laptop. Connection changes arrive as udev events, after the
+/// kernel has probed by itself, so the cached state is current then.
 fn scan_connectors(comp: &mut Comp, node: DrmNode) {
+    use smithay::reexports::drm::control::Device as _;
     let Some(d) = data(comp) else {
         return;
     };
     let Some(gpu) = d.gpu.as_mut().filter(|g| g.node.dev_id() == node.dev_id()) else {
         return;
     };
-    let events = match gpu.scanner.scan_connectors(gpu.manager.device()) {
-        Ok(result) => result.into_iter().collect::<Vec<_>>(),
-        Err(e) => {
-            warn!("cannot scan connectors: {e}");
-            return;
-        }
+    let drm = gpu.manager.device();
+    let Ok(resources) = drm.resource_handles() else {
+        warn!("cannot read DRM resources");
+        return;
     };
-    for event in events {
-        match event {
-            DrmScanEvent::Connected {
-                connector,
-                crtc: Some(crtc),
-            } => connector_connected(comp, connector, crtc),
-            DrmScanEvent::Disconnected {
-                crtc: Some(crtc), ..
-            } => connector_disconnected(comp, crtc),
+    let mut connected = Vec::new();
+    let mut gone = Vec::new();
+    let mut used: Vec<crtc::Handle> = gpu.connectors.values().copied().collect();
+    for &handle in resources.connectors() {
+        let Ok(mut info) = drm.get_connector(handle, false) else {
+            continue;
+        };
+        let is_connected = info.state() == connector::State::Connected;
+        match (is_connected, gpu.connectors.get(&handle)) {
+            (true, None) => {
+                if info.modes().is_empty() {
+                    // Never probed yet: ask the kernel for this one only.
+                    match drm.get_connector(handle, true) {
+                        Ok(probed) => info = probed,
+                        Err(_) => continue,
+                    }
+                }
+                // Keep the CRTC the firmware or console already lights the
+                // connector with, otherwise take a free compatible one.
+                let current = info
+                    .current_encoder()
+                    .and_then(|e| drm.get_encoder(e).ok())
+                    .and_then(|e| e.crtc())
+                    .filter(|c| !used.contains(c));
+                let free = || {
+                    info.encoders().iter().find_map(|e| {
+                        let encoder = drm.get_encoder(*e).ok()?;
+                        resources
+                            .filter_crtcs(encoder.possible_crtcs())
+                            .into_iter()
+                            .find(|c| !used.contains(c))
+                    })
+                };
+                if let Some(crtc) = current.or_else(free) {
+                    used.push(crtc);
+                    connected.push((info, crtc));
+                }
+            }
+            (false, Some(&crtc)) => gone.push((handle, crtc)),
             _ => {}
         }
+    }
+    for (handle, _) in &gone {
+        gpu.connectors.remove(handle);
+    }
+    for (info, crtc) in &connected {
+        gpu.connectors.insert(info.handle(), *crtc);
+    }
+    for (_, crtc) in gone {
+        connector_disconnected(comp, crtc);
+    }
+    for (info, crtc) in connected {
+        connector_connected(comp, info, crtc);
     }
 }
 
@@ -562,7 +612,10 @@ where
     R::TextureId: Texture + Send + Clone + 'static,
     R::Error: Send + Sync + 'static,
 {
+    let t0 = std::time::Instant::now();
     let elements: Vec<OutputElement<R>> = render::output_elements(comp, renderer, output, true);
+    crate::perf::slow("build elements", t0);
+    let t1 = std::time::Instant::now();
     let Some(surface) = data(comp)
         .and_then(|d| d.gpu.as_mut())
         .and_then(|g| g.surfaces.get_mut(&crtc))
@@ -582,7 +635,10 @@ where
             return Rendered::Skipped;
         }
     };
+    crate::perf::slow("render_frame", t1);
+    let t2 = std::time::Instant::now();
     render::post_repaint(comp, output, Some(&states));
+    crate::perf::slow("post_repaint", t2);
     if empty {
         return Rendered::NoDamage;
     }

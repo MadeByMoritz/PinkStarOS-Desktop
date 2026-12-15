@@ -203,8 +203,6 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         }
     }
 
-    comp.start_xwayland();
-
     for command in &args.spawn {
         let action = format!("spawn {command}")
             .parse::<pinkstar_ipc::Action>()

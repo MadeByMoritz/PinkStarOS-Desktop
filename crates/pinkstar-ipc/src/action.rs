@@ -79,6 +79,8 @@ pub enum Action {
     Activate,
     /// Run an action on a specific window instead of the focused one.
     Window(u64, Box<Action>),
+    /// Terminal windows only: more opaque (`true`) or more transparent.
+    Opacity(bool),
     /// Make the neighbouring output the active one.
     FocusOutput(Direction),
     /// Send the focused window to the neighbouring output.
@@ -231,6 +233,13 @@ impl FromStr for Action {
             "vt" => Ok(Action::Vt(parse_index(arg, 12, "vt")?)),
             "screenshot" => no_arg(Action::Screenshot),
             "toggle-tiling" => no_arg(Action::ToggleTiling),
+            "opacity" => match rest {
+                "up" => Ok(Action::Opacity(true)),
+                "down" => Ok(Action::Opacity(false)),
+                other => Err(ParseActionError(format!(
+                    "opacity wants up or down, got '{other}'"
+                ))),
+            },
             "focus-output" => Ok(Action::FocusOutput(rest.parse()?)),
             "move-to-output" => Ok(Action::MoveToOutput(rest.parse()?)),
             "keep-above" => no_arg(Action::KeepAbove),
@@ -292,6 +301,7 @@ impl fmt::Display for Action {
             Action::Vt(n) => write!(f, "vt {n}"),
             Action::Screenshot => f.write_str("screenshot"),
             Action::ToggleTiling => f.write_str("toggle-tiling"),
+            Action::Opacity(up) => f.write_str(if *up { "opacity up" } else { "opacity down" }),
             Action::FocusOutput(d) => write!(f, "focus-output {}", d.name()),
             Action::MoveToOutput(d) => write!(f, "move-to-output {}", d.name()),
             Action::KeepAbove => f.write_str("keep-above"),
@@ -386,6 +396,8 @@ mod tests {
             Action::Quit,
             Action::Unminimize,
             Action::ToggleTiling,
+            Action::Opacity(true),
+            Action::Opacity(false),
             Action::FocusOutput(Direction::Left),
             Action::MoveToOutput(Direction::Right),
             Action::KeepAbove,

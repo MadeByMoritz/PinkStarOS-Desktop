@@ -127,6 +127,23 @@ Compositor.
   Trennlinie live mit. Super+linke Taste verschiebt, Super+rechte Taste ändert
   die Größe von der nächsten Ecke aus. Doppelklick auf die Titelleiste
   maximiert und stellt wieder her.
+- Größe ändern: Rahmen und Inhalt passen in jedem Frame zusammen. Der Rahmen
+  wird um die Größe gezeichnet, die der Client zuletzt eingereicht hat, an
+  der Kante verankert, die sich nicht bewegt. Neue Größen gehen erst an den
+  Client, wenn er die vorige gezeichnet hat (höchstens 150 ms Wartezeit, damit
+  ein hängender Client nichts blockiert). Die Titelleiste besteht aus einem
+  breiten linken Teil (Symbol, Titel), der beim Resize nur zugeschnitten
+  wird, und einem festen rechten Teil mit den Knöpfen.
+- Terminals (App-IDs aus `[terminal] app_ids`, Standard foot, footclient,
+  pinkstar-terminal) zeigen ihren Inhalt leicht durchsichtig, Standard 90 %.
+  Super+Bild auf/ab (Aktion `opacity up|down`) ändern das fokussierte
+  Terminal; der Wert gilt pro Fenster und wird als Standard für neue
+  Terminals in `compositor.toml` gespeichert. Titelleiste und Rahmen bleiben
+  deckend.
+- Neue Standard-Kürzel gelten auch bei einer bestehenden `compositor.toml`:
+  die eingebauten Belegungen werden immer geladen, die Datei überschreibt sie
+  nur.
+- XWayland startet direkt nach dem ersten Frame.
 - X11-Programme laufen über XWayland und werden wie Wayland-Fenster
   verwaltet; Menüs und Tooltips (override-redirect) liegen obenauf.
 
@@ -148,6 +165,7 @@ Compositor.
 | Super+Strg+Pfeile | Trennlinie verschieben |
 | Super+1 bis 9 | Desktop wechseln |
 | Super+Shift+1 bis 9 | Fenster auf Desktop schicken |
+| Super+Bild auf / Super+Bild ab | Terminal-Fenster deckender / durchsichtiger (5-%-Schritte, 40 bis 100 %, auch Ziffernblock) |
 | Druck | Bildschirmfoto nach `~/Pictures/Screenshots` |
 | Strg+Alt+F1 bis F12 | Konsole wechseln (fest, nicht belegbar) |
 
@@ -172,7 +190,6 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | Crate | Version | Lizenz | Wofür | Warum |
 |---|---|---|---|---|
 | smithay | git `66ded2f` (nach 0.7.0) | MIT | Compositor-Bausteine | Einzige ausgereifte Rust-Bibliothek für Wayland-Compositoren. Der Git-Stand enthält gegenüber 0.7.0 (Juni 2025) viele Korrekturen, unter anderem an wl_shm und DRM |
-| smithay-drm-extras | git `66ded2f` | MIT | Connector-Hotplug-Erkennung | Teil von Smithay, spart eigenen Connector-Abgleich |
 | calloop | 0.14 (über Smithay) | MIT | Ereignisschleife | Von Smithay vorgegeben |
 | tiny-skia | 0.12.0 | BSD-3-Clause | 2D-Zeichnen (Dekorationen, Widgets) | Reines Rust, schnell, Antialiasing, Verläufe |
 | cosmic-text | 0.19.0 | MIT OR Apache-2.0 | Textsatz und Rasterung | Shaping, Bidi, Zeilenumbruch, reines Rust |

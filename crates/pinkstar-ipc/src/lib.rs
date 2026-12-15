@@ -169,6 +169,8 @@ pub struct WindowInfo {
     pub minimized: bool,
     pub focused: bool,
     pub keep_above: bool,
+    /// Opacity of the content (terminals), 1.0 for others.
+    pub opacity: f32,
     /// The window asked for attention.
     pub urgent: bool,
     pub server_decorations: bool,

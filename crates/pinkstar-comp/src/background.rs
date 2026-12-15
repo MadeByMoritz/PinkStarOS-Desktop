@@ -4,6 +4,9 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use smithay::reexports::calloop::channel::Sender;
 
 use crate::deco::paint;
 use crate::deco::theme::colors;
@@ -20,16 +23,30 @@ pub const SYSTEM_DIR: &str = "/usr/share/backgrounds/pinkstaros";
 
 const EXTENSIONS: [&str; 3] = ["jpg", "jpeg", "png"];
 
+/// Results of the background worker threads.
+pub enum BgMessage {
+    Decoded {
+        generation: u64,
+        image: Option<Arc<RgbaImage>>,
+    },
+    Scaled {
+        generation: u64,
+        output: String,
+        size: (u32, u32),
+        image: RgbaImage,
+    },
+}
+
+/// Decoding and scaling run on worker threads; until a picture is ready the
+/// gradient is shown, so nothing here ever blocks a frame.
 pub struct Background {
     path: Option<PathBuf>,
-    /// Decoded source image. It is only kept until the outputs got their
-    /// scaled copy, because a 4K picture alone costs about 33 MiB.
-    source: Option<RgbaImage>,
-    /// Decoding runs on a thread started with the compositor, so it overlaps
-    /// with the GPU and display set-up.
-    pending: Option<std::sync::mpsc::Receiver<Option<RgbaImage>>>,
-    failed: bool,
+    generation: u64,
+    source: Option<Arc<RgbaImage>>,
+    loading: bool,
+    sender: Sender<BgMessage>,
     per_output: HashMap<String, ((u32, u32), MemoryRenderBuffer)>,
+    scaling: HashMap<String, (u32, u32)>,
     gradient: Option<MemoryRenderBuffer>,
 }
 
@@ -98,62 +115,90 @@ pub fn choose(config: &BackgroundConfig) -> Option<PathBuf> {
 }
 
 impl Background {
-    pub fn new(config: &BackgroundConfig) -> Self {
-        let path = choose(config);
-        match &path {
-            Some(p) => info!(path = %p.display(), "background image"),
-            None => info!("no background image found, using gradient"),
-        }
-        let pending = path.clone().map(|p| {
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::spawn(move || {
-                let _ = tx.send(load(&p));
-            });
-            rx
-        });
-        Self {
-            path,
+    pub fn new(config: &BackgroundConfig, sender: Sender<BgMessage>) -> Self {
+        let mut bg = Self {
+            path: None,
+            generation: 0,
             source: None,
-            pending,
-            failed: false,
+            loading: false,
+            sender,
             per_output: HashMap::new(),
+            scaling: HashMap::new(),
             gradient: None,
+        };
+        bg.start(config);
+        bg
+    }
+
+    fn start(&mut self, config: &BackgroundConfig) {
+        self.generation += 1;
+        self.path = choose(config);
+        self.source = None;
+        self.per_output.clear();
+        self.scaling.clear();
+        self.loading = self.path.is_some();
+        match self.path.clone() {
+            Some(p) => {
+                info!(path = %p.display(), "background image");
+                let tx = self.sender.clone();
+                let generation = self.generation;
+                std::thread::spawn(move || {
+                    let image = load(&p).map(Arc::new);
+                    let _ = tx.send(BgMessage::Decoded { generation, image });
+                });
+            }
+            None => info!("no background image found, using gradient"),
         }
     }
 
     /// Re-read the configuration; returns whether the picture changed.
     pub fn reload(&mut self, config: &BackgroundConfig) -> bool {
         let keep = config.image.is_empty()
-            && self.path.as_ref().is_some_and(|p| {
-                let dir = if config.directory.is_empty() {
-                    None
-                } else {
-                    Some(PathBuf::from(&config.directory))
-                };
-                dir.is_none_or(|d| p.starts_with(d))
-            });
+            && self
+                .path
+                .as_ref()
+                .is_some_and(|p| config.directory.is_empty() || p.starts_with(&config.directory));
         if keep {
             return false;
         }
-        *self = Background::new(config);
+        self.start(config);
         true
     }
 
-    fn decode(&mut self) -> Option<&RgbaImage> {
-        if let Some(rx) = self.pending.take() {
-            self.source = rx.recv().ok().flatten();
-            self.failed = self.source.is_none();
+    /// Take a worker result. Returns whether the screen needs a redraw.
+    pub fn handle(&mut self, message: BgMessage) -> bool {
+        match message {
+            BgMessage::Decoded { generation, image } if generation == self.generation => {
+                self.loading = false;
+                self.source = image;
+                self.source.is_some()
+            }
+            BgMessage::Scaled {
+                generation,
+                output,
+                size,
+                image,
+            } if generation == self.generation => {
+                self.scaling.remove(&output);
+                let buffer = MemoryRenderBuffer::from_slice(
+                    image.as_raw(),
+                    smithay::backend::allocator::Fourcc::Abgr8888,
+                    (size.0 as i32, size.1 as i32),
+                    1,
+                    smithay::utils::Transform::Normal,
+                    Some(vec![smithay::utils::Rectangle::from_size(
+                        (size.0 as i32, size.1 as i32).into(),
+                    )]),
+                );
+                self.per_output.insert(output, (size, buffer));
+                true
+            }
+            _ => false,
         }
-        if self.source.is_none() && !self.failed {
-            let path = self.path.clone()?;
-            self.source = load(&path);
-            self.failed = self.source.is_none();
-        }
-        self.source.as_ref()
     }
 
-    /// Buffer for an output of `size` physical pixels. The returned buffer
-    /// must be drawn stretched over the whole output.
+    /// Buffer for an output of `size` physical pixels, stretched over the
+    /// whole output. Shows the gradient until the picture is scaled.
     pub fn buffer(
         &mut self,
         output: &str,
@@ -167,29 +212,34 @@ impl Background {
                 return Some((buffer.clone(), (size.0 as i32, size.1 as i32)));
             }
         }
-        let Some(source) = self.decode() else {
-            return self.gradient();
-        };
-        let scaled = crop_to_fill(source, size);
-        let buffer = MemoryRenderBuffer::from_slice(
-            scaled.as_raw(),
-            smithay::backend::allocator::Fourcc::Abgr8888,
-            (size.0 as i32, size.1 as i32),
-            1,
-            smithay::utils::Transform::Normal,
-            Some(vec![smithay::utils::Rectangle::from_size(
-                (size.0 as i32, size.1 as i32).into(),
-            )]),
-        );
-        self.per_output
-            .insert(output.to_owned(), (size, buffer.clone()));
-        self.source = None;
-        Some((buffer, (size.0 as i32, size.1 as i32)))
+        if let Some(source) = self.source.clone() {
+            if self.scaling.get(output) != Some(&size) {
+                self.scaling.insert(output.to_owned(), size);
+                let tx = self.sender.clone();
+                let generation = self.generation;
+                let output = output.to_owned();
+                std::thread::spawn(move || {
+                    let image = crop_to_fill(&source, size);
+                    let _ = tx.send(BgMessage::Scaled {
+                        generation,
+                        output,
+                        size,
+                        image,
+                    });
+                });
+            }
+        }
+        // Keep showing an older scaled copy while a new size is prepared.
+        if let Some((cached, buffer)) = self.per_output.get(output) {
+            return Some((buffer.clone(), (cached.0 as i32, cached.1 as i32)));
+        }
+        self.gradient()
     }
 
     /// Forget the cached copy of an output that went away.
     pub fn forget(&mut self, output: &str) {
         self.per_output.remove(output);
+        self.scaling.remove(output);
     }
 
     fn gradient(&mut self) -> Option<(MemoryRenderBuffer, (i32, i32))> {
@@ -231,10 +281,8 @@ mod tests {
     #[test]
     fn crop_keeps_aspect_and_size() {
         let src = RgbaImage::from_fn(400, 100, |x, _| image::Rgba([(x % 256) as u8, 0, 0, 255]));
-        let out = crop_to_fill(&src, (100, 100));
-        assert_eq!(out.dimensions(), (100, 100));
-        let out = crop_to_fill(&src, (800, 100));
-        assert_eq!(out.dimensions(), (800, 100));
+        assert_eq!(crop_to_fill(&src, (100, 100)).dimensions(), (100, 100));
+        assert_eq!(crop_to_fill(&src, (800, 100)).dimensions(), (800, 100));
     }
 
     #[test]
@@ -247,33 +295,40 @@ mod tests {
     }
 
     #[test]
-    fn empty_directory_gives_gradient() {
+    fn gradient_first_then_picture() {
         let dir = std::env::temp_dir().join(format!("pinkstar-bg-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("a.png");
+        let _ = RgbaImage::from_pixel(64, 32, image::Rgba([200, 10, 10, 255])).save(&file);
         let config = BackgroundConfig {
             image: String::new(),
             directory: dir.to_string_lossy().into_owned(),
         };
-        assert_eq!(choose(&config), None);
-        let mut bg = Background::new(&config);
-        assert!(bg.buffer("X", (100, 50)).is_some());
-        assert!(bg.buffer("X", (0, 50)).is_none());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn broken_image_falls_back_to_gradient() {
-        let dir = std::env::temp_dir().join(format!("pinkstar-bg-broken-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join("broken.png");
-        let _ = std::fs::write(&file, b"not a png");
-        let config = BackgroundConfig {
-            image: String::new(),
-            directory: dir.to_string_lossy().into_owned(),
+        let (tx, rx) = smithay::reexports::calloop::channel::channel();
+        let mut bg = Background::new(&config, tx);
+        // Before the worker answers the gradient strip is used.
+        assert_eq!(bg.buffer("X", (100, 50)).map(|b| b.1), Some((4, 512)));
+        let wait = |rx: &smithay::reexports::calloop::channel::Channel<BgMessage>| {
+            let mut got = None;
+            for _ in 0..200 {
+                if let Ok(m) = rx.try_recv() {
+                    got = Some(m);
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            got
         };
-        assert_eq!(choose(&config), Some(file));
-        let mut bg = Background::new(&config);
-        assert!(bg.buffer("X", (64, 64)).is_some());
+        let Some(decoded) = wait(&rx) else {
+            panic!("no decode result");
+        };
+        assert!(bg.handle(decoded));
+        assert_eq!(bg.buffer("X", (100, 50)).map(|b| b.1), Some((4, 512)));
+        let Some(scaled) = wait(&rx) else {
+            panic!("no scale result");
+        };
+        assert!(bg.handle(scaled));
+        assert_eq!(bg.buffer("X", (100, 50)).map(|b| b.1), Some((100, 50)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

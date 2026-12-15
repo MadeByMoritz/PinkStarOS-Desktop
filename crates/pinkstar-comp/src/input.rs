@@ -243,12 +243,13 @@ impl Comp {
             }
         }
         for (id, mode) in self.visible_placements(&name).into_iter().rev() {
-            let Some(info) = self.windows.get(&id) else {
+            let Some(info) = self.windows.get(&id).filter(|i| i.mapped) else {
                 continue;
             };
-            let Some((frame, client, _)) = info.frame else {
+            let Some((rect, _, _)) = info.frame else {
                 continue;
             };
+            let (frame, client) = info.display(rect, mode);
             let geo = info.window.geometry();
             let origin = Point::<i32, Logical>::from((client.x, client.y)) - geo.loc;
             if let Some((s, loc)) = info
@@ -280,8 +281,8 @@ impl Comp {
             Under::Frame(id, FrameHit::Border | FrameHit::Titlebar) => self
                 .windows
                 .get(id)
-                .and_then(|i| i.frame)
-                .map(|(f, _, _)| Edges::at(f, pos.x, pos.y))
+                .and_then(|i| i.frame.map(|(r, _, m)| i.display(r, m).0))
+                .map(|f| Edges::at(f, pos.x, pos.y))
                 .filter(Edges::any)
                 .map(|e| e.cursor()),
             _ => None,

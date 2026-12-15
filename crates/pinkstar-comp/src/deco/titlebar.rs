@@ -85,44 +85,82 @@ pub fn button_at(frame_width: i32, x: f64, y: f64) -> Option<Button> {
         .map(|(button, _)| button)
 }
 
-/// Paint the title bar of a frame `width` logical pixels wide.
+/// Which part of a title bar to paint. The compositor keeps the title bar in
+/// two textures: a wide left part with icon and title, cropped to the frame
+/// width, and a fixed right part with the buttons. A resize then only needs
+/// a new left part when the title has to be shortened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    Full,
+    Left,
+    Right,
+}
+
+/// Width of the right title bar part with the three buttons and the corner.
+pub const RIGHT_PART: i32 = metrics::BUTTON_MARGIN
+    + 3 * metrics::BUTTON_SIZE
+    + 2 * metrics::BUTTON_SPACING
+    + metrics::TITLE_INSET;
+
+/// Icon and title of a title bar.
+pub struct Caption<'a> {
+    pub title: &'a str,
+    pub icon: Option<&'a Pixmap>,
+    /// Room for the title text; `None` uses everything left of the buttons.
+    pub room: Option<f32>,
+}
+
+/// Left edge of the title text in logical pixels.
+pub fn title_x(has_icon: bool) -> f32 {
+    let mut x = metrics::TITLE_INSET as f32;
+    if has_icon {
+        x += (metrics::ICON_SIZE + metrics::ICON_GAP) as f32;
+    }
+    x
+}
+
+/// Paint the title bar (or a part of it) of a frame `width` logical pixels
+/// wide.
 pub fn paint_titlebar(
     text: &mut TextRenderer,
     width: i32,
     scale: f32,
-    title: &str,
-    icon: Option<&Pixmap>,
+    caption: &Caption<'_>,
     style: &FrameStyle,
+    part: Part,
 ) -> Option<Pixmap> {
     let height = metrics::TITLEBAR_HEIGHT;
     let mut pixmap = paint::pixmap_for(width, height, scale)?;
     let (w, h) = (width as f32, height as f32);
     let r = metrics::CORNER_RADIUS;
     let bevel = bevel(style.active);
+    // Parts are painted as a slice of a wider bar whose other corner lies
+    // outside the pixmap.
+    let (x0, vw) = match part {
+        Part::Full => (0.0, w),
+        Part::Left => (0.0, w + 2.0 * r),
+        Part::Right => (-2.0 * r, w + 2.0 * r),
+    };
 
-    let outer = paint::rounded_top_rect(0.0, 0.0, w, h, r)?;
+    let outer = paint::rounded_top_rect(x0, 0.0, vw, h, r)?;
     paint::fill_path(&mut pixmap, &outer, bevel.outline, scale);
-
     let stops: [(f32, Rgba); 3] = [
         (0.0, colors::GRAPHITE_TOP),
         (0.5, colors::GRAPHITE_MID),
         (1.0, colors::INK),
     ];
-    let inner = paint::rounded_top_rect(1.0, 1.0, w - 2.0, h - 2.0, r - 1.0)?;
+    let inner = paint::rounded_top_rect(x0 + 1.0, 1.0, vw - 2.0, h - 2.0, r - 1.0)?;
     paint::fill_path_vgradient(&mut pixmap, &inner, 1.0, h - 1.0, &stops, scale);
 
     // Soft sheen on the upper half, then the crisp gloss line on top.
-    let sheen = paint::rounded_top_rect(1.0, 1.0, w - 2.0, (h / 2.0).floor() - 1.0, r - 1.0)?;
+    let sheen = paint::rounded_top_rect(x0 + 1.0, 1.0, vw - 2.0, (h / 2.0).floor() - 1.0, r - 1.0)?;
     paint::fill_path_vgradient(
         &mut pixmap,
         &sheen,
         1.0,
         h / 2.0,
         &[
-            (
-                0.0,
-                colors::WHITE.with_alpha(if style.active { 40 } else { 50 }),
-            ),
+            (0.0, colors::WHITE.with_alpha(40)),
             (1.0, colors::WHITE.with_alpha(0)),
         ],
         scale,
@@ -130,17 +168,16 @@ pub fn paint_titlebar(
     let gloss = if style.active { 110 } else { 80 };
     paint::fill_rect(
         &mut pixmap,
-        r - 1.0,
+        x0 + r - 1.0,
         1.0,
-        w - 2.0 * (r - 1.0),
+        vw - 2.0 * (r - 1.0),
         1.0,
         colors::WHITE.with_alpha(gloss),
         scale,
     );
-
     paint::fill_rect(
         &mut pixmap,
-        1.0,
+        x0 + 1.0,
         r,
         1.0,
         h - r - 1.0,
@@ -149,7 +186,7 @@ pub fn paint_titlebar(
     );
     paint::fill_rect(
         &mut pixmap,
-        w - 2.0,
+        x0 + vw - 2.0,
         r,
         1.0,
         h - r - 1.0,
@@ -160,69 +197,78 @@ pub fn paint_titlebar(
         let accent = metrics::ACCENT_LINE as f32;
         paint::fill_rect(
             &mut pixmap,
-            1.0,
+            x0 + 1.0,
             h - accent,
-            w - 2.0,
+            vw - 2.0,
             accent,
             colors::PINK,
             scale,
         );
     } else {
-        paint::fill_rect(&mut pixmap, 0.0, h - 1.0, w, 1.0, bevel.outline, scale);
+        paint::fill_rect(&mut pixmap, x0, h - 1.0, vw, 1.0, bevel.outline, scale);
     }
 
-    let buttons = button_areas(width);
     let accent = if style.active {
         metrics::ACCENT_LINE as f32
     } else {
         1.0
     };
-    let mut text_x = metrics::TITLE_INSET as f32;
-    if let Some(icon) = icon {
-        let size = metrics::ICON_SIZE as f32;
-        let y = ((h - accent - size) / 2.0).floor();
-        let paint = tiny_skia::PixmapPaint {
-            quality: tiny_skia::FilterQuality::Bilinear,
-            ..Default::default()
-        };
-        // The icon is loaded at the physical size; place it on whole pixels.
-        let px = (text_x * scale).round() as i32;
-        let py = (y * scale).round() as i32;
-        let factor = (size * scale) / icon.width().max(1) as f32;
-        let transform = if (factor - 1.0).abs() < f32::EPSILON {
-            tiny_skia::Transform::identity()
-        } else {
-            tiny_skia::Transform::from_scale(factor, factor)
-        };
-        pixmap.draw_pixmap(px, py, icon.as_ref(), &paint, transform, None);
-        text_x += size + metrics::ICON_GAP as f32;
+    if part != Part::Right {
+        let text_x = title_x(caption.icon.is_some());
+        if let Some(icon) = caption.icon {
+            let size = metrics::ICON_SIZE as f32;
+            let y = ((h - accent - size) / 2.0).floor();
+            let paint = tiny_skia::PixmapPaint {
+                quality: tiny_skia::FilterQuality::Bilinear,
+                ..Default::default()
+            };
+            // The icon is loaded at the physical size; place it on whole pixels.
+            let px = (metrics::TITLE_INSET as f32 * scale).round() as i32;
+            let py = (y * scale).round() as i32;
+            let factor = (size * scale) / icon.width().max(1) as f32;
+            let transform = if (factor - 1.0).abs() < f32::EPSILON {
+                tiny_skia::Transform::identity()
+            } else {
+                tiny_skia::Transform::from_scale(factor, factor)
+            };
+            pixmap.draw_pixmap(px, py, icon.as_ref(), &paint, transform, None);
+        }
+        let max_width = caption.room.unwrap_or((width - RIGHT_PART) as f32 - text_x);
+        if max_width > 8.0 && !caption.title.is_empty() {
+            let font = FontSpec::semibold(metrics::UI_FONT_PX);
+            let y = ((h - accent - font.line_height()) / 2.0).floor();
+            let (color, shadow) = if style.active {
+                (colors::WHITE, colors::INK.with_alpha(200))
+            } else {
+                (colors::INACTIVE_TEXT, colors::INK.with_alpha(200))
+            };
+            text.draw_line(
+                &mut pixmap,
+                caption.title,
+                text_x,
+                y + 1.0,
+                max_width,
+                font,
+                shadow,
+                scale,
+            );
+            text.draw_line(
+                &mut pixmap,
+                caption.title,
+                text_x,
+                y,
+                max_width,
+                font,
+                color,
+                scale,
+            );
+        }
     }
-    let max_width = buttons[0].1.x as f32 - metrics::TITLE_INSET as f32 - text_x;
-    if max_width > 8.0 && !title.is_empty() {
-        let font = FontSpec::semibold(metrics::UI_FONT_PX);
-        let y = ((h - accent - font.line_height()) / 2.0).floor();
-        let x = text_x;
-        let (color, shadow) = if style.active {
-            (colors::WHITE, colors::INK.with_alpha(200))
-        } else {
-            (colors::INACTIVE_TEXT, colors::INK.with_alpha(200))
-        };
-        text.draw_line(
-            &mut pixmap,
-            title,
-            x,
-            y + 1.0,
-            max_width,
-            font,
-            shadow,
-            scale,
-        );
-        text.draw_line(&mut pixmap, title, x, y, max_width, font, color, scale);
-    }
-
-    for (button, area) in buttons {
-        if area.x >= metrics::TITLE_INSET {
-            paint_button(&mut pixmap, button, area, style, scale);
+    if part != Part::Left {
+        for (button, area) in button_areas(width) {
+            if area.x >= 0 {
+                paint_button(&mut pixmap, button, area, style, scale);
+            }
         }
     }
     Some(pixmap)
@@ -425,6 +471,34 @@ pub fn paint_bottom(width: i32, scale: f32, active: bool) -> Option<Pixmap> {
 mod tests {
     use super::*;
 
+    fn cap(title: &str) -> Caption<'_> {
+        Caption {
+            title,
+            icon: None,
+            room: None,
+        }
+    }
+
+    #[test]
+    fn parts_join_seamlessly() {
+        let mut text = TextRenderer::new();
+        let st = style(true);
+        let full = paint_titlebar(&mut text, 300, 1.0, &cap(""), &st, Part::Full);
+        let left = paint_titlebar(&mut text, 300, 1.0, &cap(""), &st, Part::Left);
+        let right = paint_titlebar(&mut text, RIGHT_PART, 1.0, &cap(""), &st, Part::Right);
+        let (Some(full), Some(left), Some(right)) = (full, left, right) else {
+            panic!("titlebar parts");
+        };
+        // Left part matches the full bar left of the buttons, the right part
+        // matches its right end.
+        for y in 0..28 {
+            assert_eq!(full.pixel(10, y), left.pixel(10, y));
+            let x = 300 - RIGHT_PART as u32 + 2;
+            assert_eq!(full.pixel(x, y), right.pixel(2, y));
+            assert_eq!(full.pixel(299, y), right.pixel(RIGHT_PART as u32 - 1, y));
+        }
+    }
+
     fn style(active: bool) -> FrameStyle {
         FrameStyle {
             active,
@@ -460,7 +534,8 @@ mod tests {
     #[test]
     fn titlebar_corners_and_accent() {
         let mut text = TextRenderer::new();
-        let Some(p) = paint_titlebar(&mut text, 200, 1.0, "foot", None, &style(true)) else {
+        let Some(p) = paint_titlebar(&mut text, 200, 1.0, &cap("foot"), &style(true), Part::Full)
+        else {
             panic!("titlebar");
         };
         assert_eq!((p.width(), p.height()), (200, 28));
@@ -473,7 +548,8 @@ mod tests {
         assert_eq!(px(100, 0).map(|c| c.3), Some(255));
         let pink = colors::PINK;
         assert_eq!(px(100, 27), Some((pink.r, pink.g, pink.b, 255)));
-        let Some(q) = paint_titlebar(&mut text, 200, 1.0, "foot", None, &style(false)) else {
+        let Some(q) = paint_titlebar(&mut text, 200, 1.0, &cap("foot"), &style(false), Part::Full)
+        else {
             panic!("titlebar");
         };
         assert_ne!(q.pixel(100, 27).map(|c| c.red()), Some(pink.r));
@@ -487,7 +563,7 @@ mod tests {
     #[test]
     fn titlebar_scales() {
         let mut text = TextRenderer::new();
-        let p = paint_titlebar(&mut text, 100, 2.0, "x", None, &style(true));
+        let p = paint_titlebar(&mut text, 100, 2.0, &cap("x"), &style(true), Part::Full);
         assert_eq!(p.map(|p| (p.width(), p.height())), Some((200, 56)));
     }
 

@@ -44,6 +44,11 @@ directory = ""
 
 [terminal]
 command = ["foot"]
+# Deckkraft des Inhalts von Terminal-Fenstern (0.4 bis 1.0). Super+Bild auf
+# und Super+Bild ab ändern sie in Schritten von 5 % und speichern sie hier.
+opacity = 0.90
+# App-IDs, die als Terminal gelten.
+app_ids = ["foot", "footclient", "pinkstar-terminal"]
 
 # Ausgaben (Monitore). Namen zeigt "pinkstarctl state".
 # [[output]]
@@ -59,6 +64,7 @@ command = ["foot"]
 #
 # Aktionen: terminal, spawn <befehl>, close, fullscreen, maximize, minimize,
 # unminimize, toggle-floating, toggle-tiling, keep-above, activate,
+# opacity <up|down> (nur Terminals), focus-output|move-to-output <richtung>,
 # focus|move|swap|resize <left|right|up|down>,
 # desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot,
 # emit <name> (Ereignis für Shell-Programme über IPC), reload-config, quit.
@@ -80,6 +86,10 @@ command = ["foot"]
 "Super+n"           = "minimize"
 "Super+Shift+m"     = "unminimize"
 "Super+t"           = "toggle-tiling"
+"Super+Prior"       = "opacity up"
+"Super+Next"        = "opacity down"
+"Super+KP_Prior"    = "opacity up"
+"Super+KP_Next"     = "opacity down"
 "Super"             = "emit start-menu-toggle"
 "Super+Shift+space" = "toggle-floating"
 "Print"             = "screenshot"

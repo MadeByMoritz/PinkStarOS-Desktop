@@ -290,16 +290,19 @@ fn window_elements<R>(
     let Some(info) = comp.windows.get(&id) else {
         return;
     };
+    // Nothing is drawn before the client's first buffer: an empty frame
+    // would flash at a size the window never takes.
+    if !info.mapped {
+        return;
+    }
     let ssd = info.window.wants_ssd() && mode != Mode::Fullscreen;
-    let client = if ssd {
-        crate::decoration::client_rect(rect)
-    } else {
-        rect
-    };
+    // Draw at the size the client really committed.
+    let (rect, client) = info.display(rect, mode);
     let (mut shown, alpha) = match info.anim {
         Some(a) if !a.finished() => a.apply(rect),
         _ => (rect, 1.0),
     };
+    let content_alpha = alpha * comp.opacity_of(id);
     shown.x += dx;
 
     let mut parts: Vec<WindowPart<R>> = Vec::new();
@@ -311,13 +314,13 @@ fn window_elements<R>(
         renderer,
         loc.to_physical_precise_round(scale),
         Scale::from(scale),
-        alpha,
+        content_alpha,
     ));
     if ssd {
         let origin = Point::from((rect.x - out_loc.x, rect.y - out_loc.y));
         parts.extend(
             info.decoration
-                .elements(renderer, origin, scale, alpha)
+                .elements(renderer, origin, rect.h, scale, alpha)
                 .into_iter()
                 .map(WindowPart::Memory),
         );

@@ -63,6 +63,59 @@ pub struct WinInfo {
     pub frame: Option<(Rect, Rect, LayoutMode)>,
     pub decoration: Decoration,
     pub anim: Option<crate::anim::WindowAnim>,
+    /// Which edges stay put while the size changes, so the frame grows from
+    /// the opposite side (resizing from the left or top).
+    pub anchor_right: bool,
+    pub anchor_bottom: bool,
+    /// Last size sent to the client and when.
+    pub last_sent: Option<((i32, i32), std::time::Instant)>,
+    /// A configure is held back until the client caught up.
+    pub deferred: bool,
+    /// Opacity of the client content (terminals only), 0.4..=1.0.
+    pub opacity: Option<f32>,
+    /// Committed size the frame was last laid out for.
+    pub shown_size: Option<(i32, i32)>,
+}
+
+impl WinInfo {
+    /// Frame and client area as they are shown: sized after the buffer the
+    /// client committed last, so frame and content always match, and
+    /// anchored at the edges that did not move.
+    pub fn display(&self, rect: Rect, mode: LayoutMode) -> (Rect, Rect) {
+        use crate::window::WindowExt;
+        let ssd = self.window.wants_ssd() && mode != LayoutMode::Fullscreen;
+        let geo = self.window.geometry().size;
+        let laid_out = if ssd {
+            crate::decoration::client_rect(rect)
+        } else {
+            rect
+        };
+        if !self.mapped || geo.w <= 0 || geo.h <= 0 || (geo.w, geo.h) == (laid_out.w, laid_out.h) {
+            return (rect, laid_out);
+        }
+        let (fw, fh) = if ssd {
+            crate::decoration::frame_size_for_client(geo.w, geo.h)
+        } else {
+            (geo.w, geo.h)
+        };
+        let x = if self.anchor_right {
+            rect.right() - fw
+        } else {
+            rect.x
+        };
+        let y = if self.anchor_bottom {
+            rect.bottom() - fh
+        } else {
+            rect.y
+        };
+        let frame = Rect::new(x, y, fw, fh);
+        let client = if ssd {
+            crate::decoration::client_rect(frame)
+        } else {
+            frame
+        };
+        (frame, client)
+    }
 }
 
 /// A mouse button pressed on a decoration button.
@@ -154,6 +207,7 @@ pub struct Comp {
     pub last_info: HashMap<WinId, pinkstar_ipc::WindowInfo>,
     pub slides: HashMap<String, crate::anim::DesktopSlide>,
     pub closing: Vec<crate::anim::Closing>,
+    pub frame_stats: crate::perf::FrameStats,
     /// Keys whose press was used by a binding; their release is swallowed.
     pub suppressed_keys: Vec<Keycode>,
     /// Super was pressed and nothing else happened since.
@@ -243,7 +297,16 @@ impl Comp {
 
         let ipc = IpcServer::new(&lh);
         let cursor = CursorManager::new(&config.cursor);
-        let background = Background::new(&config.background);
+        let (bg_tx, bg_rx) = smithay::reexports::calloop::channel::channel();
+        let background = Background::new(&config.background, bg_tx);
+        lh.insert_source(bg_rx, |event, _, comp| {
+            if let smithay::reexports::calloop::channel::Event::Msg(message) = event {
+                if comp.background.handle(message) {
+                    crate::backend::queue_redraw_all(comp);
+                }
+            }
+        })
+        .map_err(|e| format!("cannot watch the background worker: {e}"))?;
 
         Ok(Comp {
             dh,
@@ -298,6 +361,7 @@ impl Comp {
             last_info: HashMap::new(),
             slides: HashMap::new(),
             closing: Vec::new(),
+            frame_stats: Default::default(),
             suppressed_keys: Vec::new(),
             logo_tap: false,
             first_frame_logged: false,

@@ -5,14 +5,17 @@ integrierte GPU), 8 Kernen, 7 GB RAM, eingebautem Bildschirm 1920 × 1080 bei
 60 Hz. Release-Build (Commit des Messtags), Renderer GLES, Compositor auf
 VT 7 über seatd, drei geöffnete foot-Fenster, Hintergrundbild 3840 × 2160 JPEG.
 
-| Messgröße | Wert | Methode |
-|---|---|---|
-| Start bis erstes Frame | 3,2 s (3,9 s, wenn XWayland gleichzeitig startet) | Log-Eintrag `first frame presented elapsed_ms` (Prozessstart bis erster VBlank) |
-| Start bis Socket bereit | 2,8 s | Log-Eintrag `compositor running startup_ms` |
-| Speicher (RSS) im Leerlauf | 126 bis 134 MiB | `VmRSS` aus `/proc/PID/status` |
-| CPU im Leerlauf (30 s) | 0,00 % (0 Ticks) | Differenz `utime+stime` aus `/proc/PID/stat` über 30 s |
-| Kontextwechsel im Leerlauf (30 s) | 0 | Differenz der Kontextwechsel aus `/proc/PID/status` |
-| Headless: Start bis Socket bereit | 22 ms | `--headless`, gleiches Log-Feld |
+| Messgröße | vorher (14.12.) | nachher (15.12.) | Methode |
+|---|---|---|---|
+| Start bis erstes Frame | 3,2 s (3,9 s mit XWayland) | 0,31 bis 0,38 s | Log `first frame presented elapsed_ms` |
+| Start bis Socket bereit | 2,8 s | 0,34 s | Log `compositor running startup_ms` |
+| Speicher (RSS) im Leerlauf | 126 bis 134 MiB | 143 bis 145 MiB | `VmRSS` aus `/proc/PID/status` |
+| CPU im Leerlauf (30 s) | 0,00 % | 0,00 % (0 Ticks) | `utime+stime` aus `/proc/PID/stat` |
+| Kontextwechsel im Leerlauf (30 s) | 0 | 0 | `/proc/PID/status` |
+| Verpasste VBlanks beim Öffnen (Super+Enter) | Fenster blieb unsichtbar bis zur nächsten Mausbewegung | 0 in 4 von 4 Öffnungen | Log `frame burst` (`RUST_LOG=pinkstar_comp=debug`) |
+| Verpasste VBlanks beim Schließen, Desktop-Wechsel, Kacheln an/aus | nicht gemessen | 0 | wie oben |
+| Renderzeit pro Frame während Animationen | bis 265 ms (erstes Frame wartete auf das Hintergrundbild) | 1,7 bis 4 ms im Mittel, höchstens 10 ms | wie oben |
+| Headless: Start bis Socket bereit | 22 ms | 22 ms | `--headless` |
 
 Messskript: `dev/measure.sh` (nach `dev/show.sh`). Gemessen wird erst, wenn
 alle Animationen abgeschlossen sind; während einer Animation (höchstens
@@ -21,23 +24,36 @@ alle Animationen abgeschlossen sind; während einer Animation (höchstens
 XWayland läuft als eigener Prozess und ist im RSS des Compositors nicht
 enthalten.
 
-## Aufschlüsselung der Startzeit (Hardware)
+## Was die Startzeit gesenkt hat
 
-| Abschnitt | Dauer |
-|---|---|
-| Prozessstart bis GPU geöffnet | 0,1 s |
-| EGL- und GLES-Initialisierung (Mesa) | 0,5 s |
-| Abfrage aller Anschlüsse (Kernel prüft auch leere HDMI/DP-Ausgänge) | 1,8 s |
-| Modeset des eingebauten Bildschirms | 0,3 s |
-| erstes Bild bis VBlank | 0,4 s |
+| Ursache vorher | Dauer | Änderung |
+|---|---|---|
+| Erzwungene Abfrage aller Anschlüsse (DDC auf HDMI/DP) | 1,8 s | Zustand aus dem Kernel-Cache übernehmen; neue Anschlüsse kommen über udev-Ereignisse, nach denen der Kernel selbst geprüft hat |
+| Modeset mit vorherigem Abschalten aller Anschlüsse | 0,3 s | Anschlüsse nicht abschalten, den Modus der Konsole übernehmen |
+| Erstes Frame wartete auf das dekodierte Hintergrundbild | bis 0,27 s | Verlauf sofort, Bild wird in Worker-Threads dekodiert und skaliert und dann eingeblendet |
+| XWayland-Start parallel zum ersten Frame | 0,7 s | XWayland startet direkt nach dem ersten Frame |
 
-Das Hintergrundbild wird parallel zur GPU-Initialisierung in einem eigenen
-Thread dekodiert und verzögert den Start nicht. Den größten Anteil hat die
-erzwungene Anschlussabfrage des Kernels; sie ist für korrektes Hotplug nötig.
+Übrig bleiben vor allem die EGL/GLES-Initialisierung von Mesa (etwa 0,2 s)
+und das erste Frame.
+
+## Was das Öffnen unsichtbar machte
+
+Die Öffnen-Animation beginnt mit fast durchsichtigem Fenster. Ergab ein
+Animationsschritt keinen Schaden (Damage), blieb die Ausgabe stehen, bis die
+nächste Eingabe ein neues Frame anforderte. Jetzt treiben laufende
+Animationen die Frames selbst weiter, auch über Schritte ohne Schaden.
+Fenster werden außerdem erst mit ihrem ersten Buffer gezeichnet (vorher
+blitzte ein leerer Rahmen auf), und Overlay-Planes werden nicht mehr
+ausprobiert, weil ihre Atomic-Testcommits beim Öffnen mehrere Millisekunden
+kosteten. Zwei Headless-Integrationstests (`tests/headless.rs`) prüfen, dass
+ein Fenster und reine Inhaltsänderungen ohne jede Eingabe auf dem Bildschirm
+ankommen.
 
 ## Speicher
 
-Etwa die Hälfte des RSS entfällt auf den Mesa-Treiber und die GPU-Puffer
+Der Anstieg gegenüber dem Vortag kommt von den Titelleisten-Teilen auf
+Vorrat (breiter linker Teil, damit ein Resize nicht neu zeichnen muss) und
+den Worker-Puffern des Hintergrunds. Etwa die Hälfte des RSS entfällt auf den Mesa-Treiber und die GPU-Puffer
 (Swapchain, Texturen). Das dekodierte 4K-Bild (33 MiB) wird nach dem
 Zuschneiden auf die Ausgabe sofort freigegeben.
 

@@ -119,10 +119,12 @@ fn redraw(comp: &mut Comp, output: &Output) {
         with_state(output, |s| *s = RedrawState::Idle);
         return;
     }
+    let started = std::time::Instant::now();
     let result = match &comp.backend {
         Backend::Udev(_) => udev::render(comp, output),
         Backend::Headless(_) => headless::render(comp, output),
     };
+    comp.frame_stats.rendered(&output.name(), started.elapsed());
     match result {
         Rendered::Submitted => {
             with_state(output, |s| {
@@ -155,8 +157,11 @@ fn redraw(comp: &mut Comp, output: &Output) {
 }
 
 fn estimate_elapsed(comp: &mut Comp, output: &Output) {
+    // An animation must keep driving frames even when one step happened to
+    // produce no damage (for example while a window is still transparent).
+    let animating = comp.animating(&output.name());
     let again = with_state(output, |s| {
-        let again = matches!(s, RedrawState::WaitingForEstimate { queued: true, .. });
+        let again = animating || matches!(s, RedrawState::WaitingForEstimate { queued: true, .. });
         *s = if again {
             RedrawState::Queued
         } else {
@@ -171,8 +176,13 @@ fn estimate_elapsed(comp: &mut Comp, output: &Output) {
 
 /// The frame queued on `output` is on screen now.
 pub fn vblank(comp: &mut Comp, output: &Output) {
+    let duration = frame_duration(output);
+    let animating = comp.animating(&output.name());
+    comp.frame_stats.vblank(&output.name(), duration, animating);
     if !comp.first_frame_logged {
         comp.first_frame_logged = true;
+        // XWayland is not needed for the first frame; start it right after.
+        comp.lh.insert_idle(|comp| comp.start_xwayland());
         info!(
             elapsed_ms = comp.start.elapsed().as_millis() as u64,
             output = %output.name(),

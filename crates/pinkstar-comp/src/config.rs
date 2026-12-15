@@ -106,14 +106,65 @@ pub struct BackgroundConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct TerminalConfig {
     pub command: Vec<String>,
+    /// Opacity of terminal content, 0.4 to 1.0.
+    pub opacity: f32,
+    /// App ids that count as terminals.
+    pub app_ids: Vec<String>,
 }
 
 impl Default for TerminalConfig {
     fn default() -> Self {
         Self {
             command: vec!["foot".into()],
+            opacity: 0.9,
+            app_ids: vec![
+                "foot".into(),
+                "footclient".into(),
+                "pinkstar-terminal".into(),
+            ],
         }
     }
+}
+
+/// Lowest and highest terminal opacity and the step of the shortcuts.
+pub const OPACITY_RANGE: (f32, f32) = (0.4, 1.0);
+pub const OPACITY_STEP: f32 = 0.05;
+
+/// Set `opacity` in the `[terminal]` section of a config text, keeping
+/// everything else (comments, order) as it is.
+pub fn set_terminal_opacity(text: &str, opacity: f32) -> String {
+    let line = format!("opacity = {opacity:.2}");
+    let mut out: Vec<String> = Vec::new();
+    let mut in_terminal = false;
+    let mut done = false;
+    for l in text.lines() {
+        let trimmed = l.trim();
+        if trimmed.starts_with('[') {
+            if in_terminal && !done {
+                out.push(line.clone());
+                done = true;
+            }
+            in_terminal = trimmed == "[terminal]";
+        } else if in_terminal
+            && !done
+            && trimmed.split('=').next().map(str::trim) == Some("opacity")
+        {
+            out.push(line.clone());
+            done = true;
+            continue;
+        }
+        out.push(l.to_owned());
+    }
+    if !done {
+        if !in_terminal {
+            out.push(String::new());
+            out.push("[terminal]".into());
+        }
+        out.push(line);
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -222,6 +273,10 @@ pub fn default_binding_text() -> Vec<(String, String)> {
         ("Super+n", "minimize"),
         ("Super+Shift+m", "unminimize"),
         ("Super+t", "toggle-tiling"),
+        ("Super+Prior", "opacity up"),
+        ("Super+Next", "opacity down"),
+        ("Super+KP_Prior", "opacity up"),
+        ("Super+KP_Next", "opacity down"),
         ("Super", "emit start-menu-toggle"),
         ("Super+Shift+space", "toggle-floating"),
         ("Print", "screenshot"),
@@ -447,7 +502,14 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
     }
     if config.terminal.command.is_empty() {
         warnings.push("[terminal] command is empty, using foot".into());
-        config.terminal = TerminalConfig::default();
+        config.terminal.command = TerminalConfig::default().command;
+    }
+    if !(OPACITY_RANGE.0..=OPACITY_RANGE.1).contains(&config.terminal.opacity) {
+        warnings.push(format!(
+            "[terminal] opacity = {} is out of range 0.4..=1.0, using 0.9",
+            config.terminal.opacity
+        ));
+        config.terminal.opacity = TerminalConfig::default().opacity;
     }
     if !(1..=10_000).contains(&config.input.repeat_delay)
         || !(0..=1000).contains(&config.input.repeat_rate)
@@ -726,6 +788,17 @@ mod tests {
     }
 
     #[test]
+    fn new_defaults_reach_existing_configs() {
+        // An older file without the newer bindings still gets them.
+        let (config, _) = parse("version = 1\n[keys]\n\"Super+Return\" = \"terminal\"\n");
+        assert_eq!(
+            config.binding(SUPER, key("Prior")),
+            Some(&Action::Opacity(true))
+        );
+        assert_eq!(config.binding(SUPER, key("t")), Some(&Action::ToggleTiling));
+    }
+
+    #[test]
     fn user_keys_override_add_and_remove() {
         let text = r#"
             version = 1
@@ -747,6 +820,24 @@ mod tests {
         );
         assert_eq!(config.binding(SUPER, key("q")), None);
         assert_eq!(warnings.len(), 2, "{warnings:?}");
+    }
+
+    #[test]
+    fn opacity_is_written_into_terminal_section() {
+        let text = "version = 1\n# Kommentar\n[terminal]\ncommand = [\"foot\"]\nopacity = 0.90\n\n[keys]\n";
+        let changed = set_terminal_opacity(text, 0.85);
+        assert!(changed.contains("opacity = 0.85"));
+        assert!(changed.contains("# Kommentar"));
+        assert_eq!(parse(&changed).0.terminal.opacity, 0.85);
+        let added = set_terminal_opacity(
+            "version = 1\n[terminal]\ncommand = [\"foot\"]\n[keys]\n",
+            0.5,
+        );
+        assert_eq!(parse(&added).0.terminal.opacity, 0.5);
+        let appended = set_terminal_opacity("version = 1\n", 0.7);
+        assert_eq!(parse(&appended).0.terminal.opacity, 0.7);
+        let (_, warnings) = parse("version = 1\n[terminal]\nopacity = 0.1\n");
+        assert_eq!(warnings.len(), 1);
     }
 
     #[test]
