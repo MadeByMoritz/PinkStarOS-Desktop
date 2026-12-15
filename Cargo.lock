@@ -1103,6 +1103,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-sysmon"
+version = "0.1.0"
+dependencies = [
+ "pinkstar-files",
+ "pinkstar-xdg",
+ "rustix 1.1.6",
+ "tempfile",
+]
+
+[[package]]
 name = "pinkstar-system"
 version = "0.1.0"
 dependencies = [

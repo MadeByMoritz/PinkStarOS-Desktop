@@ -1,0 +1,22 @@
+[package]
+name = "pinkstar-sysmon"
+description = "System monitor core of the PinkStarOS desktop: processes, CPU, memory, disks, network and sensors from /proc and /sys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+pinkstar-xdg = { path = "../pinkstar-xdg" }
+pinkstar-files = { path = "../pinkstar-files" }
+rustix = { workspace = true, features = ["fs", "process", "param"] }
+
+[dev-dependencies]
+rustix = { workspace = true, features = ["time"] }
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true
