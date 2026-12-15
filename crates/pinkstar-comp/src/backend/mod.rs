@@ -19,7 +19,7 @@ use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::output::Output;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::state::Comp;
 
@@ -83,19 +83,22 @@ pub fn frame_duration(output: &Output) -> Duration {
 
 /// Ask for a new frame on `output`.
 pub fn queue_redraw(comp: &mut Comp, output: &Output) {
-    let start = with_state(output, |state| match state {
-        RedrawState::Idle => {
-            *state = RedrawState::Queued;
-            true
-        }
-        RedrawState::Queued => false,
-        RedrawState::WaitingForVBlank { redraw_needed } => {
-            *redraw_needed = true;
-            false
-        }
-        RedrawState::WaitingForEstimate { queued, .. } => {
-            *queued = true;
-            false
+    let start = with_state(output, |state| {
+        debug!(state = ?state, "queue redraw");
+        match state {
+            RedrawState::Idle => {
+                *state = RedrawState::Queued;
+                true
+            }
+            RedrawState::Queued => false,
+            RedrawState::WaitingForVBlank { redraw_needed } => {
+                *redraw_needed = true;
+                false
+            }
+            RedrawState::WaitingForEstimate { queued, .. } => {
+                *queued = true;
+                false
+            }
         }
     });
     if start {
@@ -125,6 +128,7 @@ fn redraw(comp: &mut Comp, output: &Output) {
         Backend::Headless(_) => headless::render(comp, output),
     };
     comp.frame_stats.rendered(&output.name(), started.elapsed());
+    debug!(result = ?result, "rendered");
     match result {
         Rendered::Submitted => {
             with_state(output, |s| {
@@ -156,12 +160,40 @@ fn redraw(comp: &mut Comp, output: &Output) {
     }
 }
 
+/// Remembers per output whether the last check still saw an animation, so
+/// that exactly one more frame shows the final state after it ended.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct AnimationTail {
+    last: bool,
+}
+
+impl AnimationTail {
+    /// Feed whether animations run now; returns whether a frame is wanted.
+    pub fn step(&mut self, animating: bool) -> bool {
+        let wanted = animating || self.last;
+        self.last = animating;
+        wanted
+    }
+}
+
+/// Whether running (or just finished) animations on `output` need the next
+/// frame. Animations drive themselves this way, with no input or client
+/// event needed, and the compositor falls idle right after the last one.
+fn animation_wants_frame(comp: &mut Comp, output: &Output) -> bool {
+    let name = output.name();
+    let animating = comp.animating(&name);
+    comp.animation_tails
+        .entry(name)
+        .or_default()
+        .step(animating)
+}
+
 fn estimate_elapsed(comp: &mut Comp, output: &Output) {
     // An animation must keep driving frames even when one step happened to
     // produce no damage (for example while a window is still transparent).
-    let animating = comp.animating(&output.name());
+    let wants = animation_wants_frame(comp, output);
     let again = with_state(output, |s| {
-        let again = animating || matches!(s, RedrawState::WaitingForEstimate { queued: true, .. });
+        let again = wants || matches!(s, RedrawState::WaitingForEstimate { queued: true, .. });
         *s = if again {
             RedrawState::Queued
         } else {
@@ -177,8 +209,8 @@ fn estimate_elapsed(comp: &mut Comp, output: &Output) {
 /// The frame queued on `output` is on screen now.
 pub fn vblank(comp: &mut Comp, output: &Output) {
     let duration = frame_duration(output);
-    let animating = comp.animating(&output.name());
-    comp.frame_stats.vblank(&output.name(), duration, animating);
+    let wants = animation_wants_frame(comp, output);
+    comp.frame_stats.vblank(&output.name(), duration, wants);
     if !comp.first_frame_logged {
         comp.first_frame_logged = true;
         // XWayland is not needed for the first frame; start it right after.
@@ -190,12 +222,13 @@ pub fn vblank(comp: &mut Comp, output: &Output) {
         );
     }
     let again = with_state(output, |s| {
-        let again = matches!(
-            s,
-            RedrawState::WaitingForVBlank {
-                redraw_needed: true
-            }
-        );
+        let again = wants
+            || matches!(
+                s,
+                RedrawState::WaitingForVBlank {
+                    redraw_needed: true
+                }
+            );
         *s = if again {
             RedrawState::Queued
         } else {
@@ -245,9 +278,15 @@ pub fn snapshot_closing(comp: &mut Comp, id: crate::state::WinId) {
     }
 }
 
-pub fn screenshot(comp: &mut Comp, output: &Output, path: &Path) -> Result<(), String> {
+pub fn screenshot(
+    comp: &mut Comp,
+    output: &Output,
+    path: &Path,
+    presented: bool,
+) -> Result<(), String> {
     let (w, h, pixels) = match &comp.backend {
         Backend::Udev(_) => udev::capture(comp, output)?,
+        Backend::Headless(_) if presented => headless::presented(comp, output)?,
         Backend::Headless(_) => headless::capture(comp, output)?,
     };
     crate::render::write_png(path, w, h, &pixels)?;
@@ -276,5 +315,28 @@ pub fn apply_input_config(comp: &mut Comp) {
     let input = comp.config.input.clone();
     if let Backend::Udev(data) = &mut comp.backend {
         data.apply_input_config(&input);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn animation_gets_one_final_frame_then_idles() {
+        let mut tail = AnimationTail::default();
+        // Three animated frames, then the animation is over.
+        let wanted: Vec<bool> = [true, true, true, false, false, false]
+            .into_iter()
+            .map(|a| tail.step(a))
+            .collect();
+        assert_eq!(wanted, vec![true, true, true, true, false, false]);
+    }
+
+    #[test]
+    fn no_animation_means_no_frames() {
+        let mut tail = AnimationTail::default();
+        assert!(!tail.step(false));
+        assert!(!tail.step(false));
     }
 }

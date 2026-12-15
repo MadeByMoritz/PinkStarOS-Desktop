@@ -423,9 +423,15 @@ impl Comp {
     /// dropped on the way.
     pub fn animating(&mut self, output: &str) -> bool {
         let mut any = false;
-        for info in self.windows.values_mut().filter(|i| i.output == output) {
+        for (id, info) in self.windows.iter_mut().filter(|(_, i)| i.output == output) {
             match info.anim {
-                Some(a) if a.finished() => info.anim = None,
+                Some(a) if a.finished() => {
+                    tracing::debug!(
+                        id,
+                        "window animation done, next frame shows it at full opacity"
+                    );
+                    info.anim = None;
+                }
                 Some(_) => any = true,
                 None => {}
             }
@@ -1006,7 +1012,7 @@ impl Comp {
             .unwrap_or(0);
         for output in self.outputs() {
             let path = dir.join(format!("pinkstar-{stamp}-{}.png", output.name()));
-            crate::backend::screenshot(self, &output, &path)?;
+            crate::backend::screenshot(self, &output, &path, false)?;
             info!(path = %path.display(), "screenshot saved");
         }
         Ok(())

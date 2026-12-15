@@ -268,7 +268,11 @@ impl Comp {
                 },
                 Err(e) => Response::error(e.to_string()),
             },
-            Request::Screenshot { path, output } => {
+            Request::Screenshot {
+                path,
+                output,
+                presented,
+            } => {
                 let output = match output {
                     Some(name) => self.output_by_name(&name),
                     None => self.current_output(),
@@ -276,7 +280,12 @@ impl Comp {
                 let Some(output) = output else {
                     return Response::error("no such output");
                 };
-                match crate::backend::screenshot(self, &output, std::path::Path::new(&path)) {
+                match crate::backend::screenshot(
+                    self,
+                    &output,
+                    std::path::Path::new(&path),
+                    presented,
+                ) {
                     Ok(()) => Response::ok(Some(serde_json::Value::String(path))),
                     Err(e) => Response::error(e),
                 }

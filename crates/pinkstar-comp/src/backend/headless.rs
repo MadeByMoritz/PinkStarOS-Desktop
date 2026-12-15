@@ -318,3 +318,56 @@ pub fn snapshot(
     put_back(comp, renderer);
     result
 }
+
+fn read_target<R, T>(
+    renderer: &mut R,
+    target: &mut T,
+    size: Size<i32, Physical>,
+) -> Result<Vec<u8>, String>
+where
+    R: Renderer + Bind<T> + smithay::backend::renderer::ExportMem,
+{
+    let buffer_size = size.to_logical(1).to_buffer(1, Transform::Normal);
+    let fb = renderer.bind(target).map_err(|e| e.to_string())?;
+    let mapping = renderer
+        .copy_framebuffer(
+            &fb,
+            smithay::utils::Rectangle::from_size(buffer_size),
+            Fourcc::Abgr8888,
+        )
+        .map_err(|e| e.to_string())?;
+    renderer
+        .map_texture(&mapping)
+        .map(<[u8]>::to_vec)
+        .map_err(|e| e.to_string())
+}
+
+/// The frame last presented on `output`, exactly as rendered (with cursor).
+pub fn presented(comp: &mut Comp, output: &Output) -> Result<(u32, u32, Vec<u8>), String> {
+    let size: Size<i32, Physical> = render::output_physical_size(output);
+    let Some((mut renderer, _)) = take(comp) else {
+        return Err("no renderer".into());
+    };
+    let result = match &mut comp.backend {
+        Backend::Headless(data) => match (data.surfaces.get_mut(&output.name()), &mut renderer) {
+            (
+                Some(Surface {
+                    target: Target::Gles(t),
+                    ..
+                }),
+                Renderers::Gles(r),
+            ) => read_target(r, t, size),
+            (
+                Some(Surface {
+                    target: Target::Pixman(t),
+                    ..
+                }),
+                Renderers::Pixman(r),
+            ) => read_target(r, t, size),
+            _ => Err("nothing presented yet".into()),
+        },
+        Backend::Udev(_) => Err("not headless".into()),
+    };
+    put_back(comp, renderer);
+    result.map(|px| (size.w as u32, size.h as u32, px))
+}

@@ -81,6 +81,7 @@ fn pixel(comp: &Compositor, x: u32, y: u32) -> [u8; 4] {
         &Request::Screenshot {
             path: path.to_string_lossy().into_owned(),
             output: None,
+            presented: true,
         },
     );
     assert!(response.ok, "{:?}", response.error);
@@ -108,6 +109,8 @@ struct App {
     wm: Option<xdg_wm_base::XdgWmBase>,
     configured: bool,
 }
+
+delegate_noop!(App: ignore wl_surface::WlSurface);
 
 impl Dispatch<wl_registry::WlRegistry, ()> for App {
     fn event(
@@ -164,7 +167,6 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for App {
 }
 
 delegate_noop!(App: ignore wl_compositor::WlCompositor);
-delegate_noop!(App: ignore wl_surface::WlSurface);
 delegate_noop!(App: ignore wl_shm::WlShm);
 delegate_noop!(App: ignore wl_shm_pool::WlShmPool);
 delegate_noop!(App: ignore wl_buffer::WlBuffer);
@@ -201,6 +203,7 @@ fn open_window(comp: &Compositor, app_id: &str) -> Window {
             .blocking_dispatch(&mut app)
             .unwrap_or_else(|e| panic!("{e}"));
     }
+
     Window {
         conn,
         queue,
@@ -247,7 +250,7 @@ fn window_appears_without_input() {
     w.draw([0, 200, 0, 255]);
     // Longer than the open animation; nothing moves the pointer meanwhile.
     std::thread::sleep(Duration::from_millis(600));
-    let p = pixel(&comp, SIZE.0 as u32 / 2, SIZE.1 as u32 / 2);
+    let p = pixel(&comp, SIZE.0 as u32 / 2 + 100, SIZE.1 as u32 / 2 + 60);
     assert!(close_to(p, [0, 200, 0], 2), "window not on screen: {p:?}");
 }
 
@@ -257,12 +260,12 @@ fn content_updates_without_input() {
     let mut w = open_window(&comp, "test-update");
     w.draw([0, 0, 200, 255]);
     std::thread::sleep(Duration::from_millis(600));
-    let before = pixel(&comp, SIZE.0 as u32 / 2, SIZE.1 as u32 / 2);
+    let before = pixel(&comp, SIZE.0 as u32 / 2 + 100, SIZE.1 as u32 / 2 + 60);
     assert!(close_to(before, [200, 0, 0], 2), "{before:?}");
     // A client that only updates its content, like a clock.
     w.draw([200, 200, 0, 255]);
     std::thread::sleep(Duration::from_millis(200));
-    let after = pixel(&comp, SIZE.0 as u32 / 2, SIZE.1 as u32 / 2);
+    let after = pixel(&comp, SIZE.0 as u32 / 2 + 100, SIZE.1 as u32 / 2 + 60);
     assert!(close_to(after, [0, 200, 200], 2), "{after:?}");
 }
 
@@ -272,7 +275,7 @@ fn terminals_are_translucent_and_adjustable() {
     let mut w = open_window(&comp, "foot");
     w.draw([255, 255, 255, 255]);
     std::thread::sleep(Duration::from_millis(600));
-    let p90 = pixel(&comp, SIZE.0 as u32 / 2, SIZE.1 as u32 / 2);
+    let p90 = pixel(&comp, SIZE.0 as u32 / 2 + 100, SIZE.1 as u32 / 2 + 60);
     // 90 % white over a dark background: bright, but not pure white.
     assert!(p90[0] > 200 && p90[0] < 250, "{p90:?}");
     for _ in 0..4 {
@@ -285,7 +288,7 @@ fn terminals_are_translucent_and_adjustable() {
         assert!(r.ok);
     }
     std::thread::sleep(Duration::from_millis(100));
-    let p70 = pixel(&comp, SIZE.0 as u32 / 2, SIZE.1 as u32 / 2);
+    let p70 = pixel(&comp, SIZE.0 as u32 / 2 + 100, SIZE.1 as u32 / 2 + 60);
     assert!(p70[0] + 20 < p90[0], "{p70:?} vs {p90:?}");
     // The new value is stored as the default for terminals.
     let text = std::fs::read_to_string(comp.dir.join("compositor.toml")).unwrap_or_default();

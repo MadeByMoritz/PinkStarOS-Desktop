@@ -221,7 +221,7 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
                     let stem = path.with_extension("");
                     PathBuf::from(format!("{}-{}.png", stem.display(), o.name()))
                 };
-                if let Err(e) = backend::screenshot(comp, &o, &file) {
+                if let Err(e) = backend::screenshot(comp, &o, &file, false) {
                     error!("screenshot failed: {e}");
                 }
             }

@@ -43,6 +43,10 @@ pub enum Request {
         path: String,
         #[serde(default)]
         output: Option<String>,
+        /// Headless only: the frame last presented instead of a fresh one,
+        /// for tests that check that the compositor drew on its own.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        presented: bool,
     },
     /// Reload `compositor.toml`.
     Reload,
@@ -193,6 +197,7 @@ mod tests {
             Request::Screenshot {
                 path: "/tmp/x.png".into(),
                 output: None,
+                presented: false,
             },
             Request::Reload,
             Request::Quit,

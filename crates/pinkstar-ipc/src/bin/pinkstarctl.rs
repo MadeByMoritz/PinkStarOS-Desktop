@@ -59,6 +59,7 @@ fn run(args: &[String]) -> Result<(), String> {
             Request::Screenshot {
                 path: absolute.to_string_lossy().into_owned(),
                 output: rest.get(1).cloned(),
+                presented: false,
             }
         }
         "subscribe" => Request::Subscribe,

@@ -208,6 +208,7 @@ pub struct Comp {
     pub slides: HashMap<String, crate::anim::DesktopSlide>,
     pub closing: Vec<crate::anim::Closing>,
     pub frame_stats: crate::perf::FrameStats,
+    pub animation_tails: HashMap<String, crate::backend::AnimationTail>,
     /// Keys whose press was used by a binding; their release is swallowed.
     pub suppressed_keys: Vec<Keycode>,
     /// Super was pressed and nothing else happened since.
@@ -354,6 +355,7 @@ impl Comp {
             slides: HashMap::new(),
             closing: Vec::new(),
             frame_stats: Default::default(),
+            animation_tails: HashMap::new(),
             suppressed_keys: Vec::new(),
             logo_tap: false,
             first_frame_logged: false,
