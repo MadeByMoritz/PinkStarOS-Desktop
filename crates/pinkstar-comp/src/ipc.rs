@@ -290,6 +290,10 @@ impl Comp {
                     Err(e) => Response::error(e),
                 }
             }
+            Request::InjectKey { combo } => match self.inject_combo(&combo) {
+                Ok(()) => Response::ok(None),
+                Err(e) => Response::error(e),
+            },
             Request::Reload => {
                 self.reload_config();
                 Response::ok(None)

@@ -47,6 +47,7 @@ wayland-client = "=0.31.15"
 wayland-protocols = { version = "=0.32.13", features = ["client"] }
 png.workspace = true
 rustix = { workspace = true, features = ["event"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

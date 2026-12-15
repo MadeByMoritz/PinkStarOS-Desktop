@@ -64,13 +64,21 @@ impl Comp {
     }
 
     fn on_key<B: InputBackend>(&mut self, event: B::KeyboardKeyEvent) {
+        let time = Event::<B>::time(&event);
+        self.handle_key(event.key_code(), event.state(), time);
+    }
+
+    /// Feed one key press or release through bindings and to the client.
+    pub fn handle_key(
+        &mut self,
+        code: smithay::input::keyboard::Keycode,
+        state: KeyState,
+        time: InputTime,
+    ) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
-        let code = event.key_code();
-        let state = event.state();
         let serial = SERIAL_COUNTER.next_serial();
-        let time = Event::<B>::time(&event);
         let action = keyboard.input::<Option<Action>, _>(
             self,
             code,
@@ -127,6 +135,61 @@ impl Comp {
                 warn!(action = %action, "action failed: {e}");
             }
         }
+    }
+
+    /// Headless tests: type a key combination such as `Super+Ctrl+Left`
+    /// through the real keyboard path (xkb state, bindings, clients).
+    pub fn inject_combo(&mut self, combo: &str) -> Result<(), String> {
+        use smithay::input::keyboard::xkb;
+        if !matches!(self.backend, crate::backend::Backend::Headless(_)) {
+            return Err("inject-key only works in the headless backend".into());
+        }
+        let input = &self.config.input;
+        let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+        let options = (!input.keyboard_options.is_empty()).then(|| input.keyboard_options.clone());
+        let keymap = xkb::Keymap::new_from_names(
+            &context,
+            "",
+            &input.keyboard_model,
+            &input.keyboard_layout,
+            &input.keyboard_variant,
+            options,
+            xkb::COMPILE_NO_FLAGS,
+        )
+        .ok_or("cannot build the keymap")?;
+        let code_for = |name: &str| -> Option<smithay::input::keyboard::Keycode> {
+            let sym = xkb::keysym_from_name(name, xkb::KEYSYM_NO_FLAGS);
+            let mut found = None;
+            keymap.key_for_each(|map, code| {
+                if found.is_none() && map.key_get_syms_by_level(code, 0, 0).contains(&sym) {
+                    found = Some(code);
+                }
+            });
+            found
+        };
+        let mut codes = Vec::new();
+        let parts: Vec<&str> = combo.split('+').map(str::trim).collect();
+        for (i, part) in parts.iter().enumerate() {
+            let last = i + 1 == parts.len();
+            let name = match part.to_ascii_lowercase().as_str() {
+                "super" | "mod" | "logo" | "win" => "Super_L".to_owned(),
+                "ctrl" | "control" => "Control_L".to_owned(),
+                "alt" => "Alt_L".to_owned(),
+                "shift" => "Shift_L".to_owned(),
+                "enter" => "Return".to_owned(),
+                _ if !last => return Err(format!("unknown modifier '{part}'")),
+                _ if part.chars().count() == 1 => part.to_lowercase(),
+                _ => (*part).to_owned(),
+            };
+            codes.push(code_for(&name).ok_or_else(|| format!("no key for '{part}'"))?);
+        }
+        for code in &codes {
+            self.handle_key(*code, KeyState::Pressed, InputTime::now());
+        }
+        for code in codes.iter().rev() {
+            self.handle_key(*code, KeyState::Released, InputTime::now());
+        }
+        Ok(())
     }
 
     fn clamp_to_outputs(&self, pos: Point<f64, Logical>) -> Point<f64, Logical> {

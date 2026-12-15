@@ -57,10 +57,12 @@ app_ids = ["foot", "footclient", "pinkstar-terminal"]
 # Belegung. "Super" allein löst beim Loslassen aus, wenn keine andere Taste
 # gedrückt wurde.
 #
-# Aktionen: terminal, spawn <befehl>, close, fullscreen, maximize, minimize,
+# Aktionen: terminal, spawn <befehl>, close (Super+Q und Super+Shift+Q),
+# fullscreen, maximize, minimize,
 # unminimize, toggle-floating, toggle-tiling, keep-above, activate,
 # opacity <up|down> (nur Terminals), focus-output|move-to-output <richtung>,
-# focus|move|swap|resize <left|right|up|down>,
+# focus|move|swap|resize <left|right|up|down> (resize: im Kachelmodus die
+# Trennlinie, sonst die Fenstergröße in 5-%-Schritten),
 # desktop <1-9>, move-to-desktop <1-9>, vt <1-12>, screenshot,
 # emit <name> (Ereignis für Shell-Programme über IPC), reload-config, quit.
 #
@@ -76,6 +78,7 @@ app_ids = ["foot", "footclient", "pinkstar-terminal"]
 # "Super+F1" = "emit help"
 "Super+Return"      = "terminal"
 "Super+q"           = "close"
+"Super+Shift+q"     = "close"
 "Super+f"           = "fullscreen"
 "Super+m"           = "maximize"
 "Super+n"           = "minimize"

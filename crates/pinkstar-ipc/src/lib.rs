@@ -48,6 +48,8 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         presented: bool,
     },
+    /// Headless tests only: type a key combination like `Super+Left`.
+    InjectKey { combo: String },
     /// Reload `compositor.toml`.
     Reload,
     /// Leave the compositor cleanly.

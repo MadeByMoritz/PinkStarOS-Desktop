@@ -25,7 +25,7 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | Tasten | Wirkung |
 |---|---|
 | `Mod+Enter` | Terminal öffnen |
-| `Mod+Q` | Fenster schließen |
+| `Mod+Q` oder `Mod+Shift+Q` | Fenster schließen |
 | `Mod+T` | Kachelmodus für diesen Desktop an/aus |
 | `Mod+F` | Vollbild an/aus |
 | `Mod+M` | Maximieren und wiederherstellen |
@@ -34,11 +34,11 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Mod+Shift+Leertaste` | Einzelnes Fenster schwebend an/aus (im Kachelmodus) |
 | `Mod+Pfeiltasten` | Fokus zum Nachbarfenster |
 | `Mod+Shift+Pfeiltasten` | Fenster in diese Richtung verschieben |
-| `Mod+Strg+Pfeiltasten` | Fenstergröße ändern |
+| `Mod+Strg+Pfeiltasten` | Größe ändern: im Kachelmodus die Trennlinie in Pfeilrichtung verschieben, sonst das Fenster um 5 % des Bildschirms breiter/höher (rechts/unten) oder schmaler/niedriger (links/oben) |
 | `Mod+1` bis `Mod+9` | Zu Desktop 1 bis 9 wechseln |
 | `Mod+Shift+1` bis `9` | Aktives Fenster auf Desktop 1 bis 9 schieben |
 | `Mod+Bild auf` / `Mod+Bild ab` | Terminal deckender / durchsichtiger (5-%-Schritte, 40 bis 100 %) |
-| `Druck` | Screenshot des Bildschirms |
+| `Druck` | Screenshot des Bildschirms nach `~/Pictures/Screenshots` |
 | `Mod` allein | Startmenü (sendet das Signal; das Menü selbst ist in Arbeit) |
 | `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
 

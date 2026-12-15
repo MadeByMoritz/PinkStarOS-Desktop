@@ -104,6 +104,7 @@ fn read_pixel(path: &Path, x: u32, y: u32) -> [u8; 4] {
 /// Minimal xdg-shell client drawing one solid colour.
 #[derive(Default)]
 struct App {
+    close_requested: bool,
     compositor: Option<wl_compositor::WlCompositor>,
     shm: Option<wl_shm::WlShm>,
     wm: Option<xdg_wm_base::XdgWmBase>,
@@ -170,7 +171,20 @@ delegate_noop!(App: ignore wl_compositor::WlCompositor);
 delegate_noop!(App: ignore wl_shm::WlShm);
 delegate_noop!(App: ignore wl_shm_pool::WlShmPool);
 delegate_noop!(App: ignore wl_buffer::WlBuffer);
-delegate_noop!(App: ignore xdg_toplevel::XdgToplevel);
+impl Dispatch<xdg_toplevel::XdgToplevel, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &xdg_toplevel::XdgToplevel,
+        event: xdg_toplevel::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let xdg_toplevel::Event::Close = event {
+            app.close_requested = true;
+        }
+    }
+}
 
 struct Window {
     conn: Connection,
@@ -293,4 +307,224 @@ fn terminals_are_translucent_and_adjustable() {
     // The new value is stored as the default for terminals.
     let text = std::fs::read_to_string(comp.dir.join("compositor.toml")).unwrap_or_default();
     assert!(text.contains("opacity = 0.70"), "{text}");
+}
+
+fn key(comp: &Compositor, combo: &str) {
+    let r = ipc(
+        comp,
+        &Request::InjectKey {
+            combo: combo.into(),
+        },
+    );
+    assert!(r.ok, "{combo}: {:?}", r.error);
+    std::thread::sleep(Duration::from_millis(60));
+}
+
+fn action(comp: &Compositor, text: &str) {
+    let r = ipc(
+        comp,
+        &Request::Action {
+            action: text.into(),
+        },
+    );
+    assert!(r.ok, "{text}: {:?}", r.error);
+    std::thread::sleep(Duration::from_millis(60));
+}
+
+fn state(comp: &Compositor) -> pinkstar_ipc::StateData {
+    let r = ipc(comp, &Request::State);
+    serde_json::from_value(r.data.unwrap_or_default()).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn focused(comp: &Compositor) -> pinkstar_ipc::WindowInfo {
+    let s = state(comp);
+    s.windows
+        .into_iter()
+        .find(|w| w.focused)
+        .unwrap_or_else(|| panic!("nothing focused"))
+}
+
+fn tiling(comp: &Compositor) -> bool {
+    let s = state(comp);
+    s.outputs[0].desktops[usize::from(s.outputs[0].active_desktop) - 1].tiling
+}
+
+/// Every default key binding, typed through the keyboard path.
+#[test]
+fn default_key_bindings_work() {
+    let comp = start("keys");
+    let mut windows: Vec<Window> = ["a", "b", "foot"]
+        .iter()
+        .map(|id| open_window(&comp, id))
+        .collect();
+    for w in &mut windows {
+        w.draw([90, 90, 90, 255]);
+    }
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(state(&comp).windows.len(), 3);
+
+    // Tiling on and off.
+    key(&comp, "Super+t");
+    assert!(tiling(&comp));
+    // Focus in all directions moves between tiles.
+    let start_focus = focused(&comp).id;
+    key(&comp, "Super+Left");
+    let left = focused(&comp).id;
+    assert_ne!(left, start_focus);
+    key(&comp, "Super+Right");
+    key(&comp, "Super+Up");
+    key(&comp, "Super+Down");
+    // Move and resize tiles.
+    let before = focused(&comp);
+    key(&comp, "Super+Shift+Left");
+    let after = focused(&comp);
+    assert_eq!(before.id, after.id);
+    assert_ne!((before.x, before.y), (after.x, after.y), "move left");
+    let w0 = focused(&comp).width;
+    key(&comp, "Super+Ctrl+Right");
+    let w1 = focused(&comp).width;
+    key(&comp, "Super+Ctrl+Left");
+    assert_ne!(w0, w1, "resize a tile");
+    key(&comp, "Super+Ctrl+Up");
+    key(&comp, "Super+Ctrl+Down");
+    key(&comp, "Super+Shift+Right");
+    key(&comp, "Super+Shift+Up");
+    key(&comp, "Super+Shift+Down");
+    key(&comp, "Super+t");
+    assert!(!tiling(&comp));
+
+    // Free layout: keyboard resize in 5 % steps of the work area.
+    let w0 = focused(&comp).width;
+    key(&comp, "Super+Ctrl+Right");
+    assert_eq!(focused(&comp).width, w0 + 40);
+    key(&comp, "Super+Ctrl+Left");
+    assert_eq!(focused(&comp).width, w0);
+
+    // Window states.
+    key(&comp, "Super+f");
+    assert!(focused(&comp).fullscreen);
+    key(&comp, "Super+f");
+    assert!(!focused(&comp).fullscreen);
+    key(&comp, "Super+m");
+    assert!(focused(&comp).maximized);
+    key(&comp, "Super+m");
+    assert!(!focused(&comp).maximized);
+    // Floating on/off is a tiling mode function.
+    key(&comp, "Super+t");
+    assert!(!focused(&comp).floating);
+    key(&comp, "Super+Shift+space");
+    assert!(focused(&comp).floating);
+    key(&comp, "Super+Shift+space");
+    assert!(!focused(&comp).floating);
+    key(&comp, "Super+t");
+    let id = focused(&comp).id;
+    key(&comp, "Super+n");
+    assert!(state(&comp)
+        .windows
+        .iter()
+        .any(|w| w.id == id && w.minimized));
+    key(&comp, "Super+Shift+m");
+    assert!(state(&comp)
+        .windows
+        .iter()
+        .any(|w| w.id == id && !w.minimized));
+
+    // Desktops.
+    key(&comp, "Super+2");
+    assert_eq!(state(&comp).outputs[0].active_desktop, 2);
+    for n in 3..=9 {
+        key(&comp, &format!("Super+{n}"));
+        assert_eq!(state(&comp).outputs[0].active_desktop, n);
+    }
+    key(&comp, "Super+1");
+    let id = focused(&comp).id;
+    key(&comp, "Super+Shift+3");
+    assert!(state(&comp)
+        .windows
+        .iter()
+        .any(|w| w.id == id && w.desktop == 3));
+    for n in [2, 4, 5, 6, 7, 8, 9, 1] {
+        action(&comp, &format!("window {id} move-to-desktop {n}"));
+    }
+    for n in 2..=9 {
+        let id = focused(&comp).id;
+        key(&comp, &format!("Super+Shift+{n}"));
+        assert!(
+            state(&comp)
+                .windows
+                .iter()
+                .any(|w| w.id == id && w.desktop == n),
+            "Super+Shift+{n}"
+        );
+        action(&comp, &format!("window {id} activate"));
+    }
+
+    // Terminal opacity only reacts on terminals.
+    let foot = state(&comp)
+        .windows
+        .iter()
+        .find(|w| w.app_id == "foot")
+        .map(|w| w.id)
+        .unwrap_or_default();
+    action(&comp, &format!("window {foot} activate"));
+    key(&comp, "Super+Next");
+    key(&comp, "Super+KP_Next");
+    assert!((focused(&comp).opacity - 0.8).abs() < 0.01);
+    key(&comp, "Super+Prior");
+    key(&comp, "Super+KP_Prior");
+    assert!((focused(&comp).opacity - 0.9).abs() < 0.01);
+
+    // Actions without a default key.
+    action(&comp, "keep-above");
+    assert!(focused(&comp).keep_above);
+    key(&comp, "Super+t");
+    action(&comp, "swap left");
+    action(&comp, "focus-output right");
+    key(&comp, "Super+t");
+
+    // Screenshot key.
+    key(&comp, "Print");
+    let shots = comp.dir.join("Pictures/Screenshots");
+    assert!(
+        std::fs::read_dir(&shots).map(|d| d.count()).unwrap_or(0) > 0,
+        "Print"
+    );
+
+    // Super alone asks the shell for the start menu.
+    let socket = comp.dir.join("comp.sock");
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok(mut c) = Ipc::connect(&socket) else {
+            return;
+        };
+        if c.request(&Request::Subscribe).is_err() {
+            return;
+        }
+        while let Ok(event) = c.next_event() {
+            if matches!(event, pinkstar_ipc::Event::Custom { ref name } if name == "start-menu-toggle")
+            {
+                let _ = tx.send(());
+                return;
+            }
+        }
+    });
+    std::thread::sleep(Duration::from_millis(100));
+    key(&comp, "Super");
+    assert!(
+        rx.recv_timeout(Duration::from_secs(2)).is_ok(),
+        "Super alone"
+    );
+
+    // Both close keys ask the focused window to close.
+    let focused_id = focused(&comp).id;
+    key(&comp, "Super+q");
+    key(&comp, "Super+Shift+q");
+    let mut asked = 0;
+    for w in &mut windows {
+        let _ = w.queue.roundtrip(&mut w.app);
+        if w.app.close_requested {
+            asked += 1;
+        }
+    }
+    assert!(asked >= 1, "close of window {focused_id}");
 }

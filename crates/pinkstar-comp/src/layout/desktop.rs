@@ -10,6 +10,8 @@ pub const DESKTOP_COUNT: usize = 9;
 
 /// Step for moving floating windows with the keyboard, in logical pixels.
 const FLOAT_STEP: i32 = 32;
+/// Smallest floating window the keyboard resize goes down to.
+const MIN_FLOAT: (i32, i32) = (160, 100);
 /// Step for changing split ratios with the keyboard.
 const RATIO_STEP: f32 = 0.05;
 
@@ -319,11 +321,35 @@ impl<W: WindowHandle> Desktop<W> {
     }
 
     /// Change the split next to the focused window.
-    pub fn resize_dir(&mut self, dir: Direction) -> bool {
-        match self.focus() {
-            Some(focus) => self.tree.resize(focus, dir, RATIO_STEP),
-            None => false,
+    /// Resize the focused window: tiles move their split line in `dir`,
+    /// floating windows grow to the right/bottom or shrink from there by
+    /// 5 % of the work area.
+    pub fn resize_dir(&mut self, dir: Direction, work_area: Rect) -> bool {
+        let Some(focus) = self.focus() else {
+            return false;
+        };
+        if let Some(entry) = self.floating.iter_mut().find(|(x, _)| *x == focus) {
+            let dw = (work_area.w as f32 * RATIO_STEP).round() as i32;
+            let dh = (work_area.h as f32 * RATIO_STEP).round() as i32;
+            let r = entry.1;
+            let (w, h) = match dir {
+                Direction::Right => (r.w + dw, r.h),
+                Direction::Left => (r.w - dw, r.h),
+                Direction::Down => (r.w, r.h + dh),
+                Direction::Up => (r.w, r.h - dh),
+            };
+            let resized = Rect::new(
+                r.x,
+                r.y,
+                w.clamp(MIN_FLOAT.0, work_area.w),
+                h.clamp(MIN_FLOAT.1, work_area.h),
+            )
+            .clamp_into(work_area);
+            let changed = resized != r;
+            entry.1 = resized;
+            return changed;
         }
+        self.tree.resize(focus, dir, RATIO_STEP)
     }
 
     /// Change the geometry of a floating window, e.g. after a mouse drag.
@@ -341,6 +367,10 @@ impl<W: WindowHandle> Desktop<W> {
     /// last floating geometry back or are centred at two thirds of the area.
     pub fn toggle_floating(&mut self, w: W, work_area: Rect, gap: i32) -> bool {
         if self.fullscreen == Some(w) {
+            return false;
+        }
+        // In the free layout every window floats; there is no tree to join.
+        if !self.tiling && self.tree.is_empty() && self.is_floating(w) {
             return false;
         }
         if let Some(pos) = self.floating.iter().position(|(x, _)| *x == w) {
@@ -864,10 +894,31 @@ mod tests {
     #[test]
     fn resize_changes_ratio() {
         let mut d = desk(2);
-        assert!(d.resize_dir(Direction::Right));
+        assert!(d.resize_dir(Direction::Right, OUT));
         let r1 = placement(&d, 1).map(|p| p.rect.w).unwrap_or(0);
         let r2 = placement(&d, 2).map(|p| p.rect.w).unwrap_or(0);
         assert!(r1 > r2);
+    }
+
+    #[test]
+    fn keyboard_resize_of_floating_windows() {
+        let mut d = Desktop::default();
+        d.add(1, Some(Rect::new(100, 100, 400, 300)), OUT, GAP);
+        assert!(d.resize_dir(Direction::Right, OUT));
+        assert_eq!(
+            placement(&d, 1).map(|p| p.rect),
+            Some(Rect::new(100, 100, 450, 300))
+        );
+        assert!(d.resize_dir(Direction::Up, OUT));
+        assert_eq!(
+            placement(&d, 1).map(|p| p.rect),
+            Some(Rect::new(100, 100, 450, 270))
+        );
+        for _ in 0..50 {
+            d.resize_dir(Direction::Left, OUT);
+        }
+        assert_eq!(placement(&d, 1).map(|p| p.rect.w), Some(160));
+        assert!(!d.resize_dir(Direction::Left, OUT));
     }
 
     #[test]

@@ -182,16 +182,16 @@ Compositor.
 |---|---|
 | Super allein | Startmenü (Ereignis `start-menu-toggle` für die Shell) |
 | Super+Enter | Terminal |
-| Super+Q | Fenster schließen |
+| Super+Q, Super+Shift+Q | Fenster schließen |
 | Super+F | Vollbild |
 | Super+M | Maximieren / wiederherstellen |
 | Super+N | Minimieren |
 | Super+Shift+M | Zuletzt minimiertes Fenster wiederherstellen |
 | Super+T | Kacheln an/aus (Desktop) |
-| Super+Shift+Leertaste | Fenster schwebend an/aus |
+| Super+Shift+Leertaste | Fenster schwebend an/aus (Kachelmodus) |
 | Super+Pfeile | Fokus |
 | Super+Shift+Pfeile | Verschieben |
-| Super+Strg+Pfeile | Trennlinie verschieben |
+| Super+Strg+Pfeile | Kachelmodus: Trennlinie verschieben; frei: Größe in 5-%-Schritten |
 | Super+1 bis 9 | Desktop wechseln |
 | Super+Shift+1 bis 9 | Fenster auf Desktop schicken |
 | Super+Bild auf / Super+Bild ab | Terminal-Fenster deckender / durchsichtiger (5-%-Schritte, 40 bis 100 %, auch Ziffernblock) |

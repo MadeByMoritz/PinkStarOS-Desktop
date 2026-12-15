@@ -257,6 +257,7 @@ pub fn default_binding_text() -> Vec<(String, String)> {
     let mut list: Vec<(String, String)> = [
         ("Super+Return", "terminal"),
         ("Super+q", "close"),
+        ("Super+Shift+q", "close"),
         ("Super+f", "fullscreen"),
         ("Super+m", "maximize"),
         ("Super+n", "minimize"),

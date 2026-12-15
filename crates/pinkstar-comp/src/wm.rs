@@ -883,8 +883,9 @@ impl Comp {
                 Ok(())
             }
             Action::Resize(dir) => {
-                if let Some((output, ..)) = self.focused.and_then(|id| self.window_context(id)) {
-                    self.workspace(&output).active_mut().resize_dir(*dir);
+                if let Some((output, work, _)) = self.focused.and_then(|id| self.window_context(id))
+                {
+                    self.workspace(&output).active_mut().resize_dir(*dir, work);
                     self.relayout(&output);
                 }
                 Ok(())
