@@ -135,12 +135,15 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `layout` | Fenster-Logik ohne Abhängigkeit zu Smithay: freie Anordnung (Standard) und Kacheln pro Desktop mit exaktem Sichern und Wiederherstellen, Binärbaum pro Desktop und Ausgabe, schwebende Ebene, immer vorn, Vollbild, Maximieren, Minimieren, Kaskadieren, Fokus und Verschieben in vier Richtungen, Trennlinien, Ablegen neben einer Kachel. Mit Unit-Tests abgedeckt |
 | `drag` | Maus: Fenster ziehen, Größe an Kanten und Ecken ändern, Kacheln umsortieren mit Vorschau |
 | `anim` | Animationen (Öffnen, Schließen, Umsortieren, Desktop-Wechsel), 120 bis 200 ms ease-out, abschaltbar |
-| `window`, `xwayland` | Gemeinsame Schnittstelle für Wayland- und X11-Fenster, XWayland-Fensterverwaltung. Unverwaltete X11-Fenster (Menüs, Tooltips) liegen an ihrer X-Position: X-Wurzelkoordinaten sind die globalen logischen Koordinaten |
+| `window`, `xwayland` | Gemeinsame Schnittstelle für Wayland- und X11-Fenster, XWayland-Fensterverwaltung. Zwischenablage (CLIPBOARD und PRIMARY, Text und Bilder) in beide Richtungen über Smithays XWM-Selektionen; X11-Programme dürfen nur lesen, solange eines von ihnen die Tastatur hat. Unverwaltete X11-Fenster (Menüs, Tooltips) liegen an ihrer X-Position: X-Wurzelkoordinaten sind die globalen logischen Koordinaten |
 | `lock` | ext-session-lock-v1: gesperrt zeigt jede Ausgabe nur die Sperrfläche ihres Clients auf Schwarz, Tasten gehen nur dorthin, Kürzel außer VT-Wechsel und IPC-Aktionen außer `vt`, `lock`, `screen-off`, `emit`, `reload-config`, `quit` sind aus. Bestätigt wird erst, wenn jede Ausgabe ein Bild ohne Desktop gezeigt hat. Ein abgestürzter Sperr-Client (bemerkt über das Trennen seiner Verbindung) lässt die Sitzung gesperrt und schwarz; ein neuer Sperr-Client darf übernehmen |
 | `idle` | ext-idle-notify-v1, idle-inhibit (nur sichtbare Flächen zählen), Sperren und Bildschirm aus nach `[idle]` aus `desktop.toml`. Ein einziger Timer auf die nächste Frist, kein periodischer Takt; nach der letzten Frist ist kein Timer mehr aktiv. DPMS über das Leeren der CRTC (`DrmCompositor::clear`), das erste Bild nach einer Eingabe schaltet sie wieder ein. Startet das Sperrprogramm aus `[lock] command`; fehlt es, gibt es eine Warnung und das IPC-Ereignis `lock-failed`, aber nie einen vorgetäuschten Sperrzustand |
 | `logind` | Über `pinkstar-system` (nur Power-Modul, Systembus): `Lock`-Signal der Sitzung startet das Sperrprogramm; eine `sleep`-Sperre im Modus `delay` wird bei `PrepareForSleep(true)` erst freigegeben, wenn gesperrt ist (fehlt das Sperrprogramm, sofort), und nach dem Aufwachen neu genommen |
 | `screenshot` | Bildschirmfotos (Bildschirm, Fenster, Bereichsauswahl als Modus des Compositors). Auslesen auf dem Compositor-Thread, PNG-Kodieren und Schreiben im Worker-Thread, dann `image/png` als Datenquelle des Compositors in der Zwischenablage und IPC-Ereignis `screenshot-saved` mit Pfad |
 | `capture` | ext-image-copy-capture-v1 mit Ausgaben als Quelle (für fremde Werkzeuge und das Portal): shm-Puffer ARGB/XRGB8888, gerendert nur auf Anfrage; wlr-screencopy gibt es im gepinnten Smithay nicht |
+| `activation` | xdg-activation: den Fokus bekommt ein Fenster nur mit einem frischen Token (unter 10 s) des Clients, der gerade die Tastatur hat; sonst wird es „dringend“ (IPC `urgent`), bis es den Fokus bekommt |
+| `ime` | Grundlage für Eingabemethoden: text-input-v3 und input-method-v2, Kandidaten-Popup neben dem Fenster |
+| Zeiger (in `input`) | pointer-constraints (Sperren und Einschließen, aktiv sobald der Zeiger über der Fläche ist) und relative-pointer (Rohbewegung für Spiele) |
 | `xsettings` | XSETTINGS-Dienst für X11-Programme (Theme, Symbole, Zeiger, Schrift, DPI 96, Animationen; Werte nach [THEMES.md](THEMES.md)); eigene X-Verbindung als FD in der Ereignisschleife, Änderungen von Zeiger-Thema und Animationen werden sofort veröffentlicht |
 | `icons` | App-Symbole aus dem Icon-Thema für die Titelleiste |
 | `config` | Laden, Migration, Standardwerte, Tastenbelegung |
@@ -156,6 +159,11 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `ipc` | Socket-Server |
 | `backend::udev` | DRM/KMS mit GBM, GLES oder Pixman als Ersatz, libseat, libinput, Hotplug |
 | `backend::headless` | Offscreen-Ausgabe für Tests und Screenshots ohne Bildschirm |
+
+Die Schließen-Animation hält mit GLES und Pixman ein Bild des Fensters
+fest. Ein Vollbildfenster darf direkt auf die primäre Ebene (Scanout ohne
+Kopie), wenn sein Puffer passt; ein Wechsel steht im Log
+(`primary plane scanout`).
 
 Gezeichnet wird nur, wenn sich etwas geändert hat: Jede Ausgabe hat einen
 Zustand (ruhend, angefordert, wartet auf VBlank). Im Stillstand gibt es weder
@@ -278,8 +286,9 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
 
 ## Offene Punkte
 
-- XWayland: Die Zwischenablage zwischen X11 und Wayland wird noch nicht
-  abgeglichen.
+- tablet-v2 (Grafiktabletts) und gamma-control fehlen: Smithays
+  Tablet-Seat bräuchte eine eigene Zuordnung der libinput-Ereignisse,
+  gamma-control gibt es im gepinnten Stand nicht.
 - wlr-output-power-management gibt es im gepinnten Smithay nicht; der
   Bildschirm geht über `[idle]` und die IPC-Aktion `screen-off` aus.
 - `zwp_linux_dmabuf_v1` wird in Version 3 angeboten (Formate und Modifier
@@ -287,8 +296,6 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
   Feedback immer in Version 6 an und lässt dort `main_device` weg; GTK 4.18
   stürzt daran ab. Mit einem Smithay-Stand, der Version 5 erlaubt, kann das
   Feedback (und damit Scanout-Tranchen) zurückkommen.
-- Ein Fenster-Schnappschuss für die Schließen-Animation gibt es nur mit GLES;
-  mit Pixman verschwinden Fenster ohne Ausblenden.
 - Zusammenführung mit `pinkstar-kit`: Der Compositor zeichnet seine Rahmen
   vorerst mit dem eigenen Modul `deco`, damit sein Build nicht vom
   Zwischenstand des Widget-Kits abhängt. In einem eigenen späteren Schritt
