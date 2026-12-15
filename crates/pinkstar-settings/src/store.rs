@@ -144,7 +144,7 @@ mod tests {
         let store = Store::new(dir.path());
         std::fs::write(
             store.path::<DesktopSettings>(),
-            "version = 1\n[panel]\nheight = \"tall\"\n",
+            "version = 2\n[panel]\nheight = \"tall\"\n",
         )
         .unwrap();
         let loaded = store.load::<DesktopSettings>();

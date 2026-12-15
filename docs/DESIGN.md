@@ -141,7 +141,7 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 
 | Datei | Abschnitte |
 |---|---|
-| `desktop.toml` | `[appearance]` (Akzentfarbe, Animationen, Schriftskalierung), `[panel]` (Position, Höhe, Uhr 24 h, Sekunden, Datum), `[notifications]` (Nicht stören, Dauer), `[idle]` (Sperren und Bildschirm aus nach N Minuten), `[default-apps]` (Terminal, Dateimanager, Editor als Desktop-Datei-ID) |
+| `desktop.toml` | `[appearance]` (Akzentfarbe, Animationen, Schriftskalierung), `[locale]` (Sprache der eigenen Programme: system, de, en; siehe docs/I18N.md), `[panel]` (Position, Höhe, Uhr 24 h, Sekunden, Datum), `[notifications]` (Nicht stören, Dauer), `[idle]` (Sperren und Bildschirm aus nach N Minuten), `[default-apps]` (Terminal, Dateimanager, Editor als Desktop-Datei-ID) |
 | `input.toml` | `[keyboard]` (Belegungen, Varianten, Optionen, Wiederholung), `[pointer]` (Geschwindigkeit, natürliches Scrollen, Tippen zum Klicken) |
 | `background.toml` | `[background]` (siehe Hintergrund) |
 

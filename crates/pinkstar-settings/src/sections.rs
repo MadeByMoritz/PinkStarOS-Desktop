@@ -3,7 +3,7 @@
 //!
 //! | File | Sections |
 //! |---|---|
-//! | `desktop.toml` | `[appearance]`, `[panel]`, `[notifications]`, `[idle]`, `[default-apps]` |
+//! | `desktop.toml` | `[appearance]`, `[locale]`, `[panel]`, `[notifications]`, `[idle]`, `[default-apps]` |
 //! | `input.toml` | `[keyboard]`, `[pointer]` |
 //! | `background.toml` | `[background]` |
 //!
@@ -158,6 +158,41 @@ const APPEARANCE_DOCS: &[(&str, &str)] = &[
     ),
     ("font_scale", "Faktor auf alle Schriftgrößen, 0.5 bis 3.0."),
 ];
+
+/// Language of the desktop's own programs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    /// Follow `LC_MESSAGES` and `LANG` of the session.
+    #[default]
+    System,
+    De,
+    En,
+}
+
+impl Language {
+    /// The value as written in the file, which is also what
+    /// `pinkstar-i18n` resolves.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Language::System => "system",
+            Language::De => "de",
+            Language::En => "en",
+        }
+    }
+}
+
+/// Language and regional conventions.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Locale {
+    pub language: Language,
+}
+
+const LOCALE_DOCS: &[(&str, &str)] = &[(
+    "language",
+    "Sprache der PinkStarOS-Programme: \"system\" (wie LC_MESSAGES/LANG), \"de\" oder \"en\".",
+)];
 
 /// Edge of the screen that holds the panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -499,21 +534,42 @@ const POINTER_DOCS: &[(&str, &str)] = &[
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DesktopSettings {
     pub appearance: Appearance,
+    pub locale: Locale,
     pub panel: Panel,
     pub notifications: Notifications,
     pub idle: Idle,
     pub default_apps: DefaultApps,
 }
 
+/// Version 2 added `[locale]`. Drafts of that change kept the language
+/// under `[appearance]`, where the strict section parser would now throw
+/// the whole look away; move it to its place instead.
+fn desktop_v1_to_v2(doc: &mut toml::Table, notes: &mut Vec<String>) {
+    let Some(toml::Value::Table(appearance)) = doc.get_mut("appearance") else {
+        return;
+    };
+    let Some(language) = appearance.remove("language") else {
+        return;
+    };
+    notes.push("[appearance] language moved to [locale]".into());
+    let locale = doc
+        .entry("locale")
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    if let toml::Value::Table(locale) = locale {
+        locale.entry("language").or_insert(language);
+    }
+}
+
 impl SettingsFile for DesktopSettings {
     const SCHEMA: Schema = Schema {
         file_name: "desktop.toml",
-        migrations: &[v0_unchanged],
+        migrations: &[v0_unchanged, desktop_v1_to_v2],
     };
 
     fn from_table(doc: &mut toml::Table, notes: &mut Vec<String>) -> Self {
         let mut s = DesktopSettings {
             appearance: take_section(doc, "appearance", notes),
+            locale: take_section(doc, "locale", notes),
             panel: take_section(doc, "panel", notes),
             notifications: take_section(doc, "notifications", notes),
             idle: take_section(doc, "idle", notes),
@@ -531,6 +587,7 @@ impl SettingsFile for DesktopSettings {
     fn to_text(&self) -> Result<String, toml::ser::Error> {
         let mut out = file_header("Einstellungen des Desktops", Self::SCHEMA.current_version());
         write_section(&mut out, "appearance", &self.appearance, APPEARANCE_DOCS)?;
+        write_section(&mut out, "locale", &self.locale, LOCALE_DOCS)?;
         write_section(&mut out, "panel", &self.panel, PANEL_DOCS)?;
         write_section(
             &mut out,
@@ -659,8 +716,10 @@ mod tests {
         round_trip(InputSettings::default());
         round_trip(BackgroundSettings::default());
         let text = DesktopSettings::default().to_text().unwrap();
-        assert!(text.contains("version = 1"));
+        assert!(text.contains("version = 2"));
         assert!(text.contains("[default-apps]"));
+        assert!(text.contains("[locale]\n# Sprache"));
+        assert!(text.contains("language = \"system\"\n"));
         assert!(text.contains("# Uhr im 24-Stunden-Format.\nclock_24h = true\n"));
     }
 
@@ -668,6 +727,7 @@ mod tests {
     fn changed_values_round_trip() {
         let mut d = DesktopSettings::default();
         d.appearance.accent = Rgb::new(1, 2, 3);
+        d.locale.language = Language::En;
         d.panel.position = PanelPosition::Top;
         d.panel.clock_seconds = true;
         d.idle.lock_after_minutes = 0;
@@ -688,7 +748,7 @@ mod tests {
     #[test]
     fn invalid_values_are_fixed_one_by_one() {
         let (d, notes) = load::<DesktopSettings>(
-            "version = 1\n[panel]\nheight = 500\nclock_seconds = true\n[appearance]\naccent = \"pink\"\n[idle]\nlock_after_minutes = 3\n[default-apps]\nterminal = \"/usr/bin/foot\"\n[extra]\nx = 1\n",
+            "version = 2\n[panel]\nheight = 500\nclock_seconds = true\n[appearance]\naccent = \"pink\"\n[idle]\nlock_after_minutes = 3\n[default-apps]\nterminal = \"/usr/bin/foot\"\n[extra]\nx = 1\n",
         );
         assert_eq!(d.panel.height, 64);
         assert!(d.panel.clock_seconds);
@@ -696,6 +756,40 @@ mod tests {
         assert_eq!(d.idle.lock_after_minutes, 3);
         assert_eq!(d.default_apps.terminal, "foot.desktop");
         assert_eq!(notes.len(), 4, "{notes:?}");
+    }
+
+    #[test]
+    fn language_is_read_and_migrated() {
+        // A version 1 file has no [locale]: the system decides.
+        let (d, notes) = load::<DesktopSettings>("version = 1\n[panel]\nheight = 40\n");
+        assert_eq!(d.locale.language, Language::System);
+        assert_eq!(d.panel.height, 40);
+        assert_eq!(notes, vec!["migrated from version 1 to 2".to_owned()]);
+        let (d, notes) = load::<DesktopSettings>("version = 2\n[locale]\nlanguage = \"en\"\n");
+        assert_eq!(d.locale.language, Language::En);
+        assert!(notes.is_empty(), "{notes:?}");
+        // A draft kept it under [appearance]; the look must survive.
+        let (d, notes) = load::<DesktopSettings>(
+            "version = 1\n[appearance]\nanimations = false\nlanguage = \"de\"\n",
+        );
+        assert_eq!(d.locale.language, Language::De);
+        assert!(!d.appearance.animations);
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        // An explicit [locale] wins over the draft key.
+        let (d, _) = load::<DesktopSettings>(
+            "version = 1\n[appearance]\nlanguage = \"de\"\n[locale]\nlanguage = \"en\"\n",
+        );
+        assert_eq!(d.locale.language, Language::En);
+        // Unknown languages fall back without touching other sections.
+        let (d, notes) = load::<DesktopSettings>(
+            "version = 2\n[locale]\nlanguage = \"fr\"\n[panel]\nheight = 40\n",
+        );
+        assert_eq!(d.locale.language, Language::System);
+        assert_eq!(d.panel.height, 40);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(Language::En.as_str(), "en");
+        assert_eq!(Language::System.as_str(), "system");
+        assert_eq!(Language::De.as_str(), "de");
     }
 
     #[test]

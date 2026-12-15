@@ -287,6 +287,7 @@ mod tests {
                     "appearance".into(),
                     "default-apps".into(),
                     "idle".into(),
+                    "locale".into(),
                     "notifications".into(),
                     "panel".into()
                 ],
@@ -310,7 +311,7 @@ mod tests {
         // Removing a file means defaults for all its sections.
         std::fs::remove_file(store.path::<DesktopSettings>()).unwrap();
         let changes = wait(&mut watcher, Duration::from_secs(3));
-        assert_eq!(changes[0].sections.len(), 5);
+        assert_eq!(changes[0].sections.len(), 6);
     }
 
     #[test]

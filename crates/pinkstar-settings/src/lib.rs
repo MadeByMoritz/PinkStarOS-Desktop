@@ -29,7 +29,7 @@ pub use color::Rgb;
 pub use document::{Schema, Warning, WarningKind};
 pub use sections::{
     Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Idle, InputSettings, Keyboard,
-    Notifications, Panel, PanelPosition, Pointer, SettingsFile,
+    Language, Locale, Notifications, Panel, PanelPosition, Pointer, SettingsFile,
 };
 pub use store::{Loaded, Store};
 pub use watch::{Change, Watcher};
