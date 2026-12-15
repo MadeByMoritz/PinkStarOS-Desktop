@@ -140,7 +140,7 @@ impl FileView {
         }
         let spans = self.spans(off.x);
         let font = theme.fonts.ui;
-        let look = theme.selection(cx.focused);
+        let look = theme.row_selection(cx.focused, cx.window_active);
         let now = format::local(SystemTime::now());
         let range = self.visible(off);
         for i in range {
@@ -150,7 +150,11 @@ impl FileView {
             let row = Rect::new(view.x, view.y + i as f32 * rh - off.y, view.w, rh);
             let selected = self.model.is_selected(i);
             if selected {
-                p.plastic(row.inset(Insets::xy(1.0, 0.0)), m.radius - 2.0, &look);
+                // Neighbouring selected rows join into one pane.
+                let above = i > 0 && self.model.is_selected(i - 1);
+                let below = self.model.is_selected(i + 1);
+                let r = row.inset(Insets::xy(1.0, 0.0));
+                p.row_selection(r, m.radius - 1.0, &look, above, below);
             } else if self.hover == Some(i) && self.press.is_none() && self.band.is_none() {
                 p.fill_rect(row, pal.hover);
             }
@@ -341,7 +345,7 @@ impl FileView {
         let view = self.scroller.view();
         let cell = self.cell_rect(i).translate(view.x - off.x, view.y - off.y);
         let selected = self.model.is_selected(i);
-        let look = theme.selection(cx.focused);
+        let look = theme.row_selection(cx.focused, cx.window_active);
         let icon = self.icon_rect(cell);
         let room = self.text_room();
         let names = self.names.get(&e.name);
@@ -357,8 +361,8 @@ impl FileView {
         }
         if selected {
             let backdrop = icon.inflate(2.0);
-            p.round_rect(backdrop, radius, Fill::Solid(look.mid.with_alpha(80)));
-            p.outline(backdrop, radius, look.mid.with_alpha(150));
+            p.round_rect(backdrop, radius, Fill::Solid(look.fill.with_alpha(170)));
+            p.outline(backdrop, radius, look.rim.fade(0.5));
         }
         let faded = self.faded(e);
         let opacity = if faded { 0.5 } else { 1.0 };
@@ -392,7 +396,7 @@ impl FileView {
             if shown > NAME_LINES {
                 p.shadow(plate, radius);
             }
-            p.plastic(plate, radius, &look);
+            p.row_selection(plate, radius, &look, false, false);
         }
         let (color, shadow) = if selected {
             (look.text, look.text_shadow)

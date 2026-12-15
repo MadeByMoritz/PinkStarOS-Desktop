@@ -168,8 +168,9 @@ impl Widget for Crumbs {
             let last = i + 1 == self.trail.len();
             let button = Rect::new(r.x, r.y, r.w - if last { 0.0 } else { ARROW_W }, r.h);
             if i == self.current {
-                let look = theme.selection(false);
-                p.plastic(button.inset(Insets::xy(0.0, 1.0)), m.radius - 2.0, &look);
+                let look = theme.row_selection(false, cx.window_active);
+                let r = button.inset(Insets::xy(0.0, 1.0));
+                p.row_selection(r, m.radius - 1.0, &look, false, false);
             } else if self.hover == Some(i) {
                 p.round_rect(
                     button.inset(Insets::xy(0.0, 1.0)),

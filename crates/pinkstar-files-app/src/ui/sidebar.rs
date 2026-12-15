@@ -240,10 +240,16 @@ impl Sidebar {
         let (pal, m) = (&theme.palette, &theme.metrics);
         let item = &self.items[i];
         let selected = self.current == Some(i);
-        let look = theme.selection(cx.focused);
+        let look = theme.row_selection(cx.focused, cx.window_active);
         let row = Rect::new(r.x, r.y, r.w, self.row_h);
         if selected {
-            p.plastic(r.inset(Insets::xy(2.0, 0.0)), m.radius - 2.0, &look);
+            p.row_selection(
+                r.inset(Insets::xy(2.0, 0.0)),
+                m.radius - 1.0,
+                &look,
+                false,
+                false,
+            );
         } else if self.hover == Some(i) && !self.hover_eject {
             p.fill_rect(r, pal.hover);
         }
