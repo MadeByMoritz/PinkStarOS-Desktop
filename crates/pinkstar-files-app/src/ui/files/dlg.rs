@@ -226,6 +226,10 @@ impl Files {
                 apps.push(a);
             }
         }
+        // The same program often ships under two desktop ids; one row per
+        // name is enough.
+        let mut seen = std::collections::HashSet::new();
+        apps.retain(|a| seen.insert(a.name.clone()));
         let kind = self.deps.describe.borrow_mut().describe(&mime).to_string();
         let heading = match files.as_slice() {
             [one] => text::open_with_question(
