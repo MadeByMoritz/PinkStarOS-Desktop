@@ -1162,6 +1162,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-i18n"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "pinkstar-imageview"
 version = "0.1.0"
 dependencies = [
@@ -1265,6 +1274,7 @@ dependencies = [
  "image",
  "libc",
  "pinkstar-auth",
+ "pinkstar-i18n",
  "pinkstar-ipc",
  "pinkstar-kit",
  "pinkstar-settings",
@@ -1277,6 +1287,7 @@ dependencies = [
  "tempfile",
  "toml",
  "tracing",
+ "tracing-subscriber",
  "zbus",
 ]
 

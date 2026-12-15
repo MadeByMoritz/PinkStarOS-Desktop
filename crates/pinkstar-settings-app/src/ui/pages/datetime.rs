@@ -251,6 +251,10 @@ impl Page for DateTime {
         self.show_clock(app, cx);
     }
 
+    fn ticks(&self) -> bool {
+        true
+    }
+
     fn tick(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         self.show_clock(app, cx);
     }

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Command line: `pinkstar-settings [KATEGORIE] [--demo] [--stats]
-//! [--quit-after MS]`.
+//! Command line: `pinkstar-settings [KATEGORIE] [--demo] [--lang de|en]
+//! [--stats] [--quit-after MS]`.
+//!
+//! The messages here stay German and untranslated: they are printed before
+//! the settings, and with them the language, are known.
 
 use std::time::Duration;
 
@@ -12,6 +15,8 @@ pub struct Options {
     pub category: Category,
     /// Fake system, writes stay in memory.
     pub demo: bool,
+    /// Language instead of the one from the settings; for screenshots.
+    pub language: Option<pinkstar_i18n::Language>,
     /// Print start-up time and memory use.
     pub stats: bool,
     /// Quit after this long; for measurements.
@@ -19,12 +24,13 @@ pub struct Options {
 }
 
 pub const USAGE: &str =
-    "Aufruf: pinkstar-settings [KATEGORIE] [--demo] [--stats] [--quit-after MS]";
+    "Aufruf: pinkstar-settings [KATEGORIE] [--demo] [--lang de|en] [--stats] [--quit-after MS]";
 
 pub fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut o = Options {
         category: Category::Appearance,
         demo: false,
+        language: None,
         stats: false,
         quit_after: None,
     };
@@ -33,6 +39,13 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
         match a.as_str() {
             "--demo" => o.demo = true,
             "--stats" => o.stats = true,
+            "--lang" => {
+                o.language = Some(match args.next().as_deref() {
+                    Some("de") => pinkstar_i18n::Language::German,
+                    Some("en") => pinkstar_i18n::Language::English,
+                    _ => return Err("--lang braucht de oder en".into()),
+                });
+            }
             "--quit-after" => {
                 let v = args.next().ok_or("--quit-after braucht Millisekunden")?;
                 let ms = v.parse().map_err(|_| format!("ungültige Dauer: {v}"))?;
@@ -73,6 +86,8 @@ mod tests {
     fn reads_category_and_flags() {
         let o = parse(args(&[
             "netzwerk",
+            "--lang",
+            "en",
             "--demo",
             "--stats",
             "--quit-after",
@@ -81,6 +96,7 @@ mod tests {
         .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(o.category, Category::Network);
         assert!(o.demo && o.stats);
+        assert_eq!(o.language, Some(pinkstar_i18n::Language::English));
         assert_eq!(o.quit_after, Some(Duration::from_millis(1500)));
     }
 
@@ -90,5 +106,6 @@ mod tests {
         assert!(parse(args(&["kochen"])).is_err());
         assert!(parse(args(&["--quit-after", "bald"])).is_err());
         assert!(parse(args(&["--quit-after"])).is_err());
+        assert!(parse(args(&["--lang", "fr"])).is_err());
     }
 }

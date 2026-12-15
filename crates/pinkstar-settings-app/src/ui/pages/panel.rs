@@ -121,6 +121,10 @@ impl Page for Panel {
 
     fn refresh(&mut self, _app: &mut App, _cx: &mut Ctx<'_>) {}
 
+    fn ticks(&self) -> bool {
+        true
+    }
+
     fn tick(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         self.update_preview(app, cx);
     }

@@ -22,3 +22,6 @@ pub mod catalog;
 pub mod files;
 pub mod model;
 pub mod ui;
+
+/// The English texts; the German ones are the source.
+pub const CATALOG_EN: &str = include_str!("../i18n/en.toml");

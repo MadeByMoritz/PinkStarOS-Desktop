@@ -1,0 +1,37 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Name[de]=Einstellungen
+GenericName=System Settings
+GenericName[de]=Systemeinstellungen
+Comment=Appearance, devices, network and accounts
+Comment[de]=Aussehen, Geräte, Netzwerk und Konten
+Icon=preferences-system
+Exec=pinkstar-settings
+TryExec=pinkstar-settings
+Terminal=false
+StartupNotify=true
+StartupWMClass=pinkstaros-settings
+Categories=Settings;DesktopSettings;
+Keywords=Preferences;Configuration;Einstellungen;Konfiguration;Systemsteuerung;
+Actions=appearance;display;network;sound;
+
+[Desktop Action appearance]
+Name=Appearance and Background
+Name[de]=Aussehen und Hintergrund
+Exec=pinkstar-settings appearance
+
+[Desktop Action display]
+Name=Display
+Name[de]=Anzeige
+Exec=pinkstar-settings display
+
+[Desktop Action network]
+Name=Network and Wi-Fi
+Name[de]=Netzwerk und WLAN
+Exec=pinkstar-settings network
+
+[Desktop Action sound]
+Name=Sound
+Name[de]=Ton
+Exec=pinkstar-settings sound

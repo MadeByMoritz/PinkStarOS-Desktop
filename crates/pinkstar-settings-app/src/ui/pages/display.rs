@@ -242,6 +242,10 @@ impl Page for Display {
         }
     }
 
+    fn ticks(&self) -> bool {
+        self.pending.is_some()
+    }
+
     fn tick(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         let Some((left, _)) = &mut self.pending else {
             return;

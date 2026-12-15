@@ -5,3 +5,4 @@ pub mod form;
 pub mod pages;
 pub mod theme;
 pub mod widgets;
+pub mod window;

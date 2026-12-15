@@ -151,7 +151,13 @@ pub trait Page {
     /// A job finished while the page was shown.
     fn done(&mut self, _app: &mut App, _cx: &mut Ctx<'_>, _done: &Done) {}
 
-    /// Once a second while the page is shown.
+    /// Whether the page shows something that changes by itself (a clock,
+    /// a countdown) and wants [`Page::tick`] right now.
+    fn ticks(&self) -> bool {
+        false
+    }
+
+    /// Once a second while the page is shown and [`Page::ticks`] says so.
     fn tick(&mut self, _app: &mut App, _cx: &mut Ctx<'_>) {}
 
     /// Another page is about to be shown, or the window closes.
