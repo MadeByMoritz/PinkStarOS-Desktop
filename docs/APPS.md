@@ -203,6 +203,10 @@ Zweck: `org.freedesktop.impl.portal.desktop.pinkstaros` für
 xdg-desktop-portal, damit Programme (auch Flatpaks) Dateidialoge,
 Einstellungen und Bildschirmfotos des Desktops nutzen.
 
+`packaging/portal/pinkstaros.portal` meldet nur `Settings` und `Screenshot`
+an. `FileChooser`, `Access` und `Account` übernimmt das GTK-Backend, bis es
+eigene Dialoge gibt; ohne Dialog bricht das Programm sonst sofort ab.
+
 Schnittstellen unter `/org/freedesktop/portal/desktop`:
 
 - `FileChooser`: `OpenFile`, `SaveFile`, `SaveFiles` mit allen Optionen
