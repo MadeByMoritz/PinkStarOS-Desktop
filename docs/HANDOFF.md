@@ -38,6 +38,27 @@ Crate-Wahl: [DESIGN.md](DESIGN.md).
 Weitere Doku: [PERFORMANCE.md](PERFORMANCE.md), [COLORS.md](COLORS.md),
 [SHELL.md](SHELL.md), Bedienung im [README](../README.md).
 
+## Stand auf `work/handoff-liste` (16.12.2026, mittags)
+
+Der Laptop läuft mit Debian 13 und nur noch mit PinkStarOS; KDE und SDDM sind
+entfernt, die Pakete aus `dev/deb` sind installiert, die Anmeldung kommt von
+`pinkstar-greeterd`. Der Zweig enthält gegenüber `main`:
+
+- `wip/gfx`, der Rest von `wip/termapp`, `wip/kitfix` und `wip/deb` sind
+  eingearbeitet.
+- Zwischenablage mit mehreren Formaten, Dateien per Drag-and-drop nach
+  Chromium (headless mit echtem Chromium geprüft), freier Streifen und
+  Auswahlrahmen im Dateimanager.
+- Compositor: Zeiger-Fokus folgt der Szene (Klick nach Esc), mehrere Fenster
+  bleiben maximiert, Icons in der Titelleiste über `StartupWMClass`.
+- Shell: Popups bleiben an der Leiste, wenn sie schrumpfen; Akku mit drei
+  Gesichtern.
+- Komet: farbige Emoji, 14 pt, Standard-Terminal der Pakete statt `foot`.
+
+Offen, in dieser Reihenfolge: Dialoge (Dateiauswahl, Rechteabfrage, WLAN),
+`wip/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
+zusammenführen, Arbeitsspeicher und Dauerlauf.
+
 ## Unfertiges in `wip/`-Zweigen
 
 Jeder Zweig ist der Stand eines Agenten in dem Moment, in dem er gestoppt
@@ -185,15 +206,10 @@ Die ausführliche, chronologische Liste mit allen Rückmeldungen:
 
 ## Bekannte Fehler
 
-- Kit: `ScrollArea::place_child` überspringt das Kind bei unverändertem
-  Rechteck; auf kurzen Seiten fehlen dann Abschnitte. Korrektur in
-  `wip/kitfix`. Einstellungen und Shell umgehen es mit eigenen Scroll-Widgets.
-- Kit: nach dem Schließen eines Popups mit Esc geht der nächste Klick ohne
-  vorherige Zeigerbewegung verloren.
-- Shell-Tests übersetzen auf `main` nicht (neues Feld in `StateData`).
-- Compositor auf `main` bietet dmabuf vorläufig in Version 3 an, damit GTK 4
-  nicht abstürzt; die saubere Lösung liegt in `wip/gfx`.
-- Zwischenablage von Wayland nach X11 ist gebaut, aber ungetestet.
+- Bis zum eigenen polkit-Agenten erscheint keine grafische Rechteabfrage;
+  `sudo` im Terminal geht.
+- Bei stark gefärbter Ausgabe schafft der Terminal-Kern das Ziel von
+  100 MiB/s noch nicht.
 
 ## Sicherung außerhalb von GitHub
 
