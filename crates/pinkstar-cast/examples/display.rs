@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! A display for tests without a television: takes a stream like the real
-//! ones and writes picture and sound into files.
+//! ones and writes the picture into a file.
 //!
 //! ```text
 //! openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=tv -keyout key.pem -out cert.pem
@@ -31,6 +31,7 @@ struct Lane {
     done: u32,
     highest: u32,
     frames: u32,
+    bytes: usize,
     keys: u32,
 }
 
@@ -120,6 +121,7 @@ fn main() {
                             done: 0,
                             highest: 0,
                             frames: 0,
+                            bytes: 0,
                             keys: 0,
                         });
                     }
@@ -131,7 +133,14 @@ fn main() {
                             "answer": {"udpPort": port, "sendIndexes": taken, "ssrcs": [1, 2]}}),
                     );
                 }
-                "STOP" => println!("stopped by the sender"),
+                "STOP" => {
+                    println!("stopped by the sender");
+                    say(
+                        "receiver-0",
+                        "receiver",
+                        json!({"type": "RECEIVER_STATUS", "status": {}}),
+                    );
+                }
                 _ => {}
             }
         }
@@ -172,6 +181,7 @@ fn main() {
                 lane.parts.remove(&lane.done);
                 lane.done += 1;
                 lane.frames += 1;
+                lane.bytes += data.len();
             }
         }
         if let Some(to) = back.filter(|_| spoke.elapsed() > Duration::from_millis(20)) {
@@ -209,7 +219,10 @@ fn main() {
         if told.elapsed() > Duration::from_secs(2) {
             told = Instant::now();
             for l in &lanes {
-                println!("video={} frames={} keys={}", l.video, l.frames, l.keys);
+                println!(
+                    "video={} frames={} keys={} bytes={}",
+                    l.video, l.frames, l.keys, l.bytes
+                );
             }
         }
     }

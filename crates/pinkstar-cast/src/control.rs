@@ -30,6 +30,8 @@ const APP: &str = "0F5096E8";
 const CONNECT: Duration = Duration::from_secs(5);
 const LAUNCH: Duration = Duration::from_secs(20);
 const ANSWER: Duration = Duration::from_secs(8);
+/// Long enough for the display to say that it ended.
+const FAREWELL: Duration = Duration::from_secs(3);
 /// A read gives up after this, so nothing waits longer for its turn.
 const TICK: Duration = Duration::from_millis(100);
 const PING: Duration = Duration::from_secs(5);
@@ -280,10 +282,9 @@ pub struct Control {
 }
 
 impl Control {
-    /// Starts the receiver on the display and agrees on streams.
-    pub fn start(link: Box<dyn Link>, streams: &[Stream]) -> Result<(Self, Answer), Error> {
+    fn new(link: Box<dyn Link>) -> Self {
         let now = Instant::now();
-        let mut me = Self {
+        Self {
             link,
             buf: Vec::new(),
             transport: String::new(),
@@ -291,7 +292,12 @@ impl Control {
             heard: now,
             pinged: now,
             number: 0,
-        };
+        }
+    }
+
+    /// Starts the receiver on the display and agrees on streams.
+    pub fn start(link: Box<dyn Link>, streams: &[Stream]) -> Result<(Self, Answer), Error> {
+        let mut me = Self::new(link);
         me.send(PLATFORM, CONNECTION, &json!({"type": "CONNECT"}))?;
         let id = me.next_number();
         me.send(
@@ -409,19 +415,58 @@ impl Control {
         Ok((closed || replaced).then_some(Event::Ended))
     }
 
-    /// Ends the receiver, so the display goes back to what it was.
-    pub fn stop(mut self) {
-        let id = self.next_number();
+    /// Ends the receiver, so the display goes back to what it was. Waits a
+    /// moment for the display to confirm; false if it did not.
+    pub fn stop(mut self) -> bool {
         let session = self.session.clone();
-        let to = self.transport.clone();
-        let _ = self.send(&to, CONNECTION, &json!({"type": "CLOSE"}));
-        let _ = self.send(
-            PLATFORM,
-            RECEIVER,
-            &json!({"type": "STOP", "requestId": id, "sessionId": session}),
-        );
-        let _ = self.send(PLATFORM, CONNECTION, &json!({"type": "CLOSE"}));
+        self.end_session(&session)
     }
+
+    fn end_session(&mut self, session: &str) -> bool {
+        let id = self.next_number();
+        let order = json!({"type": "STOP", "requestId": id, "sessionId": session});
+        let done = self.send(PLATFORM, RECEIVER, &order).is_ok()
+            && self
+                .wait(FAREWELL, |m, v| {
+                    let over = m.namespace == RECEIVER
+                        && v["type"] == "RECEIVER_STATUS"
+                        && running(v).is_none_or(|(_, s)| s != session);
+                    over.then_some(Ok(()))
+                })
+                .is_ok();
+        if !self.transport.is_empty() {
+            let to = self.transport.clone();
+            let _ = self.send(&to, CONNECTION, &json!({"type": "CLOSE"}));
+        }
+        let _ = self.send(PLATFORM, CONNECTION, &json!({"type": "CLOSE"}));
+        done
+    }
+
+    /// Name of the session on the display, see [`stop_session`].
+    pub fn session(&self) -> &str {
+        &self.session
+    }
+}
+
+/// Ends a session over a new connection, for when the old one broke and the
+/// display still shows the last picture. Others' sessions are left alone.
+pub fn stop_session(link: Box<dyn Link>, session: &str) -> Result<(), Error> {
+    let mut c = Control::new(link);
+    c.send(PLATFORM, CONNECTION, &json!({"type": "CONNECT"}))?;
+    let id = c.next_number();
+    c.send(
+        PLATFORM,
+        RECEIVER,
+        &json!({"type": "GET_STATUS", "requestId": id}),
+    )?;
+    let there = c.wait(ANSWER, |m, v| {
+        (m.namespace == RECEIVER && v["type"] == "RECEIVER_STATUS")
+            .then(|| Ok(running(v).is_some_and(|(_, s)| s == session)))
+    })?;
+    if there && !c.end_session(session) {
+        return Err(Error::Timeout);
+    }
+    Ok(())
 }
 
 /// Address and session of the receiver in a status message.

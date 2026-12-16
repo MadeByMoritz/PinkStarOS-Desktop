@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 pinkstar-screencast = { path = "../pinkstar-screencast" }
+pipewire = { version = "=0.10.1", features = ["v0_3_49"] }
 gstreamer = "=0.25.4"
 gstreamer-app = "=0.25.2"
 gstreamer-video = "=0.25.4"

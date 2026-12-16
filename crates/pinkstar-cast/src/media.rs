@@ -7,8 +7,10 @@ use std::time::{Duration, Instant};
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
-use gstreamer_app::{AppSink, AppSinkCallbacks};
+use gstreamer_app::{AppSink, AppSinkCallbacks, AppSrc};
 use pinkstar_cast::sender::{picture_limit, Encoded, Feedback};
+
+use crate::speaker::{self, Speaker};
 
 /// The size every display takes. Other shapes get black borders, so a
 /// window may change its size while it is shown.
@@ -30,11 +32,14 @@ const ENCODERS: [&str; 4] = ["vah264lpenc", "vah264enc", "openh264enc", "vp8enc"
 
 /// A running pipeline; dropping it ends it.
 pub struct Media {
+    /// Ends before the pipeline it feeds.
+    speaker: Option<Speaker>,
     pipeline: gst::Pipeline,
 }
 
 impl Drop for Media {
     fn drop(&mut self) {
+        self.speaker = None;
         let _ = self.pipeline.set_state(gst::State::Null);
     }
 }
@@ -222,29 +227,45 @@ impl Media {
         out: Channel<Encoded>,
     ) -> Result<Self, String> {
         let pipeline = parse(&format!(
-            "pipewiresrc name=speaker do-timestamp=true ! \
-             audio/x-raw,format=S16LE,rate=48000,channels=2,layout=interleaved ! \
-             queue leaky=downstream max-size-time=200000000 max-size-buffers=0 max-size-bytes=0 ! \
+            "appsrc name=sound is-live=true format=time block=false max-bytes=0 \
+             caps=audio/x-raw,format=S16LE,rate={},channels={},layout=interleaved ! \
              opusenc bitrate={SOUND_RATE} frame-size=10 audio-type=generic ! \
-             appsink name=out sync=false max-buffers=32"
+             appsink name=out sync=false max-buffers=32",
+            speaker::FREQUENCY,
+            speaker::CHANNELS
         ))?;
-        let speaker = pipeline.by_name("speaker").ok_or("no speaker")?;
-        speaker.set_property(
-            "stream-properties",
-            gst::Structure::builder("properties")
-                .field("media.class", "Audio/Sink")
-                .field("node.name", OUTPUT)
-                .field("node.description", name)
-                .build(),
-        );
+        let input = pipeline
+            .by_name("sound")
+            .and_then(|e| e.downcast::<AppSrc>().ok())
+            .ok_or("no input")?;
         deliver(&pipeline, stream, start, out)?;
-        Self::run(pipeline)
+        let mut me = Self::run(pipeline)?;
+        let clocked = me.pipeline.downgrade();
+        let length = gst::ClockTime::from_mseconds(speaker::PIECE.as_millis() as u64);
+        let mut at = None;
+        me.speaker = Some(Speaker::start(OUTPUT, name, move |data| {
+            let Some(now) = clocked.upgrade().and_then(|p| p.current_running_time()) else {
+                return false;
+            };
+            let time = at.unwrap_or(now);
+            at = Some(time + length);
+            let mut buffer = gst::Buffer::from_slice(data);
+            if let Some(b) = buffer.get_mut() {
+                b.set_pts(time);
+                b.set_duration(length);
+            }
+            input.push_buffer(buffer).is_ok()
+        })?);
+        Ok(me)
     }
 
     fn run(pipeline: gst::Pipeline) -> Result<Self, String> {
         // One clock for all, the same the rest of the program reads.
         pipeline.use_clock(Some(&gst::SystemClock::obtain()));
-        let me = Self { pipeline };
+        let me = Self {
+            speaker: None,
+            pipeline,
+        };
         me.pipeline
             .set_state(gst::State::Playing)
             .map_err(|e| me.error().unwrap_or_else(|| e.to_string()))?;

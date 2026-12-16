@@ -9,7 +9,7 @@ use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use pinkstar_cast::control::{Control, Event, Kind, Stream};
+use pinkstar_cast::control::{stop_session, Control, Event, Kind, Stream};
 use pinkstar_cast::message::Message;
 use pinkstar_cast::rtp::Secret;
 use pinkstar_cast::sender::{Encoded, Sender};
@@ -102,6 +102,14 @@ fn a_display_is_started_fed_and_stopped() {
             ),
         );
         let _ = seen.send(tv.next().text);
+        // Somebody else's status says nothing about ours.
+        tv.say("receiver-0", "receiver", STATUS);
+        tv.say(
+            "receiver-0",
+            "receiver",
+            r#"{"type":"RECEIVER_STATUS","status":{}}"#,
+        );
+        let _ = seen.send(tv.next().text);
         let _ = seen.send(tv.next().text);
     });
 
@@ -137,10 +145,49 @@ fn a_display_is_started_fed_and_stopped() {
         assert!(a == b, "frame {n} differs");
     }
     assert!(sender.feedback().packets().1 > 50, "nothing was sent again");
-    control.stop();
+    assert!(control.stop());
     let last: Vec<String> = log.iter().collect();
-    assert!(last[0].contains("CLOSE") && last[1].contains("STOP") && last[1].contains("s-1"));
+    assert!(last[0].contains("STOP") && last[0].contains("s-1"));
+    assert!(last[1].contains("CLOSE") && last[2].contains("CLOSE"));
     tv.join().unwrap_or_else(|_| panic!("display failed"));
+}
+
+/// A display that tells which session runs, then takes `orders` messages.
+fn status_display(session: &'static str, orders: usize) -> (TcpStream, mpsc::Receiver<String>) {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap_or_else(|e| panic!("{e}"));
+    let address = listener.local_addr().unwrap_or_else(|e| panic!("{e}"));
+    let (seen, log) = mpsc::channel();
+    std::thread::spawn(move || {
+        let (link, _) = listener.accept().unwrap_or_else(|e| panic!("{e}"));
+        let mut tv = Tv {
+            link,
+            buf: Vec::new(),
+        };
+        assert!(tv.next().text.contains("CONNECT"));
+        assert!(tv.next().text.contains("GET_STATUS"));
+        tv.say("receiver-0", "receiver", &STATUS.replace("s-1", session));
+        for _ in 0..orders {
+            let _ = seen.send(tv.next().text);
+            tv.say(
+                "receiver-0",
+                "receiver",
+                r#"{"type":"RECEIVER_STATUS","status":{}}"#,
+            );
+        }
+    });
+    let link = TcpStream::connect(address).unwrap_or_else(|e| panic!("{e}"));
+    let _ = link.set_read_timeout(Some(Duration::from_millis(50)));
+    (link, log)
+}
+
+#[test]
+fn a_session_left_behind_is_ended_but_not_that_of_others() {
+    let (link, log) = status_display("s-1", 1);
+    assert_eq!(stop_session(Box::new(link), "s-1"), Ok(()));
+    assert!(log.recv().is_ok_and(|t| t.contains("STOP")));
+    let (link, log) = status_display("s-2", 0);
+    assert_eq!(stop_session(Box::new(link), "s-1"), Ok(()));
+    assert!(log.recv().is_err());
 }
 
 /// Plays a receiver behind a bad connection until `count` frames are whole.

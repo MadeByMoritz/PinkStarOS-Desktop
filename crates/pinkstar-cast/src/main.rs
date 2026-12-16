@@ -9,11 +9,13 @@
 //! ```
 
 mod media;
+mod speaker;
 
 use std::io::{Read, Write};
 use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -29,6 +31,10 @@ use tracing_subscriber::EnvFilter;
 const USAGE: &str = "usage: pinkstar-cast find | show ADDRESS screen:NAME|window:ID [--sound NAME]";
 /// As long as the list in the panel is open.
 const SEARCH: Duration = Duration::from_secs(120);
+/// A run before this one is done by then.
+const TURN: Duration = Duration::from_secs(12);
+/// The streams get this long to end before the program leaves anyway.
+const CLEANING: Duration = Duration::from_secs(2);
 
 fn say(v: &Value) {
     let mut out = std::io::stdout().lock();
@@ -150,16 +156,152 @@ enum End {
     Broken(String),
 }
 
+/// Everything that runs while a display shows us. The parts end in this
+/// order: first the encoders, then what they read from and write to.
+struct Running {
+    video: Media,
+    audio: Option<Media>,
+    cast: pinkstar_screencast::Cast,
+    sender: Sender,
+}
+
+/// What [`Running`] needs, agreed on with the display.
+struct Plan {
+    to: SocketAddr,
+    streams: Vec<Stream>,
+    encoders: Vec<Encoder>,
+    what: Source,
+    sound: Option<String>,
+}
+
+impl Plan {
+    fn place(&self, want: fn(&Kind) -> bool) -> Option<usize> {
+        self.streams.iter().position(|s| want(&s.kind))
+    }
+
+    fn run(self, gone: Arc<AtomicBool>) -> Result<Running, String> {
+        let picture = self
+            .place(|k| matches!(k, Kind::Video { .. }))
+            .ok_or("no picture")?;
+        let sender = Sender::start(self.to, &self.streams).map_err(|e| e.to_string())?;
+        let input = sender.input().ok_or("no input")?;
+        let heard = self.place(|k| matches!(k, Kind::Audio { .. }));
+        let cast = pinkstar_screencast::start(self.what, true, move || {
+            gone.store(true, Ordering::Relaxed);
+        })?;
+        // The graphics card may refuse at the last moment; the processor
+        // does it then.
+        let mut video = Err("no encoder for the display".to_owned());
+        let codec = self.streams[picture].codec;
+        for e in self.encoders.iter().filter(|e| e.codec == codec) {
+            video = Media::picture(
+                cast.info.node,
+                *e,
+                picture,
+                sender.started(),
+                input.clone(),
+                &sender.feedback(),
+            );
+            match &video {
+                Ok(_) => break,
+                Err(why) => tracing::warn!(encoder = ?e, why, "does not start"),
+            }
+        }
+        let audio = heard.zip(self.sound).and_then(|(i, name)| {
+            Media::sound(&name, i, sender.started(), input)
+                .inspect_err(|e| tracing::warn!(error = %e, "no sound"))
+                .ok()
+        });
+        Ok(Running {
+            video: video?,
+            audio,
+            cast,
+            sender,
+        })
+    }
+}
+
+/// The streams run, or why they do not.
+type News = Result<(), String>;
+
+/// Runs the streams until `over` is dropped. They have a thread of their
+/// own, because starting and ending them may take as long as it likes: the
+/// connection to the display has to stay alive, and ending has to work.
+fn streams(
+    plan: Plan,
+    gone: Arc<AtomicBool>,
+) -> Result<(Receiver<News>, mpsc::Sender<()>), String> {
+    let (tell, told) = mpsc::channel();
+    let (over, ended) = mpsc::channel::<()>();
+    std::thread::Builder::new()
+        .name("cast-streams".into())
+        .spawn(move || {
+            let running = match plan.run(gone) {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = tell.send(Err(e));
+                    return;
+                }
+            };
+            let _ = tell.send(Ok(()));
+            let feedback = running.sender.feedback();
+            let mut told = Instant::now();
+            let mut silent = false;
+            while let Err(RecvTimeoutError::Timeout) =
+                ended.recv_timeout(Duration::from_millis(200))
+            {
+                if let Some(e) = running.video.error() {
+                    let _ = tell.send(Err(e));
+                    break;
+                }
+                if let Some(e) = running.audio.as_ref().and_then(Media::error) {
+                    if !std::mem::replace(&mut silent, true) {
+                        tracing::warn!(error = %e, "sound ended");
+                    }
+                }
+                if told.elapsed() > Duration::from_secs(10) {
+                    told = Instant::now();
+                    let (sent, again) = feedback.packets();
+                    tracing::info!(sent, again, node = running.cast.info.node, "streaming");
+                }
+            }
+            drop(running);
+        })
+        .map_err(|e| e.to_string())?;
+    Ok((told, over))
+}
+
+/// One picture at a time: a run that is just ending would otherwise end the
+/// receiver the next one has started.
+fn wait_for_turn() -> Option<std::fs::File> {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(std::path::Path::new(&dir).join("pinkstar-cast.lock"))
+        .ok()?;
+    let end = Instant::now() + TURN;
+    while file.try_lock().is_err() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Some(file)
+}
+
 fn show(address: SocketAddr, what: Source, sound: Option<&str>) -> Result<End, String> {
     let stop = watch_input();
+    let _turn = wait_for_turn();
     gstreamer::init().map_err(|e| e.to_string())?;
     let encoders = media::encoders();
     if encoders.is_empty() {
         return Err("no encoder installed".into());
     }
-    let streams = offers(&encoders, sound.is_some() && media::has_sound())?;
+    let offered = offers(&encoders, sound.is_some() && media::has_sound())?;
+    if stop.load(Ordering::Relaxed) {
+        return Ok(End::Asked);
+    }
     say(&json!({"state": "connecting"}));
-    let started = control::connect(address).and_then(|l| Control::start(l, &streams));
+    let started = control::connect(address).and_then(|l| Control::start(l, &offered));
     let (mut control, answer) = match started {
         Ok(x) => x,
         Err(e) => return Ok(End::Failed(e)),
@@ -167,81 +309,55 @@ fn show(address: SocketAddr, what: Source, sound: Option<&str>) -> Result<End, S
     let taken: Vec<Stream> = answer
         .streams
         .iter()
-        .filter_map(|i| streams.get(*i).cloned())
+        .filter_map(|i| offered.get(*i).cloned())
         .collect();
-    let picture = taken
-        .iter()
-        .position(|s| matches!(s.kind, Kind::Video { .. }));
-    let Some(picture) = picture else {
+    if !taken.iter().any(|s| matches!(s.kind, Kind::Video { .. })) {
         control.stop();
         return Ok(End::Failed(Error::Unsupported));
-    };
+    }
     let gone = Arc::new(AtomicBool::new(false));
-    let result = (|| {
-        let to = SocketAddr::new(address.ip(), answer.port);
-        let sender = Sender::start(to, &taken).map_err(|e| e.to_string())?;
-        let input = sender.input().ok_or("no input")?;
-        let ended = Arc::clone(&gone);
-        let cast = pinkstar_screencast::start(what, true, move || {
-            ended.store(true, Ordering::Relaxed);
-        })?;
-        let feedback = sender.feedback();
-        // The graphics card may refuse at the last moment; the processor
-        // does it then.
-        let mut video = Err("no encoder for the display".to_owned());
-        for e in encoders.iter().filter(|e| e.codec == taken[picture].codec) {
-            video = Media::picture(
-                cast.info.node,
-                *e,
-                picture,
-                sender.started(),
-                input.clone(),
-                &feedback,
-            );
-            match &video {
-                Ok(_) => break,
-                Err(why) => tracing::warn!(encoder = ?e, why, "does not start"),
-            }
+    let plan = Plan {
+        to: SocketAddr::new(address.ip(), answer.port),
+        streams: taken,
+        encoders,
+        what,
+        sound: sound.map(str::to_owned),
+    };
+    let (told, over) = streams(plan, Arc::clone(&gone))?;
+    let end = loop {
+        if stop.load(Ordering::Relaxed) {
+            break End::Asked;
         }
-        let video = video?;
-        let audio = taken
-            .iter()
-            .position(|s| matches!(s.kind, Kind::Audio { .. }))
-            .and_then(|i| {
-                Media::sound(sound?, i, sender.started(), input.clone())
-                    .inspect_err(|e| tracing::warn!(error = %e, "no sound"))
-                    .ok()
-            });
-        drop(input);
-        say(&json!({"state": "showing"}));
-        let mut told = Instant::now();
-        loop {
-            if stop.load(Ordering::Relaxed) {
-                return Ok(End::Asked);
-            }
-            if gone.load(Ordering::Relaxed) {
-                return Ok(End::Here);
-            }
-            match control.poll() {
-                Ok(None) => {}
-                Ok(Some(Event::Ended)) => return Ok(End::There),
-                Err(e) => return Ok(End::Failed(e)),
-            }
-            if let Some(e) = video.error() {
-                return Ok(End::Broken(e));
-            }
-            if let Some(e) = audio.as_ref().and_then(Media::error) {
-                tracing::warn!(error = %e, "sound ended");
-            }
-            if told.elapsed() > Duration::from_secs(10) {
-                told = Instant::now();
-                let (sent, again) = feedback.packets();
-                tracing::info!(sent, again, flying = feedback.flying(picture), "streaming");
-            }
+        if gone.load(Ordering::Relaxed) {
+            break End::Here;
         }
-    })();
-    control.stop();
-    result
+        match told.try_recv() {
+            Ok(Ok(())) => say(&json!({"state": "showing"})),
+            Ok(Err(e)) => break End::Broken(e),
+            Err(_) => {}
+        }
+        match control.poll() {
+            Ok(None) => {}
+            Ok(Some(Event::Ended)) => break End::There,
+            Err(e) => break End::Failed(e),
+        }
+    };
+    // The display first, so it lets go even if something here does not.
+    let session = control.session().to_owned();
+    if !control.stop() && !matches!(end, End::There) {
+        let again = control::connect(address).and_then(|l| control::stop_session(l, &session));
+        if let Err(e) = again {
+            tracing::warn!(error = %e, "the display did not confirm the end");
+        }
+    }
+    drop(over);
+    let cleaned = Instant::now() + CLEANING;
+    while let Ok(r) = told.recv_timeout(cleaned.saturating_duration_since(Instant::now())) {
+        if let Err(e) = r {
+            tracing::warn!(error = %e, "while ending");
+        }
+    }
+    Ok(end)
 }
 
 fn main() -> ExitCode {
