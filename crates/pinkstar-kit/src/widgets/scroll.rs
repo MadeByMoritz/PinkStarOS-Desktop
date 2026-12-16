@@ -630,17 +630,23 @@ impl ScrollArea {
         cx.measure(child, avail)
     }
 
-    fn place_child(&mut self, cx: &mut Cx<'_>) {
-        let Some(&child) = cx.children().first() else {
-            return;
-        };
+    /// Where the child lies for the current scroll position.
+    fn child_target(&self, cx: &Cx<'_>) -> Rect {
         let view = self.scroller.view();
         let off = self.scroller.offset(cx.now());
         let content = Size::new(
             self.scroller.bars[H].content.max(view.w),
             self.scroller.bars[V].content.max(view.h),
         );
-        let r = Rect::new(view.x - off.x, view.y - off.y, content.w, content.h);
+        Rect::new(view.x - off.x, view.y - off.y, content.w, content.h)
+    }
+
+    /// Follow the scroll position; a child that did not move stays as it is.
+    fn place_child(&mut self, cx: &mut Cx<'_>) {
+        let Some(&child) = cx.children().first() else {
+            return;
+        };
+        let r = self.child_target(cx);
         if cx.child_rect(child) != r {
             cx.place(child, r);
         }
@@ -669,7 +675,12 @@ impl Widget for ScrollArea {
             self.scroller.set_geometry(cx, rect, content);
         }
         cx.set_clip(Some(self.scroller.view()));
-        self.place_child(cx);
+        // A layout pass always goes down to the child: its content may have
+        // changed even when its own rectangle did not.
+        if let Some(&child) = cx.children().first() {
+            let r = self.child_target(cx);
+            cx.place(child, r);
+        }
     }
 
     fn paint(&mut self, _p: &mut Painter<'_>, _cx: &PaintCx) {}
@@ -780,6 +791,41 @@ mod tests {
         app.handle(Event::PointerMove(Point::new(192.0, 20.0 + 51.0)), t);
         press(&mut app, 71.0, false);
         assert_eq!(app.rect(col).map(|r| r.y), Some(-300.0));
+    }
+
+    /// A block of plain colour, to find a widget in the rendered frame.
+    struct Swatch(f32, crate::theme::Rgba);
+
+    impl Widget for Swatch {
+        fn measure(&mut self, _cx: &mut Cx<'_>, avail: Size) -> Size {
+            Size::new(avail.w.min(1000.0), self.0)
+        }
+
+        fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
+            p.fill_rect(cx.rect, self.1);
+        }
+    }
+
+    #[test]
+    fn short_content_that_grows_is_laid_out_and_painted() {
+        use crate::theme::Rgba;
+        let mut app = App::new(Theme::default(), Size::new(200.0, 100.0), 1.0)
+            .unwrap_or_else(|| panic!("frame"));
+        let area = app.add(ScrollArea::vertical());
+        let col = app.add_child(area, Flex::column());
+        app.add_child(col, Swatch(20.0, Rgba::rgb(0, 255, 0)));
+        app.set_root(area);
+        app.render();
+        // The column already fills the view, so growing it within the view
+        // keeps its rect; its new sections must be laid out all the same.
+        let before = app.rect(col);
+        let red = app.add_child(col, Swatch(30.0, Rgba::rgb(255, 0, 0)));
+        app.render();
+        assert_eq!(app.rect(col), before);
+        let r = app.rect(red).unwrap_or_default();
+        assert_eq!((r.x, r.y, r.w, r.h), (0.0, 20.0, 200.0, 30.0));
+        let px = app.frame().pixel(100, 35).map(|c| (c.red(), c.green()));
+        assert_eq!(px, Some((255, 0)));
     }
 
     #[test]
