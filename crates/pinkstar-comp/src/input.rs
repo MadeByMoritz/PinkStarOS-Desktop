@@ -26,8 +26,8 @@ use crate::window::WindowExt;
 
 /// Linux evdev codes of the mouse buttons.
 pub(crate) const BTN_LEFT: u32 = 0x110;
-const BTN_RIGHT: u32 = 0x111;
-const BTN_MIDDLE: u32 = 0x112;
+pub(crate) const BTN_RIGHT: u32 = 0x111;
+pub(crate) const BTN_MIDDLE: u32 = 0x112;
 /// Two clicks on a title bar within this time maximise the window.
 const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(400);
 
@@ -79,6 +79,10 @@ impl Comp {
             | InputEvent::TouchUp { .. }
             | InputEvent::TouchCancel { .. }
             | InputEvent::TouchFrame { .. }) => self.on_touch::<B>(event),
+            event @ (InputEvent::TabletToolAxis { .. }
+            | InputEvent::TabletToolProximity { .. }
+            | InputEvent::TabletToolTip { .. }
+            | InputEvent::TabletToolButton { .. }) => self.on_tablet::<B>(event),
             event => self.on_gesture::<B>(event),
         }
     }

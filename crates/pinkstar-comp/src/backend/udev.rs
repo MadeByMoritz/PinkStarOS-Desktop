@@ -14,6 +14,7 @@ use smithay::backend::allocator::{Format, Fourcc, Modifier};
 use smithay::backend::drm::compositor::FrameFlags;
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
+use smithay::backend::drm::VrrSupport;
 use smithay::backend::drm::{
     DrmDevice, DrmDeviceFd, DrmEvent, DrmEventMetadata, DrmEventTime, DrmNode, NodeType,
 };
@@ -46,6 +47,7 @@ use super::{frame_duration, Backend, Rendered};
 use crate::render::{self, OutputElement};
 use crate::state::Comp;
 use pinkstar_settings::Pointer;
+use smithay::input::tablet::{TabletDescriptor, TabletSeatTrait};
 
 type Manager = DrmOutputManager<
     GbmAllocator<DrmDeviceFd>,
@@ -71,6 +73,9 @@ struct OutputSurface {
     modes: Vec<(WlMode, DrmMode)>,
     /// The last frame showed a client buffer directly on the primary plane.
     scanout: bool,
+    /// The screen can wait for a picture instead of keeping its pace, and
+    /// switching that needs no new mode.
+    adaptive: bool,
 }
 
 struct Gpu {
@@ -193,12 +198,26 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
                     {
                         comp.seat.add_touch();
                     }
+                    if device.has_capability(DeviceCapability::TabletTool) {
+                        info!(name = %device.name(), "graphics tablet added");
+                        let dh = comp.dh.clone();
+                        comp.seat
+                            .tablet_seat()
+                            .add_wp_tablet(&dh, &TabletDescriptor::from(&*device));
+                    }
                     if device.has_capability(DeviceCapability::Keyboard) {
                         debug!(name = %device.name(), "keyboard added");
                     }
                 } else if let InputEvent::DeviceRemoved { device } = &event {
                     if let Backend::Udev(data) = &mut comp.backend {
                         data.input_devices.retain(|d| d != device);
+                    }
+                    if device.has_capability(DeviceCapability::TabletTool) {
+                        let seat = comp.seat.tablet_seat();
+                        seat.remove_tablet(&TabletDescriptor::from(device));
+                        if seat.count_tablets() == 0 {
+                            seat.clear_tools();
+                        }
                     }
                 }
                 comp.process_input(event);
@@ -604,6 +623,15 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
     if let Some((formats, device)) = data(comp).and_then(|d| d.dmabuf.clone()) {
         super::create_dmabuf_global(comp, formats, device, &plane_formats);
     }
+    let adaptive = drm_output.with_compositor(|c| {
+        matches!(
+            c.vrr_supported(connector.handle()),
+            Ok(VrrSupport::Supported)
+        )
+    });
+    if adaptive {
+        info!(output = %name, "variable refresh rate for fullscreen windows");
+    }
     if let Some(gpu) = data(comp).and_then(|d| d.gpu.as_mut()) {
         gpu.surfaces.insert(
             crtc,
@@ -612,6 +640,7 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
                 drm_output,
                 modes,
                 scanout: false,
+                adaptive,
             },
         );
     }
@@ -700,6 +729,20 @@ where
     else {
         return Rendered::Skipped;
     };
+    if surface.adaptive {
+        // Games and videos set the pace of the screen while they fill it.
+        // On the desktop it would flicker with every blinking cursor.
+        let changed = surface.drm_output.with_compositor(|c| {
+            if c.vrr_enabled() == fullscreen {
+                return Ok(());
+            }
+            c.use_vrr(fullscreen)
+        });
+        if let Err(e) = changed {
+            warn!(output = %output.name(), "variable refresh rate not switched: {e}");
+            surface.adaptive = false;
+        }
+    }
     let flags = if fullscreen {
         FrameFlags::DEFAULT | FrameFlags::ALLOW_PRIMARY_PLANE_SCANOUT_ANY
     } else {

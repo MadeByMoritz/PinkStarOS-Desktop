@@ -94,9 +94,12 @@ ihre Größe ändern, sich melden und oben bleiben. `compat.rs` bietet die
 Protokolle, die Programme anderer Desktops suchen (Zwischenablage-Verwaltung,
 Touchpad-Gesten, Tastenkürzel für virtuelle Maschinen, KDE-Rahmen für GTK 3,
 xdg-foreign und weitere), `touch.rs` Touchscreens (nie an einem Gerät
-geprüft). Es fehlen: Grafiktabletts, explizite GPU-Synchronisation
+geprüft). Ungeprüft, weil
+die Geräte fehlen: Grafiktabletts (`tablet.rs`) und variable Bildrate für
+Vollbild (`adaptive` in `backend/udev.rs`). Es fehlen: explizite GPU-Synchronisation
 (`linux-drm-syncobj`, wichtig für NVIDIA), `fifo` und `commit-timing`,
-VRR und HDR. X11-Programme zeichnen auf skalierten Bildschirmen scharf
+und HDR (braucht Farbverwaltung im Renderer und einen
+HDR-Bildschirm zum Prüfen). X11-Programme zeichnen auf skalierten Bildschirmen scharf
 (`update_x11_scale`, Schalter `[x11] scaling`). Bildschirm teilen geht über
 das Portal (Chromium geprüft), eine Anzeige in der Leiste, dass geteilt wird,
 fehlt noch.

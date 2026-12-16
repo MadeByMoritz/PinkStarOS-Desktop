@@ -34,6 +34,7 @@ pub mod render;
 pub mod screenshot;
 pub mod settings;
 pub mod state;
+pub mod tablet;
 pub mod touch;
 pub mod watch;
 pub mod window;

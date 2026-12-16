@@ -176,6 +176,8 @@ pub struct Comp {
     pub xdg_shell_state: XdgShellState,
     pub xdg_decoration_state: XdgDecorationState,
     pub compat: crate::compat::Compat,
+    /// The tip of a pen holds the left mouse button.
+    pub pen_clicks: bool,
     /// The finger that acts as the pointer.
     pub touch_pointer: Option<smithay::backend::input::TouchSlot>,
     pub xdg_foreign_state: smithay::wayland::xdg_foreign::XdgForeignState,
@@ -419,6 +421,7 @@ impl Comp {
             xdg_shell_state,
             xdg_decoration_state,
             compat,
+            pen_clicks: false,
             touch_pointer: None,
             xdg_foreign_state,
             layer_shell_state,

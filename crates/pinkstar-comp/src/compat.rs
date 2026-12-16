@@ -49,6 +49,7 @@ impl Compat {
     pub fn new(dh: &DisplayHandle, primary: &PrimarySelectionState) -> Self {
         smithay::wayland::single_pixel_buffer::SinglePixelBufferState::new::<Comp>(dh);
         smithay::wayland::pointer_gestures::PointerGesturesState::new::<Comp>(dh);
+        smithay::wayland::tablet_manager::TabletManagerState::new::<Comp>(dh);
         smithay::wayland::content_type::ContentTypeState::new::<Comp>(dh);
         smithay::wayland::alpha_modifier::AlphaModifierState::new::<Comp>(dh);
         smithay::wayland::fixes::FixesState::new::<Comp>(dh);
