@@ -20,6 +20,7 @@ use smithay::backend::drm::{
 use smithay::backend::egl::{EGLContext, EGLDisplay};
 use smithay::backend::input::InputEvent;
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
+use smithay::backend::renderer::element::{RenderElement, RenderElementStates};
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::backend::renderer::pixman::PixmanRenderer;
 use smithay::backend::renderer::{
@@ -31,11 +32,10 @@ use smithay::backend::udev::{primary_gpu, UdevBackend, UdevEvent};
 use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::{Mode as WlMode, Output, PhysicalProperties};
 use smithay::reexports::calloop::{EventLoop, RegistrationToken};
-use smithay::reexports::drm::control::{connector, crtc, ModeTypeFlags};
+use smithay::reexports::drm::control::{connector, crtc, Mode as DrmMode, ModeTypeFlags};
 use smithay::reexports::input::{self, DeviceCapability, Libinput};
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
-use smithay::reexports::wayland_server::backend::GlobalId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{DeviceFd, Transform};
 use smithay::wayland::presentation::Refresh;
@@ -74,7 +74,8 @@ struct CrtcId(crtc::Handle);
 struct OutputSurface {
     output: Output,
     drm_output: Surface,
-    global: GlobalId,
+    /// The modes of the screen in the words of clients and of the kernel.
+    modes: Vec<(WlMode, DrmMode)>,
     /// The last frame showed a client buffer directly on the primary plane.
     scanout: bool,
 }
@@ -410,15 +411,10 @@ fn remove_gpu(comp: &mut Comp) {
         return;
     };
     let token = gpu.token;
-    let outputs: Vec<(Output, GlobalId)> = gpu
-        .surfaces
-        .drain()
-        .map(|(_, s)| (s.output, s.global))
-        .collect();
+    let outputs: Vec<Output> = gpu.surfaces.drain().map(|(_, s)| s.output).collect();
     comp.lh.remove(token);
-    for (output, global) in outputs {
+    for output in outputs {
         comp.remove_output(&output);
-        comp.dh.remove_global::<Comp>(global);
     }
 }
 
@@ -504,13 +500,14 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
         connector.interface().as_str(),
         connector.interface_id()
     );
+    let config = comp.config.clone();
     let Some(d) = data(comp) else {
         return;
     };
     let (Some(gpu), Some(renderer)) = (d.gpu.as_mut(), d.renderer.as_mut()) else {
         return;
     };
-    let Some(drm_mode) = connector
+    let Some(preferred) = connector
         .modes()
         .iter()
         .find(|m| m.mode_type().contains(ModeTypeFlags::PREFERRED))
@@ -520,21 +517,45 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
         warn!(output = %name, "connector without modes");
         return;
     };
+    let identity = read_edid(gpu.manager.device(), connector.handle())
+        .and_then(|edid| crate::outputs::parse_edid(&edid));
+    let edid = identity
+        .as_ref()
+        .map(|(make, model, serial)| crate::outputs::screen_id(make, model, serial))
+        .unwrap_or_default();
+    let modes: Vec<(WlMode, DrmMode)> = connector
+        .modes()
+        .iter()
+        .map(|m| (WlMode::from(*m), *m))
+        .collect();
+    // The saved mode right away: the screen switches once, not twice.
+    let offered: Vec<WlMode> = modes.iter().map(|(m, _)| *m).collect();
+    let drm_mode = crate::outputs::startup_mode(&config, &name, &edid, &offered)
+        .and_then(|wanted| modes.iter().find(|(m, _)| *m == wanted))
+        .map_or(preferred, |(_, m)| *m);
     let wl_mode = WlMode::from(drm_mode);
     let (w_mm, h_mm) = connector.size().unwrap_or((0, 0));
+    let (make, model, serial_number) =
+        identity.unwrap_or_else(|| ("PinkStarOS".into(), name.clone(), String::new()));
     let output = Output::new(
         name.clone(),
         PhysicalProperties {
             size: (w_mm as i32, h_mm as i32).into(),
             subpixel: connector.subpixel().into(),
-            make: "PinkStarOS".into(),
-            model: name.clone(),
-            serial_number: String::new(),
+            make,
+            model,
+            serial_number,
         },
     );
-    output.set_preferred(wl_mode);
+    for (mode, _) in &modes {
+        output.add_mode(*mode);
+    }
+    output.set_preferred(WlMode::from(preferred));
     output.change_current_state(Some(wl_mode), Some(Transform::Normal), None, None);
     output.user_data().insert_if_missing(|| CrtcId(crtc));
+    output
+        .user_data()
+        .insert_if_missing(|| crate::outputs::ScreenId(edid));
     let planes = gpu.manager.device().planes(&crtc).ok();
     let mut locked = gpu.manager.lock();
     let result = match renderer {
@@ -583,14 +604,13 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
     if let Some((formats, device)) = data(comp).and_then(|d| d.dmabuf.clone()) {
         super::create_dmabuf_global(comp, formats, device, &plane_formats);
     }
-    let global = output.create_global::<Comp>(&comp.dh);
     if let Some(gpu) = data(comp).and_then(|d| d.gpu.as_mut()) {
         gpu.surfaces.insert(
             crtc,
             OutputSurface {
                 output: output.clone(),
                 drm_output,
-                global,
+                modes,
                 scanout: false,
             },
         );
@@ -608,7 +628,6 @@ fn connector_disconnected(comp: &mut Comp, crtc: crtc::Handle) {
     };
     info!(output = %surface.output.name(), "output disconnected");
     comp.remove_output(&surface.output);
-    comp.dh.remove_global::<Comp>(surface.global);
 }
 
 fn frame_finish(comp: &mut Comp, crtc: crtc::Handle, metadata: &mut Option<DrmEventMetadata>) {
@@ -665,10 +684,16 @@ where
         .and_then(|ws| ws.active().fullscreen_window())
         .is_some()
         && !comp.lock.is_locked();
-    let elements: Vec<OutputElement<R>> = {
+    let mirror = comp.mirror_fit(output);
+    let mut elements: Vec<OutputElement<R>> = Vec::new();
+    let mut mirrored: Vec<render::MirrorElement<R>> = Vec::new();
+    {
         let _scope = Scope::new(Part::Build);
-        render::output_elements(comp, renderer, output, true)
-    };
+        match &mirror {
+            Some(fit) => mirrored = render::mirror_elements(comp, renderer, fit, true),
+            None => elements = render::output_elements(comp, renderer, output, true),
+        }
+    }
     let Some(surface) = data(comp)
         .and_then(|d| d.gpu.as_mut())
         .and_then(|g| g.surfaces.get_mut(&crtc))
@@ -682,21 +707,19 @@ where
     };
     let result = {
         let _scope = Scope::new(Part::Composite);
-        surface
-            .drm_output
-            .render_frame(renderer, &elements, render::clear_color(), flags)
+        if mirror.is_some() {
+            composite(surface, renderer, &mirrored, flags)
+        } else {
+            composite(surface, renderer, &elements, flags)
+        }
     };
     let (empty, states) = match result {
-        Ok(r) => {
-            let scanout = matches!(
-                r.primary_element,
-                smithay::backend::drm::compositor::PrimaryPlaneElement::Element(_)
-            );
+        Ok((scanout, empty, states)) => {
             if scanout != surface.scanout {
                 surface.scanout = scanout;
                 info!(output = %output.name(), scanout, "primary plane scanout");
             }
-            (r.is_empty, r.states)
+            (empty, states)
         }
         Err(e) => {
             warn!("render failed: {e}");
@@ -742,6 +765,111 @@ pub fn set_screen_power(comp: &mut Comp, on: bool) {
     }
 }
 
+/// Switch one output to another mode it offers.
+pub fn set_mode(comp: &mut Comp, output: &Output, mode: WlMode) -> Result<(), String> {
+    let Some(CrtcId(crtc)) = output.user_data().get::<CrtcId>().copied() else {
+        return Err("the output has no CRTC".into());
+    };
+    let Some(d) = data(comp) else {
+        return Err("not the udev backend".into());
+    };
+    let (Some(gpu), Some(renderer)) = (d.gpu.as_mut(), d.renderer.as_mut()) else {
+        return Err("no graphics card".into());
+    };
+    let surface = gpu
+        .surfaces
+        .get_mut(&crtc)
+        .ok_or("the output is not set up")?;
+    let drm_mode = surface
+        .modes
+        .iter()
+        .find(|(m, _)| *m == mode)
+        .map(|(_, m)| *m)
+        .ok_or("the screen does not offer this mode")?;
+    info!(output = %output.name(), ?mode, "switching the mode");
+    match renderer {
+        Renderers::Gles(r) => surface
+            .drm_output
+            .use_mode::<_, OutputElement<GlesRenderer>>(
+                drm_mode,
+                r,
+                &DrmOutputRenderElements::default(),
+            )
+            .map_err(|e| e.to_string()),
+        Renderers::Pixman(r) => surface
+            .drm_output
+            .use_mode::<_, OutputElement<PixmanRenderer>>(
+                drm_mode,
+                r,
+                &DrmOutputRenderElements::default(),
+            )
+            .map_err(|e| e.to_string()),
+    }
+}
+
+/// Switch one output off (a cleared CRTC) or back on; the next frame then
+/// draws everything and lights the screen up.
+pub fn set_output_power(comp: &mut Comp, output: &Output, on: bool) {
+    let Some(CrtcId(crtc)) = output.user_data().get::<CrtcId>().copied() else {
+        return;
+    };
+    let Some(surface) = data(comp)
+        .and_then(|d| d.gpu.as_mut())
+        .and_then(|g| g.surfaces.get_mut(&crtc))
+    else {
+        return;
+    };
+    if on {
+        surface.drm_output.reset_buffers();
+    } else if let Err(e) = surface.drm_output.with_compositor(|c| c.clear()) {
+        warn!(output = %output.name(), "cannot turn the screen off: {e}");
+    }
+}
+
+/// The EDID of a connector, from the blob its property names.
+fn read_edid(drm: &DrmDevice, connector: connector::Handle) -> Option<Vec<u8>> {
+    use smithay::reexports::drm::control::{property, Device as _};
+    let properties = drm.get_properties(connector).ok()?;
+    let (handles, values) = properties.as_props_and_values();
+    handles.iter().zip(values).find_map(|(handle, value)| {
+        let info = drm.get_property(*handle).ok()?;
+        if info.name().to_bytes() != b"EDID" {
+            return None;
+        }
+        match info.value_type().convert_value(*value) {
+            property::Value::Blob(blob) if *value != 0 => drm.get_property_blob(blob).ok(),
+            _ => None,
+        }
+    })
+}
+
+/// What a rendered frame told: shown directly by the primary plane, nothing
+/// changed, and what became of the elements.
+type Composited = (bool, bool, RenderElementStates);
+
+fn composite<R, E>(
+    surface: &mut OutputSurface,
+    renderer: &mut R,
+    elements: &[E],
+    flags: FrameFlags,
+) -> Result<Composited, String>
+where
+    R: Renderer + Bind<Dmabuf>,
+    R::TextureId: Texture + 'static,
+    R::Error: Send + Sync + 'static,
+    E: RenderElement<R>,
+{
+    let frame = surface
+        .drm_output
+        .render_frame(renderer, elements, render::clear_color(), flags)
+        .map_err(|e| e.to_string())?;
+    let scanout = matches!(
+        frame.primary_element,
+        smithay::backend::drm::compositor::PrimaryPlaneElement::Element(_)
+    );
+    Ok((scanout, frame.is_empty, frame.states))
+}
+
 pub fn render(comp: &mut Comp, output: &Output) -> Rendered {
     let Some(CrtcId(crtc)) = output.user_data().get::<CrtcId>().copied() else {
         return Rendered::Skipped;
@@ -770,6 +898,9 @@ pub fn capture(
     output: &Output,
     cursor: bool,
 ) -> Result<(u32, u32, Vec<u8>), String> {
+    // A mirror shows its source; that is the picture to save.
+    let source = comp.mirror_source(output);
+    let output = source.as_ref().unwrap_or(output);
     let Some(mut renderer) = data(comp).and_then(|d| d.renderer.take()) else {
         return Err("no renderer".into());
     };

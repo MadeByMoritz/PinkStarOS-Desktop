@@ -295,6 +295,15 @@ impl Comp {
         Ok(())
     }
 
+    /// After the screens changed: a pointer that is on none of them any
+    /// more goes to the nearest one.
+    pub(crate) fn keep_pointer_on_outputs(&mut self) {
+        let pos = self.pointer_location();
+        if self.clamp_to_outputs(pos) != pos {
+            self.pointer_moved(pos, InputTime::now());
+        }
+    }
+
     fn clamp_to_outputs(&self, pos: Point<f64, Logical>) -> Point<f64, Logical> {
         let rects: Vec<_> = self
             .space

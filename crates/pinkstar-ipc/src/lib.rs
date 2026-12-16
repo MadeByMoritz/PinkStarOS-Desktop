@@ -8,7 +8,9 @@
 mod action;
 pub mod client;
 
-pub use action::{quote_word, split_words, Action, Direction, ParseActionError};
+pub use action::{
+    format_mode, parse_mode, quote_word, split_words, Action, Direction, OutputOp, ParseActionError,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +36,9 @@ pub fn socket_path() -> Option<std::path::PathBuf> {
 pub enum Request {
     /// Snapshot of outputs, desktops and windows.
     State,
+    /// Every connected screen with its modes, also the ones that are
+    /// switched off or mirror another one: a list of [`HeadInfo`].
+    Outputs,
     /// Keep the connection open and receive events.
     Subscribe,
     /// Run an action, written like in the key bindings.
@@ -181,6 +186,10 @@ pub enum Event {
     ScreenPower {
         on: bool,
     },
+    /// Mode, scale, position, mirroring or the on/off state of a screen
+    /// changed, or one was plugged in or out. [`Request::Outputs`] has
+    /// the new state.
+    OutputsChanged,
 }
 
 /// State snapshot returned by [`Request::State`].
@@ -218,6 +227,74 @@ pub struct OutputInfo {
 
 fn powered_default() -> bool {
     true
+}
+
+/// One mode of a screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeInfo {
+    /// Size in device pixels.
+    pub width: i32,
+    pub height: i32,
+    pub refresh_mhz: i32,
+    /// The mode the screen itself prefers.
+    #[serde(default)]
+    pub preferred: bool,
+}
+
+impl ModeInfo {
+    /// The mode as `compositor.toml` and the `output` action write it.
+    pub fn text(&self) -> String {
+        format_mode(self.width, self.height, Some(self.refresh_mhz))
+    }
+}
+
+/// A connected screen as [`Request::Outputs`] reports it. Unlike
+/// [`OutputInfo`] this also lists screens that are switched off or mirror
+/// another one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeadInfo {
+    /// Connector name, e.g. `eDP-1`.
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// Manufacturer, model and serial number from the EDID; empty when the
+    /// screen does not tell.
+    #[serde(default)]
+    pub make: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub serial: String,
+    /// `MAKE/MODEL/SERIAL`, the identity `compositor.toml` remembers the
+    /// screen by (`edid`); empty without an EDID.
+    #[serde(default)]
+    pub edid: String,
+    /// Size of the panel in millimetres, 0 when unknown.
+    #[serde(default)]
+    pub physical_width_mm: i32,
+    #[serde(default)]
+    pub physical_height_mm: i32,
+    #[serde(default = "powered_default")]
+    pub enabled: bool,
+    /// The screen it shows the picture of, if it mirrors one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<String>,
+    /// Position in the global logical space.
+    #[serde(default)]
+    pub x: i32,
+    #[serde(default)]
+    pub y: i32,
+    #[serde(default = "scale_default")]
+    pub scale: f64,
+    /// The mode in use (kept while the screen is off).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<ModeInfo>,
+    #[serde(default)]
+    pub modes: Vec<ModeInfo>,
+}
+
+fn scale_default() -> f64 {
+    1.0
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -262,6 +339,7 @@ mod tests {
     fn request_round_trip() {
         let requests = [
             Request::State,
+            Request::Outputs,
             Request::Subscribe,
             Request::Action {
                 action: "desktop 2".into(),
@@ -316,5 +394,27 @@ mod tests {
             serde_json::to_string(&Response::ok(None)).ok().as_deref(),
             Some(r#"{"ok":true}"#)
         );
+    }
+
+    #[test]
+    fn heads_read_older_and_sparse_data() {
+        // Only the name is required, so older or trimmed senders still parse.
+        let head: Result<HeadInfo, _> = serde_json::from_str(r#"{"name":"eDP-1"}"#);
+        let head = head.unwrap_or_else(|e| panic!("{e}"));
+        assert!(head.enabled);
+        assert_eq!(head.scale, 1.0);
+        assert!(head.modes.is_empty() && head.mode.is_none() && head.mirror.is_none());
+        let mode = ModeInfo {
+            width: 1920,
+            height: 1080,
+            refresh_mhz: 59_940,
+            preferred: true,
+        };
+        assert_eq!(mode.text(), "1920x1080@59.94");
+        // The state of older compositors and clients is untouched: an
+        // output without the newer fields still parses.
+        let old = r#"{"name":"A","x":0,"y":0,"width":1,"height":1,"scale":1.0,
+            "refresh_mhz":60000,"active_desktop":1,"desktops":[]}"#;
+        assert!(serde_json::from_str::<OutputInfo>(old).is_ok());
     }
 }

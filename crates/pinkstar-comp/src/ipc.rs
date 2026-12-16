@@ -258,6 +258,10 @@ impl Comp {
                 Ok(v) => Response::ok(Some(v)),
                 Err(e) => Response::error(e.to_string()),
             },
+            Request::Outputs => match serde_json::to_value(self.head_infos()) {
+                Ok(v) => Response::ok(Some(v)),
+                Err(e) => Response::error(e.to_string()),
+            },
             Request::Subscribe => {
                 if let Some(conn) = self.ipc.conns.get_mut(&id) {
                     conn.subscribed = true;
@@ -277,7 +281,9 @@ impl Comp {
                 presented,
             } => {
                 let output = match output {
-                    Some(name) => self.output_by_name(&name),
+                    Some(name) => self
+                        .output_by_name(&name)
+                        .or_else(|| self.mirror_output(&name)),
                     None => self.current_output(),
                 };
                 let Some(output) = output else {

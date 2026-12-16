@@ -217,6 +217,10 @@ pub struct Comp {
     /// a click goes elsewhere.
     pub layer_focus: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
 
+    /// Every connected screen, also the ones that are off or mirror
+    /// another one (see `outputs`).
+    pub heads: Vec<crate::outputs::Head>,
+
     pub windows: HashMap<WinId, WinInfo>,
     pub next_window_id: WinId,
     /// Workspaces by output name. They survive unplugging an output so that
@@ -435,6 +439,7 @@ impl Comp {
             space: Space::default(),
             popups: PopupManager::default(),
             layer_focus: None,
+            heads: Vec::new(),
             windows: HashMap::new(),
             next_window_id: 1,
             workspaces: HashMap::new(),

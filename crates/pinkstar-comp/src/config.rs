@@ -12,7 +12,7 @@ use serde::Deserialize;
 use smithay::input::keyboard::{xkb, Keysym, ModifiersState};
 
 /// Version written by this compositor.
-pub const CURRENT_VERSION: i64 = 2;
+pub const CURRENT_VERSION: i64 = 3;
 
 /// The commented default file, written on first start.
 pub const DEFAULT_FILE: &str = include_str!("../compositor.toml");
@@ -160,23 +160,337 @@ pub fn set_terminal_opacity(text: &str, opacity: f32) -> String {
     result
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct OutputConfig {
-    /// Connector name such as the one shown by `pinkstarctl state`.
-    pub name: String,
-    #[serde(default = "default_scale")]
-    pub scale: f64,
-    /// Position in the global space; outputs without one are placed side by
-    /// side from left to right.
-    #[serde(default)]
-    pub x: Option<i32>,
-    #[serde(default)]
-    pub y: Option<i32>,
+/// A mode as `compositor.toml` names it: `WIDTHxHEIGHT@HZ`, the rate being
+/// optional.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModeSpec {
+    pub width: i32,
+    pub height: i32,
+    pub refresh_mhz: Option<i32>,
 }
 
-fn default_scale() -> f64 {
-    1.0
+impl ModeSpec {
+    pub fn parse(text: &str) -> Option<Self> {
+        pinkstar_ipc::parse_mode(text).map(|(width, height, refresh_mhz)| Self {
+            width,
+            height,
+            refresh_mhz,
+        })
+    }
+
+    pub fn text(&self) -> String {
+        pinkstar_ipc::format_mode(self.width, self.height, self.refresh_mhz)
+    }
+
+    /// The best of `modes` (`(width, height, refresh_mhz)`) for this wish:
+    /// the same size and the nearest rate, which may be off by up to one
+    /// hertz because files usually say `@60` for 59.94 or 60.01 Hz. Without
+    /// a rate the highest one wins.
+    pub fn pick(&self, modes: &[(i32, i32, i32)]) -> Option<(i32, i32, i32)> {
+        let same_size = modes
+            .iter()
+            .copied()
+            .filter(|(w, h, _)| (*w, *h) == (self.width, self.height));
+        match self.refresh_mhz {
+            None => same_size.max_by_key(|(_, _, mhz)| *mhz),
+            Some(wanted) => same_size
+                .filter(|(_, _, mhz)| (mhz - wanted).abs() <= 1000)
+                .min_by_key(|(_, _, mhz)| (mhz - wanted).abs()),
+        }
+    }
+}
+
+/// Scales a screen may have.
+pub const SCALE_RANGE: (f64, f64) = (0.5, 4.0);
+
+/// Scales are kept on the grid of the fractional-scale protocol (1/120),
+/// so clients are told exactly the value that is in effect.
+pub fn snap_scale(scale: f64) -> f64 {
+    (scale * 120.0).round() / 120.0
+}
+
+/// One `[[output]]` entry: what the user chose for a screen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutputConfig {
+    /// Connector name such as the one shown by `pinkstarctl outputs`.
+    pub name: String,
+    /// `MAKE/MODEL/SERIAL` from the EDID of the screen the entry was made
+    /// for. With it, the entry follows that screen to another connector
+    /// and does not apply to a different screen on the same connector.
+    pub edid: Option<String>,
+    /// Missing: chosen after the pixel density of the screen.
+    pub scale: Option<f64>,
+    /// Position in the global space; outputs without one are placed side by
+    /// side from left to right.
+    pub x: Option<i32>,
+    pub y: Option<i32>,
+    /// Missing: the mode the screen prefers.
+    pub mode: Option<ModeSpec>,
+    pub enabled: bool,
+    /// Name of the screen whose picture this one shows.
+    pub mirror: Option<String>,
+}
+
+impl OutputConfig {
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            edid: None,
+            scale: None,
+            x: None,
+            y: None,
+            mode: None,
+            enabled: true,
+            mirror: None,
+        }
+    }
+
+    /// How well the entry fits a connected screen: 3 for the same screen on
+    /// the same connector, 2 for the same screen elsewhere, 1 for the same
+    /// connector when either side has no EDID to compare, 0 for no match.
+    fn fit(&self, name: &str, edid: &str) -> u8 {
+        match (self.edid.as_deref(), edid.is_empty()) {
+            (Some(own), false) if own == edid => 2 + u8::from(self.name == name),
+            (Some(_), false) => 0,
+            _ => u8::from(self.name == name),
+        }
+    }
+}
+
+/// Index of the entry for a screen among `(name, edid)` pairs.
+fn best_output<'a>(
+    entries: impl Iterator<Item = &'a OutputConfig>,
+    name: &str,
+    edid: &str,
+) -> Option<usize> {
+    let mut best: Option<(usize, u8)> = None;
+    for (i, entry) in entries.enumerate() {
+        let fit = entry.fit(name, edid);
+        if fit > best.map(|(_, f)| f).unwrap_or(0) {
+            best = Some((i, fit));
+        }
+    }
+    best.map(|(i, _)| i)
+}
+
+/// `[[output]]` as it stands in the file.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OutputEntry {
+    name: String,
+    #[serde(default)]
+    edid: Option<String>,
+    #[serde(default)]
+    scale: Option<f64>,
+    #[serde(default)]
+    x: Option<i32>,
+    #[serde(default)]
+    y: Option<i32>,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default = "enabled_default")]
+    enabled: bool,
+    #[serde(default)]
+    mirror: Option<String>,
+}
+
+fn enabled_default() -> bool {
+    true
+}
+
+impl OutputEntry {
+    fn check(self) -> Result<OutputConfig, String> {
+        let name = &self.name;
+        if name.trim().is_empty() {
+            return Err("[[output]] entry without a name ignored".into());
+        }
+        if let Some(scale) = self.scale {
+            if !scale.is_finite() || !(SCALE_RANGE.0..=SCALE_RANGE.1).contains(&scale) {
+                return Err(format!(
+                    "[[output]] '{name}': scale {scale} out of range 0.5..=4.0, ignored"
+                ));
+            }
+        }
+        let mode = match self.mode.as_deref() {
+            None => None,
+            Some(text) => Some(ModeSpec::parse(text).ok_or_else(|| {
+                format!(
+                    "[[output]] '{name}': mode '{text}' is not WIDTHxHEIGHT@HZ \
+                     (e.g. 1920x1080@60), ignored"
+                )
+            })?),
+        };
+        if self.mirror.as_deref() == Some(name.as_str()) {
+            return Err(format!(
+                "[[output]] '{name}': a screen cannot mirror itself, ignored"
+            ));
+        }
+        Ok(OutputConfig {
+            name: self.name,
+            edid: self.edid.filter(|e| !e.is_empty()),
+            scale: self.scale.map(snap_scale),
+            x: self.x,
+            y: self.y,
+            mode,
+            enabled: self.enabled,
+            mirror: self.mirror.filter(|m| !m.is_empty()),
+        })
+    }
+}
+
+/// A scale as it is written to the file: `1.0`, `1.25`, `1.3333`.
+fn scale_text(scale: f64) -> String {
+    let text = format!("{scale:.4}");
+    let text = text.trim_end_matches('0');
+    if text.ends_with('.') {
+        format!("{text}0")
+    } else {
+        text.to_owned()
+    }
+}
+
+/// A TOML basic string.
+fn toml_string(text: &str) -> String {
+    toml::Value::String(text.to_owned()).to_string()
+}
+
+fn is_header(line: &str) -> bool {
+    line.trim_start().starts_with('[')
+}
+
+/// The value of a `key = value` line without a trailing comment.
+fn line_value(line: &str) -> Option<&str> {
+    let value = line.split_once('=')?.1.trim();
+    let end = if let Some(inner) = value.strip_prefix('"') {
+        // Up to the closing quote; escaped quotes do not end the string.
+        let mut escaped = false;
+        let close = inner.char_indices().find(|(_, c)| {
+            let closes = *c == '"' && !escaped;
+            escaped = *c == '\\' && !escaped;
+            closes
+        })?;
+        close.0 + 2
+    } else {
+        value.find('#').unwrap_or(value.len())
+    };
+    value.get(..end).map(str::trim)
+}
+
+fn line_key(line: &str) -> Option<&str> {
+    let t = line.trim();
+    if t.is_empty() || t.starts_with('#') || t.starts_with('[') {
+        return None;
+    }
+    t.split_once('=').map(|(k, _)| k.trim())
+}
+
+/// Write `entry` into the `[[output]]` list of a config text, keeping
+/// everything else (comments, order, other entries) as it is. The entry
+/// that belongs to the same screen is updated in place; otherwise a new one
+/// is added in front of `[keys]`, where the default file explains outputs.
+pub fn set_output(text: &str, entry: &OutputConfig) -> String {
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    // Existing entries: where each starts and ends and whom it is for.
+    let mut blocks: Vec<(usize, usize, OutputConfig)> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if lines[i].trim() != "[[output]]" {
+            i += 1;
+            continue;
+        }
+        let end = (i + 1..lines.len())
+            .find(|j| is_header(&lines[*j]))
+            .unwrap_or(lines.len());
+        let body = lines[i + 1..end].join("\n");
+        let known = toml::from_str::<toml::Table>(&body).ok().map(|table| {
+            let text_of = |key: &str| table.get(key).and_then(|v| v.as_str()).map(str::to_owned);
+            OutputConfig {
+                edid: text_of("edid").filter(|e| !e.is_empty()),
+                ..OutputConfig::new(&text_of("name").unwrap_or_default())
+            }
+        });
+        if let Some(known) = known {
+            blocks.push((i, end, known));
+        }
+        i = end;
+    }
+    let wanted: [(&str, Option<String>); 8] = [
+        ("name", Some(toml_string(&entry.name))),
+        ("edid", entry.edid.as_deref().map(toml_string)),
+        ("mode", entry.mode.map(|m| toml_string(&m.text()))),
+        ("scale", entry.scale.map(scale_text)),
+        ("x", entry.x.map(|x| x.to_string())),
+        ("y", entry.y.map(|y| y.to_string())),
+        ("enabled", Some(entry.enabled.to_string())),
+        ("mirror", entry.mirror.as_deref().map(toml_string)),
+    ];
+    let found = best_output(
+        blocks.iter().map(|(_, _, known)| known),
+        &entry.name,
+        entry.edid.as_deref().unwrap_or(""),
+    )
+    .and_then(|index| blocks.get(index))
+    .map(|(start, end, _)| (*start, *end));
+    match found {
+        Some((start, mut end)) => {
+            for (key, value) in wanted {
+                let at = (start + 1..end).find(|j| line_key(&lines[*j]) == Some(key));
+                match (at, value) {
+                    // An unchanged line keeps its trailing comment.
+                    (Some(at), Some(value)) if line_value(&lines[at]) == Some(&value) => {}
+                    (Some(at), Some(value)) => {
+                        let indent: String = lines[at]
+                            .chars()
+                            .take_while(|c| c.is_whitespace())
+                            .collect();
+                        lines[at] = format!("{indent}{key} = {value}");
+                    }
+                    (Some(at), None) => {
+                        lines.remove(at);
+                        end -= 1;
+                    }
+                    (None, Some(value)) => {
+                        // After the last value, in front of blank lines and
+                        // of comments that lead over to the next section.
+                        let last = (start..end)
+                            .rev()
+                            .find(|j| *j == start || line_key(&lines[*j]).is_some())
+                            .unwrap_or(start);
+                        let indent: String = lines[last]
+                            .chars()
+                            .take_while(|c| c.is_whitespace())
+                            .collect();
+                        lines.insert(last + 1, format!("{indent}{key} = {value}"));
+                        end += 1;
+                    }
+                    (None, None) => {}
+                }
+            }
+        }
+        None => {
+            let mut block = vec!["[[output]]".to_owned()];
+            block.extend(
+                wanted
+                    .into_iter()
+                    .filter_map(|(key, value)| value.map(|v| format!("{key} = {v}"))),
+            );
+            match lines.iter().position(|l| l.trim() == "[keys]") {
+                Some(at) => {
+                    block.push(String::new());
+                    lines.splice(at..at, block);
+                }
+                None => {
+                    if lines.last().is_some_and(|l| !l.trim().is_empty()) {
+                        lines.push(String::new());
+                    }
+                    lines.extend(block);
+                }
+            }
+        }
+    }
+    let mut result = lines.join("\n");
+    result.push('\n');
+    result
 }
 
 /// Modifier set of a key binding.
@@ -242,9 +556,20 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Scale configured for an output.
-    pub fn output(&self, name: &str) -> Option<&OutputConfig> {
-        self.outputs.iter().find(|o| o.name == name)
+    /// What the user chose for a connected screen, found by its EDID
+    /// identity (`MAKE/MODEL/SERIAL`, empty when unknown) and its connector
+    /// name.
+    pub fn output(&self, name: &str, edid: &str) -> Option<&OutputConfig> {
+        best_output(self.outputs.iter(), name, edid).and_then(|i| self.outputs.get(i))
+    }
+
+    /// Put `entry` in the place of the one for the same screen, or add it.
+    pub fn set_output(&mut self, entry: OutputConfig) {
+        let edid = entry.edid.clone().unwrap_or_default();
+        match best_output(self.outputs.iter(), &entry.name, &edid) {
+            Some(i) => self.outputs[i] = entry,
+            None => self.outputs.push(entry),
+        }
     }
 
     pub fn binding(&self, mods: Mods, trigger: Trigger) -> Option<&Action> {
@@ -503,6 +828,9 @@ fn version_of(doc: &toml::Table, warnings: &mut Vec<String>) -> i64 {
 /// settings lived in `[keyboard]` (`layout`, `variant`, `options`) and the
 /// gap was a top level `gaps` key. Version 1 still held `[input]`,
 /// `[animations]` and `[background]`; they are taken out into [`Legacy`].
+/// Up to version 2 an `[[output]]` entry without `scale` meant scale 1;
+/// since version 3 a missing scale is chosen after the pixel density, so
+/// older entries get their `scale = 1.0` spelled out.
 pub fn migrate(mut doc: toml::Table, warnings: &mut Vec<String>) -> (toml::Table, Legacy) {
     let version = version_of(&doc, warnings);
     if version > CURRENT_VERSION {
@@ -564,6 +892,15 @@ pub fn migrate(mut doc: toml::Table, warnings: &mut Vec<String>) -> (toml::Table
         ] {
             if doc.remove(name).is_some() {
                 warnings.push(format!("[{name}] moved to {file}, ignored here"));
+            }
+        }
+    }
+    if version < 3 {
+        if let Some(toml::Value::Array(outputs)) = doc.get_mut("output") {
+            for output in outputs {
+                if let toml::Value::Table(output) = output {
+                    output.entry("scale").or_insert(toml::Value::Float(1.0));
+                }
             }
         }
     }
@@ -654,14 +991,11 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         match outputs {
             toml::Value::Array(items) => {
                 for item in items {
-                    match item.try_into::<OutputConfig>() {
-                        Ok(o) if o.scale.is_finite() && (0.5..=4.0).contains(&o.scale) => {
-                            config.outputs.push(o)
-                        }
-                        Ok(o) => warnings.push(format!(
-                            "[[output]] '{}': scale {} out of range 0.5..=4.0, ignored",
-                            o.name, o.scale
-                        )),
+                    match item.try_into::<OutputEntry>() {
+                        Ok(entry) => match entry.check() {
+                            Ok(o) => config.outputs.push(o),
+                            Err(e) => warnings.push(e),
+                        },
                         Err(e) => warnings.push(format!(
                             "[[output]] entry ignored: {}",
                             e.to_string().trim()
@@ -888,7 +1222,8 @@ mod tests {
         let (doc, legacy) = migrate(doc, &mut warnings);
         let layouts = legacy.input.map(|i| i.keyboard.layouts);
         assert_eq!(layouts, Some(vec!["fr".to_owned()]));
-        assert_eq!(doc.get("version").and_then(|v| v.as_integer()), Some(2));
+        let version = doc.get("version").and_then(|v| v.as_integer());
+        assert_eq!(version, Some(CURRENT_VERSION));
     }
 
     #[test]
@@ -1017,8 +1352,221 @@ mod tests {
         "#;
         let (config, warnings) = parse(text);
         assert_eq!(config.outputs.len(), 1);
-        assert_eq!(config.output("A-1").map(|o| o.scale), Some(1.5));
+        assert_eq!(config.output("A-1", "").and_then(|o| o.scale), Some(1.5));
         assert_eq!(warnings.len(), 2);
+    }
+
+    #[test]
+    fn output_entries_with_mode_state_and_mirror() {
+        let text = r#"
+            version = 3
+            [[output]]
+            name = "DP-1"
+            edid = "DEL/DELL U2720Q/ABC"
+            mode = "3840x2160@60"
+            scale = 1.5
+            x = 1920
+            y = 0
+            [[output]]
+            name = "HDMI-A-1"
+            enabled = false
+            [[output]]
+            name = "HDMI-A-2"
+            mirror = "DP-1"
+            [[output]]
+            name = "bad-mode"
+            mode = "big"
+            [[output]]
+            name = "self"
+            mirror = "self"
+            [[output]]
+            name = "unknown-key"
+            rotate = 90
+        "#;
+        let (config, warnings) = parse(text);
+        assert_eq!(warnings.len(), 3, "{warnings:?}");
+        assert_eq!(config.outputs.len(), 3);
+        let dp = &config.outputs[0];
+        assert_eq!(
+            dp.mode,
+            Some(ModeSpec {
+                width: 3840,
+                height: 2160,
+                refresh_mhz: Some(60_000)
+            })
+        );
+        assert_eq!(
+            (dp.scale, dp.x, dp.y, dp.enabled),
+            (Some(1.5), Some(1920), Some(0), true)
+        );
+        assert!(!config.outputs[1].enabled);
+        // No scale since version 3: left to the pixel density.
+        assert_eq!(config.outputs[1].scale, None);
+        assert_eq!(config.outputs[2].mirror.as_deref(), Some("DP-1"));
+    }
+
+    #[test]
+    fn older_output_entries_keep_scale_one() {
+        for version in ["", "version = 1", "version = 2"] {
+            let text = format!("{version}\n[[output]]\nname = \"A-1\"\nx = 10\n");
+            let (config, _) = parse(&text);
+            assert_eq!(config.outputs[0].scale, Some(1.0), "{version}");
+            assert_eq!(config.outputs[0].x, Some(10));
+            assert!(config.outputs[0].enabled);
+        }
+        let (config, _) = parse("version = 2\n[[output]]\nname = \"A-1\"\nscale = 1.25\n");
+        assert_eq!(config.outputs[0].scale, Some(1.25));
+    }
+
+    #[test]
+    fn entries_follow_the_screen_and_the_connector() {
+        let entry = |name: &str, edid: Option<&str>, x: i32| OutputConfig {
+            edid: edid.map(str::to_owned),
+            x: Some(x),
+            ..OutputConfig::new(name)
+        };
+        let config = Config {
+            outputs: vec![
+                entry("DP-1", Some("DEL/U27/1"), 1),
+                entry("DP-2", Some("DEL/U27/2"), 2),
+                entry("HDMI-A-1", None, 3),
+                entry("DP-2", Some("AOC/Q27/9"), 4),
+            ],
+            ..Config::default()
+        };
+        let x = |name: &str, edid: &str| config.output(name, edid).and_then(|o| o.x);
+        // The same screen on its connector, then on another connector.
+        assert_eq!(x("DP-2", "DEL/U27/2"), Some(2));
+        assert_eq!(x("DP-3", "DEL/U27/1"), Some(1));
+        assert_eq!(x("DP-2", "AOC/Q27/9"), Some(4));
+        // Another screen on a connector whose entry names a screen: unknown.
+        assert_eq!(x("DP-1", "SAM/S24/7"), None);
+        // Entries without EDID go by the connector, and a screen without
+        // EDID takes the entry of its connector.
+        assert_eq!(x("HDMI-A-1", "SAM/S24/7"), Some(3));
+        assert_eq!(x("DP-1", ""), Some(1));
+        assert_eq!(x("VGA-1", ""), None);
+    }
+
+    #[test]
+    fn mode_wishes_pick_the_nearest_rate() {
+        let modes = [
+            (1920, 1080, 60_000),
+            (1920, 1080, 59_940),
+            (1920, 1080, 143_981),
+            (1280, 720, 60_000),
+        ];
+        let pick = |text: &str| ModeSpec::parse(text).and_then(|m| m.pick(&modes));
+        assert_eq!(pick("1920x1080@60"), Some((1920, 1080, 60_000)));
+        assert_eq!(pick("1920x1080@59.94"), Some((1920, 1080, 59_940)));
+        assert_eq!(pick("1920x1080@144"), Some((1920, 1080, 143_981)));
+        assert_eq!(pick("1920x1080"), Some((1920, 1080, 143_981)));
+        assert_eq!(pick("1920x1080@75"), None);
+        assert_eq!(pick("1024x768@60"), None);
+    }
+
+    #[test]
+    fn scales_stay_on_the_protocol_grid() {
+        assert_eq!(snap_scale(1.25), 1.25);
+        assert_eq!(snap_scale(1.5), 1.5);
+        // wl_fixed cannot say 1.3 exactly; the grid value is what counts.
+        assert!((snap_scale(1.30078125) - 1.3).abs() < 1e-9);
+        assert_eq!(scale_text(1.0), "1.0");
+        assert_eq!(scale_text(1.25), "1.25");
+        assert_eq!(scale_text(snap_scale(4.0 / 3.0)), "1.3333");
+        assert_eq!(snap_scale(1.3333), snap_scale(4.0 / 3.0));
+    }
+
+    fn full_entry() -> OutputConfig {
+        OutputConfig {
+            name: "DP-1".into(),
+            edid: Some("DEL/DELL U2720Q/ABC".into()),
+            scale: Some(1.5),
+            x: Some(1920),
+            y: Some(-200),
+            mode: ModeSpec::parse("3840x2160@59.997"),
+            enabled: true,
+            mirror: None,
+        }
+    }
+
+    #[test]
+    fn output_is_added_to_the_default_file_with_everything_else_kept() {
+        let entry = full_entry();
+        let text = set_output(DEFAULT_FILE, &entry);
+        let (config, warnings) = parse(&text);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(config.outputs, vec![entry]);
+        // Every line of the original is still there, in order.
+        let mut rest = text.lines();
+        for line in DEFAULT_FILE.lines() {
+            assert!(rest.any(|l| l == line), "lost: {line}");
+        }
+        // The entry sits where the file explains outputs, before the keys.
+        let at = |needle: &str| text.find(needle).unwrap_or(usize::MAX);
+        assert!(at("# [[output]]") < at("\n[[output]]"));
+        assert!(at("\n[[output]]") < at("\n[keys]"));
+        let (defaults, _) = parse(DEFAULT_FILE);
+        assert_eq!(config.bindings, defaults.bindings);
+    }
+
+    #[test]
+    fn output_is_updated_in_place_with_comments_kept() {
+        let text = "version = 3\n\n# Mein Monitor\n[[output]]\n  name = \"DP-1\"  # links\n  \
+                    # Skalierung\n  scale = 1.0\n  mirror = \"eDP-1\"\n\n# Der andere\n\
+                    [[output]]\nname = \"eDP-1\"\nscale = 2.0\n\n[keys]\n\"Super+q\" = \"close\"\n";
+        let mut entry = full_entry();
+        entry.edid = None;
+        entry.enabled = false;
+        let changed = set_output(text, &entry);
+        let (config, warnings) = parse(&changed);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(config.outputs.len(), 2);
+        assert_eq!(config.outputs[0], entry);
+        assert_eq!(config.outputs[1].scale, Some(2.0));
+        for kept in [
+            "# Mein Monitor",
+            "# links",
+            "  # Skalierung",
+            "# Der andere",
+            "\"Super+q\" = \"close\"",
+        ] {
+            assert!(changed.contains(kept), "lost {kept}: {changed}");
+        }
+        assert!(!changed.contains("mirror"));
+        assert!(
+            changed.contains("  mode = \"3840x2160@59.997\""),
+            "{changed}"
+        );
+        // Writing the same entry again changes nothing.
+        assert_eq!(set_output(&changed, &entry), changed);
+    }
+
+    #[test]
+    fn output_entries_of_other_screens_are_left_alone() {
+        let text = "version = 3\n[[output]]\nname = \"DP-1\"\nedid = \"AOC/Q27/9\"\nscale = 1.0\n";
+        let entry = full_entry();
+        let changed = set_output(text, &entry);
+        let (config, warnings) = parse(&changed);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        // Same connector, different screen: a second entry.
+        assert_eq!(config.outputs.len(), 2);
+        assert_eq!(config.outputs[0].edid.as_deref(), Some("AOC/Q27/9"));
+        assert_eq!(config.outputs[1], entry);
+        let appended = set_output("version = 3\n", &OutputConfig::new("X-1"));
+        assert_eq!(parse(&appended).0.outputs, vec![OutputConfig::new("X-1")]);
+    }
+
+    #[test]
+    fn config_set_output_replaces_or_adds() {
+        let mut config = Config::default();
+        config.set_output(full_entry());
+        let mut moved = full_entry();
+        moved.x = Some(0);
+        config.set_output(moved.clone());
+        assert_eq!(config.outputs, vec![moved]);
+        config.set_output(OutputConfig::new("eDP-1"));
+        assert_eq!(config.outputs.len(), 2);
     }
 
     #[test]

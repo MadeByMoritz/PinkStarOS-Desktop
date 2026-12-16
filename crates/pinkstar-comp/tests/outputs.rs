@@ -80,3 +80,120 @@ fn a_user_choice_of_output_wins_over_the_old_home() {
     hotplug(&comp, "HEADLESS-2");
     assert_eq!(window(&comp, "stays").output, "HEADLESS-3");
 }
+
+fn heads(comp: &Compositor) -> Vec<pinkstar_ipc::HeadInfo> {
+    let r = ipc(comp, &Request::Outputs);
+    serde_json::from_value(r.data.unwrap_or_default()).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn head(comp: &Compositor, name: &str) -> pinkstar_ipc::HeadInfo {
+    heads(comp)
+        .into_iter()
+        .find(|h| h.name == name)
+        .unwrap_or_else(|| panic!("{name} missing"))
+}
+
+/// What is on the screen of one output, as last presented.
+fn shown(comp: &Compositor, output: &str, x: u32, y: u32) -> [u8; 4] {
+    let path = comp.dir.join(format!("{output}.png"));
+    let r = ipc(
+        comp,
+        &Request::Screenshot {
+            path: path.to_string_lossy().into_owned(),
+            output: Some(output.into()),
+            presented: true,
+        },
+    );
+    assert!(r.ok, "{:?}", r.error);
+    read_pixel(&path, x, y)
+}
+
+fn settle() {
+    std::thread::sleep(Duration::from_millis(500));
+}
+
+#[test]
+fn a_mirror_shows_the_picture_of_its_source() {
+    let comp = start_with("mirror", &["--outputs", "2"], &[]);
+    action(&comp, "output HEADLESS-2 mode 1024x768@60");
+    action(&comp, "output HEADLESS-2 mirror HEADLESS-1");
+    action(&comp, "output HEADLESS-1 mode 1280x720@60");
+    assert_eq!(state(&comp).outputs.len(), 1);
+    let mirror = head(&comp, "HEADLESS-2");
+    assert_eq!(mirror.mirror.as_deref(), Some("HEADLESS-1"));
+    let mut w = open_window(&comp, "mirrored");
+    w.draw([0, 200, 0, 255]);
+    settle();
+    let id = window(&comp, "mirrored").id;
+    action(&comp, &format!("window {id} fullscreen"));
+    w.draw([0, 200, 0, 255]);
+    settle();
+    let at = window(&comp, "mirrored");
+    // 1280 x 720 becomes 1024 x 576 with 96 rows free above and below.
+    let (x, y) = (at.x as f64 + 200.0, at.y as f64 + 150.0);
+    let (mx, my) = ((x * 0.8) as u32, (y * 0.8) as u32 + 96);
+    assert!(close_to(
+        shown(&comp, "HEADLESS-1", x as u32, y as u32),
+        [0, 200, 0],
+        2
+    ));
+    let p = shown(&comp, "HEADLESS-2", mx, my);
+    assert!(close_to(p, [0, 200, 0], 2), "{p:?} at {mx},{my}");
+    // A change of the source alone reaches the mirror.
+    w.draw([200, 0, 0, 255]);
+    settle();
+    let p = shown(&comp, "HEADLESS-2", mx, my);
+    assert!(close_to(p, [0, 0, 200], 2), "{p:?}");
+
+    action(&comp, "output HEADLESS-2 mirror off");
+    assert_eq!(state(&comp).outputs.len(), 2);
+    assert_eq!(head(&comp, "HEADLESS-2").mirror, None);
+}
+
+#[test]
+fn screens_switch_modes_and_go_off() {
+    let comp = start_with(
+        "modes",
+        &["--outputs", "2"],
+        &[("PINKSTAR_HEADLESS_BROKEN_MODE", "640x480@60")],
+    );
+    let mut w = open_window(&comp, "moves");
+    w.draw([0, 200, 0, 255]);
+    settle();
+    let id = window(&comp, "moves").id;
+    action(&comp, &format!("window {id} activate"));
+    action(&comp, "move-to-output right");
+    assert_eq!(window(&comp, "moves").output, "HEADLESS-2");
+
+    action(&comp, "output HEADLESS-2 mode 1280x720@60");
+    let mode = head(&comp, "HEADLESS-2").mode.map(|m| (m.width, m.height));
+    assert_eq!(mode, Some((1280, 720)));
+    // A screen that refuses a mode keeps the one it had.
+    let r = ipc(
+        &comp,
+        &Request::Action {
+            action: "output HEADLESS-2 mode 640x480@60".into(),
+        },
+    );
+    assert!(!r.ok);
+    let mode = head(&comp, "HEADLESS-2").mode.map(|m| (m.width, m.height));
+    assert_eq!(mode, Some((1280, 720)));
+
+    action(&comp, "output HEADLESS-2 disable");
+    assert_eq!(state(&comp).outputs.len(), 1);
+    assert!(!head(&comp, "HEADLESS-2").enabled);
+    assert_eq!(window(&comp, "moves").output, "HEADLESS-1");
+    // The last screen stays on.
+    let r = ipc(
+        &comp,
+        &Request::Action {
+            action: "output HEADLESS-1 disable".into(),
+        },
+    );
+    assert!(!r.ok);
+    action(&comp, "output HEADLESS-2 enable");
+    assert_eq!(window(&comp, "moves").output, "HEADLESS-2");
+    // The setup is remembered.
+    let text = std::fs::read_to_string(comp.dir.join("compositor.toml")).unwrap_or_default();
+    assert!(text.contains("mode = \"1280x720@60\""), "{text}");
+}

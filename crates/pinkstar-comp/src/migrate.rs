@@ -50,10 +50,56 @@ fn text_version(text: &str) -> Option<i64> {
     }
 }
 
-/// Cut the moved sections out of `text` and set `version` to the current
-/// one. Comments that follow the last value of a removed section belong to
-/// the next one and stay.
+/// Spell out `scale = 1.0` in every `[[output]]` entry that has no scale:
+/// up to version 2 that was the meaning of a missing scale, since version 3
+/// it means "after the pixel density".
+fn pin_output_scales(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        out.push(lines[i].to_owned());
+        if header_name(lines[i]) != Some("output") || !lines[i].trim().starts_with("[[") {
+            i += 1;
+            continue;
+        }
+        let end = (i + 1..lines.len())
+            .find(|j| header_name(lines[*j]).is_some())
+            .unwrap_or(lines.len());
+        let key = |line: &str| line.split('=').next().map(str::trim).map(str::to_owned);
+        let has_scale =
+            (i + 1..end).any(|j| is_content(lines[j]) && key(lines[j]).as_deref() == Some("scale"));
+        // After the last value, so comments leading to the next section stay
+        // with that section.
+        let last = (i + 1..end).rev().find(|j| is_content(lines[*j]));
+        for (j, line) in lines.iter().enumerate().take(end).skip(i + 1) {
+            out.push((*line).to_owned());
+            if !has_scale && Some(j) == last {
+                let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
+                out.push(format!("{indent}scale = 1.0"));
+            }
+        }
+        if !has_scale && last.is_none() {
+            out.push("scale = 1.0".into());
+        }
+        i = end;
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
+}
+
+/// Cut the moved sections out of `text`, spell out what changed its
+/// meaning and set `version` to the current one. Comments that follow the
+/// last value of a removed section belong to the next one and stay.
 pub fn rewrite(text: &str) -> String {
+    let pinned;
+    let text = if text_version(text).is_some_and(|v| v < 3) {
+        pinned = pin_output_scales(text);
+        pinned.as_str()
+    } else {
+        text
+    };
     let lines: Vec<&str> = text.lines().collect();
     let mut keep = vec![true; lines.len()];
     let headers: Vec<usize> = (0..lines.len())
@@ -317,7 +363,7 @@ app_ids = ["foot"]
         assert!(!out.contains("[animations]"));
         assert!(!out.contains("[background]"));
         assert!(!out.contains("keyboard_layout"));
-        assert!(out.contains("version = 2\n"));
+        assert!(out.contains("version = 3\n"));
         assert!(out.contains("# Ausgaben (Monitore).\n# [[output]]"));
         assert!(out.contains("\"Super+Return\" = \"spawn alacritty\""));
         assert!(out.contains("[cursor]\ntheme = \"\"\nsize = 32"));
@@ -337,7 +383,7 @@ app_ids = ["foot"]
         let (config, warnings) = parse(&out);
         assert!(warnings.is_empty(), "{warnings:?}\n{out}");
         assert_eq!(config.layout.gaps, 12);
-        assert!(out.starts_with("version = 2\n"), "{out}");
+        assert!(out.starts_with("version = 3\n"), "{out}");
     }
 
     #[test]
@@ -419,5 +465,43 @@ app_ids = ["foot"]
     fn default_file_needs_no_migration() {
         assert_eq!(text_version(DEFAULT_FILE), Some(CURRENT_VERSION));
         assert_eq!(rewrite(DEFAULT_FILE), DEFAULT_FILE);
+    }
+
+    #[test]
+    fn version_two_outputs_keep_their_scale_of_one() {
+        let v2 = "version = 2\n\n[layout]\ngaps = 4\n\n# Links\n[[output]]\n  name = \"DP-1\"\n  x = 0\n\n\
+                  # Rechts, mit eigener Skalierung\n[[output]]\nname = \"DP-2\"\nscale = 1.5\n\n\
+                  [[output]]\nname = \"DP-3\"\n# Tasten\n[keys]\n\"Super+q\" = \"close\"\n";
+        let out = rewrite(v2);
+        assert!(out.starts_with("version = 3\n"), "{out}");
+        assert!(
+            out.contains("  name = \"DP-1\"\n  x = 0\n  scale = 1.0\n\n# Rechts"),
+            "{out}"
+        );
+        assert!(
+            out.contains("name = \"DP-3\"\nscale = 1.0\n# Tasten\n[keys]"),
+            "{out}"
+        );
+        assert_eq!(out.matches("scale = ").count(), 3, "{out}");
+        let (old, _) = parse(v2);
+        let (new, warnings) = parse(&out);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(old, new);
+        let scales: Vec<_> = new.outputs.iter().map(|o| o.scale).collect();
+        assert_eq!(scales, vec![Some(1.0), Some(1.5), Some(1.0)]);
+        // A current file is not touched: a missing scale stays missing.
+        let v3 = "version = 3\n[[output]]\nname = \"DP-1\"\n";
+        assert_eq!(rewrite(v3), v3);
+
+        let (dir, store) = temp_store("outputs-v2");
+        let path = dir.join("compositor.toml");
+        std::fs::write(&path, v2).unwrap();
+        let notes = migrate_file(&path, &store).unwrap();
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), out);
+        assert_eq!(std::fs::read_to_string(backup_path(&path, 2)).unwrap(), v2);
+        // A second run finds nothing to do.
+        assert!(migrate_file(&path, &store).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

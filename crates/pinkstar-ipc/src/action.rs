@@ -47,6 +47,114 @@ impl FromStr for Direction {
     }
 }
 
+/// A change to one screen, see [`Action::Output`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum OutputOp {
+    /// Resolution in device pixels and, optionally, the refresh rate in
+    /// millihertz; without a rate the compositor picks the best one.
+    Mode {
+        width: i32,
+        height: i32,
+        refresh_mhz: Option<i32>,
+    },
+    /// Scale in thousandths (1250 is 1.25), so the action stays hashable.
+    Scale(u32),
+    /// Top left corner in the global logical space.
+    Position(i32, i32),
+    Enable,
+    Disable,
+    /// Show the same picture as another screen, or stop doing so.
+    Mirror(Option<String>),
+}
+
+/// Parse `WIDTHxHEIGHT` or `WIDTHxHEIGHT@HZ` (the rate may have decimals).
+pub fn parse_mode(text: &str) -> Option<(i32, i32, Option<i32>)> {
+    let (size, rate) = match text.split_once('@') {
+        Some((size, rate)) => (size, Some(rate)),
+        None => (text, None),
+    };
+    let (w, h) = size.split_once(['x', 'X'])?;
+    let w: i32 = w.trim().parse().ok().filter(|w| (1..=65_535).contains(w))?;
+    let h: i32 = h.trim().parse().ok().filter(|h| (1..=65_535).contains(h))?;
+    let rate = match rate {
+        None => None,
+        Some(rate) => {
+            let hz: f64 = rate.trim().trim_end_matches("Hz").trim().parse().ok()?;
+            if !hz.is_finite() || !(1.0..=1000.0).contains(&hz) {
+                return None;
+            }
+            Some((hz * 1000.0).round() as i32)
+        }
+    };
+    Some((w, h, rate))
+}
+
+/// Write a mode like [`parse_mode`] reads it: `1920x1080@60`,
+/// `2560x1440@59.951`.
+pub fn format_mode(width: i32, height: i32, refresh_mhz: Option<i32>) -> String {
+    match refresh_mhz {
+        None => format!("{width}x{height}"),
+        Some(mhz) => format!("{width}x{height}@{}", format_thousandths(i64::from(mhz))),
+    }
+}
+
+/// `1250` as `1.25`, `60000` as `60`.
+fn format_thousandths(value: i64) -> String {
+    let text = format!("{}.{:03}", value / 1000, value % 1000);
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+impl fmt::Display for OutputOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            OutputOp::Mode {
+                width,
+                height,
+                refresh_mhz,
+            } => write!(f, "mode {}", format_mode(*width, *height, *refresh_mhz)),
+            OutputOp::Scale(s) => write!(f, "scale {}", format_thousandths(i64::from(*s))),
+            OutputOp::Position(x, y) => write!(f, "position {x} {y}"),
+            OutputOp::Enable => f.write_str("enable"),
+            OutputOp::Disable => f.write_str("disable"),
+            OutputOp::Mirror(Some(source)) => write!(f, "mirror {}", quote_word(source)),
+            OutputOp::Mirror(None) => f.write_str("mirror off"),
+        }
+    }
+}
+
+fn parse_output_op(words: &[String]) -> Result<OutputOp, ParseActionError> {
+    let err = |text: &str| Err(ParseActionError(text.to_owned()));
+    match words {
+        [verb, mode] if verb == "mode" => match parse_mode(mode) {
+            Some((width, height, refresh_mhz)) => Ok(OutputOp::Mode {
+                width,
+                height,
+                refresh_mhz,
+            }),
+            None => err("output mode wants WIDTHxHEIGHT or WIDTHxHEIGHT@HZ, e.g. 1920x1080@60"),
+        },
+        [verb, scale] if verb == "scale" => match scale.parse::<f64>() {
+            Ok(s) if s.is_finite() && (0.5..=4.0).contains(&s) => {
+                Ok(OutputOp::Scale((s * 1000.0).round() as u32))
+            }
+            _ => err("output scale wants a number from 0.5 to 4, e.g. 1.25"),
+        },
+        [verb, x, y] if verb == "position" => match (x.parse(), y.parse()) {
+            (Ok(x), Ok(y)) => Ok(OutputOp::Position(x, y)),
+            _ => err("output position wants two whole numbers: x y"),
+        },
+        [verb] if verb == "enable" => Ok(OutputOp::Enable),
+        [verb] if verb == "disable" => Ok(OutputOp::Disable),
+        [verb, source] if verb == "mirror" && !source.is_empty() => {
+            Ok(OutputOp::Mirror((source != "off").then(|| source.clone())))
+        }
+        _ => err(
+            "output wants: <name> mode <WxH[@Hz]> | scale <s> | position <x> <y> | enable | \
+             disable | mirror <name|off>",
+        ),
+    }
+}
+
 /// Something the compositor can do.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Action {
@@ -110,6 +218,8 @@ pub enum Action {
     Logout,
     /// Turn all screens off until the next input.
     ScreenOff,
+    /// Change one screen (by name) and remember it in `compositor.toml`.
+    Output(String, OutputOp),
     Quit,
 }
 
@@ -301,6 +411,12 @@ impl FromStr for Action {
             "lock" => no_arg(Action::Lock),
             "logout" => no_arg(Action::Logout),
             "screen-off" => no_arg(Action::ScreenOff),
+            "output" => match split_words(rest)?.split_first() {
+                Some((name, op)) if !name.is_empty() => {
+                    Ok(Action::Output(name.clone(), parse_output_op(op)?))
+                }
+                _ => Err(ParseActionError("output needs the name of a screen".into())),
+            },
             "quit" => no_arg(Action::Quit),
             "" => Err(ParseActionError("empty action".into())),
             other => Err(ParseActionError(format!("unknown action '{other}'"))),
@@ -346,6 +462,7 @@ impl fmt::Display for Action {
             Action::Lock => f.write_str("lock"),
             Action::Logout => f.write_str("logout"),
             Action::ScreenOff => f.write_str("screen-off"),
+            Action::Output(name, op) => write!(f, "output {} {op}", quote_word(name)),
             Action::Quit => f.write_str("quit"),
         }
     }
@@ -452,10 +569,100 @@ mod tests {
             Action::BackgroundNext,
             Action::BackgroundSet("/home/u/My Pictures/it's.jpg".into()),
             Action::BackgroundSet("/a/b.png".into()),
+            Action::Output(
+                "DP-1".into(),
+                OutputOp::Mode {
+                    width: 2560,
+                    height: 1440,
+                    refresh_mhz: Some(59_951),
+                },
+            ),
+            Action::Output(
+                "DP-1".into(),
+                OutputOp::Mode {
+                    width: 1920,
+                    height: 1080,
+                    refresh_mhz: None,
+                },
+            ),
+            Action::Output("eDP-1".into(), OutputOp::Scale(1250)),
+            Action::Output("eDP-1".into(), OutputOp::Position(-1920, 40)),
+            Action::Output("HDMI-A-1".into(), OutputOp::Enable),
+            Action::Output("HDMI-A-1".into(), OutputOp::Disable),
+            Action::Output("HDMI-A-1".into(), OutputOp::Mirror(Some("eDP-1".into()))),
+            Action::Output("HDMI-A-1".into(), OutputOp::Mirror(None)),
         ];
         for action in actions {
             let text = action.to_string();
             assert_eq!(text.parse::<Action>().ok(), Some(action), "{text}");
         }
+    }
+
+    #[test]
+    fn output_actions() {
+        assert_eq!(
+            parse("output eDP-1 mode 1920x1080@60"),
+            Some(Action::Output(
+                "eDP-1".into(),
+                OutputOp::Mode {
+                    width: 1920,
+                    height: 1080,
+                    refresh_mhz: Some(60_000),
+                }
+            ))
+        );
+        assert_eq!(
+            parse("output eDP-1 scale 1.5"),
+            Some(Action::Output("eDP-1".into(), OutputOp::Scale(1500)))
+        );
+        assert_eq!(
+            Action::Output("A".into(), OutputOp::Scale(1250)).to_string(),
+            "output A scale 1.25"
+        );
+        for bad in [
+            "output",
+            "output eDP-1",
+            "output eDP-1 mode",
+            "output eDP-1 mode 0x0",
+            "output eDP-1 mode 1920x1080@fast",
+            "output eDP-1 scale 9",
+            "output eDP-1 scale big",
+            "output eDP-1 position 1",
+            "output eDP-1 position a b",
+            "output eDP-1 enable now",
+            "output eDP-1 mirror",
+            "output eDP-1 rotate 90",
+        ] {
+            assert_eq!(parse(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn modes_as_text() {
+        assert_eq!(parse_mode("1920x1080"), Some((1920, 1080, None)));
+        assert_eq!(parse_mode("1920x1080@60"), Some((1920, 1080, Some(60_000))));
+        assert_eq!(
+            parse_mode("2560x1440@59.951"),
+            Some((2560, 1440, Some(59_951)))
+        );
+        assert_eq!(
+            parse_mode("3840X2160@60Hz"),
+            Some((3840, 2160, Some(60_000)))
+        );
+        for bad in [
+            "",
+            "1920",
+            "1920x",
+            "x1080",
+            "1920x1080@",
+            "1920x1080@0",
+            "-1x5",
+        ] {
+            assert_eq!(parse_mode(bad), None, "{bad}");
+        }
+        assert_eq!(format_mode(1920, 1080, Some(60_000)), "1920x1080@60");
+        assert_eq!(format_mode(2560, 1440, Some(59_951)), "2560x1440@59.951");
+        assert_eq!(format_mode(800, 600, Some(75_030)), "800x600@75.03");
+        assert_eq!(format_mode(800, 600, None), "800x600");
     }
 }

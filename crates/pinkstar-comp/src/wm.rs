@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 
 use pinkstar_ipc::{Action, DesktopInfo, Event, OutputInfo, StateData, WindowInfo};
 use smithay::desktop::{layer_map_for_output, Window, WindowSurfaceType};
-use smithay::output::{Output, Scale};
+use smithay::output::Output;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
@@ -947,6 +947,7 @@ impl Comp {
                 | Action::ScreenOff
                 | Action::Emit(_)
                 | Action::ReloadConfig
+                | Action::Output(..)
                 | Action::Quit
         );
         if self.lock.is_locked() && !allowed_while_locked {
@@ -1094,6 +1095,7 @@ impl Comp {
                 self.reload_config();
                 Ok(())
             }
+            Action::Output(name, op) => self.run_output_action(name, op),
             Action::Quit => {
                 info!("quit requested");
                 self.signal.stop();
@@ -1166,29 +1168,12 @@ impl Comp {
         }
     }
 
-    /// Put an output into the global space and give it its workspace.
-    pub fn add_output(&mut self, output: &Output) {
+    /// Put an output into the global space, at the place and scale it
+    /// already carries, and give it its workspace (see `outputs`).
+    pub(crate) fn map_output(&mut self, output: &Output) {
         let name = output.name();
-        let config = self.config.output(&name).cloned();
-        let scale = config
-            .as_ref()
-            .map(|c| c.scale)
-            .unwrap_or_else(|| output.current_scale().fractional_scale());
-        let x = config.as_ref().and_then(|c| c.x).unwrap_or_else(|| {
-            self.space
-                .outputs()
-                .filter_map(|o| self.space.output_geometry(o))
-                .map(|g| g.loc.x + g.size.w)
-                .max()
-                .unwrap_or(0)
-        });
-        let y = config.as_ref().and_then(|c| c.y).unwrap_or(0);
-        output.change_current_state(
-            None,
-            None,
-            Some(Scale::Fractional(scale)),
-            Some((x, y).into()),
-        );
+        let scale = output.current_scale().fractional_scale();
+        let (x, y) = output.current_location().into();
         self.space.map_output(output, (x, y));
         self.workspaces.entry(name.clone()).or_default();
         if self.active_output.is_none() {
@@ -1255,8 +1240,9 @@ impl Comp {
         }
     }
 
-    /// Take an output away; its windows move to the first remaining output.
-    pub fn remove_output(&mut self, output: &Output) {
+    /// Take an output out of the space; its windows move to the first
+    /// remaining output.
+    pub(crate) fn unmap_output(&mut self, output: &Output) {
         let name = output.name();
         self.space.unmap_output(output);
         self.background.forget(&name);
@@ -1324,14 +1310,10 @@ impl Comp {
             self.cursor = crate::cursor::CursorManager::new(&self.config.cursor);
             self.refresh_xsettings();
         }
-        for output in self.outputs() {
-            let Some(scale) = self.config.output(&output.name()).map(|c| c.scale) else {
-                continue;
-            };
-            if output.current_scale().fractional_scale() != scale {
-                output.change_current_state(None, None, Some(Scale::Fractional(scale)), None);
-                layer_map_for_output(&output).arrange();
-            }
+        if let Err(e) = self.apply_output_config() {
+            let w = format!("[[output]] not applied: {e}");
+            warn!("config: {w}");
+            warnings.push(w);
         }
         self.relayout_all();
         info!(warnings = warnings.len(), "configuration reloaded");

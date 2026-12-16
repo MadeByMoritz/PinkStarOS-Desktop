@@ -49,8 +49,10 @@ struct Surface {
 pub struct HeadlessData {
     renderer: Option<Renderers>,
     surfaces: HashMap<String, Surface>,
-    /// Output globals by name, for unplugging in tests.
-    globals: HashMap<String, smithay::reexports::wayland_server::backend::GlobalId>,
+    /// Tests: a mode every virtual output announces but refuses to switch
+    /// to, like a monitor that rejects a mode on real hardware. Taken from
+    /// `PINKSTAR_HEADLESS_BROKEN_MODE` (`WIDTHxHEIGHT@HZ`).
+    broken_mode: Option<OutputMode>,
     /// Size and scale of new outputs.
     pub default_size: (i32, i32),
     pub default_scale: f64,
@@ -108,7 +110,15 @@ impl HeadlessData {
         Self {
             renderer,
             surfaces: HashMap::new(),
-            globals: HashMap::new(),
+            broken_mode: std::env::var("PINKSTAR_HEADLESS_BROKEN_MODE")
+                .ok()
+                .and_then(|text| pinkstar_ipc::parse_mode(&text))
+                .and_then(|(w, h, refresh)| {
+                    Some(OutputMode {
+                        size: (w, h).into(),
+                        refresh: refresh?,
+                    })
+                }),
             default_size: (1920, 1080),
             default_scale: 1.0,
             render_node,
@@ -143,16 +153,32 @@ pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
             serial_number: String::new(),
         },
     );
-    let global = output.create_global::<Comp>(&comp.dh);
+    let mut broken_mode = None;
     if let Backend::Headless(data) = &mut comp.backend {
-        data.globals.insert(output.name(), global);
         data.default_size = size;
         data.default_scale = scale;
+        broken_mode = data.broken_mode;
     }
     let mode = OutputMode {
         size: size.into(),
         refresh: 60_000,
     };
+    // A few more modes, so that switching can be tried without a screen.
+    let extra = [
+        (size, 75_000),
+        ((1920, 1080), 60_000),
+        ((1280, 720), 60_000),
+        ((1024, 768), 60_000),
+    ];
+    for (size, refresh) in extra {
+        output.add_mode(OutputMode {
+            size: size.into(),
+            refresh,
+        });
+    }
+    if let Some(broken) = broken_mode {
+        output.add_mode(broken);
+    }
     output.set_preferred(mode);
     output.change_current_state(
         Some(mode),
@@ -187,16 +213,19 @@ pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
 /// Tests: plug in (`name` not present) or unplug (present) a virtual
 /// output, like a monitor cable.
 pub fn hotplug(comp: &mut Comp, name: &str) -> Result<(), String> {
+    if !matches!(comp.backend, Backend::Headless(_)) {
+        return Err("output hotplug only works in the headless backend".into());
+    }
+    if let Some(output) = comp.head(name).map(|h| h.output.clone()) {
+        if let Backend::Headless(data) = &mut comp.backend {
+            data.surfaces.remove(name);
+        }
+        comp.remove_output(&output);
+        return Ok(());
+    }
     let Backend::Headless(data) = &mut comp.backend else {
         return Err("output hotplug only works in the headless backend".into());
     };
-    if let Some(global) = data.globals.remove(name) {
-        data.surfaces.remove(name);
-        let output = comp.output_by_name(name).ok_or("output not mapped")?;
-        comp.remove_output(&output);
-        comp.dh.remove_global::<Comp>(global);
-        return Ok(());
-    }
     let number: u8 = name
         .strip_prefix("HEADLESS-")
         .and_then(|n| n.parse().ok())
@@ -205,6 +234,26 @@ pub fn hotplug(comp: &mut Comp, name: &str) -> Result<(), String> {
     let (size, scale) = (data.default_size, data.default_scale);
     init(comp, number, size, scale);
     Ok(())
+}
+
+/// Switch a virtual output to another mode: the next frame gets a target
+/// of the new size.
+pub fn set_mode(comp: &mut Comp, output: &Output, mode: OutputMode) -> Result<(), String> {
+    let Backend::Headless(data) = &mut comp.backend else {
+        return Err("not the headless backend".into());
+    };
+    if data.broken_mode == Some(mode) {
+        return Err("the virtual screen refuses this mode".into());
+    }
+    data.surfaces.remove(&output.name());
+    Ok(())
+}
+
+/// A virtual output that is off keeps no picture.
+pub fn set_output_power(comp: &mut Comp, output: &Output, on: bool) {
+    if let (false, Backend::Headless(data)) = (on, &mut comp.backend) {
+        data.surfaces.remove(&output.name());
+    }
 }
 
 fn take(comp: &mut Comp) -> Option<(Renderers, Option<Surface>)> {
@@ -245,6 +294,31 @@ fn surface_for(comp: &mut Comp, renderer: &mut Renderers, output: &Output) -> Op
     })
 }
 
+fn composite<R, T, E>(
+    renderer: &mut R,
+    target: &mut T,
+    tracker: &mut OutputDamageTracker,
+    age: usize,
+    elements: &[E],
+) -> Result<
+    (
+        bool,
+        smithay::backend::renderer::element::RenderElementStates,
+    ),
+    String,
+>
+where
+    R: Renderer + Bind<T>,
+    R::TextureId: Send + Clone + 'static,
+    E: smithay::backend::renderer::element::RenderElement<R>,
+{
+    let mut fb = renderer.bind(target).map_err(|e| e.to_string())?;
+    let result = tracker
+        .render_output(renderer, &mut fb, age, elements, render::clear_color())
+        .map_err(|e| format!("{e:?}"))?;
+    Ok((result.damage.is_some(), result.states))
+}
+
 fn draw<R, T>(
     comp: &mut Comp,
     renderer: &mut R,
@@ -264,16 +338,20 @@ where
     R::TextureId: Send + Clone + 'static,
 {
     use crate::perf::{Part, Scope};
+    if let Some(fit) = comp.mirror_fit(output) {
+        let elements = {
+            let _scope = Scope::new(Part::Build);
+            render::mirror_elements(comp, renderer, &fit, true)
+        };
+        let _scope = Scope::new(Part::Composite);
+        return composite(renderer, target, tracker, age, &elements);
+    }
     let elements: Vec<OutputElement<R>> = {
         let _scope = Scope::new(Part::Build);
         render::output_elements(comp, renderer, output, true)
     };
     let _scope = Scope::new(Part::Composite);
-    let mut fb = renderer.bind(target).map_err(|e| e.to_string())?;
-    let result = tracker
-        .render_output(renderer, &mut fb, age, &elements, render::clear_color())
-        .map_err(|e| format!("{e:?}"))?;
-    Ok((result.damage.is_some(), result.states))
+    composite(renderer, target, tracker, age, &elements)
 }
 
 pub fn render(comp: &mut Comp, output: &Output) -> Rendered {
@@ -341,6 +419,9 @@ pub fn capture(
     output: &Output,
     cursor: bool,
 ) -> Result<(u32, u32, Vec<u8>), String> {
+    // A mirror shows its source; that is the picture to save.
+    let source = comp.mirror_source(output);
+    let output = source.as_ref().unwrap_or(output);
     let Some((mut renderer, _)) = take(comp) else {
         return Err("no renderer".into());
     };

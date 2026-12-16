@@ -78,7 +78,15 @@ Rechteabfrage: `pinkstar-polkit-agent` läuft mit der Sitzung. Der Dialog ist
 als Bild mit eingespielter Eingabe geprüft, die Anmeldung bei polkit nur gegen
 eine Attrappe; eine echte Abfrage in der Sitzung steht noch aus.
 
-Offen, in dieser Reihenfolge: `wip/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
+Bildschirme: `work/outputs` baut auf diesem Zweig auf und enthält den
+fertiggestellten Compositor-Teil von `wip/outputs` (Auflösung, Skalierung,
+Ein/Aus, Spiegeln, Erkennung über EDID; `pinkstarctl outputs` und
+`output <name> …`). Headless geprüft, auf echter Hardware nie gestartet.
+wlr-output-management fehlt bewusst. Vor dem ersten Start auf einem
+vorhandenen Laptop `scale = 1.0` in `[[output]]` eintragen, sonst wird nach
+Pixeldichte skaliert. Es fehlt die Seite „Anzeige“ der Einstellungen.
+
+Offen, in dieser Reihenfolge: `work/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
 zusammenführen, Arbeitsspeicher und Dauerlauf.
 
 ## Unfertiges in `wip/`-Zweigen

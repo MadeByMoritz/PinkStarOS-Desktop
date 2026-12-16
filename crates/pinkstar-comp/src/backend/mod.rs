@@ -107,6 +107,10 @@ pub fn queue_redraw(comp: &mut Comp, output: &Output) {
         let output = output.clone();
         comp.lh.insert_idle(move |comp| redraw(comp, &output));
     }
+    // Screens that mirror this one show the same change.
+    for mirror in comp.mirrors_of(output) {
+        queue_redraw(comp, &mirror);
+    }
 }
 
 pub fn queue_redraw_all(comp: &mut Comp) {
@@ -119,8 +123,9 @@ fn redraw(comp: &mut Comp, output: &Output) {
     if !with_state(output, |s| matches!(s, RedrawState::Queued)) {
         return;
     }
-    // Outputs that were removed meanwhile are no longer in the space.
-    if !comp.space.outputs().any(|o| o == output) {
+    // Outputs that were removed meanwhile are no longer in the space; a
+    // mirror never is, it draws the picture of its source.
+    if !comp.space.outputs().any(|o| o == output) && comp.mirror_source(output).is_none() {
         with_state(output, |s| *s = RedrawState::Idle);
         return;
     }
@@ -201,7 +206,12 @@ impl AnimationTail {
 /// event needed, and the compositor falls idle right after the last one.
 fn animation_wants_frame(comp: &mut Comp, output: &Output) -> bool {
     let name = output.name();
-    let animating = comp.animating(&name);
+    // A mirror has no animations of its own; it follows its source.
+    let shown = comp
+        .mirror_source(output)
+        .map(|source| source.name())
+        .unwrap_or_else(|| name.clone());
+    let animating = comp.animating(&shown);
     comp.animation_tails
         .entry(name)
         .or_default()
@@ -408,10 +418,32 @@ pub fn set_screen_power(comp: &mut Comp, on: bool) {
         udev::set_screen_power(comp, on);
     }
     if on {
-        for output in comp.outputs() {
+        for output in comp.rendered_outputs() {
             reset_redraw(comp, &output);
         }
     }
+}
+
+/// Switch one output to another of its modes. On an error the output is
+/// left in a state where switching back to the old mode may be tried.
+pub fn set_output_mode(
+    comp: &mut Comp,
+    output: &Output,
+    mode: smithay::output::Mode,
+) -> Result<(), String> {
+    match &comp.backend {
+        Backend::Udev(_) => udev::set_mode(comp, output, mode),
+        Backend::Headless(_) => headless::set_mode(comp, output, mode),
+    }
+}
+
+/// Switch one output off (it gets no more frames) or back on.
+pub fn set_output_power(comp: &mut Comp, output: &Output, on: bool) {
+    match &comp.backend {
+        Backend::Udev(_) => udev::set_output_power(comp, output, on),
+        Backend::Headless(_) => headless::set_output_power(comp, output, on),
+    }
+    reset_redraw(comp, output);
 }
 
 pub fn apply_input_config(comp: &mut Comp) {

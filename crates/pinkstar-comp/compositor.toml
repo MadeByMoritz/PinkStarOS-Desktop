@@ -4,7 +4,7 @@
 # gelten dort die Standardwerte und das Log (journalctl --user oder stderr)
 # nennt den Fehler.
 
-version = 2
+version = 3
 
 # Tastatur, Maus und Touchpad stehen in input.toml, Animationen in
 # desktop.toml ([appearance]) und der Hintergrund in background.toml, alle im
@@ -34,12 +34,21 @@ app_ids = ["komet", "foot", "footclient", "pinkstar-terminal"]
 # Ruhezustand. Fehlt es, bleibt die Sitzung entsperrt und das Log warnt.
 command = ["pinkstar-lock"]
 
-# Ausgaben (Monitore). Namen zeigt "pinkstarctl state".
+# Bildschirme. Die Systemeinstellungen (Seite "Anzeige") und
+# "pinkstarctl output ..." tragen ihre Änderungen hier ein; Namen, Modi und
+# EDID-Kennungen zeigt "pinkstarctl outputs". Ein angesteckter Bildschirm
+# bekommt den Eintrag mit seiner EDID-Kennung (edid), sonst den mit dem Namen
+# seines Anschlusses. Ohne Eintrag kommt er rechts daneben, im bevorzugten
+# Modus und mit einer Skalierung nach seiner Pixeldichte.
 # [[output]]
 # name = "eDP-1"
-# scale = 1.25
-# x = 0
+# edid = "BOE/0x0A1B/"        # Hersteller/Modell/Seriennummer, optional
+# mode = "1920x1080@60"       # BREITExHÖHE@Hz; fehlt: bevorzugter Modus
+# scale = 1.25                # 0.5 bis 4; fehlt: nach Pixeldichte
+# x = 0                       # Position der linken oberen Ecke
 # y = 0
+# enabled = true              # false: aus, Fenster wandern auf die anderen
+# mirror = "HDMI-A-1"         # zeigt dasselbe Bild wie dieser Bildschirm
 
 [keys]
 # Taste = Aktion. Modifikatoren: Super, Ctrl, Alt, Shift. "none" entfernt eine

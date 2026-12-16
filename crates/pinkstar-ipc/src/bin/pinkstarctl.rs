@@ -4,13 +4,17 @@
 use std::process::ExitCode;
 
 use pinkstar_ipc::client::Client;
-use pinkstar_ipc::{quote_word, socket_path, Action, Request, StateData};
+use pinkstar_ipc::{quote_word, socket_path, Action, HeadInfo, Request, StateData};
 
 const USAGE: &str = "\
 Usage: pinkstarctl <command>
 
 Commands:
   state [--json]            Show outputs, desktops and windows
+  outputs [--json]          Show every connected screen with its modes
+  output <name> <change>    Change a screen and remember it:
+                            mode <WxH[@Hz]> | scale <s> | position <x> <y> |
+                            enable | disable | mirror <name|off>
   action <action...>        Run an action, e.g. 'action desktop 2'
   screenshot <file> [out]   Save a PNG of an output
   inject-key <combo>        Headless only: type a key combination
@@ -44,6 +48,15 @@ fn run(args: &[String]) -> Result<(), String> {
     let rest = &args[1..];
     let request = match command.as_str() {
         "state" => Request::State,
+        "outputs" => Request::Outputs,
+        "output" => {
+            let text = std::iter::once("output".to_owned())
+                .chain(rest.iter().map(|a| quote_word(a)))
+                .collect::<Vec<_>>()
+                .join(" ");
+            text.parse::<Action>().map_err(|e| e.to_string())?;
+            Request::Action { action: text }
+        }
         "action" => {
             // Several arguments come from a shell that already split them;
             // quote them again so 'spawn sh -c "a b"' survives the trip.
@@ -157,6 +170,16 @@ fn run(args: &[String]) -> Result<(), String> {
         Request::Perf { .. } if !rest.iter().any(|a| a == "--json") => {
             print_perf(&response.data.unwrap_or_default());
         }
+        Request::Outputs => {
+            let data = response.data.unwrap_or_default();
+            if rest.iter().any(|a| a == "--json") {
+                println!("{data}");
+            } else {
+                let heads: Vec<HeadInfo> =
+                    serde_json::from_value(data).map_err(|e| format!("bad answer: {e}"))?;
+                print_heads(&heads);
+            }
+        }
         Request::Subscribe => loop {
             let event = client.next_event().map_err(|e| e.to_string())?;
             println!(
@@ -171,6 +194,43 @@ fn run(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn print_heads(heads: &[HeadInfo]) {
+    for head in heads {
+        let status = match (&head.mirror, head.enabled) {
+            (_, false) => "aus".to_owned(),
+            (Some(source), true) => format!("spiegelt {source}"),
+            (None, true) => "an".to_owned(),
+        };
+        let mode = head.mode.map(|m| m.text()).unwrap_or_else(|| "-".into());
+        println!(
+            "Bildschirm {} ({status}) {mode} +{}+{} Scale {}",
+            head.name, head.x, head.y, head.scale
+        );
+        let maker: Vec<&str> = [&head.make, &head.model, &head.serial]
+            .into_iter()
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !maker.is_empty() {
+            println!("  {}", maker.join(" / "));
+        }
+        if !head.edid.is_empty() {
+            println!("  EDID-Kennung: {}", head.edid);
+        }
+        if head.physical_width_mm > 0 && head.physical_height_mm > 0 {
+            println!(
+                "  {} mm x {} mm",
+                head.physical_width_mm, head.physical_height_mm
+            );
+        }
+        for m in &head.modes {
+            let current = if Some(*m) == head.mode { " *" } else { "" };
+            let preferred = if m.preferred { " (bevorzugt)" } else { "" };
+            println!("  {}{current}{preferred}", m.text());
+        }
+    }
 }
 
 fn print_state(state: &StateData) {

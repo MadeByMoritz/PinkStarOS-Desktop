@@ -122,9 +122,10 @@ impl Comp {
             return;
         }
         self.lock.shown.insert(output.to_owned());
+        // Mirrors count too: none may still show the desktop.
         let all = self
-            .space
-            .outputs()
+            .rendered_outputs()
+            .iter()
             .all(|o| self.lock.shown.contains(&o.name()));
         if all {
             self.confirm_lock();

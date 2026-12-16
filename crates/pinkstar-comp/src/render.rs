@@ -13,7 +13,7 @@ use smithay::backend::renderer::element::surface::{
 };
 use smithay::backend::renderer::element::texture::{TextureBuffer, TextureRenderElement};
 use smithay::backend::renderer::element::utils::{
-    Relocate, RelocateRenderElement, RescaleRenderElement,
+    CropRenderElement, Relocate, RelocateRenderElement, RescaleRenderElement,
 };
 use smithay::backend::renderer::element::{
     default_primary_scanout_output_compare, AsRenderElements, Kind, RenderElementStates,
@@ -53,6 +53,37 @@ smithay::backend::renderer::element::render_elements! {
     Solid = SolidColorRenderElement,
     Transformed = RelocateRenderElement<RescaleRenderElement<WindowPart<R>>>,
     Texture = TextureRenderElement<<R as RendererSuper>::TextureId>,
+}
+
+/// A piece of another output's picture on an output that mirrors it.
+pub type MirrorElement<R> =
+    CropRenderElement<RelocateRenderElement<RescaleRenderElement<OutputElement<R>>>>;
+
+/// The picture of `source`, resized to fit into the output that mirrors it;
+/// `fit` is what [`Comp::mirror_fit`] says about that output.
+pub fn mirror_elements<R>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    fit: &(Output, f64, (i32, i32)),
+    with_cursor: bool,
+) -> Vec<MirrorElement<R>>
+where
+    R: Renderer + ImportAll + ImportMem,
+    R::TextureId: Send + Clone + 'static,
+{
+    let (source, factor, offset) = fit;
+    let scale = output_scale(source);
+    let size = output_physical_size(source).to_f64().upscale(*factor);
+    // Windows reaching over the edge of the source stay out of the margins.
+    let area = Rectangle::new((*offset).into(), size.to_i32_round());
+    output_elements(comp, renderer, source, with_cursor)
+        .into_iter()
+        .filter_map(|e| {
+            let sized = RescaleRenderElement::from_element(e, Point::from((0, 0)), *factor);
+            let placed = RelocateRenderElement::from_element(sized, *offset, Relocate::Relative);
+            CropRenderElement::from_element(placed, scale, area)
+        })
+        .collect()
 }
 
 /// Colour behind everything, visible only before the background loads.
