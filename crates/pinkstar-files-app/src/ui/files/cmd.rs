@@ -476,6 +476,19 @@ impl Files {
                     self.add_bookmarks(rt, &[d]);
                 }
             }
+            "bookmark-remove" => {
+                if let Some(d) = self.path_of_tab(wi) {
+                    self.remove_bookmarks(rt, &[d]);
+                }
+            }
+            "bookmark-items" | "unbookmark-items" => {
+                let paths: Vec<PathBuf> = self.picked(rt, wi).into_iter().map(|p| p.path).collect();
+                if cmd == "bookmark-items" {
+                    self.add_bookmarks(rt, &paths);
+                } else {
+                    self.remove_bookmarks(rt, &paths);
+                }
+            }
             "shortcuts" => self.show_shortcuts(rt),
             "about" => self.show_about(rt),
             _ => tracing::debug!("unknown command {cmd}"),
@@ -610,7 +623,11 @@ impl Files {
         if files.is_empty() {
             return;
         }
-        let list: Vec<(PathBuf, String)> = files.into_iter().map(|p| (p.path, p.mime)).collect();
+        self.open_files(rt, files.into_iter().map(|p| (p.path, p.mime)).collect());
+    }
+
+    /// Open files with their programs and tell what did not work.
+    pub(crate) fn open_files(&mut self, rt: &mut Runtime, list: Vec<(PathBuf, String)>) {
         let opened = self.launcher.open(&list);
         if let Some((mime, paths)) = opened.unhandled.into_iter().next() {
             self.choose_app(rt, mime, paths);
@@ -639,6 +656,7 @@ impl Files {
             Target::Items {
                 count: picked.len(),
                 folder,
+                bookmarked: picked.iter().all(|p| self.is_bookmarked(&p.path)),
                 apps,
             }
         } else {

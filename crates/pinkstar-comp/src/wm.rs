@@ -38,13 +38,31 @@ impl Comp {
         use smithay::desktop::WindowSurface;
         let window = &self.windows.get(&id)?.window;
         match window.underlying_surface() {
-            WindowSurface::Wayland(t) => self.window_for_surface(&t.parent()?),
-            WindowSurface::X11(x) => {
-                let parent = x.is_transient_for()?;
-                self.windows.iter().find_map(|(other, info)| {
-                    (info.window.x11_surface()?.window_id() == parent).then_some(*other)
-                })
-            }
+            WindowSurface::Wayland(t) => match t.parent() {
+                Some(parent) => self.window_for_surface(&parent),
+                None => self.window_with_x11_id(crate::compat::x11_parent(t.wl_surface())?),
+            },
+            WindowSurface::X11(x) => self.window_with_x11_id(x.is_transient_for()?),
+        }
+    }
+
+    fn window_with_x11_id(&self, id: u32) -> Option<WinId> {
+        self.windows.iter().find_map(|(other, info)| {
+            (info.window.x11_surface()?.window_id() == id).then_some(*other)
+        })
+    }
+
+    /// A dialog learned which window it belongs to.
+    pub fn keep_over_parent(&mut self, dialog: &WlSurface) {
+        let Some(parent) = self
+            .window_for_surface(dialog)
+            .and_then(|id| self.parent_of(id))
+        else {
+            return;
+        };
+        self.raise_dialogs(parent);
+        if let Some(output) = self.windows.get(&parent).map(|i| i.output.clone()) {
+            self.relayout(&output);
         }
     }
 

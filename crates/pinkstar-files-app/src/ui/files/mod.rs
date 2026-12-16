@@ -55,6 +55,7 @@ use super::view::{FileView, ViewDeps};
 
 pub use dlg::Dlg;
 pub use jobs::JobState;
+pub use side::{side_location, side_mark, side_rows, SideSource};
 
 /// App id of every window, matching the desktop file.
 pub const APP_ID: &str = "pinkstaros-files";

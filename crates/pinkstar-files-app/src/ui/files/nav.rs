@@ -789,12 +789,7 @@ impl Files {
             .location
             .dir()
             .is_some_and(|d| rustix::fs::access(d, rustix::fs::Access::WRITE_OK).is_ok());
-        let bookmarked = tab.location.dir().is_some_and(|d| {
-            self.bookmarks
-                .items()
-                .iter()
-                .any(|b| b.path().as_deref() == Some(d))
-        });
+        let bookmarked = tab.location.dir().is_some_and(|d| self.is_bookmarked(d));
         let can_paste = self.files_to_paste(rt, wi).is_some();
         MenuState {
             can_back: tab.history.can_back(),

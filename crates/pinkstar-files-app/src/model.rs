@@ -54,6 +54,18 @@ impl NameFilter {
     }
 }
 
+/// A condition on the files shown.
+pub type Condition = std::rc::Rc<dyn Fn(&Entry) -> bool>;
+
+#[derive(Clone, Default)]
+struct Accept(Option<Condition>);
+
+impl std::fmt::Debug for Accept {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Accept").field(&self.0.is_some()).finish()
+    }
+}
+
 /// Totals of the current selection, for the status bar.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SelectionInfo {
@@ -74,6 +86,8 @@ pub struct DirModel {
     sort: SortSpec,
     show_hidden: bool,
     filter: NameFilter,
+    /// What a file dialog lets through besides folders.
+    accept: Accept,
     /// Name to entry, built on the first lookup by name.
     names: Option<HashMap<OsString, u32>>,
     /// Bumped on every change, so views can drop cached row data.
@@ -165,7 +179,9 @@ impl DirModel {
     }
 
     fn visible(&self, e: &Entry) -> bool {
-        (self.show_hidden || !e.hidden) && self.filter.matches(&e.name)
+        (self.show_hidden || !e.hidden)
+            && self.filter.matches(&e.name)
+            && self.accept.0.as_ref().is_none_or(|a| a(e))
     }
 
     fn cmp_idx(&self, a: u32, b: u32) -> Ordering {
@@ -269,6 +285,12 @@ impl DirModel {
     /// as a glob pattern.
     pub fn set_filter(&mut self, text: &str) {
         self.filter = NameFilter::parse(text);
+        self.rebuild();
+    }
+
+    /// Show only entries `accept` lets through; `None` shows all.
+    pub fn set_accept(&mut self, accept: Option<Condition>) {
+        self.accept = Accept(accept);
         self.rebuild();
     }
 

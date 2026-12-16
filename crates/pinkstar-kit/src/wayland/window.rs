@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Windows of the loop: creation, configures, popup surfaces and frames.
 
+use smithay_client_toolkit::reexports::protocols::xdg::foreign::zv2::client::zxdg_imported_v2::ZxdgImportedV2;
 use std::time::Instant;
 
 use smithay_client_toolkit::compositor::{Region, SurfaceData};
@@ -108,12 +109,17 @@ pub(super) struct WinEntry {
     pub stats: WindowStats,
     /// Logical size the opaque region was set for.
     pub opaque: Option<(i32, i32)>,
+    /// The window of another process this one is a dialog of.
+    pub foreign_parent: Option<ZxdgImportedV2>,
 }
 
 impl Drop for WinEntry {
     fn drop(&mut self) {
         // A popup must go before the popups it is the parent of.
         while self.popups.pop().is_some() {}
+        if let Some(parent) = self.foreign_parent.take() {
+            parent.destroy();
+        }
     }
 }
 
@@ -167,6 +173,15 @@ impl WinEntry {
                 }
             }
             Role::Lock(_) => {}
+        }
+    }
+
+    pub(super) fn set_foreign_parent(&mut self, parent: ZxdgImportedV2) {
+        if let Role::Toplevel(t) = &self.role {
+            parent.set_parent_of(t.wl_surface());
+        }
+        if let Some(old) = self.foreign_parent.replace(parent) {
+            old.destroy();
         }
     }
 
@@ -620,6 +635,7 @@ impl Runtime {
             on_focus: None,
             stats: WindowStats::default(),
             opaque: None,
+            foreign_parent: None,
         };
         let is_toplevel = entry.is_toplevel();
         let w = self.insert_window(entry);

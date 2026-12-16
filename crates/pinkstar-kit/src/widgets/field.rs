@@ -325,6 +325,12 @@ impl TextField {
         cx.request_paint();
     }
 
+    /// Select a byte range, such as a file name without its extension.
+    pub fn select(&mut self, cx: &mut Cx<'_>, range: std::ops::Range<usize>) {
+        self.buf.select(range.start, range.end);
+        cx.request_paint();
+    }
+
     fn font(theme: &Theme) -> FontSpec {
         theme.fonts.ui
     }

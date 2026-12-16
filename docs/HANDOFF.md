@@ -71,8 +71,9 @@ Nie ConnMan auf dem Laptop starten, auch nicht in einem Namensraum:
 `/dev/rfkill` gilt für das ganze Gerät, der Versuch hat WLAN und Bluetooth
 abgeschaltet.
 
-Abgegeben (Paket für ein anderes LLM in `~/Documents/chatgpt`): Dateidialog
-des Portals. Bis dahin öffnet das GTK-Backend.
+Dateidialog: eigener Dialog für Öffnen, Speichern und Ordner über das Portal
+(`pinkstar-dialogs`, siehe [APPS.md](APPS.md)). Für ein anderes LLM liegen
+Aufgaben in `~/Documents/chatgpt`.
 
 Rechteabfrage: `pinkstar-polkit-agent` läuft mit der Sitzung. Der Dialog ist
 als Bild mit eingespielter Eingabe geprüft, die Anmeldung bei polkit nur gegen

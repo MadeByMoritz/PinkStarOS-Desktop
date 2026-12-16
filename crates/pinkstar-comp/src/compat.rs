@@ -9,6 +9,7 @@ use smithay::reexports::wayland_protocols_misc::server_decoration::server::org_k
     Mode as KdeMode, OrgKdeKwinServerDecoration,
 };
 use smithay::reexports::wayland_protocols_misc::server_decoration::server::org_kde_kwin_server_decoration_manager::Mode as KdeDefault;
+use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::XdgToplevel;
 use smithay::reexports::wayland_server::protocol::wl_pointer::WlPointer;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{DisplayHandle, WEnum};
@@ -82,7 +83,45 @@ impl wlr_data_control::DataControlHandler for Comp {
 }
 
 impl XdgDialogHandler for Comp {}
-impl XdgToplevelTagHandler for Comp {}
+
+/// The X11 window a dialog of the portal belongs to.
+#[derive(Default)]
+struct X11Parent(std::sync::atomic::AtomicU32);
+
+pub fn x11_parent(surface: &WlSurface) -> Option<u32> {
+    with_states(surface, |states| {
+        let parent = states.data_map.get::<X11Parent>()?;
+        match parent.0.load(std::sync::atomic::Ordering::Relaxed) {
+            0 => None,
+            id => Some(id),
+        }
+    })
+}
+
+impl XdgToplevelTagHandler for Comp {
+    /// The dialogs of the desktop name the X11 window they belong to with
+    /// a tag; xdg-foreign only knows Wayland windows.
+    fn set_tag(&mut self, toplevel: XdgToplevel, tag: String) {
+        let id = tag
+            .strip_prefix("x11-parent:")
+            .and_then(|id| u32::from_str_radix(id, 16).ok());
+        let surface = self
+            .xdg_shell_state
+            .get_toplevel(&toplevel)
+            .map(|t| t.wl_surface().clone());
+        let (Some(id), Some(surface)) = (id, surface) else {
+            return;
+        };
+        with_states(&surface, |states| {
+            states
+                .data_map
+                .get_or_insert_threadsafe(X11Parent::default)
+                .0
+                .store(id, std::sync::atomic::Ordering::Relaxed);
+        });
+        self.keep_over_parent(&surface);
+    }
+}
 
 /// What a client chose through the decoration protocol of KDE, which older
 /// toolkits (GTK 3, Qt 5) use instead of xdg-decoration.

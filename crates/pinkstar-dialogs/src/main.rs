@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! `pinkstar-portal`: the portal backend of the desktop, started by D-Bus
+//! when a program needs it. The service runs on threads of its own, the
+//! dialogs on this one.
+
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use pinkstar_dialogs::chooser;
+use pinkstar_kit::wayland;
+use pinkstar_portal::{
+    channel_frontend, Bus, CompositorScreenshot, DialogFrontend, Service, ServiceConfig,
+};
+
+fn init_logging() {
+    use tracing_subscriber::{fmt, prelude::*, EnvFilter};
+    let filter = EnvFilter::try_from_env("PINKSTAR_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    let registry = tracing_subscriber::registry().with(filter);
+    if std::env::var_os("JOURNAL_STREAM").is_some() {
+        if let Ok(journald) = tracing_journald::layer() {
+            registry.with(journald).init();
+            return;
+        }
+    }
+    registry
+        .with(fmt::layer().with_writer(std::io::stderr))
+        .init();
+}
+
+fn start(frontend: Option<Arc<dyn DialogFrontend>>) -> Result<Service, String> {
+    let service = Service::start(ServiceConfig {
+        bus: Bus::Session,
+        request_name: true,
+        frontend,
+        settings_dir: None,
+        screenshot: Arc::new(CompositorScreenshot::from_env()),
+        accounts_bus: Some(Bus::System),
+    })
+    .map_err(|e| e.to_string())?;
+    tracing::info!("portal backend ready");
+    Ok(service)
+}
+
+fn main() -> ExitCode {
+    init_logging();
+    pinkstar_i18n::add_catalog(pinkstar_dialogs::CATALOG_EN);
+    let settings = pinkstar_settings::Store::from_base(&pinkstar_xdg::BaseDirs::from_process())
+        .load::<pinkstar_settings::DesktopSettings>()
+        .value;
+    pinkstar_i18n::set_language(pinkstar_i18n::resolve_from_env(
+        settings.locale.language.as_str(),
+    ));
+    let (frontend, events) = match channel_frontend() {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!("no event queue: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut service = None;
+    let shown = wayland::run(|rt| {
+        rt.stay_without_windows();
+        chooser::install(rt)?;
+        rt.add_fd(events, |rt, events| {
+            for event in events.drain() {
+                chooser::handle(rt, event);
+            }
+        })?;
+        service = Some(start(Some(Arc::new(frontend))).map_err(wayland::Error::EventLoop)?);
+        Ok(())
+    });
+    match (shown, service) {
+        (Ok(()), _) => ExitCode::SUCCESS,
+        // The session ended, or the service could not start at all.
+        (Err(e), Some(_)) => {
+            tracing::info!("dialogs ended: {e}");
+            ExitCode::SUCCESS
+        }
+        (Err(e @ wayland::Error::EventLoop(_)), None) => {
+            tracing::error!("cannot start the portal backend: {e}");
+            ExitCode::FAILURE
+        }
+        // Settings and screenshots are of use without a window as well.
+        (Err(e), None) => {
+            tracing::warn!("no dialogs: {e}");
+            match start(None) {
+                Ok(service) => {
+                    service.wait();
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    tracing::error!("cannot start the portal backend: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+    }
+}

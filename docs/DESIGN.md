@@ -343,6 +343,7 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
 | `crates/pinkstar-calc` | Rechner: exakte Brüche, wissenschaftliche Funktionen, Programmierer-Modus, Tastenautomat |
 | `crates/pinkstar-imageview` | Bildbetrachter: Dekodieren mit Speichergrenze, EXIF, verlustfreies Drehen, Ordner, Vorausladen, Zoom-Mathematik |
 | `crates/pinkstar-portal` | xdg-desktop-portal-Backend (`pinkstar-portal`), Dialoge über das Trait `DialogFrontend` |
+| `crates/pinkstar-dialogs` | Programm `pinkstar-portal` mit den Dateidialogen |
 | `crates/pinkstar-polkit` | polkit-Agent über `polkit-agent-helper-1`, Dialog über das Trait `AuthFrontend` |
 
 ## Offene Punkte

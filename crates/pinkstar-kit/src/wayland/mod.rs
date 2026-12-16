@@ -20,6 +20,8 @@ mod surface;
 mod text_input;
 mod window;
 
+use smithay_client_toolkit::reexports::protocols::xdg::toplevel_tag::v1::client::xdg_toplevel_tag_manager_v1::XdgToplevelTagManagerV1;
+use smithay_client_toolkit::reexports::protocols::xdg::foreign::zv2::client::zxdg_importer_v2::ZxdgImporterV2;
 use std::collections::VecDeque;
 use std::fmt;
 use std::os::fd::AsFd;
@@ -297,6 +299,8 @@ struct Globals {
     viewporter: Option<WpViewporter>,
     fractional: Option<WpFractionalScaleManagerV1>,
     text_input: Option<ZwpTextInputManagerV3>,
+    foreign: Option<ZxdgImporterV2>,
+    tags: Option<XdgToplevelTagManagerV1>,
 }
 
 /// The state of the loop, handed to every callback.
@@ -361,6 +365,8 @@ where
         viewporter: globals.bind(&qh, 1..=1, Ignore).ok(),
         fractional: globals.bind(&qh, 1..=1, Ignore).ok(),
         text_input: globals.bind(&qh, 1..=1, Ignore).ok(),
+        foreign: globals.bind(&qh, 1..=1, Ignore).ok(),
+        tags: globals.bind(&qh, 1..=1, Ignore).ok(),
     };
     let mut rt = Runtime {
         conn: conn.clone(),
@@ -528,6 +534,32 @@ impl Runtime {
     pub fn set_title(&mut self, w: Window, title: &str) {
         if let Some(e) = self.entry_mut(w) {
             e.set_title(title);
+        }
+    }
+
+    /// Makes `w` a dialog of a window of another process, named by the
+    /// handle that process got from xdg-foreign. The compositor keeps the
+    /// dialog above it. Without the protocol nothing happens.
+    pub fn set_foreign_parent(&mut self, w: Window, handle: &str) {
+        let Some(importer) = self.g.foreign.clone() else {
+            return;
+        };
+        let qh = self.qh.clone();
+        if let Some(e) = self.entry_mut(w) {
+            let imported = importer.import_toplevel(handle.to_owned(), &qh, Ignore);
+            e.set_foreign_parent(imported);
+        }
+    }
+
+    /// Like [`Runtime::set_foreign_parent`] for a window of an X11 program.
+    /// Wayland has no request for that; the compositor of the desktop
+    /// understands the tag `x11-parent:<hex id>`.
+    pub fn set_x11_parent(&mut self, w: Window, id: u32) {
+        let Some(tags) = self.g.tags.clone() else {
+            return;
+        };
+        if let Some(window::Role::Toplevel(t)) = self.entry_mut(w).map(|e| &e.role) {
+            tags.set_toplevel_tag(t.xdg_toplevel(), format!("x11-parent:{id:x}"));
         }
     }
 

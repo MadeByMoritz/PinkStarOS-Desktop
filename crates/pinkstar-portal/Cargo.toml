@@ -18,17 +18,11 @@ zbus = "=6.6.0"
 zruntime = { version = "=0.2.5", features = ["helper"] }
 rustix = { workspace = true, features = ["event", "process"] }
 tracing.workspace = true
-tracing-subscriber.workspace = true
-tracing-journald.workspace = true
 
 [dev-dependencies]
 futures-util = { version = "=0.3.34", default-features = false, features = ["std", "async-await-macro"] }
 serde.workspace = true
 tempfile = "=3.27.0"
-
-[[bin]]
-name = "pinkstar-portal"
-path = "src/bin/pinkstar-portal.rs"
 
 [lints]
 workspace = true

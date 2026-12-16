@@ -2,6 +2,9 @@
 //! Protocol event handlers. They turn compositor events into kit events
 //! and window state; rendering and callbacks wait for the end of the batch.
 
+use smithay_client_toolkit::reexports::protocols::xdg::toplevel_tag::v1::client::xdg_toplevel_tag_manager_v1::XdgToplevelTagManagerV1;
+use smithay_client_toolkit::reexports::protocols::xdg::foreign::zv2::client::zxdg_imported_v2::ZxdgImportedV2;
+use smithay_client_toolkit::reexports::protocols::xdg::foreign::zv2::client::zxdg_importer_v2::ZxdgImporterV2;
 use std::num::NonZeroU32;
 use std::time::Instant;
 
@@ -83,7 +86,10 @@ ignore_events!(
     WpViewporter,
     WpViewport,
     WpFractionalScaleManagerV1,
-    ZwpTextInputManagerV3
+    ZwpTextInputManagerV3,
+    ZxdgImporterV2,
+    ZxdgImportedV2,
+    XdgToplevelTagManagerV1
 );
 
 /// User data of the fractional scale object of a window.

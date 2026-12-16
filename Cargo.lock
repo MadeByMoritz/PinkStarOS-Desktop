@@ -1132,6 +1132,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-dialogs"
+version = "0.1.0"
+dependencies = [
+ "pinkstar-files",
+ "pinkstar-files-app",
+ "pinkstar-i18n",
+ "pinkstar-kit",
+ "pinkstar-portal",
+ "pinkstar-settings",
+ "pinkstar-xdg",
+ "rustix 1.1.6",
+ "tempfile",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "pinkstar-files"
 version = "0.1.0"
 dependencies = [
@@ -1294,8 +1312,6 @@ dependencies = [
  "serde",
  "tempfile",
  "tracing",
- "tracing-journald",
- "tracing-subscriber",
  "zbus",
  "zruntime",
 ]

@@ -215,16 +215,7 @@ impl XdgShellHandler for Comp {
     /// Dialogs of another process (the file chooser of the portal) name
     /// their parent through xdg-foreign, often only once they are open.
     fn parent_changed(&mut self, surface: ToplevelSurface) {
-        let Some(parent) = self
-            .window_for_surface(surface.wl_surface())
-            .and_then(|id| self.parent_of(id))
-        else {
-            return;
-        };
-        self.raise_dialogs(parent);
-        if let Some(output) = self.windows.get(&parent).map(|i| i.output.clone()) {
-            self.relayout(&output);
-        }
+        self.keep_over_parent(surface.wl_surface());
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {

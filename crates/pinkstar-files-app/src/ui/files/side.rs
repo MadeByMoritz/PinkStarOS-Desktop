@@ -3,16 +3,19 @@
 //! mounting, ejecting, and following UDisks2 as drives come and go.
 
 use crate::text;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use pinkstar_files::drives::{Drives, Volume};
+use pinkstar_files::places::Bookmarks;
 use pinkstar_files::places::{standard_places, volume_places, PlaceKind};
 use pinkstar_kit::geom::Point;
 use pinkstar_kit::wayland::Runtime;
 use pinkstar_kit::widgets::Menu;
 use pinkstar_kit::Placement;
+use pinkstar_xdg::{BaseDirs, UserDirs};
 
 use super::{Ctx, Files, SideTarget};
+use crate::entry::Interner;
 use crate::location::Location;
 use crate::text::errors;
 use crate::text::format;
@@ -61,78 +64,131 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
     vec![stick, card]
 }
 
-impl Files {
-    /// Rows and their targets, in sidebar order.
-    fn side_rows(&self) -> Vec<(SideItem, SideTarget)> {
-        let mut rows = Vec::new();
-        let item = |section, label: &str, icon: &str| SideItem {
-            section,
-            label: label.to_owned(),
-            icon: icon.to_owned(),
-            usage: None,
-            eject: false,
-            dim: false,
-            drop: true,
-            tooltip: None,
+/// What the rows of a sidebar are made from.
+pub struct SideSource<'a> {
+    pub base: &'a BaseDirs,
+    pub user_dirs: &'a UserDirs,
+    pub bookmarks: &'a Bookmarks,
+    pub volumes: &'a [Volume],
+    /// `None` leaves the trash out.
+    pub trash_icon: Option<&'a str>,
+}
+
+/// Rows and their targets, in sidebar order.
+pub fn side_rows(src: &SideSource<'_>) -> Vec<(SideItem, SideTarget)> {
+    let mut rows = Vec::new();
+    let item = |section, label: &str, icon: &str| SideItem {
+        section,
+        label: label.to_owned(),
+        icon: icon.to_owned(),
+        usage: None,
+        eject: false,
+        dim: false,
+        drop: true,
+        tooltip: None,
+    };
+    for p in standard_places(src.base, src.user_dirs) {
+        let (label, loc) = match (&p.kind, &p.path) {
+            (PlaceKind::Home, Some(path)) => (text::HOME.to_owned(), Location::Dir(path.clone())),
+            (PlaceKind::Trash, _) => (text::TRASH.to_owned(), Location::Trash),
+            (PlaceKind::Root, Some(path)) => {
+                (text::FILESYSTEM.to_owned(), Location::Dir(path.clone()))
+            }
+            (_, Some(path)) => (p.name.clone(), Location::Dir(path.clone())),
+            (_, None) => continue,
         };
-        for p in standard_places(&self.base, &self.user_dirs) {
-            let (label, loc) = match (&p.kind, &p.path) {
-                (PlaceKind::Home, Some(path)) => {
-                    (text::HOME.to_owned(), Location::Dir(path.clone()))
-                }
-                (PlaceKind::Trash, _) => (text::TRASH.to_owned(), Location::Trash),
-                (PlaceKind::Root, Some(path)) => {
-                    (text::FILESYSTEM.to_owned(), Location::Dir(path.clone()))
-                }
-                (_, Some(path)) => (p.name.clone(), Location::Dir(path.clone())),
-                (_, None) => continue,
-            };
-            let icon = if loc.is_trash() {
-                self.location_icon(&loc).to_owned()
-            } else {
-                p.icon_name.clone()
-            };
-            rows.push((item(Section::Places, &label, &icon), SideTarget::Place(loc)));
+        let icon = match (loc.is_trash(), src.trash_icon) {
+            (false, _) => p.icon_name.clone(),
+            (true, Some(icon)) => icon.to_owned(),
+            (true, None) => continue,
+        };
+        rows.push((item(Section::Places, &label, &icon), SideTarget::Place(loc)));
+    }
+    for b in src.bookmarks.items() {
+        let Some(path) = b.path() else {
+            continue;
+        };
+        // A bookmark whose target is missing stays, shown less bright.
+        let icon = if path.is_file() {
+            "text-x-generic"
+        } else {
+            "folder"
+        };
+        let mut it = item(Section::Bookmarks, &b.display_name(), icon);
+        it.dim = !path.exists();
+        it.drop = path.is_dir();
+        it.tooltip = Some(path.display().to_string());
+        rows.push((
+            it,
+            SideTarget::Bookmark {
+                uri: b.uri.clone(),
+                location: Location::Dir(path),
+            },
+        ));
+    }
+    let places = volume_places(src.volumes);
+    for p in places {
+        let PlaceKind::Volume {
+            object_path,
+            ejectable,
+        } = &p.kind
+        else {
+            continue;
+        };
+        let Some(v) = src.volumes.iter().find(|v| &v.object_path == object_path) else {
+            continue;
+        };
+        let mut it = item(Section::Drives, &p.name, &p.icon_name);
+        it.eject = *ejectable || v.is_mounted();
+        it.dim = !v.is_mounted();
+        it.drop = v.is_mounted();
+        it.usage = match (v.used, v.is_mounted()) {
+            (Some(u), true) if v.size > 0 => Some(u as f32 / v.size as f32),
+            _ => None,
+        };
+        it.tooltip = Some(format!("{} · {}", format::size(v.size), v.fs_type));
+        rows.push((it, SideTarget::Drive(Box::new(v.clone()))));
+    }
+    rows
+}
+
+/// The folder behind a row; drives have one once they are mounted.
+pub fn side_location(t: &SideTarget) -> Option<Location> {
+    match t {
+        SideTarget::Place(l) | SideTarget::Bookmark { location: l, .. } => Some(l.clone()),
+        SideTarget::Drive(v) => v.mount_points.first().cloned().map(Location::Dir),
+    }
+}
+
+/// The row that stands for `loc`: the deepest one that holds it, so a
+/// folder inside the pictures marks the pictures.
+pub fn side_mark(rows: &[SideTarget], loc: &Location) -> Option<usize> {
+    let mut best: Option<(usize, usize)> = None;
+    for (i, t) in rows.iter().enumerate() {
+        let Some(l) = side_location(t) else {
+            continue;
+        };
+        let depth = match (&l, loc) {
+            (Location::Trash, Location::Trash) => 1,
+            (Location::Dir(a), Location::Dir(b)) if b.starts_with(a) => a.components().count(),
+            _ => continue,
+        };
+        if best.is_none_or(|(_, d)| depth > d) {
+            best = Some((i, depth));
         }
-        for b in self.bookmarks.items() {
-            let Some(path) = b.path() else {
-                continue;
-            };
-            let mut it = item(Section::Bookmarks, &b.display_name(), "folder");
-            it.dim = !path.is_dir();
-            it.tooltip = Some(path.display().to_string());
-            rows.push((
-                it,
-                SideTarget::Bookmark {
-                    uri: b.uri.clone(),
-                    location: Location::Dir(path),
-                },
-            ));
-        }
-        let places = volume_places(&self.volumes);
-        for p in places {
-            let PlaceKind::Volume {
-                object_path,
-                ejectable,
-            } = &p.kind
-            else {
-                continue;
-            };
-            let Some(v) = self.volumes.iter().find(|v| &v.object_path == object_path) else {
-                continue;
-            };
-            let mut it = item(Section::Drives, &p.name, &p.icon_name);
-            it.eject = *ejectable || v.is_mounted();
-            it.dim = !v.is_mounted();
-            it.drop = v.is_mounted();
-            it.usage = match (v.used, v.is_mounted()) {
-                (Some(u), true) if v.size > 0 => Some(u as f32 / v.size as f32),
-                _ => None,
-            };
-            it.tooltip = Some(format!("{} · {}", format::size(v.size), v.fs_type));
-            rows.push((it, SideTarget::Drive(Box::new(v.clone()))));
-        }
-        rows
+    }
+    best.map(|b| b.0)
+}
+
+impl Files {
+    fn side_rows(&self) -> Vec<(SideItem, SideTarget)> {
+        side_rows(&SideSource {
+            base: &self.base,
+            user_dirs: &self.user_dirs,
+            bookmarks: &self.bookmarks,
+            volumes: &self.volumes,
+            trash_icon: Some(self.location_icon(&Location::Trash)),
+        })
     }
 
     pub(crate) fn refresh_sidebar(&mut self, rt: &mut Runtime, wi: usize) {
@@ -149,39 +205,17 @@ impl Files {
         self.mark_sidebar(rt, wi);
     }
 
-    fn side_location(t: &SideTarget) -> Option<Location> {
-        match t {
-            SideTarget::Place(l) | SideTarget::Bookmark { location: l, .. } => Some(l.clone()),
-            SideTarget::Drive(v) => v.mount_points.first().cloned().map(Location::Dir),
-        }
-    }
-
-    /// Mark the row of the current location: the deepest one that holds
-    /// it, so a folder inside the pictures marks the pictures.
+    /// Mark the row of the current location.
     pub(crate) fn mark_sidebar(&mut self, rt: &mut Runtime, wi: usize) {
         let Some(w) = self.wins.get(wi) else {
             return;
         };
-        let loc = &w.tabs.current().location;
-        let mut best: Option<(usize, usize)> = None;
-        for (i, t) in w.side.iter().enumerate() {
-            let Some(l) = Self::side_location(t) else {
-                continue;
-            };
-            let depth = match (&l, loc) {
-                (Location::Trash, Location::Trash) => 1,
-                (Location::Dir(a), Location::Dir(b)) if b.starts_with(a) => a.components().count(),
-                _ => continue,
-            };
-            if best.is_none_or(|(_, d)| depth > d) {
-                best = Some((i, depth));
-            }
-        }
+        let mark = side_mark(&w.side, &w.tabs.current().location);
         let id = w.ids.sidebar;
         if let Some(app) = rt.ui(w.win) {
             app.with_widget::<Sidebar, _>(id, |s, cx| {
                 let items = s.items().to_vec();
-                s.set_items(cx, items, best.map(|b| b.0));
+                s.set_items(cx, items, mark);
             });
         }
     }
@@ -197,10 +231,19 @@ impl Files {
                 return;
             }
         }
-        let Some(loc) = Self::side_location(&t) else {
+        let Some(loc) = side_location(&t) else {
             return;
         };
         if let Location::Dir(p) = &loc {
+            if p.is_file() {
+                let mime = self
+                    .sources
+                    .read(p, &mut Interner::default())
+                    .map(|e| e.mime.to_string())
+                    .unwrap_or_default();
+                self.open_files(rt, vec![(p.clone(), mime)]);
+                return;
+            }
             if !p.is_dir() {
                 self.message(
                     rt,
@@ -260,7 +303,7 @@ impl Files {
             "side-open" => self.side_activate(rt, wi, i, false),
             "side-open-tab" => self.side_activate(rt, wi, i, true),
             "side-properties" => {
-                if let Some(Location::Dir(p)) = Self::side_location(&t) {
+                if let Some(Location::Dir(p)) = side_location(&t) {
                     self.open_properties(rt, vec![p]);
                 }
             }
@@ -314,12 +357,35 @@ impl Files {
 
     pub(crate) fn add_bookmarks(&mut self, rt: &mut Runtime, paths: &[PathBuf]) {
         let mut added = false;
-        for p in paths.iter().filter(|p| p.is_dir()) {
+        for p in paths.iter().filter(|p| p.exists()) {
             added |= self.bookmarks.add_path(p, None);
         }
         if added {
             self.save_bookmarks(rt);
         }
+    }
+
+    pub(crate) fn remove_bookmarks(&mut self, rt: &mut Runtime, paths: &[PathBuf]) {
+        let uris: Vec<String> = self
+            .bookmarks
+            .items()
+            .iter()
+            .filter(|b| b.path().is_some_and(|p| paths.contains(&p)))
+            .map(|b| b.uri.clone())
+            .collect();
+        for uri in &uris {
+            self.bookmarks.remove(uri);
+        }
+        if !uris.is_empty() {
+            self.save_bookmarks(rt);
+        }
+    }
+
+    pub(crate) fn is_bookmarked(&self, path: &Path) -> bool {
+        self.bookmarks
+            .items()
+            .iter()
+            .any(|b| b.path().as_deref() == Some(path))
     }
 
     // --- drives ------------------------------------------------------------
@@ -500,7 +566,7 @@ impl Files {
 
     /// The location a dropped-on sidebar row stands for.
     pub(crate) fn side_drop_target(&self, wi: usize, i: usize) -> Option<Location> {
-        self.wins[wi].side.get(i).and_then(Self::side_location)
+        self.wins[wi].side.get(i).and_then(side_location)
     }
 }
 

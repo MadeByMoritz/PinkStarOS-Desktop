@@ -286,6 +286,7 @@ pub const M_HOME: &str = "&Persönlicher Ordner";
 pub const M_GO_TRASH: &str = "Papier&korb";
 pub const M_LOCATION: &str = "&Ort eingeben …";
 pub const M_BOOKMARK_ADD: &str = "&Lesezeichen hinzufügen";
+pub const M_BOOKMARK_REMOVE: &str = "&Lesezeichen entfernen";
 pub const M_SHORTCUTS: &str = "&Tastenkürzel";
 pub const M_ABOUT: &str = "Ü&ber den Dateimanager";
 pub const M_RESTORE: &str = "&Wiederherstellen";

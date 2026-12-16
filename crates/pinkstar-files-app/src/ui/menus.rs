@@ -41,6 +41,15 @@ fn act(label: &str, cmd: &str) -> MenuItem {
     MenuItem::action(label, cmd)
 }
 
+/// Adds or removes a bookmark, whichever makes sense.
+fn bookmark(exists: bool, add: &str, remove: &str) -> MenuItem {
+    if exists {
+        act(text::M_BOOKMARK_REMOVE, remove).icon("edit-delete")
+    } else {
+        act(text::M_BOOKMARK_ADD, add).icon("bookmark-new")
+    }
+}
+
 fn sort_menu(s: &MenuState) -> MenuItem {
     let key = |label: &str, cmd: &str, k: SortKey| MenuItem::radio(label, cmd, s.sort.key == k);
     MenuItem::submenu(
@@ -200,10 +209,9 @@ pub fn menu_bar(s: &MenuState) -> MenuBar {
                 act(text::M_GO_TRASH, "go-trash").icon("user-trash"),
                 act(text::M_LOCATION, "location").shortcut(text::KEY_CTRL_L),
                 MenuItem::separator(),
-                act(text::M_BOOKMARK_ADD, "bookmark-add")
-                    .icon("bookmark-new")
+                bookmark(s.bookmarked, "bookmark-add", "bookmark-remove")
                     .shortcut(text::KEY_CTRL_D)
-                    .enabled(!s.in_trash && !s.bookmarked),
+                    .enabled(!s.in_trash),
             ],
         )
         .menu(
@@ -223,6 +231,8 @@ pub enum Target {
         count: usize,
         /// One folder (or link to one).
         folder: bool,
+        /// Every one of them has a bookmark.
+        bookmarked: bool,
         /// Applications for "open with", the default first.
         apps: Vec<AppChoice>,
     },
@@ -253,6 +263,7 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
             Target::Items {
                 count,
                 folder,
+                bookmarked,
                 apps,
             },
             false,
@@ -307,6 +318,8 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
                     .icon("user-trash")
                     .shortcut(text::KEY_DELETE),
                 MenuItem::separator(),
+                bookmark(*bookmarked, "bookmark-items", "unbookmark-items"),
+                MenuItem::separator(),
                 act(text::M_PROPERTIES, "properties")
                     .icon("document-properties")
                     .shortcut(text::KEY_ALT_ENTER),
@@ -331,6 +344,7 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
             MenuItem::check(text::M_HIDDEN, "hidden", s.show_hidden),
             MenuItem::separator(),
             act(text::M_OPEN_TERMINAL, "terminal").icon("utilities-terminal"),
+            bookmark(s.bookmarked, "bookmark-add", "bookmark-remove"),
             act(text::M_PROPERTIES, "properties").icon("document-properties"),
         ],
     }
@@ -417,12 +431,29 @@ mod tests {
     }
 
     #[test]
+    fn bookmarks_are_added_or_removed() {
+        let s = MenuState::default();
+        let has = |bookmarked, cmd: &str| {
+            let t = Target::Items {
+                count: 2,
+                folder: false,
+                bookmarked,
+                apps: Vec::new(),
+            };
+            commands(&view_menu(&s, &t)).iter().any(|c| c == cmd)
+        };
+        assert!(has(false, "bookmark-items") && !has(false, "unbookmark-items"));
+        assert!(has(true, "unbookmark-items") && !has(true, "bookmark-items"));
+    }
+
+    #[test]
     fn trash_items_offer_restore_and_delete_only() {
         let mut s = state();
         s.in_trash = true;
         let t = Target::Items {
             count: 2,
             folder: false,
+            bookmarked: false,
             apps: Vec::new(),
         };
         let c = commands(&view_menu(&s, &t));
@@ -446,6 +477,7 @@ mod tests {
             &Target::Items {
                 count: 1,
                 folder: false,
+                bookmarked: false,
                 apps: vec![app],
             },
         );
@@ -456,6 +488,7 @@ mod tests {
             &Target::Items {
                 count: 1,
                 folder: true,
+                bookmarked: false,
                 apps: Vec::new(),
             },
         );

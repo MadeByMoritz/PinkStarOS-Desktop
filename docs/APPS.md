@@ -203,8 +203,8 @@ Zweck: `org.freedesktop.impl.portal.desktop.pinkstaros` für
 xdg-desktop-portal, damit Programme (auch Flatpaks) Dateidialoge,
 Einstellungen und Bildschirmfotos des Desktops nutzen.
 
-`packaging/portal/pinkstaros.portal` meldet nur `Settings` und `Screenshot`
-an. `FileChooser`, `Access` und `Account` übernimmt das GTK-Backend, bis es
+`packaging/portal/pinkstaros.portal` meldet `FileChooser`, `Settings` und
+`Screenshot` an. `Access` und `Account` übernimmt das GTK-Backend, bis es
 eigene Dialoge gibt; ohne Dialog bricht das Programm sonst sofort ab.
 
 Schnittstellen unter `/org/freedesktop/portal/desktop`:
@@ -238,11 +238,23 @@ liegt unter dem Handle ein `org.freedesktop.impl.portal.Request`-Objekt;
 `Close` beendet den Dialog (`DialogFrontend::close`) und antwortet mit 2.
 Ohne Frontend, bei verworfener `Reply` oder falscher Antwortart kommt
 sofort Code 2 („other“), Abbruch durch den Benutzer ist Code 1. Die
-spätere Dialog-Oberfläche nutzt `channel_frontend()` (Warteschlange mit
-eventfd). Das ausgelieferte Programm `pinkstar-portal` läuft vorerst ohne
-Frontend: Einstellungen und erlaubte Bildschirmfotos funktionieren, alle
-Dialoge antworten mit 2 und die Programme greifen auf ihren eigenen
-Dialog zurück.
+Oberfläche bekommt die Anfragen über `channel_frontend()` (Warteschlange
+mit eventfd).
+
+Das Programm `pinkstar-portal` steht in `crates/pinkstar-dialogs`:
+
+- `model`: alles ohne Fenster. Texte fremder Programme werden gesäubert, von
+  vorgeschlagenen Namen zählt nur der letzte Teil, Filter, Startordner, freie
+  Namen für `SaveFiles`.
+- `chooser`: die Fenster aus den Teilen des Dateimanagers (`FileView`,
+  `Sidebar`, `Crumbs`, `loader`, `Watcher`). Vorhandene Dateien werden nur
+  nach Rückfrage ersetzt, „Abbrechen“ ist der Standard.
+- Elternfenster: Wayland über xdg-foreign (`Runtime::set_foreign_parent`),
+  X11 über die Kennung `x11-parent:<hex>` in xdg-toplevel-tag, die nur der
+  eigene Compositor versteht. Der Dialog bleibt damit vor seinem Programm.
+- Ohne Wayland laufen Einstellungen und Bildschirmfotos weiter.
+
+Geprüft mit echtem xdg-desktop-portal und Chromium über Wayland und X11.
 
 Packaging (`packaging/portal/`): `pinkstaros.portal` nach
 `/usr/share/xdg-desktop-portal/portals/`, `pinkstaros-portals.conf`
@@ -250,12 +262,6 @@ Packaging (`packaging/portal/`): `pinkstaros.portal` nach
 die D-Bus-Service-Datei nach `/usr/share/dbus-1/services/`, die
 systemd-User-Unit nach `/usr/lib/systemd/user/`, das Programm nach
 `/usr/libexec/`. Die Sitzung setzt `XDG_CURRENT_DESKTOP=PinkStarOS`.
-
-Was die Oberfläche tun muss: `channel_frontend()` beim Start des
-Dialogprozesses an `ServiceConfig::frontend` geben, `FrontendEvents` in
-calloop einhängen, die Dialoge an das übergebene Elternfenster hängen
-(xdg-foreign für `Wayland`), mit `DialogResponse` antworten und bei
-`FrontendEvent::Close` den Dialog schließen.
 
 Prüfung: Tests auf einem privaten `dbus-daemon` mit Test-Frontend (alle
 Methoden, Optionen und Ergebnisse, `Close` während eines offenen Dialogs,
