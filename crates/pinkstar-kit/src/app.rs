@@ -109,8 +109,8 @@ struct Layer {
     passive: bool,
     /// The popup the opening widget sits in; `None` for the window itself.
     parent: Option<WidgetId>,
-    /// Content origin the compositor chose for a native popup.
-    configured: Option<Point>,
+    /// Content rectangle the compositor chose for a native popup.
+    configured: Option<Rect>,
     /// Own frame of a native popup.
     surface: Option<PopupSurface>,
 }
@@ -649,7 +649,7 @@ impl Core {
         if let Some(root) = self.root {
             self.place(root, window);
         }
-        let layers: Vec<(WidgetId, Placement, Option<Point>)> = self
+        let layers: Vec<(WidgetId, Placement, Option<Rect>)> = self
             .layers
             .iter()
             .map(|l| (l.root, l.placement, l.configured))
@@ -664,10 +664,12 @@ impl Core {
             let step = pixel_step(self.scale);
             let size = self.measure(root, self.popup_limit);
             let size = Size::new(snap_up(size.w, step), snap_up(size.h, step));
+            // A popup of another size is placed anew, so it stays at its
+            // anchor: one above a bar shrinks down onto it.
             let rect = match (configured, placement) {
-                (Some(p), _) => Rect::new(p.x, p.y, size.w, size.h),
-                (None, Placement::Center) => place_popup(placement, size, window),
-                (None, _) => place_popup(placement, size, self.popup_bounds.unwrap_or(UNBOUNDED)),
+                (Some(c), _) if c.size() == size => c,
+                (_, Placement::Center) => place_popup(placement, size, window),
+                (_, _) => place_popup(placement, size, self.popup_bounds.unwrap_or(UNBOUNDED)),
             };
             self.fit_surface(root, rect, step);
             self.place(root, rect);
@@ -2073,11 +2075,15 @@ impl App {
     /// The compositor placed a native popup with its content at `origin`
     /// (logical window coordinates).
     pub fn configure_popup(&mut self, id: WidgetId, origin: Point) {
+        let Some(size) = self.core.node(id).map(|n| n.rect.size()) else {
+            return;
+        };
         let Some(layer) = self.core.layers.iter_mut().find(|l| l.root == id) else {
             return;
         };
-        if layer.configured != Some(origin) {
-            layer.configured = Some(origin);
+        let rect = Rect::new(origin.x, origin.y, size.w, size.h);
+        if layer.configured != Some(rect) {
+            layer.configured = Some(rect);
             self.core.needs_layout = true;
         }
     }
@@ -3093,6 +3099,29 @@ mod tests {
             .unwrap_or_else(|| panic!("frame"));
         assert_eq!(app.frame().width(), 801);
         assert_eq!(app.frame().height(), 13);
+    }
+
+    #[test]
+    fn a_popup_above_a_bar_shrinks_onto_it() {
+        use crate::layout::Flex;
+        let l = log();
+        let (mut app, a, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        app.set_native_popups(true);
+        app.set_popup_bounds(Some(Rect::new(0.0, -700.0, 200.0, 780.0)));
+        let bar = Point::new(10.0, 60.0);
+        let p = app.open_popup_near(Flex::column(), a, Placement::At(bar));
+        let rows: Vec<_> = (0..3)
+            .map(|_| app.add_child(p, Probe::new("row", &l)))
+            .collect();
+        let tall = app.popups()[0].rect;
+        assert_eq!((tall.h, tall.bottom()), (60.0, 60.0));
+        app.configure_popup(p, Point::new(tall.x, tall.y));
+        app.remove(rows[0]);
+        let short = app.popups()[0].rect;
+        assert_eq!((short.h, short.bottom()), (40.0, 60.0));
+        // What the compositor answers counts again.
+        app.configure_popup(p, Point::new(short.x + 5.0, short.y));
+        assert_eq!(app.popups()[0].rect.x, short.x + 5.0);
     }
 
     #[test]

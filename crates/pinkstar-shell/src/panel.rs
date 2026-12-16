@@ -1683,7 +1683,10 @@ impl Panel {
             (Cmd::Note(id), ActionKind::Clicked) => {
                 self.backend
                     .notify(NotifyCommand::Invoke(id, "default".into()));
-                self.close_popup(s);
+                // The list stays for the other entries and shrinks by one.
+                if self.notes.history.len() <= 1 {
+                    self.close_popup(s);
+                }
             }
             (Cmd::Calendar, ActionKind::ValueChanged(v)) => {
                 let today = LocalTime::now().map(|t| (t.year, t.month, t.day));
