@@ -7,7 +7,7 @@
 
 [Unit]
 Description=PinkStarOS login daemon
-Documentation=file:///usr/share/doc/pinkstaros/LOGIN.md
+Documentation=file:///usr/share/doc/pinkstaros-login/LOGIN.md
 After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.service getty@tty7.service
 Conflicts=getty@tty7.service
 # When the daemon cannot run (crash loop, missing greeter user), the VT gets

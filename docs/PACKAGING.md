@@ -252,8 +252,6 @@ Weitere Beobachtungen:
   geschrieben in `packaging/deb/man/`.
 - `pinkstar-comp --help | grep -q …` bricht mit „failed printing to stdout:
   Broken pipe“ ab (`println!` paniert, `panic = "abort"`).
-- `pinkstar-settings-app` nennt sich in seiner Hilfe `pinkstar-settings`,
-  das Binary heißt aber `pinkstar-settings-app`.
 - `packaging/themes/60-pinkstaros-theme.conf` liegt in
   `/usr/lib/environment.d/` und gilt damit für jede systemd-Benutzersitzung
   des Rechners, auch GNOME oder KDE (`QT_STYLE_OVERRIDE=kvantum`,
