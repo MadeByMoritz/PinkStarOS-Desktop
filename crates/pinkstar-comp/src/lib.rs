@@ -27,6 +27,7 @@ pub mod ipc;
 pub mod layout;
 pub mod lock;
 pub mod logind;
+pub mod menu;
 pub mod migrate;
 pub mod outputs;
 pub mod perf;

@@ -254,7 +254,7 @@ impl XdgShellHandler for Comp {
     /// A menu takes the input: keys go to it, and a click outside the
     /// client's surfaces dismisses the whole chain of popups.
     fn grab(&mut self, surface: PopupSurface, seat: wl_seat::WlSeat, serial: Serial) {
-        use smithay::desktop::{PopupKeyboardGrab, PopupPointerGrab, PopupUngrabStrategy};
+        use smithay::desktop::{PopupKeyboardGrab, PopupUngrabStrategy};
         let Some(seat) = Seat::<Comp>::from_resource(&seat) else {
             return;
         };
@@ -284,7 +284,12 @@ impl XdgShellHandler for Comp {
                 grab.ungrab(PopupUngrabStrategy::All);
                 return;
             }
-            pointer.set_grab(self, PopupPointerGrab::new(&grab), serial, Focus::Keep);
+            pointer.set_grab(
+                self,
+                crate::menu::MenuGrab::new(grab, serial),
+                serial,
+                Focus::Keep,
+            );
         }
     }
 
