@@ -65,6 +65,10 @@ pub enum OutputOp {
     Disable,
     /// Show the same picture as another screen, or stop doing so.
     Mirror(Option<String>),
+    /// How far the screen is turned clockwise: 0, 90, 180 or 270 degrees.
+    Rotate(u16),
+    /// Makes it the main screen, which has the panel.
+    Primary,
 }
 
 /// Parse `WIDTHxHEIGHT` or `WIDTHxHEIGHT@HZ` (the rate may have decimals).
@@ -118,6 +122,8 @@ impl fmt::Display for OutputOp {
             OutputOp::Disable => f.write_str("disable"),
             OutputOp::Mirror(Some(source)) => write!(f, "mirror {}", quote_word(source)),
             OutputOp::Mirror(None) => f.write_str("mirror off"),
+            OutputOp::Rotate(degrees) => write!(f, "rotate {degrees}"),
+            OutputOp::Primary => f.write_str("primary"),
         }
     }
 }
@@ -143,6 +149,11 @@ fn parse_output_op(words: &[String]) -> Result<OutputOp, ParseActionError> {
             (Ok(x), Ok(y)) => Ok(OutputOp::Position(x, y)),
             _ => err("output position wants two whole numbers: x y"),
         },
+        [verb, degrees] if verb == "rotate" => match degrees.parse() {
+            Ok(d @ (0 | 90 | 180 | 270)) => Ok(OutputOp::Rotate(d)),
+            _ => err("output rotate wants 0, 90, 180 or 270"),
+        },
+        [verb] if verb == "primary" => Ok(OutputOp::Primary),
         [verb] if verb == "enable" => Ok(OutputOp::Enable),
         [verb] if verb == "disable" => Ok(OutputOp::Disable),
         [verb, source] if verb == "mirror" && !source.is_empty() => {
@@ -150,7 +161,7 @@ fn parse_output_op(words: &[String]) -> Result<OutputOp, ParseActionError> {
         }
         _ => err(
             "output wants: <name> mode <WxH[@Hz]> | scale <s> | position <x> <y> | enable | \
-             disable | mirror <name|off>",
+             disable | mirror <name|off> | rotate <0|90|180|270> | primary",
         ),
     }
 }

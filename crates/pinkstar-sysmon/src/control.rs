@@ -114,8 +114,10 @@ pub fn still_running(pid: u32, start_ticks: u64) -> bool {
     std::fs::read(format!("/proc/{pid}/stat"))
         .ok()
         .is_some_and(|s| {
-            crate::process::parse_stat(&s)
-                .is_some_and(|p| p.pid == pid && p.start_ticks == start_ticks)
+            crate::process::parse_stat(&s).is_some_and(|p| {
+                // A zombie only waits for its parent to take note.
+                p.pid == pid && p.start_ticks == start_ticks && !matches!(p.state, b'Z' | b'X')
+            })
         })
 }
 

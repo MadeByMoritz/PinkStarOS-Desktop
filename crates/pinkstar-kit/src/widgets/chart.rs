@@ -192,6 +192,17 @@ impl Widget for Chart {
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
+        self.draw(p, cx, true);
+    }
+}
+
+impl Chart {
+    /// The curves alone, for a preview the size of a thumbnail.
+    pub fn paint_small(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
+        self.draw(p, cx, false);
+    }
+
+    fn draw(&mut self, p: &mut Painter<'_>, cx: &PaintCx, labels: bool) {
         let theme = p.theme();
         let (pal, m, fonts) = (&theme.palette, &theme.metrics, &theme.fonts);
         let r = cx.rect;
@@ -256,6 +267,9 @@ impl Widget for Chart {
             }
         }
         p.pop_clip();
+        if !labels {
+            return;
+        }
         let label = Rect::new(
             plot.x + 6.0,
             plot.y + 2.0,

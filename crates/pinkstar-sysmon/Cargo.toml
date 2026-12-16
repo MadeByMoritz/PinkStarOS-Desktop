@@ -13,9 +13,14 @@ publish.workspace = true
 pinkstar-kit.workspace = true
 pinkstar-i18n = { path = "../pinkstar-i18n" }
 pinkstar-settings = { path = "../pinkstar-settings" }
+pinkstar-ipc = { path = "../pinkstar-ipc" }
 pinkstar-xdg = { path = "../pinkstar-xdg" }
 pinkstar-files = { path = "../pinkstar-files" }
 rustix = { workspace = true, features = ["fs", "process", "param"] }
+
+libc = "=0.2.191"
+serde_json.workspace = true
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }
 
 [dev-dependencies]
 rustix = { workspace = true, features = ["time"] }

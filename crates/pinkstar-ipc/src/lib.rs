@@ -313,6 +313,12 @@ pub struct HeadInfo {
     pub y: i32,
     #[serde(default = "scale_default")]
     pub scale: f64,
+    /// Degrees the screen is turned clockwise.
+    #[serde(default)]
+    pub rotation: u16,
+    /// The panel is on this one.
+    #[serde(default)]
+    pub primary: bool,
     /// The mode in use (kept while the screen is off).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<ModeInfo>,
@@ -356,6 +362,9 @@ pub struct WindowInfo {
     pub server_decorations: bool,
     /// X11 window running through XWayland.
     pub xwayland: bool,
+    /// Process the window belongs to, 0 if unknown.
+    #[serde(default)]
+    pub pid: u32,
 }
 
 #[cfg(test)]

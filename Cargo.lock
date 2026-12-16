@@ -2040,13 +2040,17 @@ dependencies = [
 name = "pinkstar-sysmon"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "pinkstar-files",
  "pinkstar-i18n",
+ "pinkstar-ipc",
  "pinkstar-kit",
  "pinkstar-settings",
  "pinkstar-xdg",
  "rustix 1.1.6",
+ "serde_json",
  "tempfile",
+ "zbus",
 ]
 
 [[package]]

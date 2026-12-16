@@ -6,6 +6,7 @@
 //!
 //! - [`basedir`]: XDG Base Directory Specification and `user-dirs.dirs`.
 //! - [`desktop_entry`]: Desktop Entry Specification parser and `Exec` expansion.
+//! - [`autostart`]: programs that start with the session.
 //! - [`apps`]: application index, menu categories, search and recently used apps.
 //! - [`mime`]: shared-mime-info database and `mimeapps.list` handling.
 //! - [`icons`]: Icon Theme Specification lookup.
@@ -17,6 +18,7 @@
 //! sandboxes can inject their own values without touching global state.
 
 pub mod apps;
+pub mod autostart;
 pub mod basedir;
 pub mod desktop_entry;
 pub mod icons;

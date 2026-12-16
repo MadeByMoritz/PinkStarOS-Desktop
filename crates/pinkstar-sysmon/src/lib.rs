@@ -22,6 +22,7 @@ mod cgroup;
 pub mod control;
 mod cpu;
 mod disks;
+mod hardware;
 mod history;
 mod memory;
 mod net;
@@ -30,6 +31,7 @@ mod process;
 mod read;
 mod sampler;
 mod sensors;
+mod services;
 pub mod view;
 
 pub use apps::{AppInfo, AppResolver};
@@ -37,6 +39,7 @@ pub use cgroup::{app_id_of_unit, classify as classify_cgroup, Group};
 pub use control::{ControlError, Signal};
 pub use cpu::{CpuTimes, CpuUsage};
 pub use disks::{Disk, DiskIo};
+pub use hardware::{DriveInfo, LinkInfo, Processor};
 pub use history::History;
 pub use memory::{Load, Memory};
 pub use net::NetInterface;
@@ -44,6 +47,7 @@ pub use pinkstar_files::OwnerCache;
 pub use process::{Process, ProcessIo, ProcessState};
 pub use sampler::{raise_fd_limit, Sampler, Sections, Snapshot};
 pub use sensors::{Gpu, Sensor, SensorKind};
+pub use services::{Service, ServiceAction, ServiceState, Services};
 
 #[cfg(test)]
 mod tests {

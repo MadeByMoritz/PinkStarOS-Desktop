@@ -52,19 +52,19 @@ dem weichen `RLIMIT_NOFILE`. `status`, `cmdline` und `cgroup` werden nur
 bei neuen Prozessen oder nach `exec` (Namenswechsel) gelesen. Puffer,
 Prozesseinträge und deren Zeichenketten werden wiederverwendet.
 
-Das Fenster bietet Gruppen, Prozessbaum und Liste. Die Kopfzeile sortiert,
-die Suche prüft Name, PID und Befehl. Entf sendet SIGTERM. Das Kontextmenü
-bietet auch SIGKILL mit Rückfrage, Anhalten, Fortsetzen, Priorität,
-Datei anzeigen und Kopieren. Aktionen prüfen PID und Startzeit erneut.
-Der Sampler läuft bei sichtbarem Fenster einmal pro Sekunde im Arbeitsthread.
-Die Reihenfolge bleibt unter dem Zeiger stabil. Strg+Umschalt+Esc öffnet das Fenster.
+Das Fenster hat fünf Reiter: Prozesse, Leistung, Benutzer, Details und
+Dienste. „Prozesse“ trennt Programme mit offenem Fenster (der Compositor nennt
+deren PID) von dem, was ohne Fenster läuft; Helfer zählen zu dem Programm, aus
+dem sie gestartet wurden. CPU-Anteile gelten für den ganzen Rechner, alle
+zusammen ergeben 100 %. „Details“ zeigt jeden Prozess einzeln, auf Wunsch als
+Baum (Menü „Ansicht“). „Dienste“ steuert systemd, das Kennwort fragt polkit ab.
 
-Auf „Leistung“ wählen Klick oder Pfeiltasten eine Ressource aus. Die Leertaste
-oder „Je Kern“ schaltet die CPU-Darstellung um. Die Diagramme zeigen die letzten
-60 Messpunkte im Sekundentakt. Bei Datenträgern und Netz zeigt die Fläche
-Lesen bzw. Empfang, die Linie Schreiben bzw. Versand. Zusätzlich zu
-`Sections::RESOURCES` liest die Seite Prozesse für die Anzahl und Dateisysteme
-für die Belegung, aber keine E/A-Daten einzelner Prozesse.
+Entf oder „Task beenden“ sendet SIGTERM und beendet nach 3 Sekunden hart, was
+dann noch läuft. Für fremde Prozesse fragt pkexec nach dem Kennwort. Bei
+Programmen, auf denen die Sitzung steht, kommt eine Rückfrage. PID und
+Startzeit werden vor jeder Aktion erneut geprüft. Der Sampler läuft nur bei
+sichtbarem Fenster, im Takt von 0,5, 1 oder 4 Sekunden. Strg+1 bis Strg+5
+wechseln die Reiter, Strg+F sucht, Strg+Umschalt+Esc öffnet das Fenster.
 
 Messwerte (Release, ThinkPad mit 8 Threads unter Last durch parallele
 Builds, `cargo run --release -p pinkstar-sysmon --example sysmon-bench --

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Files the session sets up for the user, and XDG autostart.
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use pinkstar_xdg::{BaseDirs, DesktopEntry, Env};
+use pinkstar_xdg::{BaseDirs, Env};
 
 /// Copy `pinkstaros/user-gtk-4.0.css` from the data directories to
 /// `~/.config/gtk-4.0/gtk.css` unless that file (or a link) exists. GTK 4
@@ -29,47 +28,17 @@ pub fn install_gtk4_css(base: &BaseDirs) -> Result<Option<PathBuf>, String> {
     Ok(Some(target))
 }
 
-/// Autostart entries to start, as argument vectors, following the XDG
-/// Autostart specification: `$XDG_CONFIG_HOME/autostart` first, then each
-/// `$XDG_CONFIG_DIRS/autostart`; a file name found earlier hides later
-/// ones. Hidden entries, entries for other desktops and entries whose
-/// `TryExec` is missing are left out.
+/// Autostart entries to start, as argument vectors. Entries switched off,
+/// for other desktops or without their `TryExec` are left out.
 pub fn autostart(base: &BaseDirs, env: &Env) -> Vec<(String, Vec<String>)> {
-    let mut seen = BTreeSet::new();
-    let mut out = Vec::new();
-    let dirs = std::iter::once(base.config_home.clone())
-        .chain(base.config_dirs.iter().cloned())
-        .map(|d| d.join("autostart"));
-    for dir in dirs {
-        let Ok(read) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        let mut files: Vec<PathBuf> = read
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|x| x == "desktop"))
-            .collect();
-        files.sort();
-        for path in files {
-            let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
-                continue;
-            };
-            if !seen.insert(name.clone()) {
-                continue;
-            }
-            let Ok(entry) = DesktopEntry::load(&path, None) else {
-                tracing::warn!(path = %path.display(), "unreadable autostart entry");
-                continue;
-            };
-            if entry.hidden || !entry.shown_in(&env.current_desktops()) || !entry.try_exec_ok(env) {
-                continue;
-            }
-            if let Some(argv) = entry.expand(&[]).ok().and_then(|v| v.into_iter().next()) {
-                out.push((name, argv));
-            }
-        }
-    }
-    out
+    pinkstar_xdg::autostart::list(base, env, None)
+        .into_iter()
+        .filter(|a| a.enabled)
+        .filter_map(|a| {
+            let argv = a.entry.expand(&[]).ok()?.into_iter().next()?;
+            Some((a.file, argv))
+        })
+        .collect()
 }
 
 #[cfg(test)]

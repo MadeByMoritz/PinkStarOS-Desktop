@@ -719,7 +719,7 @@ impl ListView {
                 }
                 let emphasis = self.model.emphasis(i, c).clamp(0., 1.);
                 if !selected && emphasis > 0. {
-                    p.fill_rect(Rect::new(x, row.y, w, rh), pal.pink.fade(0.24 * emphasis));
+                    p.fill_rect(Rect::new(x, row.y, w, rh), pal.pink.fade(0.42 * emphasis));
                 }
                 let mut left = x + CELL_PAD;
                 if c == 0 {

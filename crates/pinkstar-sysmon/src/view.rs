@@ -34,6 +34,10 @@ pub enum SortKey {
     Nice,
     /// Start time.
     Started,
+    /// CPU time used so far.
+    CpuTime,
+    /// Command line.
+    Command,
 }
 
 /// Sort column and direction.
@@ -93,6 +97,8 @@ pub fn compare(a: &Process, b: &Process, spec: SortSpec, owners: &OwnerCache) ->
         SortKey::State => a.state.cmp(&b.state),
         SortKey::Threads => a.threads.cmp(&b.threads),
         SortKey::Nice => a.nice.cmp(&b.nice),
+        SortKey::CpuTime => a.cpu_time.cmp(&b.cpu_time),
+        SortKey::Command => a.cmdline.cmp(&b.cmdline),
         SortKey::Started => a.start_ticks.cmp(&b.start_ticks),
     };
     let ord = if spec.descending { ord.reverse() } else { ord };
