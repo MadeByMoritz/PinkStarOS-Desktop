@@ -1,9 +1,11 @@
-# Makes the programs of PinkStarOS the default for folders and text files.
+# Makes the programs of PinkStarOS the default for folders and text files,
+# and Chromium for PDF.
 # Installed as /usr/share/applications/pinkstaros-mimeapps.list and listed in
 # the desktop's mimeapps.list search path (XDG_CURRENT_DESKTOP=PinkStarOS).
 # Programs that are not installed are skipped.
 [Default Applications]
 inode/directory=pinkstaros-files.desktop
+application/pdf=chromium.desktop;org.chromium.Chromium.desktop;
 text/plain=pinkstaros-mzed.desktop
 text/markdown=pinkstaros-mzed.desktop
 text/x-log=pinkstaros-mzed.desktop
