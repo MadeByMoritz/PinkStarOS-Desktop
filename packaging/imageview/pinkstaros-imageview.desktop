@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer
+Name[de]=Bildbetrachter
+Comment=View, rotate and mirror pictures
+Comment[de]=Bilder ansehen, drehen und spiegeln
+Exec=pinkstar-imageview %f
+Icon=image-viewer
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/vnd.microsoft.icon;image/x-icon;image/svg+xml;image/svg+xml-compressed;image/apng;

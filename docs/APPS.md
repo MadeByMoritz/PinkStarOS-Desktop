@@ -178,10 +178,14 @@ API:
   Bild und Zeitpunkt des nächsten Wechsels; Pause, Fortsetzen, Springen,
   Wiederholungen.
 
-Was die Oberfläche tun muss: `Events` in calloop einhängen, das Bild aus
-der passenden Mipmap-Stufe zeichnen, für Animationen einen Timer auf
-`next_change` stellen, Rückfragen zu `NeedsConfirmation` stellen und nach
-`save_edit` den Cache mit `Loader::forget` leeren.
+Das Fenster öffnet Dateien per Argument, Portal (Strg+O) und Ziehen.
+Pfeile oder Umschalt+Mausrad blättern. Mausrad zoomt, Ziehen verschiebt,
+Doppelklick wechselt zwischen Einpassen und 100 %. F oder F11 schaltet das
+Vollbild um, Esc verlässt es. Leertaste pausiert Animationen, F5 startet
+die Diaschau, I zeigt Bilddaten. R dreht, M spiegelt, Strg+S fragt vor dem
+Überschreiben nach. Entf verschiebt in den Papierkorb, Strg+Z holt die letzte
+Datei zurück. Strg+C kopiert die Datei als URI-Liste und den Pfad als Text.
+Die Oberfläche begrenzt dekodierte Bilder auf 192 MiB, den Cache auf 256 MiB.
 
 Messwerte (Release, gleicher Rechner, Last durch parallele Builds;
 `cargo run --release -p pinkstar-imageview --example imageview-bench`,
