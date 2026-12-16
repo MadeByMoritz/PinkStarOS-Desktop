@@ -174,7 +174,7 @@ impl Viewer {
         let caption = if name.is_empty() {
             title.to_owned()
         } else {
-            format!("{name} — {title}")
+            format!("{name} – {title}")
         };
         rt.set_title(self.win, &caption);
         let Some(app) = rt.ui(self.win) else { return };

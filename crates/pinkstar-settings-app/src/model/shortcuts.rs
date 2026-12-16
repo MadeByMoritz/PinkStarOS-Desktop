@@ -115,6 +115,7 @@ impl Combo {
 pub fn defaults() -> Vec<(String, String)> {
     let mut list: Vec<(String, String)> = [
         ("Super+Return", "terminal"),
+        ("Ctrl+Shift+Escape", "spawn pinkstar-sysmon"),
         ("Super+q", "close"),
         ("Super+Shift+q", "close"),
         ("Super+f", "fullscreen"),
@@ -218,6 +219,7 @@ pub fn action_label(action: &str) -> String {
     let words: Vec<&str> = action.split_whitespace().collect();
     let fixed = match words.as_slice() {
         ["terminal"] => tr("Terminal öffnen"),
+        ["spawn", "pinkstar-sysmon"] => tr("Taskmanager öffnen"),
         ["close"] => tr("Fenster schließen"),
         ["fullscreen"] => tr("Vollbild ein/aus"),
         ["maximize"] => tr("Fenster maximieren"),
