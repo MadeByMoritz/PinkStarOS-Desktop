@@ -82,9 +82,11 @@ Bildschirme: `work/outputs` baut auf diesem Zweig auf und enthält den
 fertiggestellten Compositor-Teil von `wip/outputs` (Auflösung, Skalierung,
 Ein/Aus, Spiegeln, Erkennung über EDID; `pinkstarctl outputs` und
 `output <name> …`). Headless geprüft, auf echter Hardware nie gestartet.
-wlr-output-management fehlt bewusst. Vor dem ersten Start auf einem
+wlr-output-management fehlt bewusst. Die Seite „Anzeige“ der Einstellungen
+stellt alles davon ein und wurde mit zwei virtuellen Bildschirmen geprüft
+(Modus, Spiegeln, Aus, Rücknahme nach 15 s). Vor dem ersten Start auf einem
 vorhandenen Laptop `scale = 1.0` in `[[output]]` eintragen, sonst wird nach
-Pixeldichte skaliert. Es fehlt die Seite „Anzeige“ der Einstellungen.
+Pixeldichte skaliert.
 
 Offen, in dieser Reihenfolge: `work/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
 zusammenführen, Arbeitsspeicher und Dauerlauf.
@@ -206,7 +208,7 @@ Screenshot und berichtet kurz. Regeln für jeden Subagenten stehen in
 6. Shell-Nacharbeit: Benachrichtigungs-Popup der Glocke klebt unten an der
    Leiste und schrumpft nach unten; Akku-Symbole vereinfachen; Startmenü
    übernimmt Profilbild ohne Verzögerung.
-7. `wip/outputs`, dann Anzeige-Seite der Einstellungen vervollständigen.
+7. `work/outputs` am Laptop mit einem zweiten Bildschirm prüfen.
 8. `wip/apps`: Rechner, Systemmonitor, Bildbetrachter.
 9. Übrige Programme auf `pinkstar-i18n` umstellen (Shell, Dateimanager, Komet,
    Kit-eigene Texte).

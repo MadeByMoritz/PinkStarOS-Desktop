@@ -31,13 +31,14 @@ struct Drag {
 #[derive(Debug, Clone)]
 pub struct Arrangement {
     outputs: Vec<Output>,
-    selected: usize,
+    /// `None` when the chosen output is not part of the desktop.
+    selected: Option<usize>,
     drag: Option<Drag>,
     hover: Option<usize>,
 }
 
 impl Arrangement {
-    pub fn new(outputs: Vec<Output>, selected: usize) -> Self {
+    pub fn new(outputs: Vec<Output>, selected: Option<usize>) -> Self {
         Self {
             outputs,
             selected,
@@ -50,9 +51,9 @@ impl Arrangement {
         &self.outputs
     }
 
-    pub fn set_outputs(&mut self, cx: &mut Cx<'_>, outputs: Vec<Output>, selected: usize) {
+    pub fn set_outputs(&mut self, cx: &mut Cx<'_>, outputs: Vec<Output>, selected: Option<usize>) {
         self.outputs = outputs;
-        self.selected = selected.min(self.outputs.len().saturating_sub(1));
+        self.selected = selected.filter(|&i| i < self.outputs.len());
         self.drag = None;
         cx.request_paint();
     }
@@ -93,7 +94,7 @@ impl Arrangement {
         let rects = self.rects();
         // Topmost first: the selected tile is painted last.
         let mut order: Vec<usize> = (0..rects.len()).collect();
-        order.sort_by_key(|&i| i == self.selected);
+        order.sort_by_key(|&i| Some(i) == self.selected);
         order
             .into_iter()
             .rev()
@@ -101,8 +102,8 @@ impl Arrangement {
     }
 
     fn choose(&mut self, cx: &mut Cx<'_>, index: usize) {
-        if index != self.selected {
-            self.selected = index;
+        if Some(index) != self.selected {
+            self.selected = Some(index);
             cx.emit(ActionKind::Selected(Some(index)));
         }
         cx.request_paint();
@@ -161,13 +162,13 @@ impl Widget for Arrangement {
         let fit = self.fit(cx.rect);
         let rects = self.rects();
         let mut order: Vec<usize> = (0..rects.len()).collect();
-        order.sort_by_key(|&i| i == self.selected);
+        order.sort_by_key(|&i| Some(i) == self.selected);
         for i in order {
             let (Some(o), Some(&r)) = (self.outputs.get(i), rects.get(i)) else {
                 continue;
             };
             let t = Self::tile(&fit, r);
-            let selected = i == self.selected;
+            let selected = Some(i) == self.selected;
             if selected {
                 p.round_rect(t.inflate(2.0), m.radius + 2.0, Fill::Solid(pal.pink));
             }
@@ -234,7 +235,7 @@ impl Widget for Arrangement {
                 ..
             } => {
                 if self.drop_drag() {
-                    cx.emit(ActionKind::ValueChanged(self.selected as f64));
+                    cx.emit(ActionKind::ValueChanged(self.selected.unwrap_or(0) as f64));
                 }
                 cx.request_paint();
                 Response::Handled
@@ -251,8 +252,8 @@ impl Widget for Arrangement {
                     return Response::Ignored;
                 }
                 let next = match k.keysym {
-                    Keysym::LEFT | Keysym::UP => self.selected.saturating_sub(1),
-                    Keysym::RIGHT | Keysym::DOWN => (self.selected + 1).min(n - 1),
+                    Keysym::LEFT | Keysym::UP => self.selected.map_or(0, |i| i.saturating_sub(1)),
+                    Keysym::RIGHT | Keysym::DOWN => self.selected.map_or(0, |i| (i + 1).min(n - 1)),
                     _ => return Response::Ignored,
                 };
                 self.choose(cx, next);
@@ -285,12 +286,16 @@ mod tests {
             height: 1000,
             scale: 1.0,
             refresh_mhz: 60_000,
+            edid: String::new(),
+            enabled: true,
+            mirror: None,
+            modes: Vec::new(),
         }
     }
 
     #[test]
     fn a_dragged_output_snaps_and_settles() {
-        let mut a = Arrangement::new(vec![output("A", 0, 1000), output("B", 1000, 1000)], 1);
+        let mut a = Arrangement::new(vec![output("A", 0, 1000), output("B", 1000, 1000)], Some(1));
         let area = Rect::new(0.0, 0.0, 400.0, HEIGHT);
         let fit = a.fit(area);
         let t = Arrangement::tile(&fit, a.outputs[1].rect());
@@ -311,7 +316,7 @@ mod tests {
 
     #[test]
     fn a_press_without_movement_changes_nothing() {
-        let mut a = Arrangement::new(vec![output("A", 0, 1000), output("B", 1000, 1000)], 0);
+        let mut a = Arrangement::new(vec![output("A", 0, 1000), output("B", 1000, 1000)], Some(0));
         let fit = a.fit(Rect::new(0.0, 0.0, 400.0, HEIGHT));
         a.drag = Some(Drag {
             index: 0,
@@ -325,7 +330,7 @@ mod tests {
 
     #[test]
     fn tiles_are_hit_topmost_first() {
-        let a = Arrangement::new(vec![output("A", 0, 1000), output("B", 1000, 1000)], 0);
+        let a = Arrangement::new(vec![output("A", 0, 1000), output("B", 1000, 1000)], Some(0));
         let area = Rect::new(0.0, 0.0, 400.0, HEIGHT);
         let fit = a.fit(area);
         let (x, y) = fit.to_view(1500, 500);

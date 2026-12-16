@@ -24,9 +24,10 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Netzwerk | VPN anlegen/importieren, Proxy | fehlt | NetworkManager `Settings.AddConnection`; Proxy über die Portal-Einstellungen |
 | Bluetooth | Ein/Aus, Geräte mit Typ und Akku, suchen, koppeln, verbinden, trennen, entfernen | vorhanden | BlueZ über `pinkstar-system`; Code-Abfrage beim Koppeln übernimmt die Leiste |
 | Bluetooth | Dateien senden | bewusst nicht | OBEX gehört in den Dateimanager |
-| Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 200 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
-| Anzeigen | Auflösung, Bildwiederholrate | teilweise | werden angezeigt; umstellen fehlt, bis der Compositor Modi anbietet (IPC `output … mode` bzw. wlr-output-management, in Arbeit) |
-| Anzeigen | Hauptbildschirm, Spiegeln, Drehung, Bildschirm aus | fehlt | wie oben: Compositor |
+| Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 300 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
+| Anzeigen | Auflösung, Bildwiederholrate | vorhanden | aus den Modi, die der Bildschirm meldet |
+| Anzeigen | Spiegeln, Bildschirm aus | vorhanden | je Bildschirm „Inhalt“ und „Eingeschaltet“ |
+| Anzeigen | Hauptbildschirm, Drehung | fehlt | Compositor |
 | Anzeigen | Nachtmodus | fehlt | braucht Gamma-Steuerung im Compositor (wlr-gamma-control) |
 | Anzeigen | HDR, variable Bildwiederholrate | fehlt | Compositor |
 | Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `pinkstar-system` |
@@ -79,8 +80,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 | Bereich | Option | Status | Bemerkung |
 |---|---|---|---|
-| System | Anzeige: Anordnung, Skalierung | vorhanden | siehe oben |
-| System | Anzeige: Auflösung, Frequenz, Ausrichtung, Nachtmodus, HDR | fehlt | Compositor |
+| System | Anzeige: Anordnung, Skalierung, Auflösung, Frequenz, Spiegeln | vorhanden | siehe oben |
+| System | Anzeige: Ausrichtung, Nachtmodus, HDR | fehlt | Compositor |
 | System | Sound: Geräte, Lautstärke, Lautstärkemixer | vorhanden | |
 | System | Benachrichtigungen, Nicht stören | vorhanden | |
 | System | Fokus (Zeitplan für Nicht stören) | fehlt | Zeitplan im Benachrichtigungsdienst der Shell |
@@ -117,8 +118,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 ## Reihenfolge für die Lücken
 
-1. Anzeige: Auflösung, Frequenz, Hauptbildschirm, Spiegeln, sobald der
-   Compositor die Bildschirm-Verwaltung auf `main` hat; danach Nachtmodus.
+1. Anzeige: Hauptbildschirm, Drehung, danach Nachtmodus (alle zuerst im
+   Compositor).
 2. Maus und Tastfeld: Linkshänder, Beschleunigungsprofil,
    Scrollarten (Felder in `input.toml`, Auswertung im Compositor).
 3. Netzwerk: IP/DNS von Hand, automatisch verbinden, verstecktes Netzwerk,

@@ -393,8 +393,11 @@ Aufbau:
 - `ui`: Fenster, Seiten und eigene Widgets (Vorschau der Leiste und eines
   Fensters, Bildraster, Anordnung, Zuschnitt, Tastenaufnahme, Testfeld).
 
-Grenzen: Auflösung, Bildwiederholrate, Hauptbildschirm und Spiegeln stellt
-der Compositor noch nicht bereit, die Seite „Anzeige“ ändert Skalierung
-und Anordnung. Beschleunigungsprofil und Linkshänder-Modus fehlen in
+Die Seite „Anzeige“ schreibt Modus, Skalierung, Lage, Ein/Aus und Spiegeln
+nach `[[output]]`, drei Sekunden später vergleicht sie die Bildschirme mit
+dem Wunsch und nimmt ihn zurück, wenn einer ihn nicht angenommen hat.
+
+Grenzen: Hauptbildschirm und Drehung stellt der Compositor nicht bereit.
+Beschleunigungsprofil und Linkshänder-Modus fehlen in
 `input.toml`, der erste Wochentag fehlt im Kalender des Kits und in der
 Leiste; diese Schalter gibt es deshalb nicht.

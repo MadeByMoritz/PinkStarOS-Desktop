@@ -234,57 +234,53 @@ impl Document {
             .collect()
     }
 
-    /// Set keys in the `[[name]]` element whose `id_key` equals `id`;
-    /// appends a new element when none matches.
+    /// Write `values` into the `[[name]]` element `pick` chooses by index
+    /// from all elements, or into a new one at the end. `None` removes a
+    /// key; lines that already say the same are left alone.
     pub fn set_in_array(
         &mut self,
         name: &str,
-        id_key: &str,
-        id: &toml::Value,
-        values: &[(&str, toml::Value)],
+        pick: impl Fn(&[Vec<Entry>]) -> Option<usize>,
+        values: &[(&str, Option<toml::Value>)],
     ) {
-        let span = self
-            .spans()
-            .into_iter()
-            .filter(|(h, _)| *h == Some(Header::Array(name.to_owned())))
-            .map(|(_, s)| s)
-            .find(|&s| {
-                self.entries_in(s)
-                    .iter()
-                    .any(|e| e.key == id_key && e.value == *id)
-            });
-        let span = match span {
-            Some(s) => s,
-            None => {
-                let h = self.append_header(format!("[[{name}]]"));
-                self.lines.push(format!("{} = {id}", key_text(id_key)));
-                Span {
-                    header: Some(h),
-                    end: h + 2,
-                }
-            }
+        let header_line = match pick(&self.array(name)).and_then(|i| {
+            self.spans()
+                .into_iter()
+                .filter(|(h, _)| *h == Some(Header::Array(name.to_owned())))
+                .nth(i)
+                .and_then(|(_, s)| s.header)
+        }) {
+            Some(line) => line,
+            None => self.append_header(format!("[[{name}]]")),
         };
-        // Lines move as keys are inserted, so the span is looked up again
-        // for every key; the element keeps its header line.
-        let header_line = span.header;
         for (key, value) in values {
-            let span = self
+            // Lines move as keys come and go, so the span is looked up again
+            // for every key; the element keeps its header line.
+            let Some(span) = self
                 .spans()
                 .into_iter()
                 .map(|(_, s)| s)
-                .find(|s| s.header == header_line)
-                .unwrap_or(span);
-            let line = format!("{} = {value}", key_text(key));
-            match self.entries_in(span).into_iter().find(|e| e.key == *key) {
-                Some(e) => {
+                .find(|s| s.header == Some(header_line))
+            else {
+                return;
+            };
+            let old = self.entries_in(span).into_iter().find(|e| e.key == *key);
+            match (old, value) {
+                (Some(e), Some(value)) if e.value == *value => {}
+                (Some(e), Some(value)) => {
                     if let Some(l) = self.lines.get_mut(e.line) {
-                        *l = line;
+                        *l = format!("{} = {value}", key_text(key));
                     }
                 }
-                None => {
-                    let at = self.insert_point(span);
-                    self.lines.insert(at, line);
+                (Some(e), None) => {
+                    self.lines.remove(e.line);
                 }
+                (None, Some(value)) => {
+                    let at = self.insert_point(span);
+                    self.lines
+                        .insert(at, format!("{} = {value}", key_text(key)));
+                }
+                (None, None) => {}
             }
         }
     }
@@ -394,22 +390,29 @@ scale = 1.5
     #[test]
     fn array_elements_are_updated_or_added() {
         let mut d = Document::parse(SAMPLE);
+        let named = |wanted: &'static str| {
+            move |elements: &[Vec<Entry>]| {
+                elements
+                    .iter()
+                    .position(|e| e.iter().any(|e| e.key == "name" && e.value == s(wanted)))
+            }
+        };
         d.set_in_array(
             "output",
-            "name",
-            &s("eDP-1"),
+            named("eDP-1"),
             &[
-                ("scale", toml::Value::Float(2.0)),
-                ("x", toml::Value::Integer(0)),
+                ("scale", Some(toml::Value::Float(2.0))),
+                ("x", Some(toml::Value::Integer(0))),
+                ("mirror", None),
             ],
         );
         d.set_in_array(
             "output",
-            "name",
-            &s("HDMI-A-1"),
+            named("HDMI-A-1"),
             &[
-                ("scale", toml::Value::Float(1.0)),
-                ("x", toml::Value::Integer(1280)),
+                ("name", Some(s("HDMI-A-1"))),
+                ("scale", Some(toml::Value::Float(1.0))),
+                ("x", Some(toml::Value::Integer(1280))),
             ],
         );
         let outputs = d.array("output");

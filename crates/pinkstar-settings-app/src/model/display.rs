@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Arranging outputs: logical geometry, fitting them into the preview,
-//! snapping a dragged output to its neighbours and the scale steps.
+//! snapping a dragged output to its neighbours, the scale steps, and what
+//! follows for the others when one changes its mode, goes off or mirrors.
+
+use pinkstar_i18n::{language, Language};
+
+/// A mode an output offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mode {
+    pub width: i32,
+    pub height: i32,
+    pub refresh_mhz: i32,
+}
 
 /// An output as the compositor reports it.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,9 +27,69 @@ pub struct Output {
     pub height: i32,
     pub scale: f64,
     pub refresh_mhz: i32,
+    /// `MAKE/MODEL/SERIAL`, what the compositor remembers the screen by;
+    /// empty when the screen does not tell.
+    pub edid: String,
+    pub enabled: bool,
+    /// Name of the output whose picture this one shows.
+    pub mirror: Option<String>,
+    /// Every mode on offer, best first.
+    pub modes: Vec<Mode>,
 }
 
 impl Output {
+    /// Part of the desktop: neither off nor the mirror of another output.
+    pub fn on_desktop(&self) -> bool {
+        self.enabled && self.mirror.is_none()
+    }
+
+    pub fn mode(&self) -> Mode {
+        Mode {
+            width: self.width,
+            height: self.height,
+            refresh_mhz: self.refresh_mhz,
+        }
+    }
+
+    /// The sizes on offer without repetition, with the current one.
+    pub fn sizes(&self) -> Vec<(i32, i32)> {
+        let mut sizes: Vec<(i32, i32)> = Vec::new();
+        let current = (self.width, self.height);
+        for size in self.modes.iter().map(|m| (m.width, m.height)) {
+            if !sizes.contains(&size) {
+                sizes.push(size);
+            }
+        }
+        if !sizes.contains(&current) {
+            sizes.insert(0, current);
+        }
+        sizes
+    }
+
+    /// The refresh rates on offer at the current size, highest first.
+    pub fn rates(&self) -> Vec<i32> {
+        let mut rates: Vec<i32> = self
+            .modes
+            .iter()
+            .filter(|m| (m.width, m.height) == (self.width, self.height))
+            .map(|m| m.refresh_mhz)
+            .chain([self.refresh_mhz])
+            .collect();
+        rates.sort_unstable_by(|a, b| b.cmp(a));
+        rates.dedup();
+        rates
+    }
+
+    /// Whether the compositor did what `wish` asked for. Where an output
+    /// that is not part of the desktop lies does not matter.
+    pub fn fulfils(&self, wish: &Output) -> bool {
+        self.enabled == wish.enabled
+            && self.mirror == wish.mirror
+            && (!wish.enabled || self.mode() == wish.mode())
+            && (!wish.on_desktop()
+                || ((self.x, self.y) == (wish.x, wish.y) && (self.scale - wish.scale).abs() < 0.01))
+    }
+
     /// Size in logical pixels at the current scale.
     pub fn logical_size(&self) -> (i32, i32) {
         let s = if self.scale > 0.0 { self.scale } else { 1.0 };
@@ -87,8 +158,20 @@ impl Rect {
     }
 }
 
-/// The scale steps offered: 100 % to 200 % in quarters.
-pub const SCALES: [f64; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
+/// A refresh rate to choose from: `60 Hz`, `59,94 Hz`. Screens offer rates
+/// that only differ after the comma.
+pub fn rate_label(refresh_mhz: i32) -> String {
+    let text = format!("{:.2}", f64::from(refresh_mhz) / 1000.0);
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    match language() {
+        Language::German => format!("{} Hz", text.replace('.', ",")),
+        Language::English => format!("{text} Hz"),
+    }
+}
+
+/// The scale steps offered: 100 % to 200 % in quarters, then halves, the
+/// same the compositor picks from for a new screen.
+pub const SCALES: [f64; 7] = [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 
 pub fn scale_label(scale: f64) -> String {
     format!("{} %", (scale * 100.0).round())
@@ -258,33 +341,164 @@ pub fn settle(rects: &[Rect], index: usize) -> (i32, i32) {
     (x, y)
 }
 
-/// Sets the scale of output `index` and moves the others until they touch
-/// it again without overlapping: a new scale changes its logical size.
-pub fn rescale(outputs: &mut [Output], index: usize, scale: f64) {
-    let Some(o) = outputs.get_mut(index) else {
-        return;
+/// Puts the outputs of the desktop back together after one changed its
+/// size or the set changed: `anchor` stays, the others move until they touch
+/// without overlapping, and the top left corner becomes 0,0.
+fn reflow(outputs: &mut [Output], anchor: usize) {
+    let desktop: Vec<usize> = (0..outputs.len())
+        .filter(|&i| outputs[i].on_desktop())
+        .collect();
+    let rects =
+        |outputs: &[Output]| -> Vec<Rect> { desktop.iter().map(|&i| outputs[i].rect()).collect() };
+    let fixed = if desktop.contains(&anchor) {
+        Some(anchor)
+    } else {
+        desktop.first().copied()
     };
-    o.scale = scale;
-    for i in (0..outputs.len()).filter(|&i| i != index) {
-        let rects: Vec<Rect> = outputs.iter().map(Output::rect).collect();
-        let (x, y) = settle(&rects, i);
-        if let Some(o) = outputs.get_mut(i) {
-            o.x = x;
-            o.y = y;
+    for (n, &i) in desktop.iter().enumerate() {
+        if Some(i) != fixed {
+            (outputs[i].x, outputs[i].y) = settle(&rects(outputs), n);
+        }
+    }
+    let placed = rects(outputs);
+    let clash = placed
+        .iter()
+        .enumerate()
+        .any(|(n, a)| placed[n + 1..].iter().any(|b| a.overlaps(*b)));
+    if clash {
+        // Pushing went in circles between three or more: a plain row always
+        // works.
+        let mut row = desktop.clone();
+        row.sort_by_key(|&i| (outputs[i].x, outputs[i].y));
+        let mut x = 0;
+        for i in row {
+            (outputs[i].x, outputs[i].y) = (x, 0);
+            x += outputs[i].logical_size().0;
         }
     }
     normalize(outputs);
 }
 
-/// Shift all outputs so the top left corner of the desktop is 0,0.
-pub fn normalize(outputs: &mut [Output]) {
-    let (Some(x0), Some(y0)) = (
-        outputs.iter().map(|o| o.x).min(),
-        outputs.iter().map(|o| o.y).min(),
-    ) else {
+/// Sets the scale of output `index`; its neighbours make room.
+pub fn rescale(outputs: &mut [Output], index: usize, scale: f64) {
+    if let Some(o) = outputs.get_mut(index) {
+        o.scale = scale;
+        reflow(outputs, index);
+    }
+}
+
+/// Sets the size of output `index` in pixels, at the highest refresh rate
+/// it has there.
+pub fn resize(outputs: &mut [Output], index: usize, size: (i32, i32)) {
+    let Some(o) = outputs.get_mut(index) else {
         return;
     };
-    for o in outputs {
+    if (o.width, o.height) == size {
+        return;
+    }
+    let Some(best) = o
+        .modes
+        .iter()
+        .filter(|m| (m.width, m.height) == size)
+        .map(|m| m.refresh_mhz)
+        .max()
+    else {
+        return;
+    };
+    (o.width, o.height) = size;
+    o.refresh_mhz = best;
+    reflow(outputs, index);
+}
+
+/// Output `index` joins the desktop: at the right end, where it overlaps
+/// nothing.
+fn join(outputs: &mut [Output], index: usize) {
+    let end = outputs
+        .iter()
+        .enumerate()
+        .filter(|(i, o)| *i != index && o.on_desktop())
+        .map(|(_, o)| (o.rect().right(), o.y))
+        .max_by_key(|(right, _)| *right);
+    if let Some(o) = outputs.get_mut(index) {
+        (o.x, o.y) = end.unwrap_or((0, 0));
+    }
+}
+
+/// Whoever mirrors output `index` becomes part of the desktop, because that
+/// output no longer has a picture of its own.
+fn release_mirrors(outputs: &mut [Output], index: usize) {
+    let Some(name) = outputs.get(index).map(|o| o.name.clone()) else {
+        return;
+    };
+    for i in 0..outputs.len() {
+        if outputs[i].mirror.as_ref() == Some(&name) {
+            outputs[i].mirror = None;
+            join(outputs, i);
+        }
+    }
+}
+
+/// Whether output `index` may be switched off: one has to stay on.
+pub fn can_switch_off(outputs: &[Output], index: usize) -> bool {
+    outputs
+        .iter()
+        .enumerate()
+        .any(|(i, o)| i != index && o.enabled)
+}
+
+pub fn set_enabled(outputs: &mut [Output], index: usize, on: bool) {
+    if outputs.get(index).is_none_or(|o| o.enabled == on)
+        || (!on && !can_switch_off(outputs, index))
+    {
+        return;
+    }
+    outputs[index].enabled = on;
+    if on {
+        if outputs[index].on_desktop() {
+            join(outputs, index);
+        }
+    } else {
+        release_mirrors(outputs, index);
+    }
+    reflow(outputs, index);
+}
+
+/// The outputs whose picture output `index` can show.
+pub fn mirror_sources(outputs: &[Output], index: usize) -> Vec<String> {
+    outputs
+        .iter()
+        .enumerate()
+        .filter(|(i, o)| *i != index && o.on_desktop())
+        .map(|(_, o)| o.name.clone())
+        .collect()
+}
+
+pub fn set_mirror(outputs: &mut [Output], index: usize, source: Option<String>) {
+    if outputs.get(index).is_none_or(|o| o.mirror == source) {
+        return;
+    }
+    if let Some(s) = &source {
+        if !mirror_sources(outputs, index).contains(s) {
+            return;
+        }
+    }
+    let leaves = source.is_some();
+    outputs[index].mirror = source;
+    if leaves {
+        release_mirrors(outputs, index);
+    } else {
+        join(outputs, index);
+    }
+    reflow(outputs, index);
+}
+
+/// Shift the desktop so its top left corner is 0,0.
+pub fn normalize(outputs: &mut [Output]) {
+    let desktop = || outputs.iter().filter(|o| o.on_desktop());
+    let (Some(x0), Some(y0)) = (desktop().map(|o| o.x).min(), desktop().map(|o| o.y).min()) else {
+        return;
+    };
+    for o in outputs.iter_mut().filter(|o| o.on_desktop()) {
         o.x -= x0;
         o.y -= y0;
     }
@@ -308,7 +522,137 @@ mod tests {
             height: h,
             scale,
             refresh_mhz: 60_000,
+            edid: String::new(),
+            enabled: true,
+            mirror: None,
+            modes: Vec::new(),
         }
+    }
+
+    fn mode(width: i32, height: i32, refresh_mhz: i32) -> Mode {
+        Mode {
+            width,
+            height,
+            refresh_mhz,
+        }
+    }
+
+    /// A notebook with a desk screen to its right.
+    fn desk() -> Vec<Output> {
+        let mut v = vec![
+            output("eDP-1", 0, 1920, 1080, 1.0),
+            output("DP-1", 1920, 2560, 1440, 1.0),
+        ];
+        v[1].modes = vec![
+            mode(2560, 1440, 144_000),
+            mode(2560, 1440, 59_940),
+            mode(1920, 1080, 60_000),
+            mode(1920, 1080, 120_000),
+        ];
+        v
+    }
+
+    #[test]
+    fn modes_are_chosen_by_size_and_rate() {
+        let mut v = desk();
+        assert_eq!(v[1].sizes(), vec![(2560, 1440), (1920, 1080)]);
+        // The current rate is listed even if the screen kept quiet about it.
+        assert_eq!(v[1].rates(), vec![144_000, 60_000, 59_940]);
+        assert_eq!(v[0].sizes(), vec![(1920, 1080)]);
+        resize(&mut v, 1, (1920, 1080));
+        assert_eq!(v[1].mode(), mode(1920, 1080, 120_000));
+        resize(&mut v, 1, (640, 480));
+        assert_eq!(v[1].mode(), mode(1920, 1080, 120_000));
+    }
+
+    #[test]
+    fn a_smaller_mode_pulls_the_neighbour_back() {
+        let mut v = desk();
+        v.swap(0, 1);
+        (v[0].x, v[1].x) = (0, 2560);
+        resize(&mut v, 0, (1920, 1080));
+        assert_eq!((v[0].x, v[1].x), (0, 1920));
+    }
+
+    #[test]
+    fn one_output_stays_on() {
+        let mut v = desk();
+        set_enabled(&mut v, 0, false);
+        assert!(!v[0].enabled);
+        assert_eq!((v[1].x, v[1].y), (0, 0));
+        assert!(!can_switch_off(&v, 1));
+        set_enabled(&mut v, 1, false);
+        assert!(v[1].enabled);
+        set_enabled(&mut v, 0, true);
+        assert!(!v[0].rect().overlaps(v[1].rect()));
+        assert_eq!(v[0].x, 2560);
+    }
+
+    #[test]
+    fn mirrors_leave_the_desktop_and_return() {
+        let mut v = desk();
+        assert_eq!(mirror_sources(&v, 1), vec!["eDP-1".to_owned()]);
+        set_mirror(&mut v, 1, Some("eDP-1".into()));
+        assert!(!v[1].on_desktop());
+        assert!(mirror_sources(&v, 0).is_empty());
+        // The source goes off: its mirror takes over as the desktop.
+        let mut off = v.clone();
+        set_enabled(&mut off, 0, false);
+        assert!(off[1].on_desktop());
+        assert_eq!(off[1].x, 0);
+        set_mirror(&mut v, 1, None);
+        assert_eq!((v[1].x, v[1].y), (1920, 0));
+        set_mirror(&mut v, 1, Some("nothing".into()));
+        assert_eq!(v[1].mirror, None);
+    }
+
+    #[test]
+    fn three_outputs_never_overlap() {
+        let mut v = vec![
+            output("a", 0, 1000, 1000, 1.0),
+            output("b", 1000, 1000, 1000, 1.0),
+            output("c", 2000, 1000, 1000, 1.0),
+        ];
+        for (i, scale) in [(1, 0.5), (0, 0.5), (2, 2.0), (1, 1.0)] {
+            rescale(&mut v, i, scale);
+            for a in 0..3 {
+                for b in a + 1..3 {
+                    assert!(!v[a].rect().overlaps(v[b].rect()), "{v:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_wish_is_compared_where_it_matters() {
+        let v = desk();
+        assert!(v[1].fulfils(&v[1]));
+        let moved = Output {
+            x: 5,
+            ..v[1].clone()
+        };
+        assert!(!v[1].fulfils(&moved));
+        let slower = Output {
+            refresh_mhz: 59_940,
+            ..v[1].clone()
+        };
+        assert!(!v[1].fulfils(&slower));
+        let off = Output {
+            enabled: false,
+            ..v[1].clone()
+        };
+        assert!(off.fulfils(&Output {
+            x: 9,
+            ..off.clone()
+        }));
+        assert!(!v[1].fulfils(&off));
+    }
+
+    #[test]
+    fn rates_show_what_differs() {
+        assert_eq!(rate_label(60_000), "60 Hz");
+        assert_eq!(rate_label(59_940), "59,94 Hz");
+        assert_eq!(rate_label(144_001), "144 Hz");
     }
 
     #[test]
@@ -336,9 +680,8 @@ mod tests {
 
     #[test]
     fn scale_steps() {
-        assert_eq!(SCALES.len(), 5);
         assert_eq!(scale_index(1.3), 1);
-        assert_eq!(scale_index(3.0), 4);
+        assert_eq!(scale_index(3.2), 6);
         assert_eq!(scale_label(1.25), "125 %");
     }
 

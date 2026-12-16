@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Arrangement and scale of the outputs. Changes take effect with
+//! Arrangement, mode, scale and role of the outputs. Changes take effect with
 //! "Anwenden" and go back by themselves unless they are kept within
 //! [`CONFIRM_SECONDS`], so a broken setup cannot lock anyone out.
 
 use pinkstar_i18n::{tr, trn};
 use pinkstar_kit::layout::{CrossAlign, Flex};
-use pinkstar_kit::widgets::{Button, ButtonKind, ComboBox, Label};
+use pinkstar_kit::widgets::{Button, ButtonKind, ComboBox, Switch};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 
-use super::{set_choice, set_disabled, set_hidden, set_text, Ctx, Page};
+use super::{set_choice, set_disabled, set_hidden, set_on, set_text, Ctx, Page};
 use crate::model::display::{self, Output, SCALES};
 use crate::ui::form::Builder;
 use crate::ui::widgets::arrangement::Arrangement;
 
 pub const CONFIRM_SECONDS: u32 = 15;
+/// Seconds after which the screens are compared with what was wished.
+const CHECK_AFTER: u32 = 3;
+
+const WIDE: f32 = 300.0;
+const NARROW: f32 = 160.0;
 
 pub fn countdown_text(seconds: u32) -> String {
     trn!(
@@ -24,7 +29,15 @@ pub fn countdown_text(seconds: u32) -> String {
 }
 
 fn output_title(o: &Output) -> String {
-    format!("{} ({})", o.description, o.name)
+    if o.description.contains(&o.name) {
+        o.description.clone()
+    } else {
+        format!("{} ({})", o.description, o.name)
+    }
+}
+
+fn size_label((width, height): (i32, i32)) -> String {
+    format!("{width} × {height}")
 }
 
 /// The confirmation line after "Anwenden".
@@ -36,6 +49,31 @@ struct Confirm {
     revert: WidgetId,
 }
 
+/// The controls for the chosen output.
+#[derive(Debug, Clone, Copy)]
+struct Controls {
+    arrangement: WidgetId,
+    /// Which output is being set up.
+    choice: WidgetId,
+    enabled: WidgetId,
+    mirror: WidgetId,
+    scale: WidgetId,
+    mode: WidgetId,
+    refresh: WidgetId,
+    /// The line with "Anwenden"; the question takes its place.
+    buttons: WidgetId,
+    apply: WidgetId,
+    discard: WidgetId,
+}
+
+/// A change on probation.
+#[derive(Debug, Clone)]
+struct Pending {
+    seconds: u32,
+    /// The outputs to go back to.
+    before: Vec<Output>,
+}
+
 #[derive(Default)]
 pub struct Display {
     /// What is in effect.
@@ -43,60 +81,101 @@ pub struct Display {
     /// What the page shows, with unapplied changes.
     draft: Vec<Output>,
     selected: usize,
-    arrangement: Option<WidgetId>,
-    title: Option<WidgetId>,
-    scale: Option<WidgetId>,
-    mode: Option<WidgetId>,
-    refresh: Option<WidgetId>,
-    apply: Option<WidgetId>,
-    discard: Option<WidgetId>,
+    controls: Option<Controls>,
     confirm: Option<Confirm>,
-    /// Seconds left and the outputs to go back to.
-    pending: Option<(u32, Vec<Output>)>,
+    pending: Option<Pending>,
+}
+
+/// Whether the screens are as `wished`; ones that came or went since do not
+/// count.
+fn in_effect(actual: &[Output], wished: &[Output]) -> bool {
+    wished.iter().all(|w| {
+        actual
+            .iter()
+            .find(|a| a.name == w.name)
+            .is_none_or(|a| a.fulfils(w))
+    })
+}
+
+fn set_items(app: &mut App, id: WidgetId, items: &[String], selected: Option<usize>) {
+    app.with_widget::<ComboBox, _>(id, |w, cx| {
+        if w.items() != items || w.selection() != selected {
+            w.set_items(cx, items, selected);
+        }
+    });
 }
 
 impl Display {
+    /// Indices of the outputs the arrangement shows.
+    fn desktop(&self) -> Vec<usize> {
+        (0..self.draft.len())
+            .filter(|&i| self.draft[i].on_desktop())
+            .collect()
+    }
+
     fn show(&self, app: &mut App) {
-        let Some(o) = self.draft.get(self.selected) else {
+        let (Some(o), Some(c)) = (self.draft.get(self.selected), self.controls) else {
             return;
         };
-        if let Some(id) = self.title {
-            set_text(app, id, &output_title(o));
-        }
-        if let Some(id) = self.scale {
-            set_choice(app, id, Some(display::scale_index(o.scale)));
-        }
-        if let Some(id) = self.mode {
-            set_text(app, id, &o.resolution_label());
-        }
-        if let Some(id) = self.refresh {
-            set_text(
-                app,
-                id,
-                &o.refresh_label().unwrap_or_else(|| tr("Unbekannt").into()),
-            );
-        }
-        let changed = self.draft != self.saved;
         let waiting = self.pending.is_some();
-        if let Some(id) = self.apply {
-            set_disabled(app, id, !changed || waiting);
-        }
-        if let Some(id) = self.discard {
-            set_disabled(app, id, !changed || waiting);
-        }
+        set_choice(app, c.choice, Some(self.selected));
+        set_on(app, c.enabled, o.enabled);
+        set_disabled(
+            app,
+            c.enabled,
+            waiting || (o.enabled && !display::can_switch_off(&self.draft, self.selected)),
+        );
+        let sources = display::mirror_sources(&self.draft, self.selected);
+        let mut labels = vec![tr("Eigenes Bild").to_owned()];
+        labels.extend(sources.iter().map(|s| {
+            let title = self.draft.iter().find(|o| &o.name == s).map(output_title);
+            tr!("Wie {bildschirm}", bildschirm = title.unwrap_or_default())
+        }));
+        let chosen = match &o.mirror {
+            None => Some(0),
+            Some(m) => sources.iter().position(|s| s == m).map(|i| i + 1),
+        };
+        set_items(app, c.mirror, &labels, chosen);
+        set_disabled(app, c.mirror, waiting || !o.enabled || labels.len() < 2);
+        set_choice(app, c.scale, Some(display::scale_index(o.scale)));
+        set_disabled(app, c.scale, waiting || !o.on_desktop());
+        let sizes = o.sizes();
+        let labels: Vec<String> = sizes.iter().map(|s| size_label(*s)).collect();
+        let chosen = sizes.iter().position(|s| *s == (o.width, o.height));
+        set_items(app, c.mode, &labels, chosen);
+        set_disabled(app, c.mode, waiting || !o.enabled || sizes.len() < 2);
+        let rates = o.rates();
+        let labels: Vec<String> = rates
+            .iter()
+            .map(|r| match r {
+                1.. => display::rate_label(*r),
+                _ => tr("Unbekannt").to_owned(),
+            })
+            .collect();
+        let chosen = rates.iter().position(|r| *r == o.refresh_mhz);
+        set_items(app, c.refresh, &labels, chosen);
+        set_disabled(app, c.refresh, waiting || !o.enabled || rates.len() < 2);
+        let changed = self.draft != self.saved;
+        set_disabled(app, c.arrangement, waiting);
+        set_hidden(app, c.buttons, waiting);
+        set_disabled(app, c.apply, !changed || waiting);
+        set_disabled(app, c.discard, !changed || waiting);
         if let Some(c) = self.confirm {
             set_hidden(app, c.line, !waiting);
-            if let Some((left, _)) = &self.pending {
-                set_text(app, c.label, &countdown_text(*left));
+            if let Some(p) = &self.pending {
+                set_text(app, c.label, &countdown_text(p.seconds));
             }
         }
     }
 
     fn show_draft(&self, app: &mut App) {
-        if let Some(id) = self.arrangement {
-            let outputs = self.draft.clone();
-            let selected = self.selected;
-            app.with_widget::<Arrangement, _>(id, |w, cx| w.set_outputs(cx, outputs, selected));
+        if let Some(c) = self.controls {
+            let desktop = self.desktop();
+            let outputs = desktop.iter().map(|&i| self.draft[i].clone()).collect();
+            let selected = desktop.iter().position(|&i| i == self.selected);
+            app.with_widget::<Arrangement, _>(c.arrangement, |w, cx| {
+                w.set_outputs(cx, outputs, selected)
+            });
         }
         self.show(app);
     }
@@ -115,19 +194,26 @@ impl Display {
         let draft = self.draft.clone();
         if self.write(cx, &draft) {
             let before = std::mem::replace(&mut self.saved, draft);
-            self.pending = Some((CONFIRM_SECONDS, before));
+            self.pending = Some(Pending {
+                seconds: CONFIRM_SECONDS,
+                before,
+            });
         }
         self.show(app);
+        if let (Some(c), true) = (self.confirm, self.pending.is_some()) {
+            // Scrolls the question into view as well.
+            app.set_focus(Some(c.revert));
+        }
     }
 
-    fn revert(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
-        let Some((_, before)) = self.pending.take() else {
+    fn revert(&mut self, app: &mut App, cx: &mut Ctx<'_>, note: &str) {
+        let Some(Pending { before, .. }) = self.pending.take() else {
             return;
         };
         if self.write(cx, &before) {
             self.saved = before.clone();
             self.draft = before;
-            cx.note(tr("Die vorige Einstellung der Bildschirme gilt wieder."));
+            cx.note(note);
         }
         self.show_draft(app);
     }
@@ -139,11 +225,15 @@ impl Page for Display {
             cx.backend.refresh_outputs();
         }
         let outputs = cx.backend.snap.outputs.clone();
-        let pending = self.pending.take();
+        let chosen = self.draft.get(self.selected).map(|o| o.name.clone());
+        let selected = chosen
+            .and_then(|name| outputs.iter().position(|o| o.name == name))
+            .unwrap_or(0);
         *self = Display {
             saved: outputs.clone(),
             draft: outputs,
-            pending,
+            selected,
+            pending: self.pending.take(),
             ..Display::default()
         };
         let s = b.section(page, tr("Anordnung"));
@@ -151,10 +241,10 @@ impl Page for Display {
             b.hint(s, tr("Es ist kein Bildschirm gemeldet."));
             return;
         }
-        let arrangement = b.add(s, Arrangement::new(self.draft.clone(), 0));
+        let several = self.draft.len() > 1;
+        let arrangement = b.add(s, Arrangement::new(Vec::new(), None));
         b.mark("display.arrangement", arrangement);
-        self.arrangement = Some(arrangement);
-        if self.draft.len() > 1 {
+        if several {
             b.hint(
                 s,
                 tr("Bildschirme an ihre Stelle ziehen; ein Klick wählt einen Bildschirm zum Einstellen aus."),
@@ -163,76 +253,135 @@ impl Page for Display {
 
         let s = b.section(page, tr("Bildschirm"));
         let (_, row) = b.row_with(s, tr("Name"));
-        self.title = Some(b.add(row, Label::new("")));
+        let titles: Vec<String> = self.draft.iter().map(output_title).collect();
+        let choice = b.add(row, ComboBox::new(&titles).width(WIDE));
+        let row = b.row(s, "display.enabled");
+        let enabled = b.add(row, Switch::new(""));
+        let row = b.row(s, "display.mirror");
+        let mirror = b.add(row, ComboBox::new::<&str>(&[]).width(WIDE));
+        let row = b.row(s, "display.mode");
+        let mode = b.add(row, ComboBox::new::<&str>(&[]).width(NARROW));
+        let row = b.row(s, "display.refresh");
+        let refresh = b.add(row, ComboBox::new::<&str>(&[]).width(NARROW));
         let row = b.row(s, "display.scale");
         let labels: Vec<String> = SCALES.iter().map(|s| display::scale_label(*s)).collect();
-        self.scale = Some(b.add(row, ComboBox::new(&labels).width(160.0)));
+        let scale = b.add(row, ComboBox::new(&labels).width(NARROW));
         b.hint(
             row,
             tr("Größere Werte zeigen Text und Bedienelemente größer."),
         );
-        let row = b.row(s, "display.mode");
-        self.mode = Some(b.add(row, Label::new("")));
-        let row = b.row(s, "display.refresh");
-        self.refresh = Some(b.add(row, Label::new("")));
-        b.hint(
-            row,
-            tr("Auflösung und Bildwiederholrate wählt der Desktop selbst: jeweils die beste, die der Bildschirm meldet."),
-        );
 
         let line = b.line(page);
-        self.apply = Some(b.add(line, Button::new(tr("Anwenden")).kind(ButtonKind::Default)));
-        self.discard = Some(b.add(line, Button::new(tr("Verwerfen"))));
-        // The question gets its own wrapping line above the buttons, the
-        // sentence is wider than narrow windows.
+        let apply = b.add(line, Button::new(tr("Anwenden")).kind(ButtonKind::Default));
+        let discard = b.add(line, Button::new(tr("Verwerfen")));
+        self.controls = Some(Controls {
+            arrangement,
+            choice,
+            enabled,
+            mirror,
+            scale,
+            mode,
+            refresh,
+            buttons: line,
+            apply,
+            discard,
+        });
+        // The question takes the place of the buttons. "Behalten" does not
+        // come first: a double click on "Anwenden" must not confirm what
+        // nobody has seen yet.
         let column = b.add(page, Flex::column().spacing(8.0).cross(CrossAlign::Stretch));
         let label = b.text(column, "");
         let line = b.line(column);
-        let keep = b.add(line, Button::new(tr("Behalten")).kind(ButtonKind::Default));
         let revert = b.add(line, Button::new(tr("Zurücknehmen")));
+        let keep = b.add(line, Button::new(tr("Behalten")).kind(ButtonKind::Default));
         self.confirm = Some(Confirm {
             line: column,
             label,
             keep,
             revert,
         });
-        self.show(b.app);
+        self.show_draft(b.app);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
-        let src = Some(a.source);
+        let Some(c) = self.controls else {
+            return false;
+        };
+        let src = a.source;
         let confirm = self.confirm;
         match &a.kind {
-            ActionKind::Selected(Some(i)) if src == self.arrangement => {
-                self.selected = *i;
+            ActionKind::Selected(Some(i)) if src == c.arrangement => {
+                if let Some(&i) = self.desktop().get(*i) {
+                    self.selected = i;
+                }
                 self.show(app);
             }
-            ActionKind::ValueChanged(_) if src == self.arrangement => {
-                if let Some(id) = self.arrangement {
-                    if let Some(outputs) =
-                        app.widget::<Arrangement>(id).map(|w| w.outputs().to_vec())
-                    {
-                        self.draft = outputs;
+            ActionKind::ValueChanged(_) if src == c.arrangement => {
+                let moved = app
+                    .widget::<Arrangement>(c.arrangement)
+                    .map(|w| w.outputs().to_vec())
+                    .unwrap_or_default();
+                for m in moved {
+                    if let Some(o) = self.draft.iter_mut().find(|o| o.name == m.name) {
+                        (o.x, o.y) = (m.x, m.y);
                     }
                 }
                 self.show(app);
             }
-            ActionKind::Selected(Some(i)) if src == self.scale => {
+            ActionKind::Selected(Some(i)) if src == c.choice => {
+                self.selected = *i;
+                self.show_draft(app);
+            }
+            ActionKind::Toggled(on) if src == c.enabled => {
+                display::set_enabled(&mut self.draft, self.selected, *on);
+                self.show_draft(app);
+            }
+            ActionKind::Selected(Some(i)) if src == c.mirror => {
+                let sources = display::mirror_sources(&self.draft, self.selected);
+                let source = i.checked_sub(1).and_then(|i| sources.get(i).cloned());
+                display::set_mirror(&mut self.draft, self.selected, source);
+                self.show_draft(app);
+            }
+            ActionKind::Selected(Some(i)) if src == c.mode => {
+                let size = self
+                    .draft
+                    .get(self.selected)
+                    .and_then(|o| o.sizes().get(*i).copied());
+                if let Some(size) = size {
+                    display::resize(&mut self.draft, self.selected, size);
+                    self.show_draft(app);
+                }
+            }
+            ActionKind::Selected(Some(i)) if src == c.refresh => {
+                if let Some(o) = self.draft.get_mut(self.selected) {
+                    if let Some(&rate) = o.rates().get(*i) {
+                        o.refresh_mhz = rate;
+                    }
+                }
+                self.show_draft(app);
+            }
+            ActionKind::Selected(Some(i)) if src == c.scale => {
                 if let Some(&scale) = SCALES.get(*i) {
                     display::rescale(&mut self.draft, self.selected, scale);
                     self.show_draft(app);
                 }
             }
-            ActionKind::Clicked if src == self.apply => self.apply(app, cx),
-            ActionKind::Clicked if src == self.discard => {
+            ActionKind::Clicked if src == c.apply => self.apply(app, cx),
+            ActionKind::Clicked if src == c.discard => {
                 self.draft = self.saved.clone();
                 self.show_draft(app);
             }
-            ActionKind::Clicked if src == confirm.map(|c| c.keep) => {
+            ActionKind::Clicked if Some(src) == confirm.map(|c| c.keep) => {
                 self.pending = None;
                 self.show(app);
             }
-            ActionKind::Clicked if src == confirm.map(|c| c.revert) => self.revert(app, cx),
+            ActionKind::Clicked if Some(src) == confirm.map(|c| c.revert) => {
+                self.revert(
+                    app,
+                    cx,
+                    tr("Die vorige Einstellung der Bildschirme gilt wieder."),
+                );
+            }
             _ => return false,
         }
         true
@@ -250,16 +399,36 @@ impl Page for Display {
     }
 
     fn ticks(&self) -> bool {
-        self.pending.is_some()
+        true
     }
 
     fn tick(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
-        let Some((left, _)) = &mut self.pending else {
+        let Some(p) = &mut self.pending else {
+            // Screens are plugged in and out while the page is open.
+            cx.backend.refresh_outputs();
+            self.refresh(app, cx);
             return;
         };
-        *left = left.saturating_sub(1);
-        if *left == 0 {
-            self.revert(app, cx);
+        p.seconds = p.seconds.saturating_sub(1);
+        if p.seconds == 0 {
+            self.revert(
+                app,
+                cx,
+                tr("Die vorige Einstellung der Bildschirme gilt wieder."),
+            );
+        } else if p.seconds + CHECK_AFTER == CONFIRM_SECONDS {
+            // By now the desktop has read the file. If the screens are not as
+            // wished, one of them did not take its new mode.
+            cx.backend.refresh_outputs();
+            if in_effect(&cx.backend.snap.outputs, &self.saved) {
+                self.show(app);
+            } else {
+                self.revert(
+                    app,
+                    cx,
+                    tr("Ein Bildschirm hat die Einstellung nicht angenommen; die vorige gilt wieder."),
+                );
+            }
         } else {
             self.show(app);
         }
@@ -286,5 +455,24 @@ mod tests {
     fn outputs_are_named_with_their_connector() {
         let o = &crate::backend::demo::outputs()[0];
         assert_eq!(output_title(o), "Eingebauter Bildschirm (eDP-1)");
+    }
+
+    #[test]
+    fn a_connector_is_not_named_twice() {
+        let mut o = crate::backend::demo::outputs()[1].clone();
+        assert_eq!(output_title(&o), "Studio 27 (HDMI-A-1)");
+        o.description = crate::backend::describe_connector(&o.name);
+        assert_eq!(output_title(&o), "HDMI-Bildschirm (HDMI-A-1)");
+    }
+
+    #[test]
+    fn refused_modes_are_noticed() {
+        let before = crate::backend::demo::outputs();
+        let mut wished = before.clone();
+        display::resize(&mut wished, 1, (1920, 1080));
+        assert!(in_effect(&wished, &wished));
+        assert!(!in_effect(&before, &wished));
+        // Unplugged in the meantime: nothing to complain about.
+        assert!(in_effect(&before[..1], &wished));
     }
 }

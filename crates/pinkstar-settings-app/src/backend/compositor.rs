@@ -6,11 +6,11 @@
 
 use crate::model::display::Output;
 use crate::model::shortcuts::{Combo, Edit};
-use crate::model::tomledit::Document;
+use crate::model::tomledit::{Document, Entry};
 
 /// Version line for a file this application creates; without it the
 /// compositor would treat the file as an old one and migrate it.
-const NEW_FILE: &str = "version = 2\n";
+const NEW_FILE: &str = "version = 3\n";
 
 /// The `[keys]` table as written: `(combination, action)` pairs.
 pub fn keys(text: &str) -> Vec<(String, String)> {
@@ -70,20 +70,81 @@ pub fn set_cursor_size(text: &str, size: u32) -> String {
     doc.to_text()
 }
 
-/// `text` with scale and position of every output stored in its
-/// `[[output]]` element.
+/// The `[[output]]` element that belongs to a screen, by the rules of the
+/// compositor: the same screen on the same connector, the same screen
+/// elsewhere, then the same connector if one side does not name a screen.
+fn element_of(elements: &[Vec<Entry>], name: &str, edid: &str) -> Option<usize> {
+    let mut best: Option<(usize, u8)> = None;
+    for (i, entries) in elements.iter().enumerate() {
+        let text = |key: &str| {
+            entries
+                .iter()
+                .find(|e| e.key == key)
+                .and_then(|e| e.value.as_str())
+                .unwrap_or("")
+        };
+        let same_name = u8::from(text("name") == name);
+        let fit = match text("edid") {
+            "" => same_name,
+            _ if edid.is_empty() => same_name,
+            own if own == edid => 2 + same_name,
+            _ => 0,
+        };
+        if fit > best.map_or(0, |(_, f)| f) {
+            best = Some((i, fit));
+        }
+    }
+    best.map(|(i, _)| i)
+}
+
+/// The scale the file has for a screen. A screen that mirrors another one
+/// is shown with the scale that makes the picture fit, not with its own.
+pub fn output_scale(text: &str, name: &str, edid: &str) -> Option<f64> {
+    let elements = Document::parse(text).array("output");
+    element_of(&elements, name, edid)
+        .and_then(|i| elements.into_iter().nth(i))?
+        .into_iter()
+        .find(|e| e.key == "scale")
+        .and_then(|e| {
+            e.value
+                .as_float()
+                .or_else(|| e.value.as_integer().map(|n| n as f64))
+        })
+        .filter(|s| s.is_finite() && *s > 0.0)
+}
+
+/// `text` with the setup of every output stored in its `[[output]]`
+/// element. The place of outputs that are off or mirror is left as it is.
 pub fn write_outputs(text: &str, outputs: &[Output]) -> String {
+    use toml::Value;
     let mut doc = document(text);
     for o in outputs {
+        let mut values = vec![
+            ("name", Some(Value::String(o.name.clone()))),
+            (
+                "edid",
+                (!o.edid.is_empty()).then(|| Value::String(o.edid.clone())),
+            ),
+            (
+                "mode",
+                Some(Value::String(pinkstar_ipc::format_mode(
+                    o.width,
+                    o.height,
+                    (o.refresh_mhz > 0).then_some(o.refresh_mhz),
+                ))),
+            ),
+            ("scale", Some(Value::Float(o.scale))),
+        ];
+        if o.on_desktop() {
+            values.push(("x", Some(Value::Integer(i64::from(o.x)))));
+            values.push(("y", Some(Value::Integer(i64::from(o.y)))));
+        }
+        values.push(("enabled", Some(Value::Boolean(o.enabled))));
+        values.push(("mirror", o.mirror.clone().map(Value::String)));
         doc.set_in_array(
             "output",
-            "name",
-            &toml::Value::String(o.name.clone()),
-            &[
-                ("scale", toml::Value::Float(o.scale)),
-                ("x", toml::Value::Integer(i64::from(o.x))),
-                ("y", toml::Value::Integer(i64::from(o.y))),
-            ],
+            |elements| element_of(elements, &o.name, &o.edid),
+            &values,
         );
     }
     doc.to_text()
@@ -117,6 +178,10 @@ mod tests {
             height: 1080,
             scale,
             refresh_mhz: 60_000,
+            edid: String::new(),
+            enabled: true,
+            mirror: None,
+            modes: Vec::new(),
         }
     }
 
@@ -166,11 +231,11 @@ mod tests {
                 value: Some("none".to_owned()),
             }],
         );
-        assert!(out.starts_with("version = 2\n"));
+        assert!(out.starts_with("version = 3\n"));
         let parsed: toml::Table = out.parse().unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
             parsed.get("version").and_then(toml::Value::as_integer),
-            Some(2)
+            Some(3)
         );
     }
 
@@ -194,5 +259,24 @@ mod tests {
         assert_eq!(b.get("x").and_then(toml::Value::as_integer), Some(1920));
         let again = write_outputs(&out, &[output("A-1", 0, 1.0), output("B-1", 1920, 1.5)]);
         assert_eq!(again, out);
+    }
+
+    #[test]
+    fn outputs_are_found_by_their_screen() {
+        let text = "version = 3\n\n[[output]]\nname = \"DP-1\"\nedid = \"AOC/Q27/9\"\nscale = 1.5\nmirror = \"eDP-1\"\n\n[[output]]\nname = \"DP-1\"\nedid = \"DEL/U27/1\"\nx = 7 # links\ny = 0\n";
+        assert_eq!(output_scale(text, "DP-2", "AOC/Q27/9"), Some(1.5));
+        assert_eq!(output_scale(text, "DP-1", "DEL/U27/1"), None);
+        assert_eq!(output_scale(text, "DP-1", "BNQ/X/1"), None);
+        // The AOC moved to another connector, the Dell goes off.
+        let mut aoc = output("DP-2", 0, 1.25);
+        aoc.edid = "AOC/Q27/9".into();
+        let mut dell = output("DP-1", 1920, 1.0);
+        dell.edid = "DEL/U27/1".into();
+        dell.enabled = false;
+        let out = write_outputs(text, &[aoc, dell]);
+        assert_eq!(
+            out,
+            "version = 3\n\n[[output]]\nname = \"DP-2\"\nedid = \"AOC/Q27/9\"\nscale = 1.25\nmode = \"1920x1080@60\"\nx = 0\ny = 0\nenabled = true\n\n[[output]]\nname = \"DP-1\"\nedid = \"DEL/U27/1\"\nx = 7 # links\ny = 0\nmode = \"1920x1080@60\"\nscale = 1.0\nenabled = false\n"
+        );
     }
 }

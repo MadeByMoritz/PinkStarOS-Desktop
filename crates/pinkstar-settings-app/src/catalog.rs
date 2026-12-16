@@ -229,6 +229,8 @@ pub const SETTINGS: &[Setting] = settings![
     "kb.shortcuts", Keyboard, mark("Tastenkürzel"), mark("shortcut kombination super");
     "display.arrangement", Display, mark("Anordnung"), mark("monitore position");
     "display.scale", Display, mark("Skalierung"), mark("zoom dpi hidpi");
+    "display.enabled", Display, mark("Eingeschaltet"), mark("aus ausschalten deaktivieren");
+    "display.mirror", Display, mark("Inhalt"), mark("spiegeln duplizieren klonen beamer");
     "display.mode", Display, mark("Auflösung"), mark("modus pixel");
     "display.refresh", Display, mark("Bildwiederholrate"), mark("hertz hz");
     "user.avatar", Users, mark("Benutzerbild"), mark("avatar foto bild");

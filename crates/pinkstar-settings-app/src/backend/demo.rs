@@ -22,7 +22,7 @@ use super::describe_connector;
 use super::locale::LocaleState;
 use super::Snapshot;
 use crate::model::defaults::{App, Kind};
-use crate::model::display::Output;
+use crate::model::display::{Mode, Output};
 
 const WIFI: &str = "/demo/wifi";
 const WIRED: &str = "/demo/wired";
@@ -237,19 +237,41 @@ fn audio() -> AudioState {
 /// its right.
 pub fn outputs() -> Vec<Output> {
     [
-        ("eDP-1", 0, 2880, 1800, 2.0),
-        ("HDMI-A-1", 1440, 2560, 1440, 1.0),
+        ("eDP-1", "", 0, 2880, 1800, 2.0),
+        ("HDMI-A-1", "Studio 27", 1440, 2560, 1440, 1.0),
     ]
     .into_iter()
-    .map(|(name, x, width, height, scale)| Output {
+    .map(|(name, model, x, width, height, scale)| Output {
         name: name.into(),
-        description: describe_connector(name),
+        description: if model.is_empty() {
+            describe_connector(name)
+        } else {
+            model.into()
+        },
         x,
         y: 0,
         width,
         height,
         scale,
         refresh_mhz: 60_000,
+        edid: String::new(),
+        enabled: true,
+        mirror: None,
+        modes: [
+            (width, height, 120_000),
+            (width, height, 60_000),
+            (width, height, 59_940),
+            (1920, 1080, 120_000),
+            (1920, 1080, 60_000),
+            (1280, 720, 60_000),
+        ]
+        .into_iter()
+        .map(|(width, height, refresh_mhz)| Mode {
+            width,
+            height,
+            refresh_mhz,
+        })
+        .collect(),
     })
     .collect()
 }

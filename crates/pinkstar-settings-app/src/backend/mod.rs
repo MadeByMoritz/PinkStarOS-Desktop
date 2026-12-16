@@ -28,7 +28,7 @@ use std::rc::Rc;
 use image::RgbaImage;
 use pinkstar_i18n::{mark, tr};
 use pinkstar_ipc::client::Client;
-use pinkstar_ipc::{Request, StateData};
+use pinkstar_ipc::{HeadInfo, Request};
 use pinkstar_settings::background::{self, Catalog};
 use pinkstar_settings::Store;
 use pinkstar_system::audio::{AudioState, Direction};
@@ -42,7 +42,7 @@ use pinkstar_xdg::{BaseDirs, UserDir, UserDirs};
 use crate::catalog::Category;
 use crate::files::{Files, TextFile};
 use crate::model::defaults::Kind;
-use crate::model::display::Output;
+use crate::model::display::{self, Output};
 use crate::model::password::Outcome;
 use crate::model::shortcuts::Edit;
 use crate::model::xkb::{self, Layout};
@@ -123,30 +123,60 @@ pub fn describe_connector(name: &str) -> String {
     }
 }
 
-fn outputs_from_ipc() -> Vec<Output> {
+/// What to call a screen: its model if it tells one, otherwise its
+/// connector.
+fn describe(head: &HeadInfo) -> String {
+    let built_in = ["eDP", "LVDS", "DSI"]
+        .iter()
+        .any(|kind| head.name.starts_with(kind));
+    // Without a name in the EDID the model is just a product code.
+    if built_in || head.model.is_empty() || head.model.starts_with("0x") {
+        describe_connector(&head.name)
+    } else {
+        head.model.clone()
+    }
+}
+
+/// `config` is the text of `compositor.toml`.
+fn outputs_from_ipc(config: &str) -> Vec<Output> {
     let Some(path) = pinkstar_ipc::socket_path() else {
         return Vec::new();
     };
-    let state = Client::connect(&path)
-        .and_then(|mut c| c.request(&Request::State))
+    Client::connect(&path)
+        .and_then(|mut c| c.request(&Request::Outputs))
         .ok()
         .and_then(|r| r.data)
-        .and_then(|d| serde_json::from_value::<StateData>(d).ok());
-    let Some(state) = state else {
-        return Vec::new();
-    };
-    state
-        .outputs
+        .and_then(|d| serde_json::from_value::<Vec<HeadInfo>>(d).ok())
+        .unwrap_or_default()
         .into_iter()
-        .map(|o| Output {
-            description: describe_connector(&o.name),
-            name: o.name,
-            x: o.x,
-            y: o.y,
-            width: o.width,
-            height: o.height,
-            scale: o.scale,
-            refresh_mhz: o.refresh_mhz,
+        .filter_map(|head| {
+            let mode = head.mode.as_ref()?;
+            Some(Output {
+                description: describe(&head),
+                x: head.x,
+                y: head.y,
+                width: mode.width,
+                height: mode.height,
+                scale: if head.mirror.is_some() {
+                    compositor::output_scale(config, &head.name, &head.edid).unwrap_or(1.0)
+                } else {
+                    head.scale
+                },
+                refresh_mhz: mode.refresh_mhz,
+                enabled: head.enabled,
+                modes: head
+                    .modes
+                    .iter()
+                    .map(|m| display::Mode {
+                        width: m.width,
+                        height: m.height,
+                        refresh_mhz: m.refresh_mhz,
+                    })
+                    .collect(),
+                name: head.name,
+                edid: head.edid,
+                mirror: head.mirror,
+            })
         })
         .collect()
 }
@@ -169,6 +199,7 @@ impl Backend {
                 (None, None)
             }
         };
+        let files = Files::disk(Store::from_base(&base));
         let snap = Snapshot {
             power: system
                 .as_ref()
@@ -190,7 +221,7 @@ impl Backend {
                 .as_ref()
                 .map(|s| s.time().state())
                 .unwrap_or_default(),
-            outputs: outputs_from_ipc(),
+            outputs: outputs_from_ipc(&files.text(TextFile::Compositor)),
             user: accounts::from_passwd(),
             users: Vec::new(),
             locale: LocaleState::default(),
@@ -199,7 +230,7 @@ impl Backend {
             about: about::load(),
         };
         let backend = Backend {
-            files: Files::disk(Store::from_base(&base)),
+            files,
             snap,
             mode: Mode::Real {
                 system,
@@ -675,14 +706,14 @@ impl Backend {
     /// Reads the outputs again from the compositor.
     pub fn refresh_outputs(&mut self) {
         if !self.is_demo() {
-            let outputs = outputs_from_ipc();
+            let outputs = outputs_from_ipc(&self.files.text(TextFile::Compositor));
             if !outputs.is_empty() {
                 self.snap.outputs = outputs;
             }
         }
     }
 
-    /// Writes scale and position of `outputs` to `compositor.toml`; the
+    /// Writes the setup of `outputs` to `compositor.toml`; the
     /// compositor reloads the file by itself.
     pub fn save_outputs(&mut self, outputs: &[Output]) -> Result<(), String> {
         let text = self.files.text(TextFile::Compositor);
