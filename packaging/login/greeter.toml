@@ -11,7 +11,7 @@ greeter_user = "pinkstar-greeter"
 
 # Compositor with the graphical login screen. It finds the daemon through
 # $PINKSTAR_GREETER_SOCKET.
-greeter_command = ["pinkstar-comp", "--spawn", "pinkstar-greeter"]
+greeter_command = ["pinkstar-comp", "--greeter"]
 
 # Default session (also used when no wayland-sessions entry is chosen).
 session_command = ["pinkstar-session"]

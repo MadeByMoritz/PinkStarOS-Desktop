@@ -233,7 +233,9 @@ pub fn vblank(comp: &mut Comp, output: &Output) {
     if !comp.first_frame_logged {
         comp.first_frame_logged = true;
         // XWayland is not needed for the first frame; start it right after.
-        comp.lh.insert_idle(|comp| comp.start_xwayland());
+        if !comp.greeter {
+            comp.lh.insert_idle(|comp| comp.start_xwayland());
+        }
         info!(
             elapsed_ms = comp.start.elapsed().as_millis() as u64,
             output = %output.name(),

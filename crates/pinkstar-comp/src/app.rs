@@ -26,12 +26,14 @@ Usage: pinkstar-comp [options]
   --screenshot FILE       Headless: write a PNG after the delay and exit;
                           further outputs go to FILE-<output>.png
   --screenshot-delay MS   Delay before the screenshot (default 1500)
+  --greeter               Run only pinkstar-auth, without desktop shortcuts or IPC
   --spawn COMMAND         Start a program once the compositor runs (repeatable)
   --config FILE           Use this file instead of compositor.toml
   --idle-minute-ms MS     Length of one minute of the idle times (tests)
   -h, --help              Show this help";
 
 struct Args {
+    greeter: bool,
     headless: bool,
     size: (i32, i32),
     scale: f64,
@@ -46,6 +48,7 @@ struct Args {
 
 fn parse_args() -> Result<Option<Args>, String> {
     let mut args = Args {
+        greeter: false,
         headless: false,
         size: (1920, 1080),
         scale: 1.0,
@@ -61,6 +64,7 @@ fn parse_args() -> Result<Option<Args>, String> {
     while let Some(arg) = it.next() {
         let mut value = |name: &str| it.next().ok_or(format!("{name} needs a value"));
         match arg.as_str() {
+            "--greeter" => args.greeter = true,
             "--headless" => args.headless = true,
             "--software" => args.software = true,
             "--size" => {
@@ -163,7 +167,17 @@ pub fn main() -> ExitCode {
     }
 }
 
-fn run(args: Args, start: Instant) -> Result<(), String> {
+fn run(mut args: Args, start: Instant) -> Result<(), String> {
+    // Older greeter.toml files used --spawn before a dedicated mode existed.
+    if std::env::var_os("PINKSTAR_GREETER_SOCKET").is_some()
+        && (args.spawn == ["pinkstar-greeter"] || args.spawn == ["pinkstar-auth"])
+    {
+        args.greeter = true;
+        args.spawn.clear();
+    }
+    if args.greeter && !args.spawn.is_empty() {
+        return Err("--greeter cannot be combined with --spawn".into());
+    }
     let config_path = args
         .config
         .clone()
@@ -209,6 +223,7 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         event_loop.get_signal(),
         backend,
         crate::state::Setup {
+            greeter: args.greeter,
             idle_minute: args.idle_minute,
             config: cfg,
             config_path: config_path.clone(),
@@ -228,7 +243,9 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         Some(finish) => {
             finish(&mut comp)?;
             // Tests and screenshots run without logind.
-            crate::logind::start(&mut comp);
+            if !args.greeter {
+                crate::logind::start(&mut comp);
+            }
         }
         None => {
             for n in 1..=args.outputs {
@@ -237,6 +254,9 @@ fn run(args: Args, start: Instant) -> Result<(), String> {
         }
     }
 
+    if args.greeter {
+        comp.spawn(&["pinkstar-auth".into()])?;
+    }
     for command in &args.spawn {
         let action = format!("spawn {command}")
             .parse::<pinkstar_ipc::Action>()

@@ -110,12 +110,15 @@ fn bind() -> Result<(PathBuf, UnixListener), String> {
 }
 
 impl IpcServer {
-    pub fn new(lh: &LoopHandle<'static, Comp>) -> Self {
+    pub fn new(lh: &LoopHandle<'static, Comp>, greeter: bool) -> Self {
         let mut server = Self {
             path: None,
             conns: HashMap::new(),
             next_id: 1,
         };
+        if greeter {
+            return server;
+        }
         let (path, listener) = match bind() {
             Ok(v) => v,
             Err(e) => {
