@@ -4,7 +4,7 @@
 use pinkstar_i18n::{mark, tr};
 use pinkstar_kit::widgets::{ComboBox, Label, LabelStyle, Slider, Switch};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
-use pinkstar_settings::InputSettings;
+use pinkstar_settings::{InputSettings, TouchpadScroll};
 
 use super::{min_width, Ctx, Page};
 use crate::ui::form::Builder;
@@ -16,6 +16,12 @@ pub const CURSOR_SIZES: [(u32, &str); 4] = [
     (32, mark("Groß")),
     (48, mark("Sehr groß")),
     (64, mark("Riesig")),
+];
+
+/// The ways two fingers scroll, under their names.
+const SCROLLING: [(TouchpadScroll, &str); 2] = [
+    (TouchpadScroll::PinkStarOS, mark("PinkStarOS Style")),
+    (TouchpadScroll::Classic, mark("Klassisch")),
 ];
 
 /// Index of the offered size closest to `size`.
@@ -34,6 +40,7 @@ const SPEED_STEP: f64 = 0.1;
 pub struct Mouse {
     speed: Option<WidgetId>,
     natural: Option<WidgetId>,
+    touchpad: Option<WidgetId>,
     tap: Option<WidgetId>,
     cursor: Option<WidgetId>,
 }
@@ -50,12 +57,21 @@ impl Page for Mouse {
         b.add(line, Label::new(tr("Schnell")).style(LabelStyle::Dim));
         self.speed = Some(speed);
 
-        let row = b.row(s, "mouse.natural");
-        self.natural = Some(b.add(row, Switch::new("").on(p.natural_scroll)));
+        let row = b.row(s, "mouse.touchpad_scroll");
+        let names = SCROLLING.map(|(_, name)| tr(name));
+        let current = SCROLLING
+            .iter()
+            .position(|(way, _)| *way == p.touchpad_scroll)
+            .unwrap_or(0);
+        self.touchpad = Some(b.add(row, ComboBox::new(&names).selected(current).width(200.0)));
         b.hint(
             row,
-            tr("Der Inhalt folgt den Fingern wie auf einem Touchscreen."),
+            tr("PinkStarOS Style: Finger nach oben geht auf der Seite nach unten, wie unter Windows 11 und am Handy. Klassisch: genau andersherum."),
         );
+
+        let row = b.row(s, "mouse.natural");
+        self.natural = Some(b.add(row, Switch::new("").on(p.natural_scroll)));
+        b.hint(row, tr("Dreht die Richtung des Mausrads um."));
 
         let row = b.row(s, "mouse.tap");
         self.tap = Some(b.add(row, Switch::new("").on(p.tap_to_click)));
@@ -101,6 +117,11 @@ impl Page for Mouse {
             }
             ActionKind::Toggled(on) if src == self.natural => {
                 cx.save::<InputSettings>(|s| s.pointer.natural_scroll = *on);
+            }
+            ActionKind::Selected(Some(i)) if src == self.touchpad => {
+                if let Some(&(way, _)) = SCROLLING.get(*i) {
+                    cx.save::<InputSettings>(|s| s.pointer.touchpad_scroll = way);
+                }
             }
             ActionKind::Selected(Some(i)) if src == self.cursor => {
                 if let Some(&(size, _)) = CURSOR_SIZES.get(*i) {

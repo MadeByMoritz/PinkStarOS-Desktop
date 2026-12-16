@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use pinkstar_kit::event::{Event, KeyEvent, Keysym, Modifiers, MouseButton, ScrollDelta};
 use pinkstar_kit::geom::{Point, Size};
 use pinkstar_shell::backend::{Backend, NotifyCommand, SystemCommand};
+use pinkstar_shell::cast::{CastCommand, CastEvent, Display, Reason};
 use pinkstar_shell::headless::Headless;
 use pinkstar_shell::model::start::{Item, Place, Power, StartModel};
 use pinkstar_shell::panel::{Panel, PanelSettings, PopupKind, UserInfo};
@@ -37,6 +38,9 @@ impl Backend for Shared {
     }
     fn notify(&mut self, c: NotifyCommand) {
         self.0.borrow_mut().push(format!("notify: {c:?}"));
+    }
+    fn cast(&mut self, c: CastCommand) {
+        self.0.borrow_mut().push(format!("cast: {c:?}"));
     }
     fn launch(&mut self, e: &DesktopEntry, action: Option<&str>, targets: &[String]) {
         self.0.borrow_mut().push(format!(
@@ -621,4 +625,55 @@ fn enterprise_networks_open_the_settings_and_others_ask_here() {
     r.click(edu, MouseButton::Left);
     assert_eq!(r.log.take(), ["spawn: pinkstar-settings network"]);
     assert_eq!(r.p.popup_kind(), None);
+}
+
+#[test]
+fn a_wireless_display_is_found_used_and_left() {
+    let mut r = rig();
+    let key = pinkstar_ipc::Event::Custom {
+        name: "cast-menu".into(),
+    };
+    let symbol = |r: &mut Rig| {
+        let id = r.p.status_button(PopupKind::Cast).unwrap();
+        r.h.render_all();
+        let app = r.h.app(SurfaceId::Panel).unwrap();
+        !app.props(id).is_some_and(|p| p.hidden)
+    };
+    assert!(!symbol(&mut r));
+    r.p.compositor_event(&mut r.h, &key);
+    assert_eq!(r.p.popup_kind(), Some(PopupKind::Cast));
+    assert_eq!(r.log.take(), ["cast: Search(true)"]);
+    let tv = Display {
+        id: "1".into(),
+        name: "Fernseher".into(),
+        model: "TV".into(),
+        address: "10.0.0.2:8009".into(),
+    };
+    r.p.cast_event(&mut r.h, CastEvent::Found(tv.clone()));
+    r.p.cast_event(&mut r.h, CastEvent::Found(tv));
+    r.h.render_all();
+    let row = r.center(SurfaceId::Panel, r.p.cast_row_of("1"));
+    r.click(row, MouseButton::Left);
+    let log = r.log.take();
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert!(
+        log[0].contains("Show") && log[0].contains("screen:OUT") && log[0].contains("sound: true")
+    );
+    r.p.cast_event(&mut r.h, CastEvent::Showing);
+    // The sound follows once, then it is the user's.
+    let mut audio = pinkstar_system::audio::AudioState::default();
+    audio.sinks.push(pinkstar_system::audio::AudioDevice {
+        name: "pinkstar-cast".into(),
+        ..Default::default()
+    });
+    for _ in 0..2 {
+        r.p.system_event(&mut r.h, pinkstar_system::Event::Audio(audio.clone()));
+    }
+    assert_eq!(r.log.take(), ["system: DefaultOutput(\"pinkstar-cast\")"]);
+    r.p.compositor_event(&mut r.h, &key);
+    assert_eq!(r.p.popup_kind(), None);
+    assert_eq!(r.log.take(), ["cast: Search(false)"]);
+    assert!(symbol(&mut r), "stays while the display is in use");
+    r.p.cast_event(&mut r.h, CastEvent::Ended(Reason::Display));
+    assert!(!symbol(&mut r));
 }

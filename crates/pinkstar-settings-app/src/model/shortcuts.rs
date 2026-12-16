@@ -132,6 +132,7 @@ pub fn defaults() -> Vec<(String, String)> {
         ("Super+Print", "screenshot-window"),
         ("Shift+Print", "screenshot-area"),
         ("Super+l", "lock"),
+        ("Super+k", "emit cast-menu"),
         ("XF86AudioRaiseVolume", "emit volume-up"),
         ("XF86AudioLowerVolume", "emit volume-down"),
         ("XF86AudioMute", "emit volume-mute"),
@@ -193,7 +194,8 @@ pub fn group(action: &str) -> Group {
         | ["opacity" | "focus" | "move" | "swap" | "resize", _] => Group::Windows,
         ["desktop" | "move-to-desktop", _] => Group::Desktops,
         ["screenshot" | "screenshot-window" | "screenshot-area" | "lock" | "screen-off"
-        | "logout"]
+        | "logout" | "stop-sharing"]
+        | ["emit", "cast-menu"]
         | ["focus-output" | "move-to-output", _] => Group::Screen,
         ["emit", "volume-up" | "volume-down" | "volume-mute" | "mic-mute" | "brightness-up"
         | "brightness-down"] => Group::Media,
@@ -232,6 +234,8 @@ pub fn action_label(action: &str) -> String {
         ["screenshot-area"] => tr("Bildschirmfoto eines Bereichs"),
         ["lock"] => tr("Bildschirm sperren"),
         ["screen-off"] => tr("Bildschirm ausschalten"),
+        ["emit", "cast-menu"] => tr("Auf ein Display übertragen"),
+        ["stop-sharing"] => tr("Bildschirm nicht mehr teilen"),
         ["logout"] => tr("Abmelden"),
         ["emit", "volume-up"] => tr("Lautstärke erhöhen"),
         ["emit", "volume-down"] => tr("Lautstärke verringern"),

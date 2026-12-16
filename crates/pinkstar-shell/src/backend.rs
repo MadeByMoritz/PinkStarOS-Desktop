@@ -9,6 +9,7 @@ use pinkstar_system::bluetooth::AgentReply;
 use pinkstar_system::ActionId;
 use pinkstar_xdg::DesktopEntry;
 
+use crate::cast::CastCommand;
 use crate::model::start::Power;
 
 /// Requests to the system services.
@@ -93,6 +94,8 @@ pub trait Backend {
     /// outcome.
     fn system(&mut self, command: SystemCommand) -> Option<ActionId>;
     fn notify(&mut self, command: NotifyCommand);
+    /// Wireless displays; the answers arrive as `CastEvent`.
+    fn cast(&mut self, command: CastCommand);
     /// Start a program from its desktop entry, optionally one of its
     /// actions, with files or URIs.
     fn launch(&mut self, entry: &DesktopEntry, action: Option<&str>, targets: &[String]);
@@ -129,6 +132,10 @@ impl Backend for Recorder {
 
     fn notify(&mut self, command: NotifyCommand) {
         self.calls.push(format!("notify: {command:?}"));
+    }
+
+    fn cast(&mut self, command: CastCommand) {
+        self.calls.push(format!("cast: {command:?}"));
     }
 
     fn launch(&mut self, entry: &DesktopEntry, action: Option<&str>, targets: &[String]) {

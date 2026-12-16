@@ -317,6 +317,17 @@ pub fn keyboard_layout(layouts: &[String], active: usize) -> Option<Indicator> {
     ))
 }
 
+/// The wireless display: shown while its list is open or it is in use.
+pub fn cast(display: Option<&str>) -> Indicator {
+    Indicator::new(
+        "video-display-wireless",
+        match display {
+            Some(name) => tr!("Wird gezeigt auf: {name}", name = name),
+            None => tr("Auf ein Display übertragen").to_owned(),
+        },
+    )
+}
+
 /// Shown only while a program watches a screen or a window.
 pub fn sharing(count: usize) -> Option<Indicator> {
     (count > 0).then(|| {

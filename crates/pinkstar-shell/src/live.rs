@@ -19,6 +19,7 @@ use pinkstar_xdg::{DesktopEntry, Env, LaunchOptions};
 
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
 use crate::bridge;
+use crate::cast::{CastCommand, CastLink, CastListener};
 use crate::model::start::Power;
 
 /// Pause between attempts to reach a socket that is not there yet.
@@ -131,6 +132,7 @@ pub struct LiveBackend {
     bridge: BridgeWriter,
     env: Env,
     terminal: Option<Vec<String>>,
+    cast: CastLink,
 }
 
 impl LiveBackend {
@@ -146,7 +148,13 @@ impl LiveBackend {
             bridge,
             env,
             terminal,
+            cast: CastLink::default(),
         }
+    }
+
+    /// Where the reports of wireless displays go.
+    pub fn cast_listener(&self) -> CastListener {
+        self.cast.listener()
     }
 
     fn request(&mut self, r: &Request) {
@@ -254,6 +262,10 @@ impl Backend for LiveBackend {
             NotifyCommand::QuietOsd => bridge::Request::QuietOsd,
         };
         self.bridge.send(&r);
+    }
+
+    fn cast(&mut self, command: CastCommand) {
+        self.cast.command(command);
     }
 
     fn launch(&mut self, entry: &DesktopEntry, action: Option<&str>, targets: &[String]) {

@@ -46,7 +46,7 @@ use super::Renderers;
 use super::{frame_duration, Backend, Rendered};
 use crate::render::{self, OutputElement};
 use crate::state::Comp;
-use pinkstar_settings::Pointer;
+use pinkstar_settings::{Pointer, TouchpadScroll};
 use smithay::input::tablet::{TabletDescriptor, TabletSeatTrait};
 
 type Manager = DrmOutputManager<
@@ -141,9 +141,16 @@ fn configure_device(device: &mut input::Device, config: &Pointer) {
     {
         applied.push("tap");
     }
+    // Only touchpads know taps of fingers.
+    let touchpad = device.config_tap_finger_count() > 0;
+    let natural = if touchpad {
+        config.touchpad_scroll == TouchpadScroll::PinkStarOS
+    } else {
+        config.natural_scroll
+    };
     if device.config_scroll_has_natural_scroll()
         && device
-            .config_scroll_set_natural_scroll_enabled(config.natural_scroll)
+            .config_scroll_set_natural_scroll_enabled(natural)
             .is_ok()
     {
         applied.push("natural-scroll");

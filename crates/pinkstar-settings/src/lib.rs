@@ -33,6 +33,7 @@ pub use document::{Schema, Warning, WarningKind};
 pub use sections::{
     Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Drives, Idle, InputSettings,
     Keyboard, Language, Locale, Notifications, Panel, PanelPosition, Pointer, SettingsFile,
+    TouchpadScroll,
 };
 pub use store::{Loaded, Store};
 pub use watch::{Change, Watcher};

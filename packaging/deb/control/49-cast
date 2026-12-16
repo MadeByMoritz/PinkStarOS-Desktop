@@ -1,0 +1,18 @@
+# requires: bin:pinkstar-cast
+Package: pinkstaros-cast
+Section: video
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ gstreamer1.0-pipewire,
+ gstreamer1.0-plugins-bad,
+ gstreamer1.0-plugins-base,
+ gstreamer1.0-plugins-good,
+ pipewire,
+Enhances:
+ pinkstaros-shell,
+Description: wireless displays for the PinkStarOS desktop
+ Shows the screen or a single window, with sound, on televisions and
+ projectors in the network that speak Google Cast. The panel opens the list
+ of displays with Super+K.

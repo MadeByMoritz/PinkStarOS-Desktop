@@ -8,6 +8,7 @@
 
 use pinkstar_i18n::tr;
 use pinkstar_ipc::Shared;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -32,6 +33,7 @@ use pinkstar_xdg::{BaseDirs, DesktopEntry, UserDir, UserDirs};
 
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
 use crate::bridge::Summary;
+use crate::cast::{CastCommand, CastEvent, Display, Reason};
 use crate::icons::{IconResolver, FALLBACK_APP};
 use crate::model::calendar::MonthGrid;
 use crate::model::clock::{self, LocalTime};
@@ -104,6 +106,8 @@ impl Default for PanelSettings {
 /// Status popups of the bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PopupKind {
+    /// Wireless displays, while the list is open or one is in use.
+    Cast,
     /// Screen sharing, only while it goes on.
     Sharing,
     Network,
@@ -118,6 +122,11 @@ pub enum PopupKind {
 /// What a widget inside a popup does.
 #[derive(Debug, Clone, PartialEq)]
 enum Cmd {
+    /// What goes to the display: screens and windows as in the list.
+    CastWhat(Vec<String>),
+    CastSound,
+    CastTo(Display),
+    CastStop,
     StopSharing,
     Wifi {
         device: String,
@@ -238,6 +247,24 @@ enum MenuOwner {
     Tray(String),
 }
 
+/// The wireless display.
+#[derive(Debug, Default)]
+struct Cast {
+    displays: Vec<Display>,
+    searching: bool,
+    /// The list is about to open.
+    opening: bool,
+    /// Chosen screen or window, as the program names it.
+    what: String,
+    silent: bool,
+    target: Option<Display>,
+    showing: bool,
+    /// The sound was sent to the display; the user may have changed it
+    /// since.
+    routed: bool,
+    problem: Option<String>,
+}
+
 /// Volume step of the mouse wheel over the speaker icon.
 const WHEEL_STEP: f64 = 0.05;
 
@@ -264,6 +291,9 @@ pub struct Panel {
     tray: TrayState,
     /// Screens and windows programs watch live.
     sharing: Vec<Shared>,
+    cast: Cast,
+    /// Screens by name.
+    outputs: Vec<String>,
     notes: Summary,
     bar: Option<BarIds>,
     start_ids: Option<StartIds>,
@@ -376,6 +406,8 @@ impl Panel {
             backlight: BacklightState::default(),
             tray: TrayState::default(),
             sharing: Vec::new(),
+            cast: Cast::default(),
+            outputs: Vec::new(),
             notes: Summary::default(),
             bar: None,
             start_ids: None,
@@ -469,6 +501,7 @@ impl Panel {
         let tray = app.add_child(right, Flex::row().spacing(2.0).cross(CrossAlign::Center));
         let mut status_ids = Vec::new();
         for kind in [
+            PopupKind::Cast,
             PopupKind::Sharing,
             PopupKind::Network,
             PopupKind::Bluetooth,
@@ -568,7 +601,18 @@ impl Panel {
 
     fn indicator(&self, kind: PopupKind) -> Option<Indicator> {
         match kind {
-            PopupKind::Sharing => status::sharing(self.sharing.len()),
+            PopupKind::Cast => {
+                let shown = self.cast.target.as_ref().map(|d| d.name.as_str());
+                (shown.is_some() || self.cast.opening || self.popup_kind() == Some(kind))
+                    .then(|| status::cast(shown))
+            }
+            // The picture on a wireless display is shared, too, but has a
+            // symbol of its own.
+            PopupKind::Sharing => status::sharing(
+                self.sharing
+                    .len()
+                    .saturating_sub(usize::from(self.cast.showing)),
+            ),
             PopupKind::Network => status::network(&self.network),
             PopupKind::Bluetooth => status::bluetooth(&self.bluetooth),
             PopupKind::Volume => status::volume(&self.audio),
@@ -777,6 +821,7 @@ impl Panel {
 
     pub fn set_compositor_state(&mut self, s: &mut dyn Surfaces, state: pinkstar_ipc::StateData) {
         let sharing = state.sharing.clone();
+        self.outputs = state.outputs.iter().map(|o| o.name.clone()).collect();
         self.tasks.set_state(state);
         self.refresh_tasks(s);
         self.set_sharing(s, sharing);
@@ -802,6 +847,7 @@ impl Panel {
             match name.as_str() {
                 "start-menu-toggle" => self.toggle_start(s, Instant::now()),
                 "run-dialog" => self.open_run(s),
+                "cast-menu" => self.toggle_cast(s),
                 _ => {}
             }
             return;
@@ -809,6 +855,13 @@ impl Panel {
         if let pinkstar_ipc::Event::Sharing { sharing } = event {
             self.set_sharing(s, sharing.clone());
             return;
+        }
+        match event {
+            pinkstar_ipc::Event::OutputAdded { output } if !self.outputs.contains(output) => {
+                self.outputs.push(output.clone());
+            }
+            pinkstar_ipc::Event::OutputRemoved { output } => self.outputs.retain(|o| o != output),
+            _ => {}
         }
         if let pinkstar_ipc::Event::Focus { window: Some(_) } = event {
             self.dismiss_all(s);
@@ -849,6 +902,7 @@ impl Panel {
             }
             E::Audio(a) => {
                 self.audio = a;
+                self.route_sound();
                 Some(PopupKind::Volume)
             }
             E::Tray(t) => {
@@ -1293,12 +1347,15 @@ impl Panel {
             self.bt_job = None;
         }
         self.sync_discovery();
+        self.sync_search();
+        self.cast.problem = None;
         self.refresh_status(s);
         self.set_clock_open(s, false);
     }
 
     fn popup_title(kind: PopupKind) -> (&'static str, f32) {
         match kind {
+            PopupKind::Cast => (tr("Auf ein Display übertragen"), 340.0),
             PopupKind::Sharing => (tr("Bildschirm wird geteilt"), 300.0),
             PopupKind::Network => (tr("Netzwerk"), 320.0),
             PopupKind::Volume => (tr("Lautstärke"), 320.0),
@@ -1355,6 +1412,7 @@ impl Panel {
         });
         self.fill_popup(s);
         self.sync_discovery();
+        self.sync_search();
         if kind == PopupKind::Network {
             self.scan_wifi();
         }
@@ -1444,6 +1502,7 @@ impl Panel {
                     self.wifi_job,
                 ))
             }
+            PopupKind::Cast => Some(format!("{:?} {:?}", self.cast, self.cast_choices())),
             PopupKind::Sharing | PopupKind::Layout | PopupKind::Bell | PopupKind::Clock => None,
         }
     }
@@ -1700,6 +1759,7 @@ impl Panel {
             return;
         };
         match kind {
+            PopupKind::Cast => self.fill_cast(app, content, &mut filled.cmds),
             PopupKind::Sharing => self.fill_sharing(app, content, &mut filled.cmds),
             PopupKind::Network => self.fill_network(app, content, &mut filled.cmds),
             PopupKind::Volume => self.fill_volume(app, content, &mut filled),
@@ -2134,6 +2194,187 @@ impl Panel {
         cmds.insert(ok, Cmd::BtAnswer(true));
     }
 
+    // --- wireless displays --------------------------------------------------
+
+    /// Mod+K: the list of displays, or close it again.
+    fn toggle_cast(&mut self, s: &mut dyn Surfaces) {
+        if self.popup_kind() == Some(PopupKind::Cast) {
+            self.close_popup(s);
+            return;
+        }
+        // The popup points to the symbol, so that has to have its place.
+        self.cast.opening = true;
+        self.refresh_status(s);
+        if let Some(app) = s.app(SurfaceId::Panel) {
+            app.render();
+        }
+        self.open_popup(s, PopupKind::Cast);
+        self.cast.opening = false;
+    }
+
+    /// Looks for displays only while the list is open.
+    fn sync_search(&mut self) {
+        let wanted = self.popup_kind() == Some(PopupKind::Cast);
+        if wanted != self.cast.searching {
+            self.cast.searching = wanted;
+            if wanted {
+                self.cast.displays.clear();
+            }
+            self.backend.cast(CastCommand::Search(wanted));
+        }
+    }
+
+    /// Label and name of everything that can be shown.
+    fn cast_choices(&self) -> Vec<(String, String)> {
+        let several = self.outputs.len() > 1;
+        let screens = self.outputs.iter().map(|name| {
+            let label = if several {
+                tr!("Ganzer Bildschirm {name}", name = name)
+            } else {
+                tr("Ganzer Bildschirm").to_owned()
+            };
+            (label, format!("screen:{name}"))
+        });
+        let windows = self.tasks.all().iter().map(|w| {
+            (
+                tr!("Fenster: {titel}", titel = w.title),
+                format!("window:{}", w.id),
+            )
+        });
+        screens.chain(windows).collect()
+    }
+
+    fn cast_to(&mut self, s: &mut dyn Surfaces, display: Display) {
+        let choices = self.cast_choices();
+        let what = choices
+            .iter()
+            .find(|(_, what)| *what == self.cast.what)
+            .or(choices.first())
+            .map(|(_, what)| what.clone());
+        let Some(what) = what else {
+            return;
+        };
+        self.cast.target = Some(display.clone());
+        self.cast.showing = false;
+        self.cast.routed = false;
+        self.cast.problem = None;
+        self.backend.cast(CastCommand::Show {
+            display,
+            what,
+            sound: !self.cast.silent,
+        });
+        self.update_popup(s);
+        self.refresh_status(s);
+    }
+
+    /// Sound goes to the display as soon as it is there as an output. When
+    /// it leaves, the sound server goes back to the one before by itself.
+    fn route_sound(&mut self) {
+        let there = self
+            .audio
+            .sinks
+            .iter()
+            .any(|o| o.name == crate::cast::OUTPUT);
+        if self.cast.target.is_some() && there && !self.cast.routed {
+            self.cast.routed = true;
+            self.backend
+                .system(SystemCommand::DefaultOutput(crate::cast::OUTPUT.into()));
+        }
+    }
+
+    pub fn cast_event(&mut self, s: &mut dyn Surfaces, event: CastEvent) {
+        match event {
+            CastEvent::Found(d) => {
+                self.cast.displays.retain(|x| x.id != d.id);
+                self.cast.displays.push(d);
+                self.cast
+                    .displays
+                    .sort_by_key(|d| (d.name.to_lowercase(), d.id.clone()));
+            }
+            CastEvent::Showing => self.cast.showing = true,
+            CastEvent::Ended(reason) => {
+                let name = self.cast.target.take().map(|d| d.name).unwrap_or_default();
+                self.cast.showing = false;
+                self.cast.problem = match reason {
+                    Reason::Stopped => None,
+                    Reason::Display => Some(tr!("Auf {name} beendet.", name = name)),
+                    Reason::Unreachable => Some(tr!("{name} antwortet nicht.", name = name)),
+                    Reason::Unsupported => Some(tr!(
+                        "{name} kann kein Bild vom Computer zeigen.",
+                        name = name
+                    )),
+                    Reason::Refused => Some(tr!("{name} hat abgelehnt.", name = name)),
+                    Reason::Lost => {
+                        Some(tr!("Die Verbindung zu {name} ist abgerissen.", name = name))
+                    }
+                    Reason::Broken => Some(
+                        tr("Das Übertragen ging nicht. Vielleicht fehlt ein Programmteil.")
+                            .to_owned(),
+                    ),
+                };
+            }
+        }
+        if self.popup_kind() == Some(PopupKind::Cast) {
+            self.update_popup(s);
+        }
+        self.refresh_status(s);
+    }
+
+    fn fill_cast(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        let cast = &self.cast;
+        if let Some(d) = &cast.target {
+            let state = if cast.showing {
+                tr("Verbunden")
+            } else {
+                tr("Wird verbunden …")
+            };
+            app.add_child(
+                content,
+                ListRow::new(RowStyle::Entry, &d.name)
+                    .icon(IconRef::named("video-display-wireless"))
+                    .subtitle(state)
+                    .current(cast.showing),
+            );
+            let row = app.add_child(
+                content,
+                Flex::row().main(pinkstar_kit::layout::MainAlign::End),
+            );
+            let stop = app.add_child(row, Button::new(tr("Trennen")).kind(ButtonKind::Default));
+            cmds.insert(stop, Cmd::CastStop);
+            return;
+        }
+        let choices = self.cast_choices();
+        let labels: Vec<&str> = choices.iter().map(|(l, _)| l.as_str()).collect();
+        let at = choices
+            .iter()
+            .position(|(_, w)| *w == cast.what)
+            .unwrap_or(0);
+        let combo = app.add_child(content, ComboBox::new(&labels).selected(at).width(316.0));
+        cmds.insert(
+            combo,
+            Cmd::CastWhat(choices.into_iter().map(|(_, w)| w).collect()),
+        );
+        let sound = app.add_child(content, Switch::new(tr("Mit Ton")).on(!cast.silent));
+        cmds.insert(sound, Cmd::CastSound);
+        Self::section(app, content, tr("Displays"));
+        if let Some(text) = &cast.problem {
+            Self::dim(app, content, text);
+        }
+        if cast.displays.is_empty() {
+            Self::dim(app, content, tr("Displays werden gesucht …"));
+        }
+        let list = app.add_child(content, Flex::column().spacing(2.0));
+        for d in &cast.displays {
+            let row = app.add_child(
+                list,
+                ListRow::new(RowStyle::Entry, &d.name)
+                    .icon(IconRef::named("video-display"))
+                    .subtitle(&d.model),
+            );
+            cmds.insert(row, Cmd::CastTo(d.clone()));
+        }
+    }
+
     fn fill_sharing(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
         Self::dim(
             app,
@@ -2264,6 +2505,15 @@ impl Panel {
             }
             (Cmd::Airplane, ActionKind::Toggled(on)) => {
                 self.backend.system(SystemCommand::Airplane(on));
+            }
+            (Cmd::CastWhat(list), ActionKind::Selected(Some(i))) => {
+                self.cast.what = list.get(i).cloned().unwrap_or_default();
+            }
+            (Cmd::CastSound, ActionKind::Toggled(on)) => self.cast.silent = !on,
+            (Cmd::CastTo(display), ActionKind::Clicked) => self.cast_to(s, display),
+            (Cmd::CastStop, ActionKind::Clicked) => {
+                self.backend.cast(CastCommand::Stop);
+                self.cast_event(s, CastEvent::Ended(Reason::Stopped));
             }
             (Cmd::StopSharing, ActionKind::Clicked) => {
                 self.backend
@@ -3049,6 +3299,16 @@ impl Panel {
     /// Widgets of the bar, for hosts that drive it (tests, previews).
     pub fn bar_parts(&self) -> Option<PanelParts> {
         self.bar.as_ref().map(|b| b.parts)
+    }
+
+    /// The row of a wireless display in the open list.
+    pub fn cast_row_of(&self, id: &str) -> Option<WidgetId> {
+        self.popup
+            .as_ref()?
+            .filled
+            .cmds
+            .iter()
+            .find_map(|(w, c)| matches!(c, Cmd::CastTo(d) if d.id == id).then_some(*w))
     }
 
     pub fn status_button(&self, kind: PopupKind) -> Option<WidgetId> {

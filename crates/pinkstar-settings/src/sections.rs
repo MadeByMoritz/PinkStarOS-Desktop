@@ -538,13 +538,27 @@ const KEYBOARD_DOCS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Which way two fingers on the touchpad scroll.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TouchpadScroll {
+    /// Fingers push the content: up with them, further down in the page.
+    /// What Windows and phones do.
+    #[default]
+    PinkStarOS,
+    /// Fingers move the view, as a mouse wheel does.
+    Classic,
+}
+
 /// Mouse and touchpad.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Pointer {
     /// Acceleration from -1.0 (slow) to 1.0 (fast).
     pub speed: f64,
+    /// Turn the direction of the mouse wheel around.
     pub natural_scroll: bool,
+    pub touchpad_scroll: TouchpadScroll,
     /// Tapping the touchpad clicks.
     pub tap_to_click: bool,
 }
@@ -554,6 +568,7 @@ impl Default for Pointer {
         Self {
             speed: 0.0,
             natural_scroll: false,
+            touchpad_scroll: TouchpadScroll::default(),
             tap_to_click: true,
         }
     }
@@ -572,7 +587,11 @@ const POINTER_DOCS: &[(&str, &str)] = &[
     ),
     (
         "natural_scroll",
-        mark("Natürliche Scrollrichtung (Inhalt folgt den Fingern)."),
+        mark("Scrollrichtung des Mausrads umkehren."),
+    ),
+    (
+        "touchpad_scroll",
+        mark("Zwei Finger nach oben: \"pinkstaros\" geht auf der Seite nach unten (wie Windows), \"classic\" nach oben."),
     ),
     ("tap_to_click", mark("Touchpad: Antippen klickt.")),
 ];

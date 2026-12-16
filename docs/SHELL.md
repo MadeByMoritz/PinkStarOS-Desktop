@@ -79,6 +79,8 @@ Standardprogramme) und `pinkstar-auth` (Name und Profilbild).
   (`emit caps-lock-on`, `emit caps-lock-off`,
   `emit keyboard-layout:<name>`). Blendet nach 1,5 s in 160 ms aus.
   Ändert die Leiste selbst die Lautstärke, bleibt das OSD kurz still.
+- Auf ein Display übertragen (Ereignis `cast-menu`, Standard `Super+K`):
+  Bildschirm oder Fenster wählen, mit oder ohne Ton, Display anklicken.
 - Ausführen (Ereignis `run-dialog`, z. B. `"Super+r" = "emit run-dialog"`):
   Verlauf (`$XDG_STATE_HOME/pinkstaros/run-history`), Tab ergänzt aus
   Verlauf, Programmnamen und `PATH`, Pfeile blättern im Verlauf.

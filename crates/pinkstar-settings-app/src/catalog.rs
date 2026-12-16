@@ -252,7 +252,8 @@ pub const SETTINGS: &[Setting] = settings![
     "bt.power", Bluetooth, mark("Bluetooth"), mark("funk");
     "bt.devices", Bluetooth, mark("Geräte"), mark("koppeln verbinden headset");
     "mouse.speed", Mouse, mark("Zeigergeschwindigkeit"), mark("maus beschleunigung");
-    "mouse.natural", Mouse, mark("Natürliches Scrollen"), mark("scrollrichtung umkehren");
+    "mouse.natural", Mouse, mark("Mausrad umkehren"), mark("scrollrichtung natürlich scrollen");
+    "mouse.touchpad_scroll", Mouse, mark("Scrollen mit zwei Fingern"), mark("touchpad touchfeld scrollrichtung natürlich umkehren windows");
     "mouse.tap", Mouse, mark("Tippen zum Klicken"), mark("touchpad klicken");
     "mouse.test", Mouse, mark("Testfeld"), mark("ausprobieren klick doppelklick");
     "mouse.cursor_size", Mouse, mark("Zeigergröße"), mark("mauszeiger cursor größe");

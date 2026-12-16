@@ -176,6 +176,11 @@ impl TaskModel {
             .collect()
     }
 
+    /// Every window, on whatever desktop.
+    pub fn all(&self) -> &[WindowInfo] {
+        &self.windows
+    }
+
     pub fn window(&self, id: u64) -> Option<&WindowInfo> {
         self.windows.iter().find(|w| w.id == id)
     }
