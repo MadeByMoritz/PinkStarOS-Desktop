@@ -33,13 +33,4 @@ function fish_prompt
     printf '\e]133;B\e\\'
 end
 
-set -gx LS_COLORS 'rs=0:di=1;34:ln=36:mh=0:pi=33:so=35:do=35:bd=33;1:cd=33;1:or=1;31:mi=1;31:su=97;41:sg=30;43:ca=0:tw=30;42:ow=34;42:st=97;44:ex=1;32'
-for e in tar tgz gz bz2 xz zst zip 7z rar deb rpm iso jar lz lzma tbz2 txz
-    set -gx LS_COLORS "$LS_COLORS:*.$e=33"
-end
-for e in png jpg jpeg gif bmp webp svg tif tiff ico avif heic xcf mp4 mkv webm mov avi
-    set -gx LS_COLORS "$LS_COLORS:*.$e=35"
-end
-for e in mp3 flac ogg opus wav m4a
-    set -gx LS_COLORS "$LS_COLORS:*.$e=36"
-end
+set -gx LS_COLORS 'rs=0:fi=97:di=1;38;2;255;158;195:tw=1;38;2;255;158;195:ow=1;38;2;255;158;195:st=1;38;2;255;158;195:ln=36:mh=0:pi=33:so=35:do=35:bd=33;1:cd=33;1:or=1;31:mi=1;31:su=97;41:sg=30;43:ca=0:ex=1;32'

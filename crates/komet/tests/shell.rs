@@ -157,10 +157,10 @@ fn check(shell_name: &str) {
         "{shell_name}: sign stays red"
     );
 
-    type_line(&mut run, "echo farben=$LS_COLORS | cut -c1-16");
+    type_line(&mut run, "echo farben=$LS_COLORS | cut -c1-23");
     assert!(
         pump(&mut run.session, wait, |s| screen(s)
-            .contains("farben=rs=0:di=1")),
+            .contains("farben=rs=0:fi=97:di=1")),
         "{shell_name}: LS_COLORS missing in\n{}",
         screen(&run.session)
     );

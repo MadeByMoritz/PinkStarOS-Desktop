@@ -104,8 +104,7 @@ const DE: Texts = Texts {
     prompt_classic: "Klassisch",
     prompt_title: "Welchen Prompt soll die Shell zeigen?",
     prompt_text: "PinkStarOS: benutzer:~$ in den Farben des Desktops. \
-                  Klassisch: Komet ändert nichts, es gilt der Prompt des Systems \
-                  (benutzer@rechner:~$). \
+                  Klassisch: benutzer@rechner:~$ wie in Debian üblich. \
                   Die Wahl lässt sich später in den Einstellungen ändern; \
                   die eigenen Startdateien der Shell bleiben unberührt.",
     settings_file_hint: "Farben und weitere Werte stehen in {}.",
