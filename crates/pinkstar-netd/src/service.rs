@@ -22,7 +22,7 @@ use crate::{
     dns,
     enterprise::{self, Enterprise},
     link,
-    state::{Interface, Security, State},
+    state::{Interface, Link, Security, State},
     Error, Paths, Result,
 };
 
@@ -77,12 +77,21 @@ impl Core {
     /// Send the state if it is new.
     fn publish(&self) {
         let state = self.state();
-        {
+        let before: HashMap<String, Link> = {
             let mut sent = lock(&self.sent);
             if *sent == state {
                 return;
             }
-            *sent = state.clone();
+            let old = std::mem::replace(&mut *sent, state.clone());
+            old.interfaces
+                .into_iter()
+                .map(|i| (i.name, i.link))
+                .collect()
+        };
+        for i in &state.interfaces {
+            if i.link == Link::Connected && before.get(&i.name) != Some(&Link::Connected) {
+                zbus::block_on(dns::plain_link(&self.conn, &i.name));
+            }
         }
         let text = json(&state);
         let done =

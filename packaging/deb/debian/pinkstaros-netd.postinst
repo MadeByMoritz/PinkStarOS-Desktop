@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    # Right after its first installation systemd-resolved has no name on the
+    # bus: the bus does not know its new user yet.
+    if ! busctl status org.freedesktop.resolve1 >/dev/null 2>&1; then
+        busctl call org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
+        deb-systemd-invoke try-restart systemd-resolved.service >/dev/null 2>&1 || true
+    fi
+    # Connections stay: they belong to wpa_supplicant, not to this service.
+    deb-systemd-invoke try-restart pinkstar-netd.service >/dev/null 2>&1 || true
+fi
+
+#DEBHELPER#

@@ -189,6 +189,31 @@ async fn reload(conn: &Connection) -> Result<()> {
     .map_err(|e| Error::Failed(e.to_string()))
 }
 
+/// Let resolved ask the server of the network itself without encryption. It
+/// only gets names of the local domain while other servers are set, and
+/// home routers and offices rarely know DNS over TLS.
+pub async fn plain_link(conn: &Connection, interface: &str) {
+    if !available(conn).await {
+        return;
+    }
+    let index = std::fs::read_to_string(format!("/sys/class/net/{interface}/ifindex"));
+    let Some(index) = index.ok().and_then(|i| i.trim().parse::<i32>().ok()) else {
+        return;
+    };
+    let done = conn
+        .call_method(
+            Some(RESOLVED),
+            "/org/freedesktop/resolve1",
+            Some("org.freedesktop.resolve1.Manager"),
+            "SetLinkDNSOverTLS",
+            &(index, "no"),
+        )
+        .await;
+    if let Err(e) = done {
+        tracing::info!(interface, error = %e, "local names may not resolve");
+    }
+}
+
 /// Whether names resolve now, without an answer from a cache.
 async fn resolves(conn: &Connection) -> bool {
     const NO_CACHE: u64 = 1 << 12;
