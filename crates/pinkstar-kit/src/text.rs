@@ -5,6 +5,7 @@
 //! a cache of shaped lines, so repainting unchanged text never shapes again.
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use cosmic_text::{
     fontdb, Attrs, Buffer, Ellipsize, EllipsizeHeightLimit, Family, FontSystem, Metrics, Shaping,
@@ -114,10 +115,14 @@ pub struct TextTarget {
 
 /// Owns the font database, the glyph cache and the shaped line cache.
 ///
-/// The fonts are compiled into the binary, so text renders identically no
-/// matter which fonts are installed on the system.
+/// The Moritz fonts are compiled into the binary, so text renders
+/// identically no matter which fonts are installed. Only characters they
+/// lack (other scripts, emoji) come from the fonts of the system, which are
+/// read when the first such character shows up.
 pub struct TextRenderer {
     fonts: FontSystem,
+    /// The fonts of the system are in `fonts`.
+    system: bool,
     cache: SwashCache,
     lines: HashMap<LineKey, CachedLine>,
     generation: u64,
@@ -129,23 +134,36 @@ impl Default for TextRenderer {
     }
 }
 
+fn embedded_database() -> fontdb::Database {
+    let mut db = fontdb::Database::new();
+    for data in [
+        BEAT_REGULAR,
+        BEAT_SEMIBOLD,
+        BEAT_BOLD,
+        CODE_REGULAR,
+        PULSE_REGULAR,
+        PULSE_BOLD,
+    ] {
+        db.load_font_data(data.to_vec());
+    }
+    db.set_sans_serif_family(UI_FAMILY);
+    db.set_monospace_family(MONO_FAMILY);
+    db
+}
+
+/// The list of all fonts, read once for all windows of the process. It
+/// holds where the files are, not their contents.
+static SYSTEM_FONTS: OnceLock<fontdb::Database> = OnceLock::new();
+
+fn font_system(db: fontdb::Database) -> FontSystem {
+    FontSystem::new_with_locale_and_db("de-DE".to_owned(), db)
+}
+
 impl TextRenderer {
     pub fn new() -> Self {
-        let mut db = fontdb::Database::new();
-        for data in [
-            BEAT_REGULAR,
-            BEAT_SEMIBOLD,
-            BEAT_BOLD,
-            CODE_REGULAR,
-            PULSE_REGULAR,
-            PULSE_BOLD,
-        ] {
-            db.load_font_data(data.to_vec());
-        }
-        db.set_sans_serif_family(UI_FAMILY);
-        db.set_monospace_family(MONO_FAMILY);
         Self {
-            fonts: FontSystem::new_with_locale_and_db("de-DE".to_owned(), db),
+            fonts: font_system(embedded_database()),
+            system: false,
             cache: SwashCache::new(),
             lines: HashMap::new(),
             generation: 0,
@@ -170,7 +188,41 @@ impl TextRenderer {
         }
     }
 
+    /// Add the fonts of the system to the own ones.
+    fn load_system_fonts(&mut self) {
+        let db = SYSTEM_FONTS.get_or_init(|| {
+            let mut db = embedded_database();
+            db.load_system_fonts();
+            db
+        });
+        self.fonts = font_system(db.clone());
+        // Both name fonts by their place in the replaced list.
+        self.cache = SwashCache::new();
+        self.lines.clear();
+        self.system = true;
+    }
+
     fn line(
+        &mut self,
+        text: &str,
+        font: FontSpec,
+        max_width: Option<f32>,
+        scale: f32,
+    ) -> &mut CachedLine {
+        if !self.system
+            && !text.is_ascii()
+            && self
+                .shaped(text, font, max_width, scale)
+                .buffer
+                .layout_runs()
+                .any(|run| run.glyphs.iter().any(|g| g.glyph_id == 0))
+        {
+            self.load_system_fonts();
+        }
+        self.shaped(text, font, max_width, scale)
+    }
+
+    fn shaped(
         &mut self,
         text: &str,
         font: FontSpec,
@@ -468,6 +520,28 @@ impl Mnemonic {
 mod tests {
     use super::*;
     use crate::theme::colors;
+
+    #[test]
+    fn characters_the_own_fonts_lack_come_from_the_system() {
+        let mut text = TextRenderer::new();
+        text.measure("Größe – „Öffnen“ …", FontSpec::ui(13.0));
+        assert!(!text.system, "German needs only the own fonts");
+        text.measure("Привет 日本語 ⭐", FontSpec::ui(13.0));
+        assert!(text.system);
+        // The own font stays the first choice.
+        let line = text.line("Aб", FontSpec::ui(13.0), None, 1.0);
+        let ids: Vec<_> = line
+            .buffer
+            .layout_runs()
+            .flat_map(|r| r.glyphs.iter().map(|g| g.font_id).collect::<Vec<_>>())
+            .collect();
+        let family = text
+            .fonts
+            .db()
+            .face(ids[0])
+            .map(|f| f.families[0].0.clone());
+        assert_eq!(family.as_deref(), Some(UI_FAMILY));
+    }
 
     #[test]
     fn embedded_families_are_present() {
