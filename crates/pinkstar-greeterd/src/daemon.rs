@@ -308,8 +308,9 @@ impl Executor {
     fn spawn_worker(&mut self, id: WorkerId, start: StartSpec) -> bool {
         let result = (|| -> std::io::Result<()> {
             let (ours, theirs) = UnixStream::pair()?;
-            let exe = std::env::current_exe()?;
-            let mut cmd = Command::new(exe);
+            // Not the path of the program: an upgrade replaces that file, and
+            // this link still leads to the version that is running.
+            let mut cmd = Command::new("/proc/self/exe");
             cmd.arg("--worker");
             if self.opts.test_mode {
                 cmd.arg("--test-mode");
