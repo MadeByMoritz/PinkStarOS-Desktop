@@ -753,10 +753,7 @@ impl Core {
         }
     }
 
-    fn traverse(&mut self, forward: bool) {
-        let Some(root) = self.root else {
-            return;
-        };
+    fn traverse(&mut self, root: WidgetId, forward: bool) {
         let mut order = Vec::new();
         self.focus_order(root, &mut order);
         let n = order.len();
@@ -1168,9 +1165,18 @@ impl Core {
         }
         if let Some(menu) = self.top_menu() {
             // Menus own the keyboard while they are open.
-            let handled = self.send(menu, WidgetEvent::Key(key.clone())).handled();
+            // A field in a popup gets them first.
+            let field = self
+                .focus
+                .filter(|f| *f != menu && self.is_inside(*f, menu));
+            let handled = match field {
+                Some(f) => self.bubble(f, || WidgetEvent::Key(key.clone())).is_some(),
+                None => self.send(menu, WidgetEvent::Key(key.clone())).handled(),
+            };
             if !handled && key.keysym == Keysym::ESCAPE {
                 self.dismiss_popup(menu);
+            } else if !handled && field.is_some() {
+                self.traverse_on_tab(&key, menu);
             }
             return;
         }
@@ -1188,10 +1194,17 @@ impl Core {
                 return;
             }
         }
+        if let Some(root) = self.root {
+            self.traverse_on_tab(&key, root);
+        }
+    }
+
+    /// Tab moves the focus among the widgets below `root`.
+    fn traverse_on_tab(&mut self, key: &KeyEvent, root: WidgetId) {
         let tab = key.keysym == Keysym::TAB || key.keysym == Keysym::ISO_LEFT_TAB;
         if tab && !key.mods.ctrl && !key.mods.alt {
             let forward = !(key.mods.shift || key.keysym == Keysym::ISO_LEFT_TAB);
-            self.traverse(forward);
+            self.traverse(root, forward);
         }
     }
 
@@ -3078,6 +3091,26 @@ mod tests {
         assert!(events.contains(&"b:drag-enter".to_string()), "{events:?}");
         assert!(events.contains(&"b:drop-a".to_string()), "{events:?}");
         assert!(events.contains(&"a:release-out".to_string()), "{events:?}");
+    }
+
+    #[test]
+    fn keys_reach_the_focused_widget_of_a_popup() {
+        let l = log();
+        let (mut app, _, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        let t = Instant::now();
+        let p = app.open_popup(
+            crate::layout::Flex::column(),
+            Placement::At(Point::new(60.0, 60.0)),
+        );
+        let field = app.add_child(p, crate::widgets::TextField::new(""));
+        app.set_focus(Some(field));
+        app.handle(Event::Key(KeyEvent::typed('x')), t);
+        let text = app
+            .widget::<crate::widgets::TextField>(field)
+            .map(|f| f.text().to_owned());
+        assert_eq!(text.as_deref(), Some("x"));
+        key(&mut app, Keysym::ESCAPE, Modifiers::NONE, t);
+        assert!(!app.contains(p));
     }
 
     #[test]
