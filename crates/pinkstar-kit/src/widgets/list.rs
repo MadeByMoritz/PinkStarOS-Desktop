@@ -219,6 +219,27 @@ impl ListView {
         cx.request_paint();
     }
 
+    /// Restore the same item after a model update without changing the viewport.
+    pub fn restore_current(&mut self, cx: &mut Cx<'_>, row: Option<usize>) {
+        self.picker
+            .sel
+            .set(row.into_iter().filter(|&i| i < self.model.len()));
+        cx.request_paint();
+    }
+
+    pub fn set_placeholder(&mut self, cx: &mut Cx<'_>, text: &str) {
+        self.placeholder = text.to_owned();
+        cx.request_paint();
+    }
+
+    /// Relabel columns in place, preserving user-adjusted widths.
+    pub fn set_titles(&mut self, cx: &mut Cx<'_>, titles: &[&str]) {
+        for (c, t) in self.columns.iter_mut().zip(titles) {
+            c.title = (*t).to_owned();
+        }
+        cx.request_paint();
+    }
+
     /// Select exactly `rows`, for restoring a selection after a reload.
     pub fn select_rows(&mut self, cx: &mut Cx<'_>, rows: &[usize]) {
         let len = self.model.len();
@@ -695,6 +716,10 @@ impl ListView {
             for (c, &(x, w)) in spans.iter().enumerate() {
                 if x > view.right() || x + w < view.x {
                     continue;
+                }
+                let emphasis = self.model.emphasis(i, c).clamp(0., 1.);
+                if !selected && emphasis > 0. {
+                    p.fill_rect(Rect::new(x, row.y, w, rh), pal.pink.fade(0.24 * emphasis));
                 }
                 let mut left = x + CELL_PAD;
                 if c == 0 {
