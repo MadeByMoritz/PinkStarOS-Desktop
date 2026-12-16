@@ -173,6 +173,7 @@ pub struct Comp {
     pub compositor_state: CompositorState,
     pub xdg_shell_state: XdgShellState,
     pub xdg_decoration_state: XdgDecorationState,
+    pub xdg_foreign_state: smithay::wayland::xdg_foreign::XdgForeignState,
     pub layer_shell_state: WlrLayerShellState,
     pub shm_state: ShmState,
     pub seat_state: SeatState<Comp>,
@@ -332,6 +333,7 @@ impl Comp {
         let compositor_state = CompositorState::new::<Comp>(&dh);
         let xdg_shell_state = XdgShellState::new::<Comp>(&dh);
         let xdg_decoration_state = XdgDecorationState::new::<Comp>(&dh);
+        let xdg_foreign_state = smithay::wayland::xdg_foreign::XdgForeignState::new::<Comp>(&dh);
         let layer_shell_state = WlrLayerShellState::new::<Comp>(&dh);
         let shm_state = ShmState::new::<Comp>(&dh, Vec::new());
         let data_device_state = DataDeviceState::new::<Comp>(&dh);
@@ -405,6 +407,7 @@ impl Comp {
             compositor_state,
             xdg_shell_state,
             xdg_decoration_state,
+            xdg_foreign_state,
             layer_shell_state,
             shm_state,
             seat_state,

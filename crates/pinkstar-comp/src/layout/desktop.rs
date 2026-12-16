@@ -198,11 +198,21 @@ impl<W: WindowHandle> Desktop<W> {
         }
         self.history.retain(|x| *x != w);
         self.history.push(w);
+        self.raise(w);
+        true
+    }
+
+    /// Floating windows in stacking order, bottom first.
+    pub fn stacking(&self) -> Vec<W> {
+        self.floating.iter().map(|(w, _)| *w).collect()
+    }
+
+    /// Puts a floating window on top without focusing it.
+    pub fn raise(&mut self, w: W) {
         if let Some(pos) = self.floating.iter().position(|(x, _)| *x == w) {
             let entry = self.floating.remove(pos);
             self.floating.push(entry);
         }
-        true
     }
 
     /// Visible windows with their geometry, bottom first.

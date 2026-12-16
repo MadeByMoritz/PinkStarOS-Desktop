@@ -211,6 +211,21 @@ impl XdgShellHandler for Comp {
         self.add_window(smithay::desktop::Window::new_wayland_window(surface));
     }
 
+    /// Dialogs of another process (the file chooser of the portal) name
+    /// their parent through xdg-foreign, often only once they are open.
+    fn parent_changed(&mut self, surface: ToplevelSurface) {
+        let Some(parent) = self
+            .window_for_surface(surface.wl_surface())
+            .and_then(|id| self.parent_of(id))
+        else {
+            return;
+        };
+        self.raise_dialogs(parent);
+        if let Some(output) = self.windows.get(&parent).map(|i| i.output.clone()) {
+            self.relayout(&output);
+        }
+    }
+
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         if let Some(id) = self.window_for_surface(surface.wl_surface()) {
             crate::backend::snapshot_closing(self, id);
@@ -406,6 +421,12 @@ impl Comp {
         popup.with_pending_state(|state| {
             state.geometry = state.positioner.get_unconstrained_geometry(target);
         });
+    }
+}
+
+impl smithay::wayland::xdg_foreign::XdgForeignHandler for Comp {
+    fn xdg_foreign_state(&mut self) -> &mut smithay::wayland::xdg_foreign::XdgForeignState {
+        &mut self.xdg_foreign_state
     }
 }
 

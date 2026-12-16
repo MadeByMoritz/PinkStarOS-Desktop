@@ -47,6 +47,30 @@ impl Comp {
         }
     }
 
+    /// Keeps the dialogs of a window above it, in their own order. A program
+    /// may ignore all input until its dialog is answered, so a dialog that
+    /// slipped behind the window makes it look dead.
+    pub fn raise_dialogs(&mut self, id: WinId) {
+        let Some(stacking) = self.desktop_of(id).map(|(_, d)| d.stacking()) else {
+            return;
+        };
+        let dialogs: Vec<WinId> = stacking
+            .into_iter()
+            .filter(|w| {
+                // Clients name the parents, so the chain may be a circle.
+                std::iter::successors(self.parent_of(*w), |p| self.parent_of(*p))
+                    .take(16)
+                    .any(|p| p == id)
+            })
+            .filter(|w| *w != id)
+            .collect();
+        if let Some((_, d)) = self.desktop_of(id) {
+            for dialog in dialogs {
+                d.raise(dialog);
+            }
+        }
+    }
+
     pub fn window_for_surface(&self, surface: &WlSurface) -> Option<WinId> {
         self.windows
             .iter()
@@ -629,6 +653,7 @@ impl Comp {
                     }
                 }
             }
+            self.raise_dialogs(id);
             self.active_output = Some(output.clone());
             outputs.push(output);
         }
