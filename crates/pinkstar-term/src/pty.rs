@@ -203,10 +203,32 @@ impl Pty {
         c.stdout(Stdio::from(slave.try_clone()?));
         c.stderr(Stdio::from(slave));
         // SAFETY: the closure runs in the forked child before exec and only
-        // performs the async-signal-safe system calls setsid and ioctl; it
-        // does not allocate or take locks.
+        // performs the async-signal-safe system calls signal, setsid and
+        // ioctl; it does not allocate or take locks.
         unsafe {
             c.pre_exec(|| {
+                // Ignored signals survive exec. A terminal started from a
+                // script or a service may have inherited ignored job
+                // control signals; in the shell Ctrl+C would then do
+                // nothing to the programs it starts.
+                for sig in [
+                    libc::SIGINT,
+                    libc::SIGQUIT,
+                    libc::SIGTSTP,
+                    libc::SIGTTIN,
+                    libc::SIGTTOU,
+                    libc::SIGHUP,
+                    libc::SIGTERM,
+                    libc::SIGCHLD,
+                    libc::SIGALRM,
+                    libc::SIGUSR1,
+                    libc::SIGUSR2,
+                    libc::SIGWINCH,
+                    libc::SIGCONT,
+                ] {
+                    // SAFETY: signal with SIG_DFL is async-signal-safe.
+                    libc::signal(sig, libc::SIG_DFL);
+                }
                 rustix::process::setsid()?;
                 // SAFETY: fd 0 is the PTY slave, set up by Command above.
                 let stdin = BorrowedFd::borrow_raw(0);

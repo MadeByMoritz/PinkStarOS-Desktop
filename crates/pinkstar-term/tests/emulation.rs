@@ -840,3 +840,38 @@ fn cluster_growth_is_bounded() {
             <= pinkstar_term::unicode::MAX_CLUSTER_BYTES
     );
 }
+
+#[test]
+fn set_config_updates_a_running_terminal() {
+    let mut t = Terminal::new(Config::default(), Size::new(20, 4));
+    t.feed(b"\x1b]11;#123456\x07hallo");
+    let _ = t.take_events();
+    let _ = t.take_damage();
+    let mut cfg = Config::default();
+    cfg.scheme.background = pinkstar_term::Rgb::new(1, 2, 3);
+    cfg.cursor_shape = pinkstar_term::CursorShape::Bar;
+    cfg.cursor_blink = false;
+    cfg.scrollback_lines = 5;
+    t.set_config(&cfg);
+    assert_eq!(t.background(), pinkstar_term::Rgb::new(1, 2, 3));
+    assert!(t
+        .take_events()
+        .contains(&pinkstar_term::Event::ColorsChanged));
+    assert_eq!(t.take_damage(), pinkstar_term::Damage::Full);
+    let c = t.cursor().expect("cursor is visible");
+    assert_eq!(c.shape, pinkstar_term::CursorShape::Bar);
+    assert!(!c.blinking);
+    assert_eq!(t.view_text(0), "hallo");
+    // A shape the program chose itself survives a reload.
+    t.feed(b"\x1b[3 q");
+    cfg.cursor_shape = pinkstar_term::CursorShape::Block;
+    t.set_config(&cfg);
+    let c = t.cursor().expect("cursor is visible");
+    assert_eq!(c.shape, pinkstar_term::CursorShape::Underline);
+    assert!(c.blinking);
+    // The new scrollback limit applies.
+    for i in 0..50 {
+        t.feed(format!("zeile {i}\r\n").as_bytes());
+    }
+    assert_eq!(t.history_len(), 5);
+}

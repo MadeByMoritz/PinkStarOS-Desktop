@@ -464,6 +464,30 @@ impl Terminal {
         self.st.damage.full();
     }
 
+    /// Applies a changed configuration to a running terminal (live reload
+    /// of the settings file). Colours restart from the new scheme, which
+    /// drops changes a program made with OSC 4/10/11/12. The cursor takes
+    /// the new default shape and blinking unless the program chose its own
+    /// with DECSCUSR.
+    pub fn set_config(&mut self, cfg: &Config) {
+        let st = &mut self.st;
+        if st.cfg.scheme != cfg.scheme {
+            st.palette = Palette::new(cfg.scheme.clone());
+            st.events.push(Event::ColorsChanged);
+        }
+        if !st.cursor_shape_set {
+            st.cursor_shape = cfg.cursor_shape;
+            st.modes.cursor_blink = cfg.cursor_blink;
+        }
+        let limits_changed = st.cfg.scrollback_lines != cfg.scrollback_lines
+            || st.cfg.scrollback_bytes != cfg.scrollback_bytes;
+        st.cfg = cfg.clone();
+        if limits_changed {
+            self.set_scrollback(cfg.scrollback_lines, cfg.scrollback_bytes);
+        }
+        self.st.damage.full();
+    }
+
     /// Resizes the screen. The main screen rewraps its lines; cursor,
     /// saved cursor and selection follow the text.
     pub fn resize(&mut self, size: Size) {

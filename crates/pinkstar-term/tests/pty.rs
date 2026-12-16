@@ -138,3 +138,18 @@ fn login_shell_starts() {
         .unwrap();
     assert_eq!(wait_exit(&mut s), ExitInfo::Code(7));
 }
+
+#[test]
+fn child_starts_with_default_signal_dispositions() {
+    // Like a terminal started from a script with `&`: SIGINT is ignored
+    // in the parent. The child must not inherit that.
+    // SAFETY: changing the disposition of SIGINT only affects this test
+    // process, which does not rely on it.
+    let old = unsafe { libc::signal(libc::SIGINT, libc::SIG_IGN) };
+    let cmd = PtyCommand::program("/bin/sh", &["-c", "kill -INT $$; echo überlebt; exit 0"]);
+    let spawned = Session::spawn(Config::default(), &cmd, Size::new(30, 7));
+    // SAFETY: restores the disposition saved above.
+    unsafe { libc::signal(libc::SIGINT, old) };
+    let mut s = spawned.unwrap();
+    assert_eq!(wait_exit(&mut s), ExitInfo::Signal(libc::SIGINT));
+}
