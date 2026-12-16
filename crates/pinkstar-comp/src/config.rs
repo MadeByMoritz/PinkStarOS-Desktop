@@ -604,6 +604,7 @@ impl Config {
 pub fn default_binding_text() -> Vec<(String, String)> {
     let mut list: Vec<(String, String)> = [
         ("Super+Return", "terminal"),
+        ("Ctrl+Shift+Escape", "spawn pinkstar-sysmon"),
         ("Super+q", "close"),
         ("Super+Shift+q", "close"),
         ("Super+f", "fullscreen"),
@@ -1275,6 +1276,11 @@ mod tests {
 
     #[test]
     fn default_bindings_cover_required_shortcuts() {
+        let (mods, trigger) = parse_combo("Ctrl+Shift+Escape").unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(
+            Config::default().binding(mods, trigger),
+            Some(&Action::Spawn(vec!["pinkstar-sysmon".into()]))
+        );
         let config = Config::default();
         assert_eq!(
             config.binding(SUPER, key("Return")),

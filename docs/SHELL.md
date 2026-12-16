@@ -8,6 +8,8 @@ vorhandenen Bausteine: `pinkstar-ipc` (Fenster, Desktops, Aktionen),
 Tray), `pinkstar-settings` (Uhr, Animationen, Tastaturbelegungen,
 Standardprogramme) und `pinkstar-auth` (Name und Profilbild).
 
+Strg+Umschalt+Esc öffnet den Taskmanager oder holt das vorhandene Fenster nach vorn.
+
 ## Aufbau
 
 | Schicht | Inhalt |
