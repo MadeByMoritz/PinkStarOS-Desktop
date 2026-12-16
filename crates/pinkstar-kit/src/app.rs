@@ -609,8 +609,11 @@ impl Core {
             }
         }
         let (min, max) = (node.props.min, node.props.max);
+        // A widget held to a width wraps its text in it, also where the
+        // container has all the room in the world.
+        let room = Size::new(avail.w.min(max.w), avail.h.min(max.h));
         let size = self
-            .with_widget(id, |w, cx| w.measure(cx, avail))
+            .with_widget(id, |w, cx| w.measure(cx, room))
             .unwrap_or(Size::ZERO)
             .clamp(min, max);
         if let Some(node) = self.node_mut(id) {
@@ -3111,6 +3114,23 @@ mod tests {
         assert_eq!(text.as_deref(), Some("x"));
         key(&mut app, Keysym::ESCAPE, Modifiers::NONE, t);
         assert!(!app.contains(p));
+    }
+
+    #[test]
+    fn a_width_limit_wraps_text_inside_a_row() {
+        let l = log();
+        let (mut app, _, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        let row = app.add(crate::layout::Flex::row());
+        let text = "viele Worte, die in keine schmale Spalte passen";
+        let label = app.add_child(row, crate::widgets::Label::paragraph(text));
+        let height = |app: &mut App| {
+            app.core
+                .measure(row, Size::new(f32::INFINITY, f32::INFINITY))
+                .h
+        };
+        let line = height(&mut app);
+        app.update_props(label, |p| p.max.w = 80.0);
+        assert!(height(&mut app) > 2.0 * line);
     }
 
     #[test]
