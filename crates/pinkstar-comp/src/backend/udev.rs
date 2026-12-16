@@ -193,6 +193,13 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
                     if let Backend::Udev(data) = &mut comp.backend {
                         data.input_devices.push(device.clone());
                     }
+                    // Announced only with a touch screen: pages and
+                    // toolkits switch to a layout for fingers otherwise.
+                    if device.has_capability(DeviceCapability::Touch)
+                        && comp.seat.get_touch().is_none()
+                    {
+                        comp.seat.add_touch();
+                    }
                     if device.has_capability(DeviceCapability::Keyboard) {
                         debug!(name = %device.name(), "keyboard added");
                     }

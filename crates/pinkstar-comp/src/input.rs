@@ -25,7 +25,7 @@ use crate::state::{Comp, DecoPress, WinId};
 use crate::window::WindowExt;
 
 /// Linux evdev codes of the mouse buttons.
-const BTN_LEFT: u32 = 0x110;
+pub(crate) const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
 const BTN_MIDDLE: u32 = 0x112;
 /// Two clicks on a title bar within this time maximise the window.
@@ -41,12 +41,12 @@ pub enum Under {
 
 impl Comp {
     pub fn process_input<B: InputBackend>(&mut self, event: InputEvent<B>) {
-        if matches!(
+        if !matches!(
             event,
-            InputEvent::PointerMotion { .. }
-                | InputEvent::PointerMotionAbsolute { .. }
-                | InputEvent::PointerButton { .. }
-                | InputEvent::PointerAxis { .. }
+            InputEvent::Keyboard { .. }
+                | InputEvent::DeviceAdded { .. }
+                | InputEvent::DeviceRemoved { .. }
+                | InputEvent::Special(_)
         ) {
             self.activity();
         }
@@ -74,7 +74,12 @@ impl Comp {
                 self.on_button(event.button_code(), event.state(), Event::<B>::time(&event));
             }
             InputEvent::PointerAxis { event } => self.on_axis::<B>(event),
-            _ => {}
+            event @ (InputEvent::TouchDown { .. }
+            | InputEvent::TouchMotion { .. }
+            | InputEvent::TouchUp { .. }
+            | InputEvent::TouchCancel { .. }
+            | InputEvent::TouchFrame { .. }) => self.on_touch::<B>(event),
+            event => self.on_gesture::<B>(event),
         }
     }
 
@@ -96,6 +101,8 @@ impl Comp {
             return;
         };
         let serial = SERIAL_COUNTER.next_serial();
+        // The keyboard is locked inside the filter, so this is asked before.
+        let inhibited = self.shortcuts_inhibited();
         let action = keyboard.input::<Option<Action>, _>(
             self,
             code,
@@ -145,6 +152,11 @@ impl Comp {
 
                 // Locked: every other key belongs to the lock program.
                 if comp.greeter || comp.lock.is_locked() {
+                    comp.logo_tap = false;
+                    return FilterResult::Forward;
+                }
+
+                if inhibited {
                     comp.logo_tap = false;
                     return FilterResult::Forward;
                 }
@@ -428,7 +440,7 @@ impl Comp {
         }
     }
 
-    fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: InputTime) {
+    pub(crate) fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: InputTime) {
         let old = self.pointer_location();
         let pos = self.clamp_to_outputs(pos);
         let Some(pointer) = self.seat.get_pointer() else {
@@ -620,7 +632,60 @@ impl Comp {
         }
     }
 
-    fn on_button(&mut self, button: u32, state: ButtonState, time: InputTime) {
+    /// The surface at the bottom of the tree under a press.
+    fn root_of(under: &Under) -> Option<WlSurface> {
+        let Under::Surface(surface, _) = under else {
+            return None;
+        };
+        let mut root = surface.clone();
+        while let Some(parent) = smithay::wayland::compositor::get_parent(&root) {
+            root = parent;
+        }
+        Some(root)
+    }
+
+    fn window_of(&self, under: &Under) -> Option<WinId> {
+        match under {
+            Under::Frame(id, _) => Some(*id),
+            Under::Surface(..) => self.window_for_surface(&Self::root_of(under)?),
+            Under::Nothing => None,
+        }
+    }
+
+    /// A press anywhere but on the shell menu that holds the keyboard gives
+    /// the keyboard back, which closes the menu.
+    fn release_menu_focus(&mut self, under: &Under) {
+        let root = Self::root_of(under).map(|root| {
+            self.popups
+                .find_popup(&root)
+                .and_then(|p| smithay::desktop::find_popup_root_surface(&p).ok())
+                .unwrap_or(root)
+        });
+        self.release_layer_focus(root.as_ref());
+    }
+
+    /// Gives the keyboard to the window or shell surface under a press.
+    fn focus_under(&mut self, under: &Under) {
+        match self.window_of(under) {
+            Some(id) if self.focused == Some(id) => {}
+            Some(id) => self.focus_window(Some(id)),
+            None => {
+                if let Some(root) = Self::root_of(under) {
+                    self.focus_layer_surface(&root);
+                }
+            }
+        }
+    }
+
+    /// What a press on a client does besides reaching the client.
+    pub(crate) fn press_focus(&mut self, under: &Under) {
+        if !self.lock.is_locked() {
+            self.release_menu_focus(under);
+            self.focus_under(under);
+        }
+    }
+
+    pub(crate) fn on_button(&mut self, button: u32, state: ButtonState, time: InputTime) {
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
@@ -653,33 +718,8 @@ impl Comp {
                     .seat
                     .get_keyboard()
                     .is_some_and(|k| k.modifier_state().logo);
-                // A click anywhere but on the shell menu that holds the
-                // keyboard gives the keyboard back, which closes the menu.
-                let root_under = match &under {
-                    Under::Surface(surface, _) => {
-                        let mut root = surface.clone();
-                        while let Some(parent) = smithay::wayland::compositor::get_parent(&root) {
-                            root = parent;
-                        }
-                        self.popups
-                            .find_popup(&root)
-                            .and_then(|p| smithay::desktop::find_popup_root_surface(&p).ok())
-                            .or(Some(root))
-                    }
-                    _ => None,
-                };
-                self.release_layer_focus(root_under.as_ref());
-                let window_under = match &under {
-                    Under::Frame(id, _) => Some(*id),
-                    Under::Surface(surface, _) => {
-                        let mut root = surface.clone();
-                        while let Some(parent) = smithay::wayland::compositor::get_parent(&root) {
-                            root = parent;
-                        }
-                        self.window_for_surface(&root)
-                    }
-                    Under::Nothing => None,
-                };
+                let window_under = self.window_of(&under);
+                self.release_menu_focus(&under);
                 // Super + left drag moves, Super + right drag resizes.
                 if let (true, Some(id)) = (logo, window_under) {
                     if button == BTN_LEFT || button == BTN_RIGHT {
@@ -735,24 +775,7 @@ impl Comp {
                         }
                         return;
                     }
-                    Under::Surface(_, _) => match window_under {
-                        Some(id) => {
-                            if self.focused != Some(id) {
-                                self.focus_window(Some(id));
-                            }
-                        }
-                        None => {
-                            if let Under::Surface(surface, _) = &under {
-                                let mut root = surface.clone();
-                                while let Some(parent) =
-                                    smithay::wayland::compositor::get_parent(&root)
-                                {
-                                    root = parent;
-                                }
-                                self.focus_layer_surface(&root);
-                            }
-                        }
-                    },
+                    Under::Surface(..) => self.focus_under(&under),
                     Under::Nothing => {}
                 }
             }

@@ -17,7 +17,7 @@ use smithay::wayland::xdg_activation::{
 };
 use tracing::debug;
 
-use crate::state::Comp;
+use crate::state::{Comp, WinId};
 
 /// How long a token may be used for taking the focus.
 pub const TOKEN_LIFETIME: Duration = Duration::from_secs(10);
@@ -59,11 +59,21 @@ impl XdgActivationHandler for Comp {
             }
         } else if self.focused != Some(id) {
             debug!(id, "activation refused, window wants attention");
-            if let Some(info) = self.windows.get_mut(&id) {
-                info.urgent = true;
-                let output = info.output.clone();
-                self.relayout(&output);
-            }
+            self.ask_for_attention(id);
+        }
+    }
+}
+
+impl Comp {
+    /// Marks a window that wants to be seen but may not take the focus.
+    pub fn ask_for_attention(&mut self, id: WinId) {
+        if self.focused == Some(id) {
+            return;
+        }
+        if let Some(info) = self.windows.get_mut(&id) {
+            info.urgent = true;
+            let output = info.output.clone();
+            self.relayout(&output);
         }
     }
 }

@@ -173,6 +173,9 @@ pub struct Comp {
     pub compositor_state: CompositorState,
     pub xdg_shell_state: XdgShellState,
     pub xdg_decoration_state: XdgDecorationState,
+    pub compat: crate::compat::Compat,
+    /// The finger that acts as the pointer.
+    pub touch_pointer: Option<smithay::backend::input::TouchSlot>,
     pub xdg_foreign_state: smithay::wayland::xdg_foreign::XdgForeignState,
     pub layer_shell_state: WlrLayerShellState,
     pub shm_state: ShmState,
@@ -338,6 +341,7 @@ impl Comp {
         let shm_state = ShmState::new::<Comp>(&dh, Vec::new());
         let data_device_state = DataDeviceState::new::<Comp>(&dh);
         let primary_selection_state = PrimarySelectionState::new::<Comp>(&dh);
+        let compat = crate::compat::Compat::new(&dh, &primary_selection_state);
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Comp>(&dh);
         let viewporter_state = ViewporterState::new::<Comp>(&dh);
         let fractional_scale_state = FractionalScaleManagerState::new::<Comp>(&dh);
@@ -407,6 +411,8 @@ impl Comp {
             compositor_state,
             xdg_shell_state,
             xdg_decoration_state,
+            compat,
+            touch_pointer: None,
             xdg_foreign_state,
             layer_shell_state,
             shm_state,

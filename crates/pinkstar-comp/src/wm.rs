@@ -758,6 +758,39 @@ impl Comp {
         }
     }
 
+    pub fn set_keep_above(&mut self, id: WinId, on: bool) {
+        if let Some((output, d)) = self.desktop_of(id) {
+            d.set_keep_above(id, on);
+            self.relayout(&output);
+        }
+    }
+
+    /// A client gives its floating window the size `(w, h)` without frame.
+    pub fn resize_floating(&mut self, id: WinId, (w, h): (i32, i32)) {
+        let Some(info) = self.windows.get(&id) else {
+            return;
+        };
+        let (w, h) = if info.window.wants_ssd() {
+            frame_size_for_client(w, h)
+        } else {
+            (w, h)
+        };
+        // Before the first picture the window has only a placeholder.
+        if !info.mapped {
+            return;
+        }
+        let Some((_, work, output)) = self.window_context(id) else {
+            return;
+        };
+        let gap = self.gap();
+        if let Some((_, d)) = self.desktop_of(id) {
+            let fixed = d.is_maximized(id) || d.is_fullscreen(id) || !d.is_floating(id);
+            if let Some(rect) = d.rect_of(id, work, output, gap).filter(|_| !fixed) {
+                d.set_floating_rect(id, Rect::new(rect.x, rect.y, w, h));
+            }
+        }
+    }
+
     pub fn toggle_keep_above(&mut self, id: WinId) {
         if let Some((output, d)) = self.desktop_of(id) {
             let on = !d.is_keep_above(id);

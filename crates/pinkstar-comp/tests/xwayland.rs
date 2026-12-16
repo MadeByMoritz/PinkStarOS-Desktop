@@ -23,16 +23,34 @@ fn x_display(comp: &Compositor) -> u32 {
     }
 }
 
+/// One X server at a time: servers that start at the same moment can pick
+/// the same display number.
+static ONE_SERVER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn x_connect(display: u32) -> (RustConnection, usize) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        match RustConnection::connect(Some(&format!(":{display}"))) {
+            Ok(connection) => return connection,
+            Err(e) => assert!(
+                Instant::now() < deadline,
+                "cannot connect to :{display}: {e}"
+            ),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 #[test]
 fn override_redirect_window_keeps_its_position() {
     if !std::path::Path::new("/usr/bin/Xwayland").exists() {
         eprintln!("Xwayland not installed, skipped");
         return;
     }
+    let _one = ONE_SERVER.lock().unwrap_or_else(|e| e.into_inner());
     let comp = start("x11-menu");
     let display = x_display(&comp);
-    let (conn, screen) = RustConnection::connect(Some(&format!(":{display}")))
-        .unwrap_or_else(|e| panic!("cannot connect to :{display}: {e}"));
+    let (conn, screen) = x_connect(display);
     let root = conn.setup().roots[screen].root;
     let id = conn.generate_id().unwrap_or_else(|e| panic!("{e}"));
     // A red "menu" at 300,200 in root coordinates.
@@ -79,10 +97,10 @@ fn xsettings_are_published() {
         eprintln!("Xwayland not installed, skipped");
         return;
     }
+    let _one = ONE_SERVER.lock().unwrap_or_else(|e| e.into_inner());
     let comp = start("x11-settings");
     let display = x_display(&comp);
-    let (conn, _) = RustConnection::connect(Some(&format!(":{display}")))
-        .unwrap_or_else(|e| panic!("cannot connect to :{display}: {e}"));
+    let (conn, _) = x_connect(display);
     let atom = |name: &str| {
         conn.intern_atom(false, name.as_bytes())
             .ok()
@@ -128,6 +146,7 @@ fn x11_clipboard_reaches_wayland_clients() {
         eprintln!("Xwayland not installed, skipped");
         return;
     }
+    let _one = ONE_SERVER.lock().unwrap_or_else(|e| e.into_inner());
     let comp = start("x11-clipboard");
     let display = x_display(&comp);
     let mut w = open_window(&comp, "reader");
@@ -135,8 +154,7 @@ fn x11_clipboard_reaches_wayland_clients() {
     w.watch_clipboard();
     w.wait_for("focus", |a| a.keyboard_focus);
 
-    let (conn, screen) = RustConnection::connect(Some(&format!(":{display}")))
-        .unwrap_or_else(|e| panic!("cannot connect to :{display}: {e}"));
+    let (conn, screen) = x_connect(display);
     let root = conn.setup().roots[screen].root;
     let atom = |name: &str| -> Atom {
         conn.intern_atom(false, name.as_bytes())
@@ -239,10 +257,10 @@ fn keys_reach_the_focused_x11_window() {
         eprintln!("Xwayland not installed, skipped");
         return;
     }
+    let _one = ONE_SERVER.lock().unwrap_or_else(|e| e.into_inner());
     let comp = start("x11-keys");
     let display = x_display(&comp);
-    let (conn, screen) = RustConnection::connect(Some(&format!(":{display}")))
-        .unwrap_or_else(|e| panic!("cannot connect to :{display}: {e}"));
+    let (conn, screen) = x_connect(display);
     let root = conn.setup().roots[screen].root;
     let open = || {
         let id = conn.generate_id().unwrap_or_else(|e| panic!("{e}"));
@@ -317,4 +335,61 @@ fn keys_reach_the_focused_x11_window() {
         "key after coming back",
         &|e| matches!(e, Event::KeyPress(k) if k.event == second),
     );
+}
+
+/// Splash screens and installers resize their own window.
+#[test]
+fn an_x11_window_may_change_its_size() {
+    use x11rb::protocol::xproto::ConfigureWindowAux;
+    if !std::path::Path::new("/usr/bin/Xwayland").exists() {
+        eprintln!("Xwayland not installed, skipped");
+        return;
+    }
+    let _one = ONE_SERVER.lock().unwrap_or_else(|e| e.into_inner());
+    let comp = start("x11-size");
+    let display = x_display(&comp);
+    let (conn, screen) = x_connect(display);
+    let root = conn.setup().roots[screen].root;
+    let id = conn.generate_id().unwrap_or_else(|e| panic!("{e}"));
+    conn.create_window(
+        x11rb::COPY_DEPTH_FROM_PARENT,
+        id,
+        root,
+        0,
+        0,
+        300,
+        200,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        x11rb::COPY_FROM_PARENT,
+        &CreateWindowAux::new().background_pixel(0x0000_ff00),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    conn.map_window(id).unwrap_or_else(|e| panic!("{e}"));
+    conn.flush().unwrap_or_else(|e| panic!("{e}"));
+    let wait_size = |w: u16, h: u16| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let geo = conn
+                .get_geometry(id)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .map(|g| (g.width, g.height));
+            let shown = state(&comp).windows.first().map(|w| (w.width, w.height));
+            if geo == Some((w, h)) && shown.is_some_and(|s| (0..40).contains(&(s.0 - i32::from(w))))
+            {
+                return shown.unwrap_or_default();
+            }
+            assert!(Instant::now() < deadline, "{geo:?} {shown:?}, not {w}x{h}");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    };
+    let before = wait_size(300, 200);
+    // Once the window is on screen with its first picture.
+    std::thread::sleep(Duration::from_millis(200));
+    conn.configure_window(id, &ConfigureWindowAux::new().width(520).height(340))
+        .unwrap_or_else(|e| panic!("{e}"));
+    conn.flush().unwrap_or_else(|e| panic!("{e}"));
+    let after = wait_size(520, 340);
+    assert_eq!((after.0 - before.0, after.1 - before.1), (220, 140));
 }

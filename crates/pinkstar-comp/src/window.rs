@@ -82,9 +82,10 @@ impl WindowExt for Window {
 
     fn wants_ssd(&self) -> bool {
         match self.underlying_surface() {
-            WindowSurface::Wayland(t) => {
-                t.with_pending_state(|s| s.decoration_mode) == Some(DecoMode::ServerSide)
-            }
+            WindowSurface::Wayland(t) => match t.with_pending_state(|s| s.decoration_mode) {
+                Some(mode) => mode == DecoMode::ServerSide,
+                None => crate::compat::kde_server_frame(t.wl_surface()),
+            },
             // X11 clients that do not ask for "no decorations" get a frame.
             WindowSurface::X11(x) => !x.is_decorated(),
         }

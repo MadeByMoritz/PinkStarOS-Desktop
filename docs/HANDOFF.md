@@ -88,6 +88,16 @@ stellt alles davon ein und wurde mit zwei virtuellen Bildschirmen geprüft
 vorhandenen Laptop `scale = 1.0` in `[[output]]` eintragen, sonst wird nach
 Pixeldichte skaliert.
 
+Fremde Programme: X11-Fenster bekommen den X11-Fokus (`focus.rs`), dürfen
+ihre Größe ändern, sich melden und oben bleiben. `compat.rs` bietet die
+Protokolle, die Programme anderer Desktops suchen (Zwischenablage-Verwaltung,
+Touchpad-Gesten, Tastenkürzel für virtuelle Maschinen, KDE-Rahmen für GTK 3,
+xdg-foreign und weitere), `touch.rs` Touchscreens (nie an einem Gerät
+geprüft). Es fehlen: Grafiktabletts, explizite GPU-Synchronisation
+(`linux-drm-syncobj`, wichtig für NVIDIA), `fifo` und `commit-timing`,
+VRR, HDR, Bildschirmfreigabe über das Portal, XWayland bei
+gebrochener Skalierung.
+
 Offen, in dieser Reihenfolge: `work/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
 zusammenführen, Arbeitsspeicher und Dauerlauf.
 

@@ -70,6 +70,13 @@ impl Comp {
         })
     }
 
+    fn set_x11_above(&mut self, window: &X11Surface, on: bool) {
+        if let Some(id) = self.window_for_x11(window) {
+            self.set_keep_above(id, on);
+            let _ = window.set_above(on);
+        }
+    }
+
     fn forget_x11(&mut self, window: &X11Surface) {
         self.x11_overrides
             .retain(|w| w.x11_surface() != Some(window));
@@ -160,8 +167,13 @@ impl XwmHandler for Comp {
         _reorder: Option<Reorder>,
     ) {
         match self.window_for_x11(&window) {
-            // Managed windows get the geometry of the layout again.
+            // Managed windows may change their size, as splash screens,
+            // installers and old toolkits do; the place stays with the
+            // layout.
             Some(id) => {
+                let geo = window.geometry().size;
+                let size = (w.map_or(geo.w, |w| w as i32), h.map_or(geo.h, |h| h as i32));
+                self.resize_floating(id, size);
                 let output = self.windows.get(&id).map(|i| i.output.clone());
                 if let Some(output) = output {
                     self.relayout(&output);
@@ -286,6 +298,50 @@ impl XwmHandler for Comp {
     fn minimize_request(&mut self, _xwm: XwmId, window: X11Surface) {
         if let Some(id) = self.window_for_x11(&window) {
             self.minimize(id);
+        }
+    }
+
+    fn unminimize_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.window_for_x11(&window) {
+            self.activate(id);
+        }
+    }
+
+    fn above_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.set_x11_above(&window, true);
+    }
+
+    fn unabove_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.set_x11_above(&window, false);
+    }
+
+    fn demands_attention_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.window_for_x11(&window) {
+            self.ask_for_attention(id);
+        }
+    }
+
+    /// Programs bring themselves to the front, for example when a second
+    /// start hands over to the one that runs. From another X11 program that
+    /// is part of the same work; over anything else it only asks.
+    fn active_window_request(
+        &mut self,
+        _xwm: XwmId,
+        window: X11Surface,
+        _timestamp: u32,
+        _currently_active_window: Option<X11Surface>,
+    ) {
+        let Some(id) = self.window_for_x11(&window) else {
+            return;
+        };
+        let welcome = self
+            .focused
+            .and_then(|f| self.windows.get(&f))
+            .is_none_or(|i| i.window.x11_surface().is_some());
+        if welcome && !self.lock.is_locked() {
+            self.activate(id);
+        } else {
+            self.ask_for_attention(id);
         }
     }
 
