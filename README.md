@@ -7,6 +7,8 @@ Das Projekt ist im Aufbau. Architektur, Crate-Wahl und Designsprache stehen in
 [docs/DESIGN.md](docs/DESIGN.md), Messwerte in
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md), alle Farben der Oberfläche in
 [docs/COLORS.md](docs/COLORS.md).
+Stand, offene Arbeit und Arbeitsweise für die Weiterarbeit stehen in
+[docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Bedienung
 

@@ -1,0 +1,1 @@
+Self-test, do not touch the repository. 1) Run `uname -r`. 2) Find any PNG under ~/claude-work/ref/PinkStarOS/branding/logos/05-favicon, view it and describe it in one sentence. Then report both results in two lines.
