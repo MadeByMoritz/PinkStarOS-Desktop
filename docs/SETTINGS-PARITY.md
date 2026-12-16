@@ -28,8 +28,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 300 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
 | Anzeigen | Auflösung, Bildwiederholrate | vorhanden | aus den Modi, die der Bildschirm meldet |
 | Anzeigen | Spiegeln, Bildschirm aus | vorhanden | je Bildschirm „Inhalt“ und „Eingeschaltet“ |
-| Anzeigen | Hauptbildschirm, Drehung | fehlt | Compositor |
-| Anzeigen | Nachtmodus | fehlt | braucht Gamma-Steuerung im Compositor (wlr-gamma-control) |
+| Anzeigen | Hauptbildschirm, Drehung | vorhanden | `primary`, `rotation` in `[[output]]`; am Gerät ungeprüft |
+| Anzeigen | Nachtmodus mit Zeitplan und Stärke | vorhanden | `[night]` in `desktop.toml`, Gammakurve der Grafikkarte; am Gerät ungeprüft |
 | Anzeigen | HDR, variable Bildwiederholrate | fehlt | Compositor |
 | Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `pinkstar-system` |
 | Ton | Balance, Profil/Anschluss des Geräts, Testton, Warnton, Pegelanzeige | fehlt | Karten-Profile und Peak-Monitor des Tondienstes; Testton braucht eine Wiedergabe-Bibliothek |
@@ -82,7 +82,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Bereich | Option | Status | Bemerkung |
 |---|---|---|---|
 | System | Anzeige: Anordnung, Skalierung, Auflösung, Frequenz, Spiegeln | vorhanden | siehe oben |
-| System | Anzeige: Ausrichtung, Nachtmodus, HDR | fehlt | Compositor |
+| System | Anzeige: Ausrichtung, Nachtmodus | vorhanden | siehe oben |
+| System | Anzeige: HDR | fehlt | Compositor |
 | System | Sound: Geräte, Lautstärke, Lautstärkemixer | vorhanden | |
 | System | Benachrichtigungen, Nicht stören | vorhanden | |
 | System | Fokus (Zeitplan für Nicht stören) | fehlt | Zeitplan im Benachrichtigungsdienst der Shell |

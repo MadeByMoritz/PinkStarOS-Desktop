@@ -4,7 +4,7 @@
 //! label from the catalog and are remembered for the search.
 
 use pinkstar_kit::geom::Insets;
-use pinkstar_kit::layout::{CrossAlign, Flex};
+use pinkstar_kit::layout::{CrossAlign, Flex, Wrap};
 use pinkstar_kit::widgets::{GroupBox, Label, LabelStyle};
 use pinkstar_kit::{App, Widget, WidgetId};
 
@@ -76,9 +76,9 @@ impl<'a> Builder<'a> {
         content
     }
 
-    /// Controls side by side.
+    /// Controls side by side, in further lines where they do not fit.
     pub fn line(&mut self, parent: WidgetId) -> WidgetId {
-        self.add(parent, Flex::row().spacing(8.0).cross(CrossAlign::Center))
+        self.add(parent, Wrap::new().spacing(8.0))
     }
 
     /// A dim note that wraps to the width it gets.

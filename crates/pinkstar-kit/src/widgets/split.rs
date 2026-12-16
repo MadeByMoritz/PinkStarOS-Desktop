@@ -18,6 +18,11 @@ pub struct Splitter {
     axis: Axis,
     /// Size of the first pane; until set, its preferred size.
     first: Option<f32>,
+    /// What the first pane really has after the last layout.
+    shown: f32,
+    /// Shorter than this the splitter shows the second pane alone.
+    alone: f32,
+    single: bool,
     min: (f32, f32),
     /// Pointer offset into the grip while dragging.
     drag: Option<f32>,
@@ -31,6 +36,9 @@ impl Splitter {
         Self {
             axis,
             first: None,
+            shown: 0.0,
+            alone: 0.0,
+            single: false,
             min: (48.0, 48.0),
             drag: None,
             hover: false,
@@ -61,7 +69,14 @@ impl Splitter {
         self
     }
 
-    /// Size of the first pane, after the last layout.
+    /// Leaves the first pane out while the splitter is shorter than
+    /// `length`.
+    pub fn single_below(mut self, length: f32) -> Self {
+        self.alone = length;
+        self
+    }
+
+    /// Chosen size of the first pane, also while there is no room for it.
     pub fn first_size(&self) -> f32 {
         self.first.unwrap_or(0.0)
     }
@@ -75,7 +90,10 @@ impl Splitter {
 
     /// The grip in window coordinates.
     pub fn grip_rect(&self) -> Rect {
-        let at = self.first_size();
+        if self.single {
+            return Rect::ZERO;
+        }
+        let at = self.shown;
         let r = self.rect;
         match self.axis {
             Axis::Horizontal => Rect::new(r.x + at, r.y, self.grip, r.h),
@@ -128,6 +146,19 @@ impl Widget for Splitter {
         self.grip = cx.theme().metrics.splitter;
         self.rect = rect;
         let kids = cx.children();
+        let total = self.along(rect.size());
+        self.single = total < self.alone;
+        if let Some(&c) = kids.first() {
+            if self.alone > 0.0 {
+                cx.set_hidden(c, self.single);
+            }
+        }
+        if self.single {
+            if let Some(&c) = kids.get(1) {
+                cx.place(c, rect);
+            }
+            return;
+        }
         let wanted = match self.first {
             Some(f) => f,
             None => {
@@ -137,9 +168,9 @@ impl Widget for Splitter {
                 self.along(a)
             }
         };
-        let total = self.along(rect.size());
+        self.first = Some(wanted);
         let first = self.clamped(wanted, total);
-        self.first = Some(first);
+        self.shown = first;
         let second = (total - first - self.grip).max(0.0);
         let (a, b) = match self.axis {
             Axis::Horizontal => (
@@ -168,6 +199,9 @@ impl Widget for Splitter {
         if (self.hover || self.drag.is_some()) && !cx.disabled {
             p.fill_rect(g, pal.hover);
         }
+        if self.single {
+            return;
+        }
         p.grip(g, self.axis == Axis::Horizontal);
     }
 
@@ -178,8 +212,9 @@ impl Widget for Splitter {
                     let start = self.start(self.rect);
                     let total = self.along(self.rect.size());
                     let first = self.clamped(self.coord(pos) - off - start, total);
-                    if Some(first) != self.first {
+                    if first != self.shown || Some(first) != self.first {
                         self.first = Some(first);
+                        self.shown = first;
                         cx.request_layout();
                         cx.request_paint();
                     }
@@ -322,5 +357,26 @@ mod tests {
         app.render();
         assert_eq!(rect(&app, a).w, 64.0);
         assert_eq!(rect(&app, b).w, 48.0);
+        // With room again it gets back what it had.
+        app.handle(Event::Resize { w: 600.0, h: 200.0 }, t.tick());
+        app.render();
+        assert_eq!(rect(&app, a).w, 150.0);
+    }
+
+    #[test]
+    fn a_short_splitter_shows_the_second_pane_alone() {
+        let splitter = Splitter::horizontal().position(150.0).single_below(360.0);
+        let (mut app, _, [a, b]) = setup(splitter);
+        let mut t = Clock::new();
+        assert_eq!(rect(&app, a).w, 150.0);
+        app.handle(Event::Resize { w: 300.0, h: 200.0 }, t.tick());
+        app.render();
+        assert_eq!(rect(&app, b), Rect::new(0.0, 0.0, 300.0, 200.0));
+        assert!(app.props(a).is_some_and(|p| p.hidden));
+        app.handle(Event::Resize { w: 400.0, h: 200.0 }, t.tick());
+        app.render();
+        app.render();
+        assert_eq!(rect(&app, a).w, 150.0);
+        assert!(app.props(a).is_some_and(|p| !p.hidden));
     }
 }

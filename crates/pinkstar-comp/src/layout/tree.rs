@@ -3,6 +3,16 @@
 
 use super::{neighbor, Direction, Rect, WindowHandle};
 
+/// The smallest size each window works with; missing ones have none.
+pub type Minimums<W> = Vec<(W, (i32, i32))>;
+
+fn need<W: WindowHandle>(least: &Minimums<W>, w: W) -> (i32, i32) {
+    least
+        .iter()
+        .find(|(x, _)| *x == w)
+        .map_or((0, 0), |(_, size)| *size)
+}
+
 /// Orientation of a split.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Axis {
@@ -70,7 +80,24 @@ impl<W: WindowHandle> Node<W> {
         }
     }
 
-    fn arrange(&self, rect: Rect, gap: i32, out: &mut Vec<(W, Rect)>) {
+    /// The smallest size everything below works with.
+    fn minimum(&self, gap: i32, least: &Minimums<W>) -> (i32, i32) {
+        match self {
+            Node::Leaf(w) => need(least, *w),
+            Node::Split { axis, children, .. } => {
+                let (a, b) = (
+                    children[0].minimum(gap, least),
+                    children[1].minimum(gap, least),
+                );
+                match axis {
+                    Axis::Horizontal => (a.0 + gap + b.0, a.1.max(b.1)),
+                    Axis::Vertical => (a.0.max(b.0), a.1 + gap + b.1),
+                }
+            }
+        }
+    }
+
+    fn arrange(&self, rect: Rect, gap: i32, least: &Minimums<W>, out: &mut Vec<(W, Rect)>) {
         match self {
             Node::Leaf(w) => out.push((*w, rect)),
             Node::Split {
@@ -78,21 +105,28 @@ impl<W: WindowHandle> Node<W> {
                 ratio,
                 children,
             } => {
-                let (a, b) = split_rect(rect, *axis, *ratio, gap);
-                children[0].arrange(a, gap, out);
-                children[1].arrange(b, gap, out);
+                let (a, b) = split_rect(rect, *axis, *ratio, gap, room(children, gap, least));
+                children[0].arrange(a, gap, least, out);
+                children[1].arrange(b, gap, least, out);
             }
         }
     }
 
-    fn dividers(&self, rect: Rect, gap: i32, path: &mut NodePath, out: &mut Vec<Divider>) {
+    fn dividers(
+        &self,
+        rect: Rect,
+        gap: i32,
+        least: &Minimums<W>,
+        path: &mut NodePath,
+        out: &mut Vec<Divider>,
+    ) {
         if let Node::Split {
             axis,
             ratio,
             children,
         } = self
         {
-            let (a, b) = split_rect(rect, *axis, *ratio, gap);
+            let (a, b) = split_rect(rect, *axis, *ratio, gap, room(children, gap, least));
             let between = match axis {
                 Axis::Horizontal => Rect::new(a.right(), rect.y, b.x - a.right(), rect.h),
                 Axis::Vertical => Rect::new(rect.x, a.bottom(), rect.w, b.y - a.bottom()),
@@ -105,10 +139,10 @@ impl<W: WindowHandle> Node<W> {
                 ratio: *ratio,
             });
             path.push(false);
-            children[0].dividers(a, gap, path, out);
+            children[0].dividers(a, gap, least, path, out);
             path.pop();
             path.push(true);
-            children[1].dividers(b, gap, path, out);
+            children[1].dividers(b, gap, least, path, out);
             path.pop();
         }
     }
@@ -192,12 +226,35 @@ impl<W: WindowHandle> Node<W> {
     }
 }
 
+/// What the two children of a split need at least.
+type Room = [(i32, i32); 2];
+
+fn room<W: WindowHandle>(children: &[Node<W>; 2], gap: i32, least: &Minimums<W>) -> Room {
+    [
+        children[0].minimum(gap, least),
+        children[1].minimum(gap, least),
+    ]
+}
+
+/// How much of `available` the first child gets: what `ratio` says, as long
+/// as both have the room they need. Without enough for both, they share the
+/// want.
+fn share(available: i32, ratio: f32, first: i32, second: i32) -> i32 {
+    let wanted = (available as f32 * ratio).round() as i32;
+    if first + second <= available {
+        wanted.clamp(first, available - second)
+    } else {
+        let part = f64::from(first) / f64::from((first + second).max(1));
+        (f64::from(available) * part).round() as i32
+    }
+}
+
 /// Divide `rect` into two children with `gap` between them.
-fn split_rect(rect: Rect, axis: Axis, ratio: f32, gap: i32) -> (Rect, Rect) {
+fn split_rect(rect: Rect, axis: Axis, ratio: f32, gap: i32, need: Room) -> (Rect, Rect) {
     match axis {
         Axis::Horizontal => {
             let available = (rect.w - gap).max(0);
-            let first = (available as f32 * ratio).round() as i32;
+            let first = share(available, ratio, need[0].0, need[1].0);
             (
                 Rect::new(rect.x, rect.y, first, rect.h),
                 Rect::new(rect.x + first + gap, rect.y, available - first, rect.h),
@@ -205,7 +262,7 @@ fn split_rect(rect: Rect, axis: Axis, ratio: f32, gap: i32) -> (Rect, Rect) {
         }
         Axis::Vertical => {
             let available = (rect.h - gap).max(0);
-            let first = (available as f32 * ratio).round() as i32;
+            let first = share(available, ratio, need[0].1, need[1].1);
             (
                 Rect::new(rect.x, rect.y, rect.w, first),
                 Rect::new(rect.x, rect.y + first + gap, rect.w, available - first),
@@ -218,17 +275,31 @@ fn split_rect(rect: Rect, axis: Axis, ratio: f32, gap: i32) -> (Rect, Rect) {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tree<W> {
     root: Option<Node<W>>,
+    least: Minimums<W>,
 }
 
 impl<W> Default for Tree<W> {
     fn default() -> Self {
-        Self { root: None }
+        Self {
+            root: None,
+            least: Minimums::new(),
+        }
     }
 }
 
 impl<W: WindowHandle> Tree<W> {
     pub fn is_empty(&self) -> bool {
         self.root.is_none()
+    }
+
+    /// The smallest size a window works with, tiled or not.
+    pub fn minimum(&self, w: W) -> (i32, i32) {
+        need(&self.least, w)
+    }
+
+    /// What the windows need at least from now on.
+    pub fn set_minimums(&mut self, least: Minimums<W>) {
+        self.least = least;
     }
 
     pub fn contains(&self, w: W) -> bool {
@@ -248,7 +319,7 @@ impl<W: WindowHandle> Tree<W> {
     pub fn arrange(&self, area: Rect, gap: i32) -> Vec<(W, Rect)> {
         let mut out = Vec::new();
         if let Some(root) = &self.root {
-            root.arrange(area, gap, &mut out);
+            root.arrange(area, gap, &self.least, &mut out);
         }
         out
     }
@@ -257,7 +328,7 @@ impl<W: WindowHandle> Tree<W> {
     pub fn dividers(&self, area: Rect, gap: i32) -> Vec<Divider> {
         let mut out = Vec::new();
         if let Some(root) = &self.root {
-            root.dividers(area, gap, &mut Vec::new(), &mut out);
+            root.dividers(area, gap, &self.least, &mut Vec::new(), &mut out);
         }
         out
     }
@@ -281,7 +352,19 @@ impl<W: WindowHandle> Tree<W> {
         } else {
             Axis::Vertical
         };
-        self.split_leaf(target, w, axis, true);
+        self.split_leaf(target, w, self.fitting(axis, rect, target, w, gap), true);
+    }
+
+    /// `axis`, unless two windows only fit into `rect` the other way.
+    fn fitting(&self, axis: Axis, rect: Rect, a: W, b: W, gap: i32) -> Axis {
+        let (a, b) = (need(&self.least, a), need(&self.least, b));
+        let side_by_side = a.0 + gap + b.0 <= rect.w;
+        let stacked = a.1 + gap + b.1 <= rect.h;
+        match axis {
+            Axis::Horizontal if !side_by_side && stacked => Axis::Vertical,
+            Axis::Vertical if !stacked && side_by_side => Axis::Horizontal,
+            _ => axis,
+        }
     }
 
     /// Insert `w` next to `target` on the side given by `side`.
@@ -484,6 +567,52 @@ mod tests {
             .find(|(x, _)| *x == w)
             .map(|(_, r)| r)
             .unwrap_or_default()
+    }
+
+    #[test]
+    fn nobody_gets_less_room_than_needed() {
+        let mut t = Tree::default();
+        let area = Rect::new(0, 0, 1000, 600);
+        t.insert(1, None, area, 10);
+        t.insert(2, Some(1), area, 10);
+        t.set_minimums(vec![(1, (200, 100)), (2, (600, 100))]);
+        // Half each would be too little for the second.
+        let widths =
+            |t: &Tree<i32>| -> Vec<i32> { t.arrange(area, 10).iter().map(|(_, r)| r.w).collect() };
+        assert_eq!(widths(&t), [390, 600]);
+        assert!(t.set_ratio(&[], 0.1));
+        assert_eq!(widths(&t), [200, 790]);
+        // Dividers stand where the windows end.
+        assert_eq!(t.dividers(area, 10)[0].rect.x, 200);
+        // A third one needs its room inside the split, too.
+        t.insert(3, Some(2), area, 10);
+        t.set_minimums(vec![(1, (200, 0)), (2, (400, 0)), (3, (300, 0))]);
+        assert!(t.arrange(area, 10).iter().all(|(w, r)| match w {
+            1 => r.w >= 200,
+            2 => r.w >= 400,
+            _ => r.w >= 300 || r.h < 600,
+        }));
+    }
+
+    #[test]
+    fn too_little_room_is_shared_by_need() {
+        let mut t = Tree::default();
+        let area = Rect::new(0, 0, 310, 600);
+        t.insert(1, None, Rect::new(0, 0, 1000, 600), 10);
+        t.insert(2, Some(1), Rect::new(0, 0, 1000, 600), 10);
+        t.set_minimums(vec![(1, (200, 0)), (2, (400, 0))]);
+        let widths: Vec<i32> = t.arrange(area, 10).iter().map(|(_, r)| r.w).collect();
+        assert_eq!(widths, [100, 200]);
+    }
+
+    #[test]
+    fn windows_go_below_where_they_do_not_fit_beside() {
+        let mut t = Tree::default();
+        let area = Rect::new(0, 0, 800, 600);
+        t.set_minimums(vec![(1, (500, 200)), (2, (500, 200))]);
+        t.insert(1, None, area, 10);
+        t.insert(2, Some(1), area, 10);
+        assert!(t.arrange(area, 10).iter().all(|(_, r)| r.w == 800));
     }
 
     #[test]

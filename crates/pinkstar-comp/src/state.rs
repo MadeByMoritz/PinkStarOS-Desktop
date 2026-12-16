@@ -205,6 +205,7 @@ pub struct Comp {
     pub virtuals: Vec<crate::virt::Virtual>,
     pub swipe: Option<crate::swipe::Swipe>,
     pub rim: crate::rim::Rim,
+    pub night: crate::night::NightLight,
     pub toplevel_handles:
         HashMap<WinId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub idle: crate::idle::Idle,
@@ -451,6 +452,7 @@ impl Comp {
             virtuals: Vec::new(),
             swipe: None,
             rim: crate::rim::Rim::default(),
+            night: crate::night::NightLight::default(),
             toplevel_handles: HashMap::new(),
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,

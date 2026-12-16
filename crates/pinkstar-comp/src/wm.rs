@@ -130,6 +130,29 @@ impl Comp {
 
     /// Apply the layout of an output: configure sizes and states, map the
     /// visible windows into the space and update decorations.
+    /// The smallest frame a window works with.
+    pub fn least_frame(&self, id: WinId) -> (i32, i32) {
+        let Some(info) = self.windows.get(&id) else {
+            return (0, 0);
+        };
+        let least = info.window.size_limits().0;
+        if least.w <= 0 && least.h <= 0 {
+            (0, 0)
+        } else if info.window.wants_ssd() {
+            frame_size_for_client(least.w.max(0), least.h.max(0))
+        } else {
+            (least.w.max(0), least.h.max(0))
+        }
+    }
+
+    fn minimums(&self, output_name: &str) -> crate::layout::Minimums<WinId> {
+        self.windows
+            .iter()
+            .filter(|(_, i)| i.output == output_name)
+            .map(|(id, _)| (*id, self.least_frame(*id)))
+            .collect()
+    }
+
     pub fn relayout(&mut self, output_name: &str) {
         let _scope = crate::perf::Scope::new(crate::perf::Part::Layout);
         self.relayout_inner(output_name);
@@ -144,6 +167,11 @@ impl Comp {
         };
         let gap = self.gap();
         let scale = output.current_scale().fractional_scale();
+        let least = self.minimums(output_name);
+        self.workspace(output_name)
+            .active_mut()
+            .tree_mut()
+            .set_minimums(least);
         let placements = self.workspace(output_name).active().arrange(work, out, gap);
         let focused = self.focused;
         let animate = self.animations_enabled() && self.drag.is_none();
@@ -1397,6 +1425,11 @@ impl Comp {
     /// remaining output.
     pub(crate) fn unmap_output(&mut self, output: &Output) {
         let name = output.name();
+        // Menus and bars there have nowhere to go; their programs open them
+        // again elsewhere.
+        for layer in layer_map_for_output(output).layers() {
+            layer.layer_surface().send_close();
+        }
         self.space.unmap_output(output);
         self.background.forget(&name);
         let target = self.space.outputs().next().cloned();
@@ -1478,6 +1511,20 @@ impl Comp {
         self.ipc.broadcast(&event);
     }
 
+    /// The process behind a window, 0 if it cannot be told.
+    fn pid_of(&self, window: &smithay::desktop::Window) -> u32 {
+        use smithay::reexports::wayland_server::Resource;
+        match window.underlying_surface() {
+            smithay::desktop::WindowSurface::X11(x) => x.pid().unwrap_or_default(),
+            smithay::desktop::WindowSurface::Wayland(t) => t
+                .wl_surface()
+                .client()
+                .and_then(|c| c.get_credentials(&self.dh).ok())
+                .and_then(|c| u32::try_from(c.pid).ok())
+                .unwrap_or_default(),
+        }
+    }
+
     /// Public state of one window.
     pub fn window_info(&self, id: WinId) -> Option<WindowInfo> {
         let info = self.windows.get(&id)?;
@@ -1508,6 +1555,7 @@ impl Comp {
             urgent: info.window.urgent() || info.urgent,
             server_decorations: info.window.wants_ssd(),
             xwayland: info.window.is_x11(),
+            pid: self.pid_of(&info.window),
         })
     }
 

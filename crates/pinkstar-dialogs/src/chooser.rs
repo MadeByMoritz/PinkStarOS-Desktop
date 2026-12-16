@@ -53,7 +53,7 @@ use crate::share;
 use crate::shell::{Shell, ACCEPT};
 
 const SIZE: Size = Size::new(944.0, 560.0);
-const MIN_SIZE: Size = Size::new(560.0, 360.0);
+const MIN_SIZE: Size = Size::new(360.0, 280.0);
 /// Extra choices of a program next to each other.
 const CHOICES_PER_ROW: usize = 3;
 /// Changes in a folder are applied after it was quiet this long.
@@ -394,7 +394,8 @@ impl Choosers {
             body,
             Splitter::horizontal()
                 .position(state.window.sidebar)
-                .min_sizes(120.0, 240.0),
+                .min_sizes(120.0, 240.0)
+                .single_below(440.0),
         );
         app.update_props(split, |p| p.flex = 1.0);
         let sidebar = app.add_child(split, Sidebar::new());

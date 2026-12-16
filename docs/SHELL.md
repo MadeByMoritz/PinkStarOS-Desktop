@@ -14,7 +14,7 @@ Strg+Umschalt+Esc öffnet den Taskmanager oder holt das vorhandene Fenster nach 
 
 | Schicht | Inhalt |
 |---|---|
-| `model` | Reine Logik ohne Widgets, vollständig mit Unit-Tests: Fensterliste und Desktop-Umschalter (`tasks`), Statussymbole (`status`), Startmenü mit Suche, Kategorien, Anheften und Tastaturauswahl (`start`), Uhr (`clock`), Monatskalender mit ISO-Kalenderwochen (`calendar`), Benachrichtigungsstapel mit Animation und Halten unter dem Zeiger (`stack`), Markup der Benachrichtigungen samt Zeilenumbruch (`markup`), OSD (`osd`), Ausführen-Dialog (`run`) |
+| `model` | Reine Logik ohne Widgets, vollständig mit Unit-Tests: Fensterliste und Desktop-Umschalter (`tasks`), Statussymbole (`status`), Startmenü mit Suche, Kategorien, Anheften und Tastaturauswahl (`start`), Uhr (`clock`), Monatskalender mit ISO-Kalenderwochen (`calendar`), Benachrichtigungsstapel mit Animation und Halten unter dem Zeiger (`stack`), Markup der Benachrichtigungen samt Zeilenumbruch (`markup`), OSD (`osd`), Befehle im Startmenü (`run`) |
 | `ui` | Eigene Kit-Widgets: Leiste (`bar`), Startknopf (`orb`), Listenzeilen, Popup-Rahmen und Kalender (`rows`), Startmenü (`start`), Benachrichtigungskarten und OSD (`notify`) |
 | `panel`, `notifyd`, `run` | Steuerung: verbinden Modelle, Widgets und Dienste |
 | `backend` | Alles, was nach außen wirkt (Compositor-Aktionen, Systemdienste, Programme starten, Ausschalten), läuft über das Trait `Backend`. Tests und Vorschau nutzen einen Recorder, der nur mitschreibt |
@@ -28,7 +28,7 @@ Strg+Umschalt+Esc öffnet den Taskmanager oder holt das vorhandene Fenster nach 
 | Leiste | `pinkstar-panel` | unten über die ganze Breite, 46 px hoch, davon 40 px Leiste als exklusive Zone; der runde Startknopf (46 px) ragt 6 px über die Leiste |
 | Status-Popups, Fenstermenü, Tray-Menüs | `pinkstar-panel` | Popups der Leiste, über dem jeweiligen Symbol |
 | Startmenü | `pinkstar-panel` | zentriert über dem Startknopf, nimmt die Tastatur |
-| Abmelde-Dialog, Ausführen-Dialog | `pinkstar-panel` | Bildschirmmitte |
+| Abmelde-Dialog | `pinkstar-panel` | Bildschirmmitte |
 | Benachrichtigungen | `pinkstar-notifyd` | oben rechts, Höhe folgt dem Stapel |
 | OSD | `pinkstar-notifyd` | unten mittig über der Leiste |
 
@@ -43,7 +43,7 @@ Strg+Umschalt+Esc öffnet den Taskmanager oder holt das vorhandene Fenster nach 
   und Herunterfahren fragen nach. Tippen sucht sofort (Rangfolge aus
   `pinkstar-xdg`, Zuletzt-benutzt-Bonus), Pfeile, Tab, Pos1/Ende wählen,
   Enter startet, Esc leert erst die Suche und schließt dann. Ohne Treffer
-  startet Enter den Text im Ausführen-Dialog. Rechtsklick oder Menütaste:
+  startet Enter den Text als Befehl, wenn es das Programm gibt. Rechtsklick oder Menütaste:
   Starten, Anheften/Lösen, Aktionen der Desktop-Datei. Angeheftet wird in
   `~/.config/pinkstaros/start-menu.toml`; beim ersten Start sind ein
   Browser, ein Texteditor, eine Textverarbeitung und ein Mailprogramm
@@ -88,9 +88,6 @@ Strg+Umschalt+Esc öffnet den Taskmanager oder holt das vorhandene Fenster nach 
 - Auf ein Display übertragen (Ereignis `cast-menu`, Standard `Super+K`):
   Bildschirm, Fenster oder „Als zweiter Bildschirm“ wählen, mit oder ohne Ton,
   Display anklicken. Google Cast und Miracast.
-- Ausführen (Ereignis `run-dialog`, z. B. `"Super+r" = "emit run-dialog"`):
-  Verlauf (`$XDG_STATE_HOME/pinkstaros/run-history`), Tab ergänzt aus
-  Verlauf, Programmnamen und `PATH`, Pfeile blättern im Verlauf.
 
 ## Vorschau und Prüfung
 

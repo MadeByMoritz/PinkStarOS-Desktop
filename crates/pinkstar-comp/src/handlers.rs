@@ -493,10 +493,13 @@ impl WlrLayerShellHandler for Comp {
         _layer: Layer,
         namespace: String,
     ) {
-        let output = output
-            .as_ref()
-            .and_then(Output::from_resource)
-            .or_else(|| self.current_output());
+        let output = output.as_ref().and_then(Output::from_resource).or_else(|| {
+            if namespace == crate::outputs::PANEL {
+                self.main_output()
+            } else {
+                self.current_output()
+            }
+        });
         let Some(output) = output else {
             debug!("layer surface without any output, closing it");
             surface.send_close();

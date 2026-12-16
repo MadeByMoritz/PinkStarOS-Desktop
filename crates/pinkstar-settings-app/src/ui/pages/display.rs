@@ -3,13 +3,15 @@
 //! "Anwenden" and go back by themselves unless they are kept within
 //! [`CONFIRM_SECONDS`], so a broken setup cannot lock anyone out.
 
-use pinkstar_i18n::{tr, trn};
+use pinkstar_i18n::{mark, tr, trn};
 use pinkstar_kit::layout::{CrossAlign, Flex};
-use pinkstar_kit::widgets::{Button, ButtonKind, ComboBox, Switch};
+use pinkstar_kit::widgets::{Button, ButtonKind, ComboBox, Label, LabelStyle, Slider, Switch};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
+use pinkstar_settings::night::{self, Night, NightMode, TEMPERATURES};
+use pinkstar_settings::DesktopSettings;
 
-use super::{set_choice, set_disabled, set_hidden, set_on, set_text, Ctx, Page};
-use crate::model::display::{self, Output, SCALES};
+use super::{min_width, set_choice, set_disabled, set_hidden, set_on, set_text, Ctx, Page};
+use crate::model::display::{self, Output, ROTATIONS, SCALES};
 use crate::ui::form::Builder;
 use crate::ui::widgets::arrangement::Arrangement;
 
@@ -60,6 +62,8 @@ struct Controls {
     scale: WidgetId,
     mode: WidgetId,
     refresh: WidgetId,
+    rotation: WidgetId,
+    primary: WidgetId,
     /// The line with "Anwenden"; the question takes its place.
     buttons: WidgetId,
     apply: WidgetId,
@@ -84,6 +88,111 @@ pub struct Display {
     controls: Option<Controls>,
     confirm: Option<Confirm>,
     pending: Option<Pending>,
+    night: Option<NightControls>,
+}
+
+/// The controls for warmer colours in the evening.
+#[derive(Debug, Clone, Copy)]
+struct NightControls {
+    mode: WidgetId,
+    from: WidgetId,
+    until: WidgetId,
+    warmth: WidgetId,
+}
+
+const NIGHT_MODES: [(NightMode, &str); 3] = [
+    (NightMode::Off, mark("Aus")),
+    (NightMode::Schedule, mark("Nach Uhrzeit")),
+    (NightMode::Always, mark("Immer")),
+];
+
+/// Times are offered in steps of so many minutes.
+const TIME_STEP: u32 = 30;
+
+fn times() -> Vec<String> {
+    (0..24 * 60 / TIME_STEP)
+        .map(|i| night::time_text(i * TIME_STEP))
+        .collect()
+}
+
+fn time_index(text: &str) -> usize {
+    (night::minutes(text).unwrap_or(0) / TIME_STEP) as usize
+}
+
+impl NightControls {
+    fn build(b: &mut Builder<'_>, page: WidgetId, night: &Night) -> Self {
+        let s = b.section(page, tr("Nachtmodus"));
+        let row = b.row(s, "night.mode");
+        let names = NIGHT_MODES.map(|(_, n)| tr(n));
+        let chosen = NIGHT_MODES.iter().position(|(m, _)| *m == night.mode);
+        let combo = ComboBox::new(&names).selected(chosen.unwrap_or(0));
+        let mode = b.add(row, combo.width(NARROW));
+        b.hint(
+            row,
+            tr("Wärmere Farben am Abend schonen die Augen. Bildschirmfotos und übertragene Bilder bleiben unverändert."),
+        );
+        let row = b.row(s, "night.times");
+        let line = b.line(row);
+        let times = times();
+        b.add(line, Label::new(tr("von")));
+        let from = ComboBox::new(&times).selected(time_index(&night.from));
+        let from = b.add(line, from.width(96.0));
+        b.add(line, Label::new(tr("bis")));
+        let until = ComboBox::new(&times).selected(time_index(&night.until));
+        let until = b.add(line, until.width(96.0));
+        let row = b.row(s, "night.warmth");
+        let line = b.line(row);
+        b.add(line, Label::new(tr("Wenig")).style(LabelStyle::Dim));
+        let (low, high) = (*TEMPERATURES.start(), *TEMPERATURES.end());
+        let value = f64::from(high + low - night.temperature);
+        let slider = Slider::new(f64::from(low), f64::from(high), value).step(100.0);
+        let warmth = b.add(line, slider);
+        min_width(b.app, warmth, 240.0);
+        b.add(line, Label::new(tr("Viel")).style(LabelStyle::Dim));
+        let me = Self {
+            mode,
+            from,
+            until,
+            warmth,
+        };
+        me.show(b.app, night);
+        me
+    }
+
+    fn show(&self, app: &mut App, night: &Night) {
+        let scheduled = night.mode == NightMode::Schedule;
+        set_disabled(app, self.from, !scheduled);
+        set_disabled(app, self.until, !scheduled);
+        set_disabled(app, self.warmth, night.mode == NightMode::Off);
+    }
+
+    /// Whether the action was for one of these.
+    fn action(&self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        let time = |i: usize| night::time_text(i as u32 * TIME_STEP);
+        let src = a.source;
+        match &a.kind {
+            ActionKind::Selected(Some(i)) if src == self.mode => {
+                if let Some((mode, _)) = NIGHT_MODES.get(*i) {
+                    cx.save::<DesktopSettings>(|s| s.night.mode = *mode);
+                }
+            }
+            ActionKind::Selected(Some(i)) if src == self.from => {
+                cx.save::<DesktopSettings>(|s| s.night.from = time(*i));
+            }
+            ActionKind::Selected(Some(i)) if src == self.until => {
+                cx.save::<DesktopSettings>(|s| s.night.until = time(*i));
+            }
+            ActionKind::ValueChanged(v) if src == self.warmth => {
+                let (low, high) = (*TEMPERATURES.start(), *TEMPERATURES.end());
+                let kelvin = high + low - (v.round() as u32).clamp(low, high);
+                cx.save::<DesktopSettings>(|s| s.night.temperature = kelvin);
+            }
+            _ => return false,
+        }
+        let night = cx.load::<DesktopSettings>().night;
+        self.show(app, &night);
+        true
+    }
 }
 
 /// Whether the screens are as `wished`; ones that came or went since do not
@@ -155,6 +264,12 @@ impl Display {
         let chosen = rates.iter().position(|r| *r == o.refresh_mhz);
         set_items(app, c.refresh, &labels, chosen);
         set_disabled(app, c.refresh, waiting || !o.enabled || rates.len() < 2);
+        let turn = ROTATIONS.iter().position(|(d, _)| *d == o.rotation);
+        set_choice(app, c.rotation, turn);
+        set_disabled(app, c.rotation, waiting || !o.enabled);
+        set_on(app, c.primary, o.primary);
+        // Somebody has to be it: another screen takes it away from this one.
+        set_disabled(app, c.primary, waiting || o.primary || !o.on_desktop());
         let changed = self.draft != self.saved;
         set_disabled(app, c.arrangement, waiting);
         set_hidden(app, c.buttons, waiting);
@@ -271,6 +386,13 @@ impl Page for Display {
             tr("Größere Werte zeigen Text und Bedienelemente größer."),
         );
 
+        let row = b.row(s, "display.rotation");
+        let names = ROTATIONS.map(|(_, n)| tr(n));
+        let rotation = b.add(row, ComboBox::new(&names).width(WIDE));
+        let row = b.row(s, "display.primary");
+        let primary = b.add(row, Switch::new(""));
+        b.hint(row, tr("Auf dem Hauptbildschirm liegt die Leiste."));
+
         let line = b.line(page);
         let apply = b.add(line, Button::new(tr("Anwenden")).kind(ButtonKind::Default));
         let discard = b.add(line, Button::new(tr("Verwerfen")));
@@ -282,6 +404,8 @@ impl Page for Display {
             scale,
             mode,
             refresh,
+            rotation,
+            primary,
             buttons: line,
             apply,
             discard,
@@ -300,10 +424,15 @@ impl Page for Display {
             keep,
             revert,
         });
+        let night = cx.load::<DesktopSettings>().night;
+        self.night = Some(NightControls::build(b, page, &night));
         self.show_draft(b.app);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        if self.night.is_some_and(|n| n.action(app, cx, a)) {
+            return true;
+        }
         let Some(c) = self.controls else {
             return false;
         };
@@ -365,6 +494,16 @@ impl Page for Display {
                     display::rescale(&mut self.draft, self.selected, scale);
                     self.show_draft(app);
                 }
+            }
+            ActionKind::Selected(Some(i)) if src == c.rotation => {
+                if let Some((degrees, _)) = ROTATIONS.get(*i) {
+                    display::rotate(&mut self.draft, self.selected, *degrees);
+                    self.show_draft(app);
+                }
+            }
+            ActionKind::Toggled(true) if src == c.primary => {
+                display::set_primary(&mut self.draft, self.selected);
+                self.show_draft(app);
             }
             ActionKind::Clicked if src == c.apply => self.apply(app, cx),
             ActionKind::Clicked if src == c.discard => {

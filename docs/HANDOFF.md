@@ -36,6 +36,7 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 - zweiter Bildschirm (Moduswechsel, Spiegeln, Ein- und Ausstecken), variable
   Bildrate, Touchscreen, Grafiktablett
 - Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
+- Drehung, Hauptbildschirm und Nachtmodus
 - Scrollen im Kreis an einem runden Touchpad, Wischgesten
 - HFS+ an einem echten Datenträger
 - Schulnetz mit 802.1X (gegen hostapd geprüft, nicht gegen die Schule)
@@ -52,8 +53,8 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
    einen Empfänger zum Testen; vor Versuchen mit der echten Funkkarte fragen.
    Displays, die über das Netz eine PIN verlangen, gehen noch nicht.
 2. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): eigene Tastenkürzel,
-   Nachtmodus, Drehung, Drucker, Konten anlegen, VPN anlegen, Hotspot,
-   Bedienungshilfen, Autostart.
+   Drucker, Konten anlegen, VPN anlegen, Hotspot, Bedienungshilfen, Autostart
+   (`pinkstar_xdg::autostart` liest und schaltet schon, es fehlt die Seite).
 3. Verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone).
 4. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
 5. HDR, explizite GPU-Synchronisation, Farbprofile.
@@ -70,6 +71,12 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
   ist.
 - **Aussehen:** dunkel, plastische Knöpfe, Pink nur als Akzent. Gewählter Tab
   mit pinkem Unterstrich, Auswahl in Listen dezent. Nichts nebenbei umbauen.
+- **Kein Ausführen-Fenster**, kein Autostart im Taskmanager: Befehle startet
+  das Startmenü, Autostart gehört in die Einstellungen. Der Taskmanager sieht
+  aus wie die übrigen Programme, nicht wie der von Windows.
+- **Kleine Fenster:** Programme passen sich an (Leisten brechen um,
+  Beschriftung über dem Regler, Symbole statt Seitenleiste) und haben eine
+  Mindestgröße, die auch beim Kacheln gilt.
 - **Fenster:** freier Modus als Standard, Mod+T kachelt, Mod allein öffnet das
   Startmenü.
 - **Leiste:** Programme links, Startknopf mit Stern in der Mitte, rechts die

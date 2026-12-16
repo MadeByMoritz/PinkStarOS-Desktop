@@ -3,7 +3,7 @@
 //! snapping a dragged output to its neighbours, the scale steps, and what
 //! follows for the others when one changes its mode, goes off or mirrors.
 
-use pinkstar_i18n::{language, Language};
+use pinkstar_i18n::{language, mark, Language};
 
 /// A mode an output offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +33,10 @@ pub struct Output {
     pub enabled: bool,
     /// Name of the output whose picture this one shows.
     pub mirror: Option<String>,
+    /// Degrees it is turned clockwise.
+    pub rotation: u16,
+    /// The main screen, which has the panel.
+    pub primary: bool,
     /// Every mode on offer, best first.
     pub modes: Vec<Mode>,
 }
@@ -85,6 +89,7 @@ impl Output {
     pub fn fulfils(&self, wish: &Output) -> bool {
         self.enabled == wish.enabled
             && self.mirror == wish.mirror
+            && (!wish.enabled || self.rotation == wish.rotation)
             && (!wish.enabled || self.mode() == wish.mode())
             && (!wish.on_desktop()
                 || ((self.x, self.y) == (wish.x, wish.y) && (self.scale - wish.scale).abs() < 0.01))
@@ -93,9 +98,14 @@ impl Output {
     /// Size in logical pixels at the current scale.
     pub fn logical_size(&self) -> (i32, i32) {
         let s = if self.scale > 0.0 { self.scale } else { 1.0 };
+        let (w, h) = if self.rotation.is_multiple_of(180) {
+            (self.width, self.height)
+        } else {
+            (self.height, self.width)
+        };
         (
-            (f64::from(self.width) / s).round() as i32,
-            (f64::from(self.height) / s).round() as i32,
+            (f64::from(w) / s).round() as i32,
+            (f64::from(h) / s).round() as i32,
         )
     }
 
@@ -168,6 +178,14 @@ pub fn rate_label(refresh_mhz: i32) -> String {
         Language::English => format!("{text} Hz"),
     }
 }
+
+/// Ways to turn a screen, under their names.
+pub const ROTATIONS: [(u16, &str); 4] = [
+    (0, mark("Normal")),
+    (90, mark("Nach rechts gedreht (90°)")),
+    (180, mark("Auf dem Kopf (180°)")),
+    (270, mark("Nach links gedreht (270°)")),
+];
 
 /// The scale steps offered: 100 % to 200 % in quarters, then halves, the
 /// same the compositor picks from for a new screen.
@@ -387,6 +405,21 @@ pub fn rescale(outputs: &mut [Output], index: usize, scale: f64) {
     }
 }
 
+/// Turns output `index`; its neighbours make room.
+pub fn rotate(outputs: &mut [Output], index: usize, degrees: u16) {
+    if let Some(o) = outputs.get_mut(index) {
+        o.rotation = degrees;
+        reflow(outputs, index);
+    }
+}
+
+/// Makes output `index` the main one; there is only one.
+pub fn set_primary(outputs: &mut [Output], index: usize) {
+    for (i, o) in outputs.iter_mut().enumerate() {
+        o.primary = i == index;
+    }
+}
+
 /// Sets the size of output `index` in pixels, at the highest refresh rate
 /// it has there.
 pub fn resize(outputs: &mut [Output], index: usize, size: (i32, i32)) {
@@ -525,6 +558,8 @@ mod tests {
             edid: String::new(),
             enabled: true,
             mirror: None,
+            rotation: 0,
+            primary: false,
             modes: Vec::new(),
         }
     }

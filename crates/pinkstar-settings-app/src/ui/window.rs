@@ -18,7 +18,9 @@ use pinkstar_kit::geom::{Insets, Size};
 use pinkstar_kit::layout::{CrossAlign, Flex, Surface};
 use pinkstar_kit::wayland::{self, Repeat, Runtime, SourceId, Window, WindowDesc};
 use pinkstar_kit::widget::FocusReason;
-use pinkstar_kit::widgets::{Label, LabelStyle, ScrollArea, Separator, Shortcuts, TextField};
+use pinkstar_kit::widgets::{
+    Button, Label, LabelStyle, ScrollArea, Separator, Shortcuts, TextField,
+};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_settings::{DesktopSettings, Store};
 use pinkstar_system::EventReceiver;
@@ -29,6 +31,7 @@ use crate::catalog::{self, Category, Hit};
 use crate::ui::form::Builder;
 use crate::ui::pages::{self, to_pixmap, Ctx, Effects, Page, Pictures};
 use crate::ui::theme::theme_for;
+use crate::ui::widgets::frame::{Either, Frame, SIDEBAR_WIDTH};
 use crate::ui::widgets::row::FormRow;
 use crate::ui::widgets::scroll::PageScroll;
 use crate::ui::widgets::sidebar::{Item, Sidebar};
@@ -37,8 +40,7 @@ use crate::ui::widgets::sidebar::{Item, Sidebar};
 pub const APP_ID: &str = "pinkstaros-settings";
 
 const SIZE: Size = Size::new(920.0, 640.0);
-const MIN_SIZE: Size = Size::new(720.0, 480.0);
-const SIDEBAR_WIDTH: f32 = 272.0;
+const MIN_SIZE: Size = Size::new(360.0, 260.0);
 /// How long a note stays in the status line.
 const NOTE_TIME: Duration = Duration::from_secs(8);
 /// Rounds of effects handled for one happening; a page that keeps asking
@@ -47,9 +49,13 @@ const MAX_ROUNDS: usize = 4;
 
 const CMD_SEARCH: &str = "search";
 const CMD_QUIT: &str = "quit";
+const CMD_CLOSE: &str = "close-search";
 
 #[derive(Debug, Clone, Copy)]
 struct Ids {
+    frame: WidgetId,
+    /// Stands for the search field in a narrow window.
+    finder: WidgetId,
     /// Holds the search field, which is replaced when the language
     /// changes: its hint is fixed when it is built.
     search_slot: WidgetId,
@@ -150,6 +156,7 @@ impl Shell {
         };
         app.remove(ids.search);
         self.ids.search = app.add_child(ids.search_slot, search_field(&self.query));
+        app.update_props(ids.finder, |p| p.tooltip = Some(tr("Suchen").into()));
         app.with_widget::<Sidebar, _>(ids.sidebar, |w, cx| {
             w.set_placeholder(cx, tr("Keine Treffer"));
             w.set_items(cx, list, selected);
@@ -343,6 +350,68 @@ impl Shell {
         }
     }
 
+    /// Goes to a row of the list and ends the search of a narrow window.
+    fn close_search_for(&mut self, rt: &mut Runtime, me: &Shared, index: usize) {
+        // The row is looked up before the search is emptied; the focus a
+        // setting takes needs the page to be in sight.
+        let hit = self.hits.get(index).copied();
+        self.close_search(rt);
+        let index = hit.and_then(|h| self.hits.iter().position(|o| *o == h));
+        match (hit, index) {
+            (_, Some(i)) => {
+                self.pick(rt, me, i);
+                self.mark_category(rt);
+            }
+            (Some(hit), None) => {
+                self.show_category(rt, me, hit.category());
+                if let Hit::Setting(s) = hit {
+                    self.show_setting(rt, s.key);
+                }
+                self.mark_category(rt);
+            }
+            (None, None) => {}
+        }
+    }
+
+    /// Marks the category of the page once the list shows all of them.
+    fn mark_category(&mut self, rt: &mut Runtime) {
+        if !self.query.is_empty() {
+            return;
+        }
+        let row = row_of(&self.hits, self.category);
+        let sidebar = self.ids.sidebar;
+        if let Some(app) = rt.ui(self.window) {
+            app.with_widget::<Sidebar, _>(sidebar, |w, cx| w.select(cx, row));
+        }
+    }
+
+    /// Opens the search. A narrow window gives it all its room.
+    fn open_search(&mut self, rt: &mut Runtime) {
+        let ids = self.ids;
+        if let Some(app) = rt.ui(self.window) {
+            app.with_widget::<Frame, _>(ids.frame, |w, cx| w.set_open(cx, true));
+            app.set_focus(Some(ids.search));
+            app.with_widget::<TextField, _>(ids.search, |w, cx| w.select_all(cx));
+        }
+    }
+
+    /// Gives a narrow window back to the page, with all categories in the
+    /// strip again.
+    fn close_search(&mut self, rt: &mut Runtime) {
+        let ids = self.ids;
+        let Some(app) = rt.ui(self.window) else {
+            return;
+        };
+        let narrow = app.with_widget::<Frame, _>(ids.frame, |w, cx| {
+            w.set_open(cx, false);
+            w.narrow()
+        });
+        if narrow == Some(true) && !self.query.is_empty() {
+            app.with_widget::<TextField, _>(ids.search, |w, cx| w.set_text(cx, ""));
+            self.search(rt, "");
+        }
+    }
+
     fn search(&mut self, rt: &mut Runtime, query: &str) {
         self.query = query.to_owned();
         self.hits = catalog::search(query);
@@ -363,11 +432,10 @@ impl Shell {
                 rt.quit();
             }
             ActionKind::Menu(cmd) if cmd == CMD_SEARCH => {
-                if let Some(app) = rt.ui(self.window) {
-                    app.set_focus(Some(ids.search));
-                    app.with_widget::<TextField, _>(ids.search, |w, cx| w.select_all(cx));
-                }
+                self.open_search(rt);
             }
+            ActionKind::Clicked if action.source == ids.finder => self.open_search(rt),
+            ActionKind::Menu(cmd) if cmd == CMD_CLOSE => self.close_search(rt),
             ActionKind::TextChanged(q) if action.source == ids.search => self.search(rt, q),
             ActionKind::Submitted(_) if action.source == ids.search => {
                 // Enter opens the best hit: the first setting if the query
@@ -383,11 +451,11 @@ impl Shell {
                     if let Some(app) = rt.ui(self.window) {
                         app.with_widget::<Sidebar, _>(sidebar, |w, cx| w.select(cx, Some(i)));
                     }
-                    self.pick(rt, me, i);
+                    self.close_search_for(rt, me, i);
                 }
             }
             ActionKind::Selected(Some(i)) if action.source == ids.sidebar => {
-                self.pick(rt, me, *i);
+                self.close_search_for(rt, me, *i);
             }
             _ => {
                 let fx = self.with_page(rt, |p, app, cx| {
@@ -489,14 +557,17 @@ fn build_chrome(app: &mut App, category: Category) -> Ids {
     let root = app.add(
         Shortcuts::new()
             .key(Keysym(u32::from(b'f')), Modifiers::CTRL, CMD_SEARCH)
-            .key(Keysym(u32::from(b'q')), Modifiers::CTRL, CMD_QUIT),
+            .key(Keysym(u32::from(b'q')), Modifiers::CTRL, CMD_QUIT)
+            .key(Keysym::ESCAPE, Modifiers::NONE, CMD_CLOSE),
     );
-    let row = app.add_child(
+    let ground = app.add_child(
         root,
         Flex::row()
             .cross(CrossAlign::Stretch)
             .surface(Surface::Window),
     );
+    let row = app.add_child(ground, Frame::default());
+    app.update_props(row, |p| p.flex = 1.0);
 
     let left = app.add_child(
         row,
@@ -505,11 +576,10 @@ fn build_chrome(app: &mut App, category: Category) -> Ids {
             .padding(Insets::all(8.0))
             .cross(CrossAlign::Stretch),
     );
-    app.update_props(left, |p| {
-        p.min.w = SIDEBAR_WIDTH;
-        p.max.w = SIDEBAR_WIDTH;
-    });
-    let search_slot = app.add_child(left, Flex::column().cross(CrossAlign::Stretch));
+    let top = app.add_child(left, Either::new(SIDEBAR_WIDTH / 2.0));
+    let search_slot = app.add_child(top, Flex::column().cross(CrossAlign::Stretch));
+    let finder = app.add_child(top, Button::tool("edit-find"));
+    app.update_props(finder, |p| p.tooltip = Some(tr("Suchen").into()));
     let search = app.add_child(search_slot, search_field(""));
     let list = app.add_child(left, ScrollArea::vertical());
     app.update_props(list, |p| p.flex = 1.0);
@@ -559,6 +629,8 @@ fn build_chrome(app: &mut App, category: Category) -> Ids {
     app.update_props(bar, |p| p.min.h = row_height);
     app.set_root(root);
     Ids {
+        frame: row,
+        finder,
         search_slot,
         search,
         sidebar,

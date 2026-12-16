@@ -16,6 +16,8 @@ const ROW_TWO: f32 = 40.0;
 const ICON: f32 = 24.0;
 /// Inner gap between the list edge and the rows.
 const INSET: f32 = 4.0;
+/// A list narrower than this shows the icons alone.
+const ICONS_ONLY: f32 = 120.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
@@ -125,6 +127,16 @@ impl Sidebar {
         (i < self.items.len()).then_some(i)
     }
 
+    /// What the icon under the pointer stands for, where there is no name.
+    fn name(&self, cx: &mut Cx<'_>) {
+        let name = self
+            .hover
+            .filter(|_| cx.rect().w < ICONS_ONLY)
+            .and_then(|i| self.items.get(i))
+            .map(|i| i.label.clone());
+        cx.set_tooltip(name);
+    }
+
     fn pick(&mut self, cx: &mut Cx<'_>, index: usize) {
         self.select(cx, Some(index));
         cx.emit(ActionKind::Selected(Some(index)));
@@ -158,7 +170,13 @@ impl Widget for Sidebar {
             } else if self.hover == Some(i) && !cx.disabled {
                 p.round_rect(r, m.radius, pinkstar_kit::painter::Fill::Solid(pal.hover));
             }
-            let icon = Rect::new(r.x + 8.0, r.y + ((r.h - ICON) / 2.0).round(), ICON, ICON);
+            let strip = area.w < ICONS_ONLY;
+            let inset = if strip {
+                ((r.w - ICON) / 2.0).round()
+            } else {
+                8.0
+            };
+            let icon = Rect::new(r.x + inset, r.y + ((r.h - ICON) / 2.0).round(), ICON, ICON);
             p.icon(icon, &item.icon, if cx.disabled { 0.5 } else { 1.0 });
             let tx = icon.right() + 8.0;
             let text_rect =
@@ -169,6 +187,7 @@ impl Widget for Sidebar {
                 pal.text
             };
             match &item.detail {
+                _ if strip => {}
                 Some(detail) => {
                     p.text(
                         text_rect(r.y + 3.0, 18.0),
@@ -206,12 +225,14 @@ impl Widget for Sidebar {
                 let h = self.row_at(area, pos.y);
                 if h != self.hover {
                     self.hover = h;
+                    self.name(cx);
                     cx.request_paint();
                 }
                 Response::Handled
             }
             WidgetEvent::PointerLeave => {
                 if self.hover.take().is_some() {
+                    self.name(cx);
                     cx.request_paint();
                 }
                 Response::Handled

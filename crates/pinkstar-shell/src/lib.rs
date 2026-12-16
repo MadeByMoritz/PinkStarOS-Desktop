@@ -17,7 +17,6 @@ pub mod live;
 pub mod model;
 pub mod notifyd;
 pub mod panel;
-pub mod run;
 pub mod setup;
 pub mod surface;
 pub mod ui;

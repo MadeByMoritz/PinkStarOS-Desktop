@@ -74,10 +74,6 @@ pub fn all() -> Vec<Scene> {
             run: tasks_many,
         },
         Scene {
-            name: "run",
-            run: run_dialog,
-        },
-        Scene {
             name: "notifications-demo",
             run: notifications,
         },
@@ -143,6 +139,7 @@ fn windows(data: &Data, many: bool) -> pinkstar_ipc::StateData {
             urgent: i == 0 && !many,
             server_decorations: true,
             xwayland: false,
+            pid: 0,
         });
     }
     pinkstar_ipc::StateData {
@@ -603,22 +600,6 @@ fn tasks_many(data: &Data, scale: f32, bg: &Pixmap, _r: &mut Vec<String>) -> Res
     );
     let b = crop(&st.shot(bg), 0.0, SCREEN.h - 60.0, 660.0, 60.0, scale);
     Ok(vec![("bar".into(), a), ("page2".into(), b)])
-}
-
-fn run_dialog(data: &Data, scale: f32, bg: &Pixmap, _r: &mut Vec<String>) -> Result<Shots, String> {
-    let mut st = Stage::new(data, scale);
-    st.panel.compositor_event(
-        &mut st.h,
-        &pinkstar_ipc::Event::Custom {
-            name: "run-dialog".into(),
-        },
-    );
-    if !st.h.is_shown(SurfaceId::Run) {
-        return Err("run dialog did not open".into());
-    }
-    st.typed(SurfaceId::Run, "fo");
-    st.press(SurfaceId::Run, Keysym::TAB);
-    Ok(vec![(String::new(), st.shot(bg))])
 }
 
 fn notify_state(popups: Vec<pinkstar_system::notifications::Notification>) -> NotificationState {

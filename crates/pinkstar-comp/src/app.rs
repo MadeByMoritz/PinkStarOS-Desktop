@@ -255,6 +255,7 @@ fn run(mut args: Args, start: Instant) -> Result<(), String> {
     }
 
     comp.follow_touchpad();
+    comp.follow_night();
 
     if args.greeter {
         comp.spawn(&["pinkstar-auth".into()])?;

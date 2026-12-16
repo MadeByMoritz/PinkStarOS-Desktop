@@ -38,7 +38,7 @@ pub fn install(rt: &mut Runtime) -> Result<(), Error> {
         },
     );
     let mut desc = WindowDesc::toplevel(tr("Rechner"), "pinkstaros-calc", size);
-    desc.min_size = Some(Size::new(352., 400.));
+    desc.min_size = Some(Size::new(240., 320.));
     let (send, recv) = mpsc::channel();
     let win = rt.open_window(desc, |app| {
         let root = app.add(Panel::new(model.apply(Action::Refresh), send.clone()));

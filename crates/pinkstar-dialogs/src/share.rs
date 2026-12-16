@@ -21,7 +21,7 @@ use crate::model::line;
 
 const APP_ID: &str = "pinkstaros-share";
 const SIZE: Size = Size::new(480.0, 400.0);
-const MIN_SIZE: Size = Size::new(360.0, 280.0);
+const MIN_SIZE: Size = Size::new(300.0, 240.0);
 
 /// Something to choose.
 #[derive(Debug, Clone, PartialEq)]

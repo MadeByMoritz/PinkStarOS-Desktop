@@ -168,6 +168,7 @@ impl Comp {
                     let old_idle = self.settings.desktop.idle.clone();
                     self.settings.desktop = load(&self.settings.store);
                     self.refresh_xsettings();
+                    self.follow_night();
                     if old_idle != self.settings.desktop.idle {
                         self.idle_settings_changed();
                     }

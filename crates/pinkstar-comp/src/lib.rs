@@ -29,6 +29,7 @@ pub mod lock;
 pub mod logind;
 pub mod menu;
 pub mod migrate;
+pub mod night;
 pub mod outputs;
 pub mod perf;
 pub mod render;

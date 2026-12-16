@@ -15,7 +15,6 @@ pub enum SurfaceId {
     Panel,
     StartMenu,
     Confirm,
-    Run,
     Notifications,
     Osd,
 }

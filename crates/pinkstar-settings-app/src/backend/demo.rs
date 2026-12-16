@@ -264,6 +264,8 @@ pub fn outputs() -> Vec<Output> {
         edid: String::new(),
         enabled: true,
         mirror: None,
+        rotation: 0,
+        primary: false,
         modes: [
             (width, height, 120_000),
             (width, height, 60_000),

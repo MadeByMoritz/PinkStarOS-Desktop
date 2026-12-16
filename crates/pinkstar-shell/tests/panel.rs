@@ -97,6 +97,7 @@ fn window(id: u64, desktop: u8, title: &str, focused: bool) -> pinkstar_ipc::Win
         urgent: false,
         server_decorations: true,
         xwayland: false,
+        pid: 0,
     }
 }
 
@@ -421,22 +422,6 @@ fn volume_wheel_and_popups() {
             .unwrap()
             .hidden
     );
-}
-
-#[test]
-fn run_dialog_completes_and_starts() {
-    let mut r = rig();
-    r.p.open_run(&mut r.h);
-    assert!(r.h.is_shown(SurfaceId::Run));
-    for c in "echo hallo".chars() {
-        r.key(SurfaceId::Run, KeyEvent::typed(c));
-    }
-    r.key(
-        SurfaceId::Run,
-        KeyEvent::press(Keysym::RETURN, Modifiers::NONE),
-    );
-    assert_eq!(r.log.take(), ["spawn: echo hallo"]);
-    assert!(!r.h.is_shown(SurfaceId::Run));
 }
 
 fn with_backlight(value: u32) -> pinkstar_system::Event {

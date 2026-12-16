@@ -373,7 +373,6 @@ pub struct Panel {
     wifi_password: Option<(String, String)>,
     password_text: String,
     confirm: Option<(Power, WidgetId, WidgetId)>,
-    run: Option<crate::run::RunDialog>,
     clock_deadline: Option<Instant>,
     start_requested: Option<Instant>,
     /// Signal to first frame of the last start menu opening.
@@ -487,7 +486,6 @@ impl Panel {
             wifi_password: None,
             password_text: String::new(),
             confirm: None,
-            run: None,
             clock_deadline: None,
             start_requested: None,
             last_open: None,
@@ -975,7 +973,6 @@ impl Panel {
         if let pinkstar_ipc::Event::Custom { name } = event {
             match name.as_str() {
                 "start-menu-toggle" => self.toggle_start(s, Instant::now()),
-                "run-dialog" => self.open_run(s),
                 "cast-menu" => self.toggle_cast(s),
                 _ => {}
             }
@@ -1142,12 +1139,7 @@ impl Panel {
     /// Handle the actions of all surfaces after input (hosts that collect
     /// actions themselves call [`Panel::action`] instead).
     pub fn process(&mut self, s: &mut dyn Surfaces) {
-        for id in [
-            SurfaceId::Panel,
-            SurfaceId::StartMenu,
-            SurfaceId::Confirm,
-            SurfaceId::Run,
-        ] {
+        for id in [SurfaceId::Panel, SurfaceId::StartMenu, SurfaceId::Confirm] {
             let actions = match s.app(id) {
                 Some(app) => app.take_actions(),
                 None => continue,
@@ -1170,7 +1162,6 @@ impl Panel {
             SurfaceId::Panel => self.panel_action(s, a),
             SurfaceId::StartMenu => self.start_action(s, a),
             SurfaceId::Confirm => self.confirm_action(s, a),
-            SurfaceId::Run => self.run_action(s, a),
             _ => {}
         }
     }
@@ -3123,8 +3114,10 @@ impl Panel {
         if empty_search {
             app.add_child(
                 list,
-                Label::paragraph(tr("Keine Programme gefunden. Enter startet den Text als Befehl im Ausführen-Dialog."))
-                    .style(LabelStyle::Dim),
+                Label::paragraph(tr(
+                    "Keine Programme gefunden. Enter startet den Text als Befehl.",
+                ))
+                .style(LabelStyle::Dim),
             );
         }
         app.add_child(places, ListRow::new(RowStyle::Header, tr("Orte")));
@@ -3209,9 +3202,12 @@ impl Panel {
                         }
                         ("enter", _) => {
                             if self.start.selected_item().is_none() && self.start.searching() {
-                                let q = self.start.query().to_owned();
-                                self.close_start(s);
-                                self.open_run_with(s, &q);
+                                let path = std::env::var("PATH").unwrap_or_default();
+                                let words = crate::model::run::command(self.start.query(), &path);
+                                if let Some(words) = words {
+                                    self.close_start(s);
+                                    self.backend.spawn(&words);
+                                }
                                 return;
                             }
                             self.start.activate_selection()
@@ -3452,45 +3448,6 @@ impl Panel {
     pub fn cancel_confirm(&mut self, s: &mut dyn Surfaces) {
         if self.confirm.take().is_some() {
             s.hide(SurfaceId::Confirm);
-        }
-    }
-
-    // --- run dialog -------------------------------------------------------
-
-    pub fn open_run(&mut self, s: &mut dyn Surfaces) {
-        self.open_run_with(s, "");
-    }
-
-    fn open_run_with(&mut self, s: &mut dyn Surfaces, text: &str) {
-        let names: Vec<(String, String)> = self
-            .start
-            .entries()
-            .iter()
-            .filter_map(|e| Some((e.name.clone(), e.id.clone()?)))
-            .collect();
-        let history_path = crate::model::run::history_path(&self.base.pinkstar_state_dir());
-        let dialog = crate::run::RunDialog::open(s, &history_path, names, text);
-        self.run = dialog;
-    }
-
-    fn run_action(&mut self, s: &mut dyn Surfaces, a: Action) {
-        let Some(dialog) = &mut self.run else {
-            return;
-        };
-        match dialog.action(s, a) {
-            crate::run::RunResult::Pending => {}
-            crate::run::RunResult::Cancel => {
-                s.hide(SurfaceId::Run);
-                self.run = None;
-            }
-            crate::run::RunResult::Start(target) => {
-                s.hide(SurfaceId::Run);
-                self.run = None;
-                match target {
-                    crate::model::run::RunTarget::App(id) => self.launch(&id, None),
-                    crate::model::run::RunTarget::Command(argv) => self.backend.spawn(&argv),
-                }
-            }
         }
     }
 

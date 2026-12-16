@@ -1632,6 +1632,26 @@ impl Cx<'_> {
         }
     }
 
+    /// The tooltip of this widget, for widgets whose parts say different
+    /// things. It shows anew after the usual rest.
+    pub fn set_tooltip(&mut self, text: Option<String>) {
+        let id = self.id;
+        let Some(node) = self.core.node_mut(id) else {
+            return;
+        };
+        if node.props.tooltip == text {
+            return;
+        }
+        let some = text.is_some();
+        node.props.tooltip = text;
+        if self.core.hover == Some(id) {
+            self.core.close_tooltip();
+            if some && self.core.drag.is_none() && self.core.capture.is_none() {
+                self.core.tooltip_pending = Some((self.core.now + TOOLTIP_DELAY, id));
+            }
+        }
+    }
+
     pub fn is_disabled(&self) -> bool {
         self.core.is_disabled(self.id)
     }

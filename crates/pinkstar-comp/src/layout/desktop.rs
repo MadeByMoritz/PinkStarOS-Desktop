@@ -348,6 +348,7 @@ impl<W: WindowHandle> Desktop<W> {
             let dw = (work_area.w as f32 * RATIO_STEP).round() as i32;
             let dh = (work_area.h as f32 * RATIO_STEP).round() as i32;
             let r = entry.1;
+            let least = self.tree.minimum(focus);
             let (w, h) = match dir {
                 Direction::Right => (r.w + dw, r.h),
                 Direction::Left => (r.w - dw, r.h),
@@ -357,8 +358,8 @@ impl<W: WindowHandle> Desktop<W> {
             let resized = Rect::new(
                 r.x,
                 r.y,
-                w.clamp(MIN_FLOAT.0, work_area.w),
-                h.clamp(MIN_FLOAT.1, work_area.h),
+                w.max(MIN_FLOAT.0.max(least.0)).min(work_area.w),
+                h.max(MIN_FLOAT.1.max(least.1)).min(work_area.h),
             )
             .clamp_into(work_area);
             let changed = resized != r;

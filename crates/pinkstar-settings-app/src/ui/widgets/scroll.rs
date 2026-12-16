@@ -44,15 +44,15 @@ impl PageScroll {
         }
     }
 
-    /// Where the child goes: the viewport moved by the scroll offset, at
-    /// least as large as the viewport.
+    /// Where the child goes: the viewport moved by the scroll offset, as
+    /// wide as the viewport and at least as high.
     fn child_rect(&self, now: Instant) -> Rect {
         let view = self.scroller.view();
         let off = self.scroller.offset(now);
         Rect::new(
             view.x - off.x,
             view.y - off.y,
-            self.content.w.max(view.w),
+            view.w,
             self.content.h.max(view.h),
         )
     }

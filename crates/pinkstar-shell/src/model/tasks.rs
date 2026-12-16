@@ -414,6 +414,7 @@ mod tests {
             urgent: false,
             server_decorations: true,
             xwayland: false,
+            pid: 0,
         }
     }
 

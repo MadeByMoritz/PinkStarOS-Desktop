@@ -69,24 +69,26 @@ impl Edges {
         }
     }
 
-    /// Apply a pointer delta to a frame, keeping a minimum size.
-    pub fn resize(&self, start: Rect, dx: i32, dy: i32) -> Rect {
+    /// Apply a pointer delta to a frame, which keeps at least the size
+    /// `least` its program works with.
+    pub fn resize(&self, start: Rect, dx: i32, dy: i32, least: (i32, i32)) -> Rect {
+        let least = (least.0.max(MIN_SIZE.0), least.1.max(MIN_SIZE.1));
         let mut r = start;
         if self.left {
-            let w = (start.w - dx).max(MIN_SIZE.0);
+            let w = (start.w - dx).max(least.0);
             r.x = start.right() - w;
             r.w = w;
         }
         if self.right {
-            r.w = (start.w + dx).max(MIN_SIZE.0);
+            r.w = (start.w + dx).max(least.0);
         }
         if self.top {
-            let h = (start.h - dy).max(MIN_SIZE.1);
+            let h = (start.h - dy).max(least.1);
             r.y = start.bottom() - h;
             r.h = h;
         }
         if self.bottom {
-            r.h = (start.h + dy).max(MIN_SIZE.1);
+            r.h = (start.h + dy).max(least.1);
         }
         r
     }
@@ -359,7 +361,7 @@ impl Comp {
             return;
         };
         if desktop.is_floating(id) {
-            desktop.set_floating_rect(id, edges.resize(frame, dx, dy));
+            desktop.set_floating_rect(id, edges.resize(frame, dx, dy, desktop.tree().minimum(id)));
         } else {
             let dividers = desktop.tree().dividers(work.inset(gap), gap);
             for d in dividers {
@@ -531,14 +533,22 @@ mod tests {
             left: true,
             ..Edges::default()
         };
-        assert_eq!(left.resize(f, 50, 0), Rect::new(150, 100, 350, 300));
-        assert_eq!(left.resize(f, 1000, 0), Rect::new(340, 100, 160, 300));
+        assert_eq!(left.resize(f, 50, 0, (0, 0)), Rect::new(150, 100, 350, 300));
+        assert_eq!(
+            left.resize(f, 1000, 0, (0, 0)),
+            Rect::new(340, 100, 160, 300)
+        );
         let br = Edges {
             right: true,
             bottom: true,
             ..Edges::default()
         };
-        assert_eq!(br.resize(f, 20, 30), Rect::new(100, 100, 420, 330));
+        assert_eq!(br.resize(f, 20, 30, (0, 0)), Rect::new(100, 100, 420, 330));
+        // Not below what the program needs.
+        assert_eq!(
+            br.resize(f, -500, -500, (300, 50)),
+            Rect::new(100, 100, 300, 100)
+        );
     }
 
     #[test]

@@ -248,3 +248,43 @@ fn a_virtual_screen_lasts_as_long_as_its_owner() {
     assert!(heads(&comp).iter().all(|h| h.name != "CAST-1"));
     assert_eq!(window(&comp, "presented").output, "HEADLESS-1");
 }
+
+#[test]
+fn a_turned_screen_stands_upright() {
+    let comp = start("rotate");
+    action(&comp, "output HEADLESS-1 rotate 90");
+    let s = state(&comp);
+    assert_eq!((s.outputs[0].width, s.outputs[0].height), (600, 800));
+    assert_eq!(head(&comp, "HEADLESS-1").rotation, 90);
+    let mut a = open_window(&comp, "tall");
+    a.draw([0, 0, 200, 255]);
+    std::thread::sleep(Duration::from_millis(300));
+    let w = window(&comp, "tall");
+    assert!(w.x + w.width <= 600 && w.y + w.height <= 800, "{w:?}");
+    let seen = shown(&comp, "HEADLESS-1", (w.x + 10) as u32, (w.y + 10) as u32);
+    assert!(close_to(seen, [200, 0, 0], 8), "{seen:?}");
+    let file = std::fs::read_to_string(comp.dir.join("compositor.toml")).unwrap_or_default();
+    assert!(file.contains("rotation = 90"), "{file}");
+    action(&comp, "output HEADLESS-1 rotate 0");
+    assert_eq!(state(&comp).outputs[0].width, 800);
+}
+
+#[test]
+fn one_screen_is_the_main_one() {
+    let comp = start_with("primary", &["--outputs", "2"], &[]);
+    let main = |comp: &Compositor| -> Vec<String> {
+        heads(comp)
+            .into_iter()
+            .filter(|h| h.primary)
+            .map(|h| h.name)
+            .collect()
+    };
+    assert_eq!(main(&comp), ["HEADLESS-1"]);
+    action(&comp, "output HEADLESS-2 primary");
+    assert_eq!(main(&comp), ["HEADLESS-2"]);
+    // Gone, the other one takes its place, and gives it back.
+    hotplug(&comp, "HEADLESS-2");
+    assert_eq!(main(&comp), ["HEADLESS-1"]);
+    hotplug(&comp, "HEADLESS-2");
+    assert_eq!(main(&comp), ["HEADLESS-2"]);
+}

@@ -9,7 +9,7 @@
 use crate::app::Cx;
 use crate::geom::{Insets, Rect, Size};
 use crate::painter::{Fill, Painter};
-use crate::widget::{PaintCx, Widget};
+use crate::widget::{PaintCx, Widget, WidgetId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Axis {
@@ -58,6 +58,7 @@ fn distribute(
     sizes: &[f32],
     flex: &[f32],
     mins: &[f32],
+    maxs: &[f32],
     avail: f32,
     spacing: f32,
     align: MainAlign,
@@ -74,8 +75,10 @@ fn distribute(
     let mut start = 0.0;
     if extra > 0.0 {
         if flex_total > 0.0 {
-            for (len, f) in lens.iter_mut().zip(flex) {
-                *len += extra * f / flex_total;
+            for ((len, f), max) in lens.iter_mut().zip(flex).zip(maxs) {
+                if *f > 0.0 {
+                    *len = (*len + extra * f / flex_total).min(max.max(*len));
+                }
             }
         } else {
             start = match align {
@@ -232,6 +235,7 @@ impl Widget for Flex {
         let mut ids = Vec::new();
         let (mut sizes, mut flex, mut mins, mut crosses, mut maxes) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let mut longest = Vec::new();
         for child in cx.children() {
             let props = cx.props(child);
             if props.hidden {
@@ -241,7 +245,8 @@ impl Widget for Flex {
             let s = cx.measure(child, self.child_avail(inner_cross));
             let (m, c) = self.split(s);
             let (min_main, _) = self.split(props.min);
-            let (_, max_cross) = self.split(props.max);
+            let (max_main, max_cross) = self.split(props.max);
+            longest.push(max_main);
             ids.push(child);
             sizes.push(m);
             flex.push(props.flex.max(0.0));
@@ -249,7 +254,15 @@ impl Widget for Flex {
             crosses.push(c);
             maxes.push(max_cross);
         }
-        let spans = distribute(&sizes, &flex, &mins, inner_main, self.spacing, self.main);
+        let spans = distribute(
+            &sizes,
+            &flex,
+            &mins,
+            &longest,
+            inner_main,
+            self.spacing,
+            self.main,
+        );
         for (i, (start, len)) in spans.into_iter().enumerate() {
             let (Some(&id), Some(&c), Some(&max_c)) = (ids.get(i), crosses.get(i), maxes.get(i))
             else {
@@ -265,6 +278,150 @@ impl Widget for Flex {
                 Axis::Vertical => Rect::new(inner.x + cs, inner.y + start, cl, len),
             };
             cx.place(id, r);
+        }
+    }
+
+    fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
+        paint_surface(p, self.surface, cx.rect);
+    }
+}
+
+/// Children side by side, in as many lines as they need. Flexible children
+/// fill up their line.
+#[derive(Debug, Clone)]
+pub struct Wrap {
+    spacing: f32,
+    padding: Insets,
+    surface: Surface,
+}
+
+/// One child in a line: where it starts, how wide and how high it is.
+type Piece = (WidgetId, f32, Size);
+
+impl Wrap {
+    pub fn new() -> Self {
+        Self {
+            spacing: 0.0,
+            padding: Insets::ZERO,
+            surface: Surface::None,
+        }
+    }
+
+    /// Space between children, and between lines.
+    pub fn spacing(mut self, spacing: f32) -> Self {
+        self.spacing = spacing;
+        self
+    }
+
+    pub fn padding(mut self, padding: Insets) -> Self {
+        self.padding = padding;
+        self
+    }
+
+    pub fn surface(mut self, surface: Surface) -> Self {
+        self.surface = surface;
+        self
+    }
+
+    fn lines(&self, cx: &mut Cx<'_>, width: f32) -> Vec<Vec<Piece>> {
+        struct Child {
+            id: WidgetId,
+            size: Size,
+            least: f32,
+            most: f32,
+            flex: f32,
+        }
+        let mut lines: Vec<Vec<Child>> = vec![Vec::new()];
+        let mut used = 0.0;
+        for id in cx.children() {
+            let props = cx.props(id);
+            if props.hidden {
+                cx.place(id, Rect::ZERO);
+                continue;
+            }
+            let size = cx.measure(id, Size::new(width, f32::INFINITY));
+            let flex = props.flex.max(0.0);
+            // Flexible ones shrink before they start a new line.
+            let least = if flex > 0.0 { props.min.w } else { size.w };
+            let more = least + if used > 0.0 { self.spacing } else { 0.0 };
+            if used > 0.0 && used + more > width + 0.5 {
+                lines.push(Vec::new());
+                used = least;
+            } else {
+                used += more;
+            }
+            if let Some(line) = lines.last_mut() {
+                line.push(Child {
+                    id,
+                    size,
+                    least,
+                    most: props.max.w,
+                    flex,
+                });
+            }
+        }
+        lines
+            .into_iter()
+            .filter(|l| !l.is_empty())
+            .map(|line| {
+                let of = |f: fn(&Child) -> f32| line.iter().map(f).collect::<Vec<f32>>();
+                // Without a width to fill everything keeps its own.
+                let natural: f32 = line.iter().map(|c| c.size.w).sum::<f32>()
+                    + self.spacing * (line.len() - 1) as f32;
+                let avail = if width.is_finite() { width } else { natural };
+                let spans = distribute(
+                    &of(|c| c.size.w.min(c.most)),
+                    &of(|c| c.flex),
+                    &of(|c| c.least),
+                    &of(|c| c.most),
+                    avail,
+                    self.spacing,
+                    MainAlign::Start,
+                );
+                line.iter()
+                    .zip(spans)
+                    .map(|(c, (at, w))| (c.id, at, Size::new(w.min(avail), c.size.h)))
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+impl Default for Wrap {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn line_height(line: &[Piece]) -> f32 {
+    line.iter().map(|(_, _, s)| s.h).fold(0.0, f32::max)
+}
+
+impl Widget for Wrap {
+    fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
+        let lines = self.lines(cx, (avail.w - self.padding.horizontal()).max(0.0));
+        let w = lines
+            .iter()
+            .filter_map(|l| l.last().map(|(_, at, s)| at + s.w))
+            .fold(0.0, f32::max);
+        let h: f32 = lines.iter().map(|l| line_height(l)).sum();
+        let gaps = self.spacing * (lines.len().max(1) - 1) as f32;
+        Size::new(
+            w + self.padding.horizontal(),
+            h + gaps + self.padding.vertical(),
+        )
+    }
+
+    fn layout(&mut self, cx: &mut Cx<'_>, rect: Rect) {
+        let inner = rect.inset(self.padding);
+        let mut y = inner.y;
+        for line in self.lines(cx, inner.w) {
+            let h = line_height(&line);
+            for (id, at, size) in line {
+                let top = y + ((h - size.h) / 2.0).round();
+                cx.place(id, Rect::new(inner.x + at, top, size.w, size.h));
+            }
+            y += h + self.spacing;
         }
     }
 
@@ -460,6 +617,7 @@ mod tests {
             &[10.0, 10.0, 10.0],
             &[0.0, 1.0, 3.0],
             &[0.0; 3],
+            &[f32::INFINITY; 3],
             110.0,
             0.0,
             MainAlign::Start,
@@ -473,12 +631,21 @@ mod tests {
             &[20.0, 20.0],
             &[0.0, 0.0],
             &[0.0; 2],
+            &[f32::INFINITY; 3],
             100.0,
             8.0,
             MainAlign::End,
         );
         assert_eq!(spans, vec![(52.0, 20.0), (80.0, 20.0)]);
-        let centred = distribute(&[20.0], &[0.0], &[0.0], 100.0, 8.0, MainAlign::Center);
+        let centred = distribute(
+            &[20.0],
+            &[0.0],
+            &[0.0],
+            &[f32::INFINITY],
+            100.0,
+            8.0,
+            MainAlign::Center,
+        );
         assert_eq!(centred, vec![(40.0, 20.0)]);
     }
 
@@ -488,6 +655,7 @@ mod tests {
             &[50.0, 50.0],
             &[0.0, 1.0],
             &[0.0, 30.0],
+            &[f32::INFINITY; 3],
             60.0,
             0.0,
             MainAlign::Start,
@@ -501,6 +669,7 @@ mod tests {
             &[0.0; 3],
             &[1.0; 3],
             &[0.0; 3],
+            &[f32::INFINITY; 3],
             100.0,
             0.0,
             MainAlign::Start,

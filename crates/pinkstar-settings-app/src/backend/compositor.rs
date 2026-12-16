@@ -141,6 +141,9 @@ pub fn write_outputs(text: &str, outputs: &[Output]) -> String {
         }
         values.push(("enabled", Some(Value::Boolean(o.enabled))));
         values.push(("mirror", o.mirror.clone().map(Value::String)));
+        let turned = (o.rotation != 0).then(|| Value::Integer(i64::from(o.rotation)));
+        values.push(("rotation", turned));
+        values.push(("primary", o.primary.then_some(Value::Boolean(true))));
         doc.set_in_array(
             "output",
             |elements| element_of(elements, &o.name, &o.edid),
@@ -181,6 +184,8 @@ mod tests {
             edid: String::new(),
             enabled: true,
             mirror: None,
+            rotation: 0,
+            primary: false,
             modes: Vec::new(),
         }
     }

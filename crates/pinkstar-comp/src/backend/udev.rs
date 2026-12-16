@@ -133,6 +133,26 @@ impl UdevData {
         }
     }
 
+    /// Loads colour tables into every screen that can take them; `tables`
+    /// makes them for a number of steps.
+    pub fn set_colours(&mut self, tables: impl Fn(usize) -> [Vec<u16>; 3]) {
+        use smithay::reexports::drm::control::Device as _;
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        for (crtc, surface) in &gpu.surfaces {
+            let device = gpu.manager.device();
+            let size = device.get_crtc(*crtc).map_or(0, |c| c.gamma_length());
+            if size == 0 {
+                continue;
+            }
+            let [r, g, b] = tables(size as usize);
+            if let Err(e) = device.set_gamma(*crtc, &r, &g, &b) {
+                warn!(output = %surface.output.name(), "colours not set: {e}");
+            }
+        }
+    }
+
     pub fn apply_input_config(&mut self, settings: &InputSettings) {
         for device in &mut self.input_devices {
             super::devices::configure(device, settings);
@@ -229,6 +249,8 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
                             warn!("cannot reactivate DRM device: {e}");
                         }
                     }
+                    // Another session may have had its own colours.
+                    comp.apply_night();
                 }
                 for output in comp.outputs() {
                     super::reset_redraw(comp, &output);
@@ -628,6 +650,7 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
         );
     }
     comp.add_output(&output);
+    comp.apply_night();
     super::queue_redraw(comp, &output);
 }
 

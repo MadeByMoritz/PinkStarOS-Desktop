@@ -85,7 +85,7 @@ pub fn install(rt: &mut Runtime) -> Result<(), Error> {
         "pinkstaros-imageview",
         Size::new(920., 640.),
     );
-    desc.min_size = Some(Size::new(520., 300.));
+    desc.min_size = Some(Size::new(280., 220.));
     let mut widgets = None;
     let win = rt.open_window(desc, |a| widgets = Some(Widgets::build(a)))?;
     let widgets = widgets.ok_or(Error::Missing("widget tree"))?;

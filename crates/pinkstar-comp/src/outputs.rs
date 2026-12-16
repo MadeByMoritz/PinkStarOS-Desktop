@@ -62,6 +62,9 @@ pub struct Head {
     pub y: i32,
     /// Own scale (a mirror is drawn at whatever fits its source).
     pub scale: f64,
+    pub rotation: u16,
+    /// The user wants the panel here.
+    pub primary: bool,
     /// EDID identity, empty when unknown.
     pub edid: String,
     pub role: Role,
@@ -78,6 +81,8 @@ pub struct HeadState {
     pub x: i32,
     pub y: i32,
     pub scale: f64,
+    pub rotation: u16,
+    pub primary: bool,
 }
 
 /// What [`plan`] needs to know about a head.
@@ -109,8 +114,9 @@ pub struct HeadChange {
     pub position: Option<(i32, i32)>,
     pub scale: Option<f64>,
     pub mirror: Option<Option<String>>,
-    /// Only the normal orientation is supported.
-    pub transform: Option<Transform>,
+    /// Degrees clockwise: 0, 90, 180 or 270.
+    pub rotation: Option<u16>,
+    pub primary: Option<bool>,
     /// Variable refresh rate is not supported, so only `false` passes.
     pub adaptive_sync: Option<bool>,
 }
@@ -124,17 +130,32 @@ impl HeadChange {
     }
 }
 
-/// Logical size of a mode at a scale.
-pub fn logical_size(mode: Mode, scale: f64) -> (i32, i32) {
+/// Namespace of the shell's bar.
+pub const PANEL: &str = "pinkstar-panel";
+
+/// Logical size of a mode at a scale, on a screen turned by `rotation`
+/// degrees.
+pub fn logical_size(mode: Mode, scale: f64, rotation: u16) -> (i32, i32) {
     let scale = if scale > 0.0 { scale } else { 1.0 };
+    let size = transform(rotation).transform_size(mode.size);
     (
-        (f64::from(mode.size.w) / scale).round() as i32,
-        (f64::from(mode.size.h) / scale).round() as i32,
+        (f64::from(size.w) / scale).round() as i32,
+        (f64::from(size.h) / scale).round() as i32,
     )
 }
 
+/// What the picture needs on a screen that is turned clockwise.
+pub fn transform(rotation: u16) -> Transform {
+    match rotation {
+        90 => Transform::_90,
+        180 => Transform::_180,
+        270 => Transform::_270,
+        _ => Transform::Normal,
+    }
+}
+
 fn rect_of(state: &HeadState) -> Rect {
-    let (w, h) = logical_size(state.mode, state.scale);
+    let (w, h) = logical_size(state.mode, state.scale, state.rotation);
     Rect::new(state.x, state.y, w, h)
 }
 
@@ -227,8 +248,11 @@ pub fn plan(heads: &[HeadFacts], changes: &[HeadChange]) -> Result<Vec<HeadFacts
         if let Some(enabled) = change.enabled {
             head.state.enabled = enabled;
         }
-        if !matches!(change.transform, None | Some(Transform::Normal)) {
-            return Err(format!("'{name}': rotating screens is not supported"));
+        if let Some(rotation) = change.rotation {
+            if !matches!(rotation, 0 | 90 | 180 | 270) {
+                return Err(format!("'{name}' cannot be turned by {rotation} degrees"));
+            }
+            head.state.rotation = rotation;
         }
         if change.adaptive_sync == Some(true) {
             return Err(format!("'{name}': variable refresh rate is not supported"));
@@ -278,6 +302,22 @@ pub fn plan(heads: &[HeadFacts], changes: &[HeadChange]) -> Result<Vec<HeadFacts
         }
         if let Some(mirror) = &change.mirror {
             head.state.mirror = mirror.clone();
+        }
+    }
+    // There is one main screen.
+    for change in changes {
+        match change.primary {
+            Some(true) => {
+                for head in &mut result {
+                    head.state.primary = head.name == change.name;
+                }
+            }
+            Some(false) => {
+                for head in result.iter_mut().filter(|h| h.name == change.name) {
+                    head.state.primary = false;
+                }
+            }
+            None => {}
         }
     }
     // Mirrors that were asked for must be possible; older wishes whose
@@ -481,6 +521,8 @@ impl Head {
                 x: self.x.unwrap_or(0),
                 y: self.y,
                 scale: self.scale,
+                rotation: self.rotation,
+                primary: self.primary,
             },
         })
     }
@@ -493,6 +535,28 @@ impl Comp {
 
     fn head_of(&self, output: &Output) -> Option<&Head> {
         self.heads.iter().find(|h| &h.output == output)
+    }
+
+    /// The main screen, which has the panel: the one the user chose, if it is
+    /// there, otherwise the first.
+    pub fn main_output(&self) -> Option<Output> {
+        let desktop = || self.heads.iter().filter(|h| h.role == Role::Desktop);
+        desktop()
+            .find(|h| h.primary)
+            .or_else(|| desktop().next())
+            .map(|h| h.output.clone())
+    }
+
+    /// The panel belongs to the main screen. On any other it is told to
+    /// close; it opens again, and then in the right place.
+    fn gather_panels(&self) {
+        let main = self.main_output();
+        for output in self.space.outputs().filter(|o| Some(*o) != main.as_ref()) {
+            let map = layer_map_for_output(output);
+            for layer in map.layers().filter(|l| l.namespace() == PANEL) {
+                layer.layer_surface().send_close();
+            }
+        }
     }
 
     /// The head whose picture `output` shows, if it is a mirror.
@@ -536,8 +600,8 @@ impl Comp {
     /// middle. `None` if `output` is no mirror.
     pub fn mirror_fit(&self, output: &Output) -> Option<(Output, f64, (i32, i32))> {
         let source = self.mirror_source(output)?;
-        let from = source.current_mode()?.size;
-        let to = output.current_mode()?.size;
+        let from = crate::render::output_physical_size(&source);
+        let to = crate::render::output_physical_size(output);
         if from.w <= 0 || from.h <= 0 {
             return None;
         }
@@ -601,6 +665,8 @@ impl Comp {
             x: saved.as_ref().and_then(|c| c.x),
             y: saved.as_ref().and_then(|c| c.y).unwrap_or(0),
             scale: snap_scale(scale),
+            rotation: saved.as_ref().map_or(0, |c| c.rotation),
+            primary: saved.as_ref().is_some_and(|c| c.primary),
             edid,
             role: Role::Off,
             // Backends light a screen up when they find it.
@@ -671,7 +737,7 @@ impl Comp {
             let Some(mode) = head.mode() else {
                 continue;
             };
-            let (w, h) = logical_size(mode, head.scale);
+            let (w, h) = logical_size(mode, head.scale, head.rotation);
             let free = head
                 .x
                 .map(|x| Rect::new(x, head.y, w, h))
@@ -686,16 +752,19 @@ impl Comp {
 
         // New desktop heads first, so windows of heads that leave have a
         // screen to go to.
-        let desktop: Vec<(Output, f64, (i32, i32))> = self
+        let desktop: Vec<(Output, f64, (i32, i32), u16)> = self
             .heads
             .iter()
             .filter(|h| h.role == Role::Desktop)
-            .map(|h| (h.output.clone(), h.scale, (h.x.unwrap_or(0), h.y)))
+            .map(|h| {
+                let place = (h.x.unwrap_or(0), h.y);
+                (h.output.clone(), h.scale, place, h.rotation)
+            })
             .collect();
-        for (output, scale, pos) in &desktop {
+        for (output, scale, pos, rotation) in &desktop {
             output.change_current_state(
                 None,
-                None,
+                Some(transform(*rotation)),
                 Some(Scale::Fractional(*scale)),
                 Some((*pos).into()),
             );
@@ -714,7 +783,7 @@ impl Comp {
         let leaving: Vec<Output> = self
             .space
             .outputs()
-            .filter(|o| !desktop.iter().any(|(d, _, _)| d == *o))
+            .filter(|o| !desktop.iter().any(|(d, ..)| d == *o))
             .cloned()
             .collect();
         for output in leaving {
@@ -731,18 +800,18 @@ impl Comp {
 
         // Mirrors take over place and scale of their source: the picture is
         // built exactly as for the source and resized when drawn.
-        let others: Vec<(Output, Role)> = self
+        let others: Vec<(Output, Role, u16)> = self
             .heads
             .iter()
             .filter(|h| h.role != Role::Desktop)
-            .map(|h| (h.output.clone(), h.role))
+            .map(|h| (h.output.clone(), h.role, h.rotation))
             .collect();
-        for (output, role) in others {
+        for (output, role, rotation) in others {
             if let Role::Mirror(index) = role {
                 if let Some(source) = self.heads.get(index) {
                     output.change_current_state(
                         None,
-                        None,
+                        Some(transform(rotation)),
                         Some(source.output.current_scale()),
                         Some(source.output.current_location()),
                     );
@@ -751,6 +820,7 @@ impl Comp {
             self.set_head_power(&output, role != Role::Off);
         }
 
+        self.gather_panels();
         self.update_x11_scale();
         self.reconfigure_lock_surfaces();
         self.relayout_all();
@@ -834,6 +904,8 @@ impl Comp {
             head.x = Some(target.state.x);
             head.y = target.state.y;
             head.scale = target.state.scale;
+            head.rotation = target.state.rotation;
+            head.primary = target.state.primary;
             head.output
                 .change_current_state(Some(target.state.mode), None, None, None);
             info!(
@@ -877,6 +949,8 @@ impl Comp {
             OutputOp::Position(x, y) => change.position = Some((*x, *y)),
             OutputOp::Enable => change.enabled = Some(true),
             OutputOp::Disable => change.enabled = Some(false),
+            OutputOp::Rotate(degrees) => change.rotation = Some(*degrees),
+            OutputOp::Primary => change.primary = Some(true),
             OutputOp::Mirror(source) => {
                 change.mirror = Some(source.clone());
                 if source.is_some() {
@@ -900,6 +974,8 @@ impl Comp {
             change.enabled = Some(saved.enabled);
             change.mirror = Some(saved.mirror.clone());
             change.scale = saved.scale;
+            change.rotation = Some(saved.rotation);
+            change.primary = Some(saved.primary);
             if let Some(x) = saved.x {
                 change.position = Some((x, saved.y.unwrap_or(head.y)));
             }
@@ -944,6 +1020,8 @@ impl Comp {
             }),
             enabled: head.enabled,
             mirror: head.mirror.clone(),
+            rotation: head.rotation,
+            primary: head.primary,
         })
     }
 
@@ -1032,6 +1110,8 @@ impl Comp {
                     x: shown.0,
                     y: shown.1,
                     scale: shown.2,
+                    rotation: head.rotation,
+                    primary: self.main_output().is_some_and(|o| o == head.output),
                     mode: head.mode().map(|m| mode_info(m, preferred)),
                     modes: sorted_modes(&head.output)
                         .into_iter()
@@ -1078,6 +1158,8 @@ mod tests {
             state: HeadState {
                 enabled: true,
                 mirror: None,
+                rotation: 0,
+                primary: false,
                 mode: mode(1920, 1080, 60),
                 x,
                 y: 0,
@@ -1160,10 +1242,7 @@ mod tests {
                 "custom mode",
                 vec![change("A", |c| c.mode = Some(ModeWish::Custom))],
             ),
-            (
-                "rotation",
-                vec![change("A", |c| c.transform = Some(Transform::_90))],
-            ),
+            ("rotation", vec![change("A", |c| c.rotation = Some(45))]),
             ("vrr", vec![change("A", |c| c.adaptive_sync = Some(true))]),
             (
                 "all off",
@@ -1208,7 +1287,7 @@ mod tests {
         }
         // Harmless values pass.
         let fine = [change("A", |c| {
-            c.transform = Some(Transform::Normal);
+            c.rotation = Some(0);
             c.adaptive_sync = Some(false);
         })];
         assert!(plan(&two(), &fine).is_ok());

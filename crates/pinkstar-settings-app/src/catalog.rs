@@ -234,6 +234,11 @@ pub const SETTINGS: &[Setting] = settings![
     "display.mirror", Display, mark("Inhalt"), mark("spiegeln duplizieren klonen beamer");
     "display.mode", Display, mark("Auflösung"), mark("modus pixel");
     "display.refresh", Display, mark("Bildwiederholrate"), mark("hertz hz");
+    "display.rotation", Display, mark("Ausrichtung"), mark("drehen hochformat querformat rotation kopf pivot");
+    "display.primary", Display, mark("Hauptbildschirm"), mark("primär leiste taskleiste monitor");
+    "night.mode", Display, mark("Wärmere Farben"), mark("nachtmodus blaulicht blaufilter augen abend nightlight");
+    "night.times", Display, mark("Zeitraum"), mark("nachtmodus uhrzeit zeitplan abend");
+    "night.warmth", Display, mark("Stärke"), mark("nachtmodus farbtemperatur kelvin warm");
     "user.avatar", Users, mark("Benutzerbild"), mark("avatar foto bild");
     "user.name", Users, mark("Vollständiger Name"), mark("realname anzeigename");
     "user.password", Users, mark("Passwort ändern"), mark("kennwort");

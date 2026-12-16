@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::background::{Background, BACKGROUND_DOCS};
 use crate::color::Rgb;
 use crate::document::{take_section, Schema};
+use crate::night::{Night, NIGHT_DOCS};
 use crate::touchpad::{Gestures, Touchpad, GESTURES_DOCS, TOUCHPAD_DOCS};
 
 /// A settings file with typed sections.
@@ -658,6 +659,7 @@ pub struct DesktopSettings {
     pub idle: Idle,
     pub default_apps: DefaultApps,
     pub drives: Drives,
+    pub night: Night,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -694,12 +696,14 @@ impl SettingsFile for DesktopSettings {
             idle: take_section(doc, "idle", notes),
             default_apps: take_section(doc, "default-apps", notes),
             drives: take_section(doc, "drives", notes),
+            night: take_section(doc, "night", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
         s.notifications.validate(notes);
         s.idle.validate(notes);
         s.default_apps.validate(notes);
+        s.night.validate(notes);
         warn_unknown(doc, notes);
         s
     }
@@ -726,6 +730,7 @@ impl SettingsFile for DesktopSettings {
             DEFAULT_APPS_DOCS,
         )?;
         write_section(&mut out, "drives", &self.drives, DRIVES_DOCS)?;
+        write_section(&mut out, "night", &self.night, NIGHT_DOCS)?;
         Ok(out)
     }
 }

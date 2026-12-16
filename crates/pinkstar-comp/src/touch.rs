@@ -124,7 +124,12 @@ impl Comp {
             .find(|o| built_in(&o.name()))
             .or_else(|| self.space.outputs().next())?;
         let geo = self.space.output_geometry(output)?;
-        Some(event.position_transformed(geo.size) + geo.loc.to_f64())
+        // The glass turns with the screen, its coordinates do not.
+        let turn = output.current_transform();
+        let flat = turn.invert().transform_size(geo.size);
+        let at = event.position_transformed(flat);
+        let at = turn.transform_point_in(at, &flat.to_f64());
+        Some(at + geo.loc.to_f64())
     }
 
     pub(crate) fn on_touch<B: InputBackend>(&mut self, event: InputEvent<B>) {

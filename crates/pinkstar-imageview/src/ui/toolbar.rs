@@ -4,7 +4,7 @@ use pinkstar_i18n::{language, mark, tr, Language};
 use pinkstar_kit::{
     event::{Keysym, Modifiers},
     geom::{Insets, Size},
-    layout::Flex,
+    layout::{Flex, Wrap},
     widgets::{Button, ImageCanvas, Label, LabelStyle, Shortcuts},
     Action, ActionKind, App, WidgetId,
 };
@@ -77,7 +77,7 @@ impl Widgets {
         let gap = app.theme().metrics.spacing;
         let root = app.add(shortcuts());
         let col = app.add_child(root, Flex::column());
-        let bar = app.add_child(col, Flex::row().padding(Insets::all(gap / 2.)));
+        let bar = app.add_child(col, Wrap::new().padding(Insets::all(gap / 2.)));
         let buttons = TOOLS
             .iter()
             .map(|(_, icon, _)| app.add_child(bar, Button::tool(icon)))

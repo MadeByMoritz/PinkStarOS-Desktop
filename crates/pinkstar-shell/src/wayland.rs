@@ -47,7 +47,6 @@ fn namespace(id: SurfaceId) -> &'static str {
         SurfaceId::Panel => "pinkstar-panel",
         SurfaceId::StartMenu => "pinkstar-startmenu",
         SurfaceId::Confirm => "pinkstar-dialog",
-        SurfaceId::Run => "pinkstar-run",
         SurfaceId::Notifications => "pinkstar-notifications",
         SurfaceId::Osd => "pinkstar-osd",
     }

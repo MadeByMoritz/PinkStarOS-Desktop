@@ -176,6 +176,8 @@ fn outputs_from_ipc(config: &str) -> Vec<Output> {
                 name: head.name,
                 edid: head.edid,
                 mirror: head.mirror,
+                rotation: head.rotation,
+                primary: head.primary,
             })
         })
         .collect()

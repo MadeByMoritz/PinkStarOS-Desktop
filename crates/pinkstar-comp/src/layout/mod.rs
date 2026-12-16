@@ -12,7 +12,7 @@ mod tree;
 
 pub use desktop::{Desktop, Mode, Placement, Workspace, DESKTOP_COUNT};
 pub use geometry::Rect;
-pub use tree::{Axis, Divider, NodePath, Tree};
+pub use tree::{Axis, Divider, Minimums, NodePath, Tree};
 
 pub use pinkstar_ipc::Direction;
 

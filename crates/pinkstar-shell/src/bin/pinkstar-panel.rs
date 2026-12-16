@@ -60,7 +60,12 @@ fn hook(rt: &mut Runtime, st: &Shared, id: SurfaceId, w: Window) {
     let s = Rc::clone(st);
     rt.on_action(w, move |rt, a| with(rt, &s, |p, h| p.action(h, id, a)));
     let s = Rc::clone(st);
-    rt.on_close(w, move |_| s.borrow_mut().windows.closed(w));
+    rt.on_close(w, move |rt| {
+        s.borrow_mut().windows.closed(w);
+        if id == SurfaceId::Panel {
+            reopen(rt, &s);
+        }
+    });
     if id == SurfaceId::StartMenu {
         // The compositor takes the keyboard from the menu when the user
         // clicks elsewhere. Wait for the rest of that input batch first: a
@@ -82,6 +87,33 @@ fn hook(rt: &mut Runtime, st: &Shared, id: SurfaceId, w: Window) {
                 tracing::warn!(error = %e, "start menu does not follow the focus");
             }
         });
+    }
+}
+
+/// How long the compositor gets to sort its screens.
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The screen with the bar is gone, or another one is the main screen now:
+/// the bar comes back where it belongs.
+fn reopen(rt: &mut Runtime, st: &Shared) {
+    let s = Rc::clone(st);
+    let armed = rt.add_timer(SETTLE, move |rt| {
+        with(rt, &s, |p, h| {
+            if h.is_shown(SurfaceId::Panel) {
+                return;
+            }
+            p.dismiss_all(h);
+            p.show(h);
+        });
+        if s.borrow().windows.window(SurfaceId::Panel).is_some() {
+            Repeat::Stop
+        } else {
+            // No screen at all right now.
+            Repeat::After(SETTLE)
+        }
+    });
+    if let Err(e) = armed {
+        tracing::error!(error = %e, "the bar does not come back");
     }
 }
 
@@ -116,6 +148,7 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
         System::start(config).map_err(|e| wayland::Error::EventLoop(e.to_string()))?;
     let system = Rc::new(system);
     rt.set_theme(shell_theme(start.settings.animations));
+    rt.stay_without_windows();
     let bridge = BridgeWriter::default();
     let terminal = pinkstar_xdg::launch::default_terminal(&start.env);
     let backend = LiveBackend::new(

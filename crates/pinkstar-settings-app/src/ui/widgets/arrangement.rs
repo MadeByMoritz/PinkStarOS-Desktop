@@ -289,6 +289,8 @@ mod tests {
             edid: String::new(),
             enabled: true,
             mirror: None,
+            rotation: 0,
+            primary: false,
             modes: Vec::new(),
         }
     }

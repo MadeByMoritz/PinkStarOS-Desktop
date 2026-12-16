@@ -137,7 +137,8 @@ impl Files {
             body,
             Splitter::horizontal()
                 .position(state.window.sidebar)
-                .min_sizes(120.0, 240.0),
+                .min_sizes(120.0, 240.0)
+                .single_below(440.0),
         );
         app.update_props(split, |p| p.flex = 1.0);
         let sidebar = app.add_child(split, Sidebar::new());
@@ -232,7 +233,7 @@ impl Files {
         };
         let size = Size::new(self.state.window.width, self.state.window.height);
         let mut desc = WindowDesc::toplevel(&first.title(&self.home), super::APP_ID, size);
-        desc.min_size = Some(Size::new(480.0, 320.0));
+        desc.min_size = Some(Size::new(300.0, 220.0));
         let mode = self.state.mode_for(&self.kind_of(&first));
         let mut ids = None;
         let opened = rt.open_window(desc, |app| ids = Some(self.build_main(app, mode)));

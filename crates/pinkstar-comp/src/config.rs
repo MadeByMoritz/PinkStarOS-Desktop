@@ -229,6 +229,10 @@ pub struct OutputConfig {
     pub enabled: bool,
     /// Name of the screen whose picture this one shows.
     pub mirror: Option<String>,
+    /// How far it is turned clockwise: 0, 90, 180 or 270 degrees.
+    pub rotation: u16,
+    /// The main screen, which has the panel.
+    pub primary: bool,
 }
 
 impl OutputConfig {
@@ -242,6 +246,8 @@ impl OutputConfig {
             mode: None,
             enabled: true,
             mirror: None,
+            rotation: 0,
+            primary: false,
         }
     }
 
@@ -292,6 +298,10 @@ struct OutputEntry {
     enabled: bool,
     #[serde(default)]
     mirror: Option<String>,
+    #[serde(default)]
+    rotation: u16,
+    #[serde(default)]
+    primary: bool,
 }
 
 fn enabled_default() -> bool {
@@ -325,6 +335,12 @@ impl OutputEntry {
                 "[[output]] '{name}': a screen cannot mirror itself, ignored"
             ));
         }
+        if !matches!(self.rotation, 0 | 90 | 180 | 270) {
+            return Err(format!(
+                "[[output]] '{name}': rotation {} is not 0, 90, 180 or 270, ignored",
+                self.rotation
+            ));
+        }
         Ok(OutputConfig {
             name: self.name,
             edid: self.edid.filter(|e| !e.is_empty()),
@@ -334,6 +350,8 @@ impl OutputEntry {
             mode,
             enabled: self.enabled,
             mirror: self.mirror.filter(|m| !m.is_empty()),
+            rotation: self.rotation,
+            primary: self.primary,
         })
     }
 }
@@ -414,7 +432,7 @@ pub fn set_output(text: &str, entry: &OutputConfig) -> String {
         }
         i = end;
     }
-    let wanted: [(&str, Option<String>); 8] = [
+    let wanted: [(&str, Option<String>); 10] = [
         ("name", Some(toml_string(&entry.name))),
         ("edid", entry.edid.as_deref().map(toml_string)),
         ("mode", entry.mode.map(|m| toml_string(&m.text()))),
@@ -423,6 +441,12 @@ pub fn set_output(text: &str, entry: &OutputConfig) -> String {
         ("y", entry.y.map(|y| y.to_string())),
         ("enabled", Some(entry.enabled.to_string())),
         ("mirror", entry.mirror.as_deref().map(toml_string)),
+        // Only what is out of the ordinary.
+        (
+            "rotation",
+            (entry.rotation != 0).then(|| entry.rotation.to_string()),
+        ),
+        ("primary", entry.primary.then(|| "true".to_owned())),
     ];
     let found = best_output(
         blocks.iter().map(|(_, _, known)| known),
@@ -1515,6 +1539,8 @@ mod tests {
             mode: ModeSpec::parse("3840x2160@59.997"),
             enabled: true,
             mirror: None,
+            rotation: 0,
+            primary: false,
         }
     }
 

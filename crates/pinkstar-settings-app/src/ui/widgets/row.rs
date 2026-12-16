@@ -11,6 +11,11 @@ use pinkstar_kit::geom::{Rect, Size};
 use pinkstar_kit::painter::Painter;
 use pinkstar_kit::widget::{PaintCx, Response, Widget, WidgetEvent};
 
+/// Controls with less room than this get the whole row, below the label.
+const CONTENT_MIN: f32 = 280.0;
+/// Between a label and the controls below it.
+const BELOW: f32 = 4.0;
+
 #[derive(Debug, Clone, Copy)]
 pub struct FormRow {
     label_width: f32,
@@ -33,8 +38,16 @@ impl FormRow {
         cx.request_paint();
     }
 
+    /// Whether the label stands above the controls.
+    fn stacked(&self, width: f32) -> bool {
+        width - self.label_width - self.gap < CONTENT_MIN
+    }
+
     /// Width left for the controls in a row `width` wide.
     fn content_width(&self, width: f32) -> f32 {
+        if self.stacked(width) {
+            return width;
+        }
         (width - self.label_width - self.gap).max(0.0)
     }
 }
@@ -42,6 +55,15 @@ impl FormRow {
 impl Widget for FormRow {
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let children = cx.children();
+        if self.stacked(avail.w) {
+            let room = Size::new(avail.w, f32::INFINITY);
+            let sizes: Vec<Size> = children.iter().map(|&c| cx.measure(c, room)).collect();
+            let gaps = BELOW * sizes.len().saturating_sub(1) as f32;
+            return Size::new(
+                sizes.iter().map(|s| s.w).fold(0.0, f32::max),
+                sizes.iter().map(|s| s.h).sum::<f32>() + gaps,
+            );
+        }
         let mut h: f32 = 0.0;
         let mut content_w: f32 = 0.0;
         if let Some(&label) = children.first() {
@@ -65,6 +87,15 @@ impl Widget for FormRow {
 
     fn layout(&mut self, cx: &mut Cx<'_>, rect: Rect) {
         let children = cx.children();
+        if self.stacked(rect.w) {
+            let mut y = rect.y;
+            for child in children {
+                let h = cx.measure(child, Size::new(rect.w, f32::INFINITY)).h;
+                cx.place(child, Rect::new(rect.x, y, rect.w, h));
+                y += h + BELOW;
+            }
+            return;
+        }
         if let Some(&label) = children.first() {
             let h = cx
                 .measure(label, Size::new(self.label_width, f32::INFINITY))
@@ -115,6 +146,8 @@ mod tests {
     fn controls_get_what_the_label_leaves() {
         let r = FormRow::new(180.0, 12.0);
         assert_eq!(r.content_width(600.0), 408.0);
-        assert_eq!(r.content_width(100.0), 0.0);
+        // In a narrow row they go below the label instead.
+        assert!(r.stacked(400.0));
+        assert_eq!(r.content_width(400.0), 400.0);
     }
 }
