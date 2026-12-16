@@ -18,6 +18,7 @@ mod input;
 mod popup;
 mod surface;
 mod text_input;
+pub mod video;
 mod window;
 
 use pinkstar_i18n::tr;
@@ -290,6 +291,7 @@ impl std::error::Error for Error {}
 
 /// Protocol objects bound once at start.
 struct Globals {
+    video: video::Protocols,
     registry: RegistryState,
     outputs: OutputState,
     seats: SeatState,
@@ -357,6 +359,7 @@ where
     let xdg = XdgShell::bind(&globals, &qh).map_err(|_| Error::Missing("xdg_wm_base"))?;
     let pool = SlotPool::new(INITIAL_POOL, &shm).map_err(|e| Error::Buffer(e.to_string()))?;
     let g = Globals {
+        video: video::Protocols::bind(&globals, &qh),
         registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &qh),
         seats: SeatState::new(&globals, &qh),
