@@ -1396,6 +1396,7 @@ impl Comp {
             warn!("config: {w}");
             warnings.push(w);
         }
+        self.update_x11_scale();
         self.relayout_all();
         info!(warnings = warnings.len(), "configuration reloaded");
         self.ipc_broadcast(Event::ConfigReloaded { warnings });

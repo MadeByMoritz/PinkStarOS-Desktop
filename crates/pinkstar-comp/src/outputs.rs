@@ -748,6 +748,7 @@ impl Comp {
             self.set_head_power(&output, role != Role::Off);
         }
 
+        self.update_x11_scale();
         self.reconfigure_lock_surfaces();
         self.relayout_all();
         self.keep_pointer_on_outputs();

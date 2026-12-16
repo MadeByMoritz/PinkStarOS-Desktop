@@ -34,6 +34,12 @@ app_ids = ["komet", "foot", "footclient", "pinkstar-terminal"]
 # Ruhezustand. Fehlt es, bleibt die Sitzung entsperrt und das Log warnt.
 command = ["pinkstar-lock"]
 
+# Programme für X11 auf skalierten Bildschirmen: "sharp" lässt sie selbst in
+# voller Schärfe zeichnen, "enlarge" vergrößert das fertige Bild. Das zweite
+# ist für sehr alte Programme, die sonst winzig wären.
+[x11]
+scaling = "sharp"
+
 # Bildschirme. Die Systemeinstellungen (Seite "Anzeige") und
 # "pinkstarctl output ..." tragen ihre Änderungen hier ein; Namen, Modi und
 # EDID-Kennungen zeigt "pinkstarctl outputs". Ein angesteckter Bildschirm

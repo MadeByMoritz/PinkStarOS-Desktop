@@ -529,8 +529,27 @@ pub struct Binding {
     pub action: Action,
 }
 
+/// How programs for X11 are shown on a scaled screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum X11Scaling {
+    /// They are told the scale and draw themselves in full detail.
+    #[default]
+    Sharp,
+    /// The finished picture is enlarged. For old programs that do not know
+    /// about scaling and would be tiny.
+    Enlarge,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct X11Config {
+    pub scaling: X11Scaling,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
+    pub x11: X11Config,
     pub cursor: CursorConfig,
     pub layout: LayoutConfig,
     pub terminal: TerminalConfig,
@@ -544,6 +563,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            x11: X11Config::default(),
             cursor: CursorConfig::default(),
             layout: LayoutConfig::default(),
             terminal: TerminalConfig::default(),
@@ -947,6 +967,7 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
     doc.remove("version");
 
     let mut config = Config {
+        x11: section(&mut doc, "x11", &mut warnings),
         cursor: section(&mut doc, "cursor", &mut warnings),
         layout: section(&mut doc, "layout", &mut warnings),
         terminal: section(&mut doc, "terminal", &mut warnings),

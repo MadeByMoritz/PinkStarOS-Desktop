@@ -13,9 +13,12 @@ use smithay::utils::{Logical, Rectangle};
 use smithay::wayland::selection::SelectionTarget;
 use smithay::wayland::xwayland_shell::{XWaylandShellHandler, XWaylandShellState};
 use smithay::xwayland::xwm::{Reorder, ResizeEdge, XwmId};
-use smithay::xwayland::{X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler};
+use smithay::xwayland::{
+    X11Surface, X11Wm, XWayland, XWaylandClientData, XWaylandEvent, XwmHandler,
+};
 use tracing::{info, warn};
 
+use crate::config::X11Scaling;
 use crate::drag::Edges;
 use crate::focus::KeyboardFocus;
 use crate::state::{Comp, WinId};
@@ -53,6 +56,8 @@ impl Comp {
                         info!(display = display_number, "XWayland ready");
                         comp.xwm = Some(wm);
                         comp.x_display = Some(display_number);
+                        comp.xwayland_client = Some(client.clone());
+                        comp.update_x11_scale();
                         crate::xsettings::XSettings::start(comp, display_number);
                     }
                     Err(e) => warn!("cannot start the X11 window manager: {e}"),
@@ -62,6 +67,44 @@ impl Comp {
         if let Err(e) = inserted {
             warn!("cannot watch XWayland: {e}");
         }
+    }
+
+    /// X11 has no fractional scales. Its programs get the pixels of the
+    /// most finely drawn screen as their desktop and are told how large to
+    /// draw; on coarser screens the picture is made smaller.
+    pub fn update_x11_scale(&mut self) {
+        let finest = self
+            .space
+            .outputs()
+            .map(|o| o.current_scale().fractional_scale())
+            .fold(1.0, f64::max);
+        let scale = match self.config.x11.scaling {
+            X11Scaling::Sharp => finest,
+            X11Scaling::Enlarge => 1.0,
+        };
+        let Some(data) = self
+            .xwayland_client
+            .as_ref()
+            .and_then(|c| c.get_data::<XWaylandClientData>())
+        else {
+            return;
+        };
+        if scale == self.x11_scale {
+            return;
+        }
+        data.compositor_state.set_client_scale(scale);
+        self.x11_scale = scale;
+        info!(scale, "scale for X11 programs");
+        // XWayland hears about the screens in its new pixels, and every
+        // window gets its size in them.
+        for output in self.outputs() {
+            output.change_current_state(None, None, None, None);
+        }
+        for info in self.windows.values_mut().filter(|i| i.window.is_x11()) {
+            info.last_sent = None;
+        }
+        self.refresh_xsettings();
+        self.relayout_all();
     }
 
     fn window_for_x11(&self, surface: &X11Surface) -> Option<WinId> {

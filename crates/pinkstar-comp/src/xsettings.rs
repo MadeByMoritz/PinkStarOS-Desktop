@@ -10,8 +10,10 @@
 //! animations in `desktop.toml`), the property is rewritten with a new
 //! serial and all X11 programs follow.
 //!
-//! The values follow docs/THEMES.md. `Xft/DPI` stays at 96: the compositor
-//! scales X11 windows itself, a higher DPI would enlarge them twice.
+//! The values follow docs/THEMES.md. X11 programs see the pixels of the
+//! screen, so `Xft/DPI` tells them how large to draw. Programs older than
+//! XSETTINGS, Qt and Electron read the same from the resources of the root
+//! window.
 
 use std::os::fd::AsFd;
 
@@ -20,7 +22,7 @@ use smithay::reexports::calloop::{Interest, Mode, PostAction};
 use tracing::{debug, info, warn};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
-    ClientMessageEvent, ConnectionExt, CreateWindowAux, EventMask, PropMode, WindowClass,
+    AtomEnum, ClientMessageEvent, ConnectionExt, CreateWindowAux, EventMask, PropMode, WindowClass,
 };
 use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
@@ -35,8 +37,17 @@ pub enum Value {
 }
 
 /// The settings to publish, in a stable order.
-pub fn settings(cursor_theme: &str, cursor_size: u32, animations: bool) -> Vec<(String, Value)> {
+pub fn settings(
+    cursor_theme: &str,
+    cursor_size: u32,
+    animations: bool,
+    scale: f64,
+) -> Vec<(String, Value)> {
     let s = |v: &str| Value::Str(v.to_owned());
+    // GTK 3 only enlarges everything by whole numbers; what is left over
+    // goes into the size of the text.
+    let whole = scale.floor().max(1.0);
+    let dpi = |scale: f64| Value::Int((96.0 * 1024.0 * scale).round() as i32);
     vec![
         ("Net/ThemeName".into(), s("PinkStarOS")),
         ("Net/IconThemeName".into(), s("PinkStarOS")),
@@ -45,7 +56,7 @@ pub fn settings(cursor_theme: &str, cursor_size: u32, animations: bool) -> Vec<(
         ("Gtk/CursorThemeName".into(), s(cursor_theme)),
         (
             "Gtk/CursorThemeSize".into(),
-            Value::Int(cursor_size.min(i32::MAX as u32) as i32),
+            Value::Int((f64::from(cursor_size) * scale).round() as i32),
         ),
         ("Gtk/FontName".into(), s("Moritz Beat 10")),
         ("Gtk/MonospaceFontName".into(), s("Moritz Code 10")),
@@ -55,12 +66,31 @@ pub fn settings(cursor_theme: &str, cursor_size: u32, animations: bool) -> Vec<(
             "Gtk/EnableAnimations".into(),
             Value::Int(i32::from(animations)),
         ),
-        ("Xft/DPI".into(), Value::Int(96 * 1024)),
+        ("Gdk/WindowScalingFactor".into(), Value::Int(whole as i32)),
+        ("Gdk/UnscaledDPI".into(), dpi(scale / whole)),
+        ("Xft/DPI".into(), dpi(scale)),
         ("Xft/Antialias".into(), Value::Int(1)),
         ("Xft/Hinting".into(), Value::Int(1)),
         ("Xft/HintStyle".into(), s("hintslight")),
         ("Xft/RGBA".into(), s("none")),
     ]
+}
+
+/// The same for programs that read the resources of the root window.
+fn resources(values: &[(String, Value)]) -> String {
+    let mut out = String::new();
+    for (key, value) in values {
+        let line = match (key.as_str(), value) {
+            ("Xft/DPI", Value::Int(dpi)) => format!("Xft.dpi:\t{}\n", dpi / 1024),
+            ("Gtk/CursorThemeSize", Value::Int(size)) => format!("Xcursor.size:\t{size}\n"),
+            ("Gtk/CursorThemeName", Value::Str(name)) if !name.is_empty() => {
+                format!("Xcursor.theme:\t{name}\n")
+            }
+            _ => continue,
+        };
+        out.push_str(&line);
+    }
+    out
 }
 
 fn pad4(out: &mut Vec<u8>) {
@@ -103,6 +133,7 @@ pub fn encode(settings: &[(String, Value)], serial: u32) -> Vec<u8> {
 /// The running manager.
 pub struct XSettings {
     conn: RustConnection,
+    root: u32,
     window: u32,
     property: u32,
     serial: u32,
@@ -148,6 +179,7 @@ impl XSettings {
         .map_err(|e| err(&e))?;
         let mut this = Self {
             conn,
+            root,
             window,
             property,
             serial: 0,
@@ -186,6 +218,18 @@ impl XSettings {
                 8,
                 data.len() as u32,
                 &data,
+            )
+            .map_err(|e| e.to_string())?;
+        let resources = resources(&self.current);
+        self.conn
+            .change_property(
+                PropMode::REPLACE,
+                self.root,
+                AtomEnum::RESOURCE_MANAGER,
+                AtomEnum::STRING,
+                8,
+                resources.len() as u32,
+                resources.as_bytes(),
             )
             .map_err(|e| e.to_string())?;
         self.conn.flush().map_err(|e| e.to_string())?;
@@ -262,6 +306,7 @@ impl Comp {
             self.cursor.theme_name(),
             self.config.cursor.size,
             self.animations_enabled(),
+            self.x11_scale,
         )
     }
 
@@ -304,8 +349,8 @@ mod tests {
 
     #[test]
     fn values_follow_settings() {
-        let on = settings("PinkStarOS", 24, true);
-        let off = settings("Other", 32, false);
+        let on = settings("PinkStarOS", 24, true, 1.0);
+        let off = settings("Other", 32, false, 2.5);
         let get = |list: &[(String, Value)], key: &str| {
             list.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
         };
@@ -315,7 +360,15 @@ mod tests {
             get(&off, "Gtk/CursorThemeName"),
             Some(Value::Str("Other".into()))
         );
-        assert_eq!(get(&off, "Gtk/CursorThemeSize"), Some(Value::Int(32)));
+        // Two and a half times: everything twice, text a quarter more.
+        assert_eq!(get(&off, "Gtk/CursorThemeSize"), Some(Value::Int(80)));
+        assert_eq!(get(&off, "Gdk/WindowScalingFactor"), Some(Value::Int(2)));
+        assert_eq!(get(&off, "Gdk/UnscaledDPI"), Some(Value::Int(122_880)));
+        assert_eq!(get(&off, "Xft/DPI"), Some(Value::Int(245_760)));
+        assert_eq!(
+            resources(&off),
+            "Xcursor.theme:\tOther\nXcursor.size:\t80\nXft.dpi:\t240\n"
+        );
         assert_eq!(get(&on, "Xft/DPI"), Some(Value::Int(98304)));
     }
 }

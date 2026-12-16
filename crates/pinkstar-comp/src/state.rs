@@ -213,6 +213,9 @@ pub struct Comp {
     pub xwm: Option<smithay::xwayland::X11Wm>,
     /// X display number once XWayland runs (for `DISPLAY`).
     pub x_display: Option<u32>,
+    pub xwayland_client: Option<smithay::reexports::wayland_server::Client>,
+    /// How many pixels of an X11 program make one of the desktop.
+    pub x11_scale: f64,
     /// XSETTINGS manager on the XWayland screen.
     pub xsettings: Option<crate::xsettings::XSettings>,
     /// Unmanaged X11 windows (menus, tooltips) in stacking order.
@@ -447,6 +450,8 @@ impl Comp {
             xwayland_shell_state,
             xwm: None,
             x_display: None,
+            xwayland_client: None,
+            x11_scale: 1.0,
             xsettings: None,
             x11_overrides: Vec::new(),
             seat,
