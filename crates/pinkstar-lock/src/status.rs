@@ -3,9 +3,9 @@
 //! `pinkstar-system`. Machines without battery or NetworkManager show
 //! nothing.
 
-use pinkstar_system::network::{NetworkState, NmState};
+use pinkstar_shell::model::status as panel;
+use pinkstar_system::network::NetworkState;
 use pinkstar_system::power::{BatteryState, PowerState};
-use pinkstar_system::Availability;
 
 use crate::messages;
 
@@ -23,43 +23,32 @@ pub fn battery(state: &PowerState) -> Option<(String, String, String)> {
     let tip = if charging {
         messages::CHARGING
     } else if b.state == BatteryState::Full {
-        "Akku vollständig geladen"
+        pinkstar_i18n::mark("Akku vollständig geladen")
     } else {
         messages::ON_BATTERY
     };
     Some((icon, messages::percent(b.percentage), tip.to_owned()))
 }
 
-/// Icon and tooltip of the network, `None` without NetworkManager.
-pub fn network(state: &NetworkState) -> Option<(String, String)> {
-    if state.available != Availability::Available {
-        return None;
-    }
-    let connected = matches!(
-        state.state,
-        NmState::ConnectedGlobal | NmState::ConnectedSite | NmState::ConnectedLocal
-    );
-    // When another service owns all interfaces, NetworkManager cannot
-    // distinguish an active connection from an offline machine.
-    if !connected && !state.devices.iter().any(|d| d.managed) {
-        return None;
-    }
-    if !connected {
-        return Some(("network-offline".into(), messages::OFFLINE.into()));
-    }
-    let wireless = state.primary().is_some_and(|c| c.kind == "802-11-wireless");
-    Some(if wireless {
-        ("network-wireless".into(), messages::WIRELESS.into())
-    } else {
-        ("network-wired".into(), messages::WIRED.into())
-    })
+/// Symbol, name and tooltip of the network: the same symbol as in the
+/// panel, with the name of the Wi-Fi beside it, so it explains itself.
+/// `None` when no network service answers.
+pub fn network(state: &NetworkState) -> Option<(String, String, String)> {
+    let shown = panel::network(state)?;
+    let name = state
+        .wifi_networks()
+        .into_iter()
+        .find(|n| n.access_point.connected)
+        .map(|n| n.access_point.ssid.clone())
+        .filter(|_| shown.icon.starts_with("network-wireless"))
+        .unwrap_or_default();
+    Some((shown.icon, name, shown.tooltip))
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
-    use pinkstar_system::network::ActiveConnection;
     use pinkstar_system::power::Battery;
 
     #[test]
@@ -85,20 +74,15 @@ mod tests {
     }
 
     #[test]
-    fn network_kinds() {
+    fn the_network_shows_its_name() {
         assert_eq!(network(&NetworkState::default()), None);
-        let mut s = NetworkState {
-            available: Availability::Available,
+        let state = NetworkState {
+            available: pinkstar_system::Availability::Available,
+            wireless_enabled: true,
             ..NetworkState::default()
         };
-        assert_eq!(network(&s), None, "no managed interfaces");
-        s.state = NmState::ConnectedGlobal;
-        s.primary_connection = Some("/c/1".into());
-        s.active_connections = vec![ActiveConnection {
-            path: "/c/1".into(),
-            kind: "802-11-wireless".into(),
-            ..ActiveConnection::default()
-        }];
-        assert_eq!(network(&s).unwrap().0, "network-wireless");
+        let (icon, name, tip) = network(&state).unwrap();
+        assert_eq!((icon.as_str(), name.as_str()), ("network-offline", ""));
+        assert_eq!(tip, "Nicht verbunden");
     }
 }

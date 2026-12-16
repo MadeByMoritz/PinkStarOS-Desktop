@@ -11,6 +11,8 @@
 //! - [`watch`]: live reload through a single pollable file descriptor with
 //!   debounced change reports per file and section.
 //! - [`sections`]: the typed settings and the files they are stored in.
+//! - [`language`]: the language of the desktop for its programs and those of
+//!   others.
 //! - [`background`]: the background rotation and the rendering of a
 //!   background source for an output.
 //!
@@ -21,6 +23,7 @@ pub mod atomic;
 pub mod background;
 pub mod color;
 pub mod document;
+pub mod language;
 pub mod sections;
 mod store;
 pub mod watch;
@@ -33,3 +36,7 @@ pub use sections::{
 };
 pub use store::{Loaded, Store};
 pub use watch::{Change, Watcher};
+
+/// English texts; German is the source language. [`language::apply`]
+/// registers them.
+pub const CATALOG_EN: &str = include_str!("../i18n/en.toml");

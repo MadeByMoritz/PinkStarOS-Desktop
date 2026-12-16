@@ -15,6 +15,7 @@
 //! the plan in `docs/DESIGN.md`) exist here. Out of range values are clamped
 //! or replaced by their default with a warning.
 
+use pinkstar_i18n::{mark, tr, tr_text};
 use serde::{Deserialize, Serialize};
 
 use crate::background::{Background, BACKGROUND_DOCS};
@@ -43,7 +44,7 @@ pub(crate) fn write_section<T: Serialize>(
     let table = toml::Table::try_from(value)?;
     out.push_str(&format!("\n[{name}]\n"));
     for (key, doc) in docs {
-        for line in doc.lines() {
+        for line in tr_text(doc).lines() {
             out.push_str("# ");
             out.push_str(line);
             out.push('\n');
@@ -61,8 +62,10 @@ pub(crate) fn write_section<T: Serialize>(
 }
 
 pub(crate) fn file_header(title: &str, version: i64) -> String {
-    format!(
-        "# PinkStarOS: {title}\n#\n# Änderungen gelten sofort nach dem Speichern. Ist ein Abschnitt fehlerhaft,\n# gelten dort die Standardwerte. Speichert der Desktop selbst eine Einstellung,\n# schreibt er die Datei mit diesen Kommentaren neu.\n\nversion = {version}\n"
+    tr!(
+        "# PinkStarOS: {title}\n#\n# Änderungen gelten sofort nach dem Speichern. Ist ein Abschnitt fehlerhaft,\n# gelten dort die Standardwerte. Speichert der Desktop selbst eine Einstellung,\n# schreibt er die Datei mit diesen Kommentaren neu.\n\nversion = {version}\n",
+        title = title,
+        version = version
     )
 }
 
@@ -150,13 +153,16 @@ impl Appearance {
 const APPEARANCE_DOCS: &[(&str, &str)] = &[
     (
         "accent",
-        "Akzentfarbe als #RRGGBB (Fokuslinie, Auswahl, Schalter).",
+        mark("Akzentfarbe als #RRGGBB (Fokuslinie, Auswahl, Schalter)."),
     ),
     (
         "animations",
-        "Kurze Übergänge in Compositor und Oberfläche.",
+        mark("Kurze Übergänge in Compositor und Oberfläche."),
     ),
-    ("font_scale", "Faktor auf alle Schriftgrößen, 0.5 bis 3.0."),
+    (
+        "font_scale",
+        mark("Faktor auf alle Schriftgrößen, 0.5 bis 3.0."),
+    ),
 ];
 
 /// Language of the desktop's own programs.
@@ -191,7 +197,9 @@ pub struct Locale {
 
 const LOCALE_DOCS: &[(&str, &str)] = &[(
     "language",
-    "Sprache der PinkStarOS-Programme: \"system\" (wie LC_MESSAGES/LANG), \"de\" oder \"en\".",
+    mark(
+        "Sprache der PinkStarOS-Programme: \"system\" (wie LC_MESSAGES/LANG), \"de\" oder \"en\".",
+    ),
 )];
 
 /// Edge of the screen that holds the panel.
@@ -247,17 +255,20 @@ impl Panel {
 const PANEL_DOCS: &[(&str, &str)] = &[
     (
         "position",
-        "Bildschirmkante der Leiste: \"bottom\" oder \"top\".",
+        mark("Bildschirmkante der Leiste: \"bottom\" oder \"top\"."),
     ),
-    ("height", "Höhe in Pixeln, 24 bis 64."),
-    ("clock_24h", "Uhr im 24-Stunden-Format."),
-    ("clock_seconds", "Sekunden anzeigen."),
-    ("clock_date", "Datum unter der Uhrzeit."),
-    ("show_search", "Suchfeld neben dem Startknopf."),
-    ("show_desktops", "Desktop-Umschalter neben dem Startknopf."),
+    ("height", mark("Höhe in Pixeln, 24 bis 64.")),
+    ("clock_24h", mark("Uhr im 24-Stunden-Format.")),
+    ("clock_seconds", mark("Sekunden anzeigen.")),
+    ("clock_date", mark("Datum unter der Uhrzeit.")),
+    ("show_search", mark("Suchfeld neben dem Startknopf.")),
+    (
+        "show_desktops",
+        mark("Desktop-Umschalter neben dem Startknopf."),
+    ),
     (
         "task_titles",
-        "Fenstertitel in der Fensterliste; false zeigt nur Symbole.",
+        mark("Fenstertitel in der Fensterliste; false zeigt nur Symbole."),
     ),
 ];
 
@@ -294,11 +305,11 @@ impl Notifications {
 const NOTIFICATIONS_DOCS: &[(&str, &str)] = &[
     (
         "do_not_disturb",
-        "Nicht stören: nur kritische Meldungen erscheinen.",
+        mark("Nicht stören: nur kritische Meldungen erscheinen."),
     ),
     (
         "timeout_seconds",
-        "Anzeigedauer normaler Meldungen in Sekunden, 1 bis 120.",
+        mark("Anzeigedauer normaler Meldungen in Sekunden, 1 bis 120."),
     ),
 ];
 
@@ -339,11 +350,11 @@ impl Idle {
 const IDLE_DOCS: &[(&str, &str)] = &[
     (
         "lock_after_minutes",
-        "Sperren nach so vielen Minuten ohne Eingabe, 0 = nie.",
+        mark("Sperren nach so vielen Minuten ohne Eingabe, 0 = nie."),
     ),
     (
         "screen_off_after_minutes",
-        "Bildschirm aus nach so vielen Minuten, 0 = nie.",
+        mark("Bildschirm aus nach so vielen Minuten, 0 = nie."),
     ),
 ];
 
@@ -396,14 +407,17 @@ impl DefaultApps {
 }
 
 const DEFAULT_APPS_DOCS: &[(&str, &str)] = &[
-    ("terminal", "Desktop-Datei-ID, z. B. \"foot.desktop\"."),
+    (
+        "terminal",
+        mark("Desktop-Datei-ID, z. B. \"foot.desktop\"."),
+    ),
     (
         "file_manager",
-        "Leer: Standard für Ordner aus mimeapps.list.",
+        mark("Leer: Standard für Ordner aus mimeapps.list."),
     ),
     (
         "editor",
-        "Leer: Standard für Textdateien aus mimeapps.list.",
+        mark("Leer: Standard für Textdateien aus mimeapps.list."),
     ),
 ];
 
@@ -486,23 +500,23 @@ impl Keyboard {
 const KEYBOARD_DOCS: &[(&str, &str)] = &[
     (
         "layouts",
-        "Tastaturbelegungen nach XKB, die erste gilt nach der Anmeldung.",
+        mark("Tastaturbelegungen nach XKB, die erste gilt nach der Anmeldung."),
     ),
     (
         "variants",
-        "Variante je Belegung in derselben Reihenfolge, z. B. [\"nodeadkeys\"].",
+        mark("Variante je Belegung in derselben Reihenfolge, z. B. [\"nodeadkeys\"]."),
     ),
     (
         "options",
-        "XKB-Optionen, z. B. \"caps:escape,compose:ralt\".",
+        mark("XKB-Optionen, z. B. \"caps:escape,compose:ralt\"."),
     ),
     (
         "repeat_delay",
-        "Tastenwiederholung: Verzögerung in ms (100 bis 2000).",
+        mark("Tastenwiederholung: Verzögerung in ms (100 bis 2000)."),
     ),
     (
         "repeat_rate",
-        "Wiederholungen pro Sekunde (0 bis 100, 0 = aus).",
+        mark("Wiederholungen pro Sekunde (0 bis 100, 0 = aus)."),
     ),
 ];
 
@@ -536,13 +550,13 @@ impl Pointer {
 const POINTER_DOCS: &[(&str, &str)] = &[
     (
         "speed",
-        "Zeigergeschwindigkeit von -1.0 (langsam) bis 1.0 (schnell).",
+        mark("Zeigergeschwindigkeit von -1.0 (langsam) bis 1.0 (schnell)."),
     ),
     (
         "natural_scroll",
-        "Natürliche Scrollrichtung (Inhalt folgt den Fingern).",
+        mark("Natürliche Scrollrichtung (Inhalt folgt den Fingern)."),
     ),
-    ("tap_to_click", "Touchpad: Antippen klickt."),
+    ("tap_to_click", mark("Touchpad: Antippen klickt.")),
 ];
 
 /// `desktop.toml`: look, panel, notifications, idle and default apps.
@@ -600,7 +614,10 @@ impl SettingsFile for DesktopSettings {
     }
 
     fn to_text(&self) -> Result<String, toml::ser::Error> {
-        let mut out = file_header("Einstellungen des Desktops", Self::SCHEMA.current_version());
+        let mut out = file_header(
+            tr("Einstellungen des Desktops"),
+            Self::SCHEMA.current_version(),
+        );
         write_section(&mut out, "appearance", &self.appearance, APPEARANCE_DOCS)?;
         write_section(&mut out, "locale", &self.locale, LOCALE_DOCS)?;
         write_section(&mut out, "panel", &self.panel, PANEL_DOCS)?;
@@ -646,7 +663,7 @@ impl SettingsFile for InputSettings {
     }
 
     fn to_text(&self) -> Result<String, toml::ser::Error> {
-        let mut out = file_header("Tastatur und Zeiger", Self::SCHEMA.current_version());
+        let mut out = file_header(tr("Tastatur und Zeiger"), Self::SCHEMA.current_version());
         write_section(&mut out, "keyboard", &self.keyboard, KEYBOARD_DOCS)?;
         write_section(&mut out, "pointer", &self.pointer, POINTER_DOCS)?;
         Ok(out)
@@ -699,7 +716,7 @@ impl SettingsFile for BackgroundSettings {
     }
 
     fn to_text(&self) -> Result<String, toml::ser::Error> {
-        let mut out = file_header("Hintergrund", Self::SCHEMA.current_version());
+        let mut out = file_header(tr("Hintergrund"), Self::SCHEMA.current_version());
         write_section(&mut out, "background", &self.background, BACKGROUND_DOCS)?;
         Ok(out)
     }

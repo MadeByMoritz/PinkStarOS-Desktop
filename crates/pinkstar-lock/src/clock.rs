@@ -2,30 +2,31 @@
 //! Local time for the big clock: broken-down time, German formatting and
 //! the delay until the next full minute, so the clock wakes once a minute.
 
+use pinkstar_i18n::mark;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const WEEKDAYS: [&str; 7] = [
-    "Sonntag",
-    "Montag",
-    "Dienstag",
-    "Mittwoch",
-    "Donnerstag",
-    "Freitag",
-    "Samstag",
+    mark("Sonntag"),
+    mark("Montag"),
+    mark("Dienstag"),
+    mark("Mittwoch"),
+    mark("Donnerstag"),
+    mark("Freitag"),
+    mark("Samstag"),
 ];
 const MONTHS: [&str; 12] = [
-    "Januar",
-    "Februar",
-    "März",
-    "April",
-    "Mai",
-    "Juni",
-    "Juli",
-    "August",
-    "September",
-    "Oktober",
-    "November",
-    "Dezember",
+    mark("Januar"),
+    mark("Februar"),
+    mark("März"),
+    mark("April"),
+    mark("Mai"),
+    mark("Juni"),
+    mark("Juli"),
+    mark("August"),
+    mark("September"),
+    mark("Oktober"),
+    mark("November"),
+    mark("Dezember"),
 ];
 /// The timer fires this long after the full minute, so a timer that wakes
 /// a little early never shows the old minute.

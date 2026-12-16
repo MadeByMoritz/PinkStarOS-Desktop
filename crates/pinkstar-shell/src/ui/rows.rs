@@ -2,6 +2,7 @@
 //! Rows of the start menu and the popup lists, the popup frame and the
 //! month calendar.
 
+use pinkstar_i18n::tr;
 use std::time::Instant;
 
 use pinkstar_kit::event::{Keysym, MouseButton};
@@ -477,7 +478,7 @@ impl Widget for CalendarView {
         let small = theme.fonts.small;
         p.text(
             Rect::new(r.x, top, WEEK_W, CELL_H),
-            "KW",
+            tr("KW"),
             small,
             pal.text_disabled,
             Align::Center,
@@ -487,7 +488,7 @@ impl Widget for CalendarView {
             let color = if i >= 5 { pal.pink_light } else { pal.text_dim };
             p.text(
                 cr,
-                d,
+                tr(d),
                 FontSpec {
                     weight: 700,
                     ..small

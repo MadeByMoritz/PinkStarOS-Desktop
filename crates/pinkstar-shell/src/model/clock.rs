@@ -5,6 +5,7 @@
 //! The clock never polls: the panel arms one timer for the next full minute
 //! (or second, when seconds are shown) and formats the time again then.
 
+use pinkstar_i18n::{language, mark, tr, Language};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// A broken down local time.
@@ -23,41 +24,40 @@ pub struct LocalTime {
 }
 
 const WEEKDAYS: [&str; 7] = [
-    "Montag",
-    "Dienstag",
-    "Mittwoch",
-    "Donnerstag",
-    "Freitag",
-    "Samstag",
-    "Sonntag",
+    mark("Montag"),
+    mark("Dienstag"),
+    mark("Mittwoch"),
+    mark("Donnerstag"),
+    mark("Freitag"),
+    mark("Samstag"),
+    mark("Sonntag"),
 ];
 
 const MONTHS: [&str; 12] = [
-    "Januar",
-    "Februar",
-    "März",
-    "April",
-    "Mai",
-    "Juni",
-    "Juli",
-    "August",
-    "September",
-    "Oktober",
-    "November",
-    "Dezember",
+    mark("Januar"),
+    mark("Februar"),
+    mark("März"),
+    mark("April"),
+    mark("Mai"),
+    mark("Juni"),
+    mark("Juli"),
+    mark("August"),
+    mark("September"),
+    mark("Oktober"),
+    mark("November"),
+    mark("Dezember"),
 ];
 
-/// German name of a month, 1 to 12.
+/// Name of a month, 1 to 12.
 pub fn month_name(month: u32) -> &'static str {
     MONTHS
         .get(month.wrapping_sub(1) as usize)
-        .copied()
-        .unwrap_or("")
+        .map_or("", |m| tr(m))
 }
 
-/// German name of a weekday, 0 is Monday.
+/// Name of a weekday, 0 is Monday.
 pub fn weekday_name(weekday: u32) -> &'static str {
-    WEEKDAYS.get(weekday as usize).copied().unwrap_or("")
+    WEEKDAYS.get(weekday as usize).map_or("", |d| tr(d))
 }
 
 impl LocalTime {
@@ -113,19 +113,23 @@ impl LocalTime {
         s
     }
 
-    /// Short date: `15.12.2026`.
+    /// Short date: `15.12.2026`, in English `2026-12-15`, which nobody
+    /// reads with day and month swapped.
     pub fn date_text(&self) -> String {
-        format!("{:02}.{:02}.{}", self.day, self.month, self.year)
+        match language() {
+            Language::German => format!("{:02}.{:02}.{}", self.day, self.month, self.year),
+            Language::English => format!("{}-{:02}-{:02}", self.year, self.month, self.day),
+        }
     }
 
     /// Long date for tooltips: `Dienstag, 15. Dezember 2026`.
     pub fn long_date(&self) -> String {
-        format!(
-            "{}, {}. {} {}",
-            weekday_name(self.weekday),
-            self.day,
-            month_name(self.month),
-            self.year
+        tr!(
+            "{wochentag}, {tag}. {monat} {jahr}",
+            wochentag = weekday_name(self.weekday),
+            tag = self.day,
+            monat = month_name(self.month),
+            jahr = self.year
         )
     }
 }
@@ -201,10 +205,10 @@ mod tests {
 pub fn relative_time(then_unix: i64, now_unix: i64) -> String {
     let age = now_unix - then_unix;
     if (0..60).contains(&age) {
-        return "gerade eben".into();
+        return tr("gerade eben").into();
     }
     if (60..3600).contains(&age) {
-        return format!("vor {} Min.", age / 60);
+        return tr!("vor {n} Min.", n = age / 60);
     }
     let (Some(t), Some(n)) = (
         LocalTime::from_unix(then_unix),
@@ -215,7 +219,11 @@ pub fn relative_time(then_unix: i64, now_unix: i64) -> String {
     if (t.year, t.month, t.day) == (n.year, n.month, n.day) {
         format!("{:02}:{:02}", t.hour, t.minute)
     } else {
-        format!("{:02}.{:02}. {:02}:{:02}", t.day, t.month, t.hour, t.minute)
+        let (day, month, hour, minute) = (t.day, t.month, t.hour, t.minute);
+        match language() {
+            Language::German => format!("{day:02}.{month:02}. {hour:02}:{minute:02}"),
+            Language::English => format!("{month:02}-{day:02} {hour:02}:{minute:02}"),
+        }
     }
 }
 

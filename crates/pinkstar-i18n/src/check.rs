@@ -202,6 +202,103 @@ pub fn problems(src_dir: &Path, catalog: &str) -> Vec<String> {
     out
 }
 
+/// What shows its text argument to the user.
+const SHOWN: [&str; 12] = [
+    "Label::new(",
+    "Label::paragraph(",
+    "Button::new(",
+    "Switch::new(",
+    "CheckBox::new(",
+    "RadioButton::new(",
+    "GroupBox::new(",
+    ".placeholder(",
+    ".subtitle(",
+    "tooltip = Some(",
+    "MenuItem::action(",
+    "MenuItem::submenu(",
+];
+
+/// The string literals of `source` with the byte position of their
+/// opening quote, without comments and without the tests at its end.
+fn literals(source: &str) -> Vec<(usize, String)> {
+    let end = source
+        .find("#[cfg(test)]\n")
+        .filter(|at| {
+            let rest = &source[*at..];
+            rest.lines()
+                .skip(1)
+                .find(|l| !l.starts_with("#["))
+                .is_some_and(|l| l.starts_with("mod "))
+        })
+        .unwrap_or(source.len());
+    let source = &source[..end];
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(c) = source[at..].chars().next() {
+        let rest = &source[at..];
+        let raw = rest
+            .strip_prefix('r')
+            .map(|r| r.len() - r.trim_start_matches('#').len())
+            .filter(|n| rest[1 + n..].starts_with('"'))
+            .filter(|_| !source[..at].chars().next_back().is_some_and(is_ident));
+        if rest.starts_with("//") {
+            at += rest.find('\n').unwrap_or(rest.len());
+        } else if rest.starts_with("/*") {
+            at += rest.find("*/").map_or(rest.len(), |n| n + 2);
+        } else if let Some(hashes) = raw {
+            let open = hashes + 2;
+            let close = format!("\"{}", "#".repeat(hashes));
+            let len = rest[open..].find(&close).unwrap_or(rest.len() - open);
+            out.push((at + 1 + hashes, rest[open..open + len].to_owned()));
+            at += (open + len + close.len()).min(rest.len());
+        } else if c == '"' {
+            match literal(rest) {
+                Some((text, tail)) => {
+                    out.push((at, text));
+                    at += rest.len() - tail.len();
+                }
+                None => at += 1,
+            }
+        } else if c == '\'' {
+            // A character, not a lifetime: '"' would open a string.
+            let mut chars = rest.char_indices().skip(1);
+            let first = chars.next();
+            let quote = if first.is_some_and(|(_, c)| c == '\\') {
+                chars.next();
+                chars.find(|(_, c)| *c == '\'')
+            } else {
+                chars.next().filter(|(_, c)| *c == '\'')
+            };
+            at += quote.map_or(1, |(n, _)| n + 1);
+        } else {
+            at += c.len_utf8();
+        }
+    }
+    out
+}
+
+/// Texts of `source` that would always show in one language: those with
+/// German letters or quotes anywhere, and any other handed to a widget
+/// directly, that do not go through a translation call.
+pub fn fixed_texts(source: &str) -> Vec<String> {
+    let known: BTreeSet<String> = collect(source)
+        .into_iter()
+        .flat_map(|f| [Some(f.key), f.plural])
+        .flatten()
+        .collect();
+    literals(source)
+        .into_iter()
+        .filter(|(at, text)| {
+            let german = text.chars().count() > 1 && text.contains(|c| "äöüßÄÖÜ„".contains(c));
+            let before = source[..*at].trim_end();
+            let shown =
+                SHOWN.iter().any(|s| before.ends_with(s)) && text.contains(char::is_alphabetic);
+            (german || shown) && !known.contains(text)
+        })
+        .map(|(_, text)| text)
+        .collect()
+}
+
 /// Fails the calling test with the full list of [`problems`].
 ///
 /// ```no_run
@@ -250,6 +347,88 @@ mod tests {
                 "{name} wird gelöscht",
             ]
         );
+    }
+
+    #[test]
+    fn texts_in_one_language_are_found() {
+        let src = r##"
+            // "Größe" in a comment
+            let a = tr("Öffnen"); let b = "Schließen"; let c = 'ä'; let d = '"';
+            let e = Button::new("Cancel"); let f = Label::new(tr("Name"));
+            let g = Label::new(""); let h = "system-run"; let i: &'static str = "x";
+            let j = r#"„roh“"#; let k = trn!("{n} Öl", "{n} Öle", 2);
+            #[cfg(test)]
+            mod tests {
+                const X: &str = "für den Test";
+            }
+        "##
+        .replace("\n            ", "\n");
+        assert_eq!(fixed_texts(&src), ["Schließen", "Cancel", "„roh“"]);
+    }
+
+    /// Texts that are the same in every language: names and addresses.
+    const ALLOWED: &[(&str, &str)] = &[
+        ("pinkstar-settings-app", "PinkStarOS"),
+        ("pinkstar-settings-app", "~/Downloads/wlan.cer"),
+        ("pinkstar-settings-app", "~/Downloads/name.p12"),
+        ("pinkstar-settings-app", "schule.pinkstaros.local"),
+        ("pinkstar-settings-app", "example.name@edu.pinkstaros.local"),
+        ("pinkstar-settings-app", "9.9.9.9#dns.quad9.net"),
+    ];
+
+    /// Every program of the workspace, also one that is added tomorrow.
+    #[test]
+    fn every_program_speaks_both_languages() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap_or(Path::new("."));
+        let mut bad = Vec::new();
+        for entry in std::fs::read_dir(crates).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let src = entry.path().join("src");
+            if name == "pinkstar-i18n" || !src.is_dir() {
+                continue;
+            }
+            let mut files = Vec::new();
+            sources(&src, &mut files);
+            let mut translated = Vec::new();
+            for file in files {
+                // Tests in files of their own.
+                if file.ends_with("tests.rs") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&file).unwrap_or_default();
+                translated.extend(collect(&text));
+                for fixed in fixed_texts(&text) {
+                    if !ALLOWED.contains(&(name.as_str(), fixed.as_str())) {
+                        bad.push(format!("{}: {fixed:?} needs tr()", file.display()));
+                    }
+                }
+            }
+            if !translated.is_empty() {
+                let catalog = entry.path().join("i18n/en.toml");
+                match std::fs::read_to_string(&catalog) {
+                    Ok(text) => bad.extend(
+                        problems(&src, &text)
+                            .into_iter()
+                            .map(|p| format!("{name}: {p}")),
+                    ),
+                    Err(_) => bad.push(format!("{} is missing", catalog.display())),
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{} text(s):\n{}", bad.len(), bad.join("\n"));
+    }
+
+    fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                sources(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
     }
 
     #[test]

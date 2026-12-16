@@ -22,6 +22,7 @@ pub mod render;
 
 use std::path::{Path, PathBuf};
 
+use pinkstar_i18n::mark;
 use pinkstar_xdg::BaseDirs;
 use serde::{Deserialize, Serialize};
 
@@ -115,15 +116,15 @@ impl Background {
 pub(crate) const BACKGROUND_DOCS: &[(&str, &str)] = &[
     (
         "mode",
-        "\"rotate\": bei jeder Anmeldung ein anderes PinkStarOS-Bild\n\"image\": das Bild unter \"image\" bleibt fest\n\"color\": einfarbig, \"gradient\": Verlauf von \"color\" nach \"color2\"",
+        mark("\"rotate\": bei jeder Anmeldung ein anderes PinkStarOS-Bild\n\"image\": das Bild unter \"image\" bleibt fest\n\"color\": einfarbig, \"gradient\": Verlauf von \"color\" nach \"color2\""),
     ),
-    ("image", "Absoluter Pfad des festen Bildes (für mode = \"image\")."),
+    ("image", mark("Absoluter Pfad des festen Bildes (für mode = \"image\").")),
     (
         "fit",
-        "Darstellung: \"cover\" (füllen, zentriert), \"fit\" (ganz zeigen),\n\"stretch\" (verzerren), \"center\" (Originalgröße), \"tile\" (kacheln).",
+        mark("Darstellung: \"cover\" (füllen, zentriert), \"fit\" (ganz zeigen),\n\"stretch\" (verzerren), \"center\" (Originalgröße), \"tile\" (kacheln)."),
     ),
-    ("color", "Farbe für \"color\", oberes Ende des Verlaufs und Ränder bei \"fit\"/\"center\"."),
-    ("color2", "Unteres Ende des Verlaufs."),
+    ("color", mark("Farbe für \"color\", oberes Ende des Verlaufs und Ränder bei \"fit\"/\"center\".")),
+    ("color2", mark("Unteres Ende des Verlaufs.")),
 ];
 
 /// One picture file with its pixel size.

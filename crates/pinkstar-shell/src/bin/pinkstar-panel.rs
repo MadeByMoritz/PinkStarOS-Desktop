@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use pinkstar_kit::wayland::{self, Repeat, Runtime, SourceId, Window};
-use pinkstar_settings::Store;
+use pinkstar_settings::{language, Store};
 use pinkstar_shell::live::{self, BridgeWriter, IpcMessage, LiveBackend};
 use pinkstar_shell::model::start::StartModel;
 use pinkstar_shell::panel::Panel;
@@ -17,7 +17,7 @@ use pinkstar_shell::surface::{SurfaceId, Surfaces};
 use pinkstar_shell::ui::common::shell_theme;
 use pinkstar_shell::wayland::{Host, Windows};
 use pinkstar_system::{Config, System};
-use pinkstar_xdg::AppIndex;
+use pinkstar_xdg::{AppIndex, BaseDirs};
 
 struct State {
     panel: Panel,
@@ -178,6 +178,7 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
                 if !w.dispatch().is_empty() {
                     let settings = panel_settings(&store);
                     with(rt, &s, |p, h| p.set_settings(h, settings));
+                    follow_language(rt, &s, &store);
                 }
             })?;
         }
@@ -186,8 +187,43 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
     Ok(())
 }
 
+/// Change the language with the settings: the panel, the names of the
+/// programs, and what programs started from now on are told.
+fn follow_language(rt: &mut Runtime, st: &Shared, store: &Store) {
+    if !language::apply(store) {
+        return;
+    }
+    let env = language::environment(store);
+    let wanted = env
+        .get_str(language::VARIABLE)
+        .unwrap_or_default()
+        .to_owned();
+    // Services started over D-Bus take it from there. The bus may take its
+    // time, the panel has none.
+    let told = std::thread::Builder::new()
+        .name("pinkstar-language".into())
+        .spawn(move || {
+            if let Some(bus) = pinkstar_session::bus::Bus::connect() {
+                bus.export(&[(language::VARIABLE.to_owned(), wanted)]);
+            }
+        });
+    if let Err(e) = told {
+        tracing::warn!(error = %e, "services keep their language");
+    }
+    let (visible, all) = {
+        let mut state = st.borrow_mut();
+        state.index = AppIndex::load(&BaseDirs::from_process(), &env);
+        (
+            StartModel::entries_of(&state.index),
+            state.index.all().to_vec(),
+        )
+    };
+    with(rt, st, |p, h| p.language_changed(h, visible, all, env));
+}
+
 fn main() -> ExitCode {
     live::init_logging();
+    pinkstar_i18n::add_catalog(pinkstar_shell::CATALOG_EN);
     let start = Startup::load();
     match wayland::run(|rt| setup(rt, start)) {
         Ok(()) => ExitCode::SUCCESS,

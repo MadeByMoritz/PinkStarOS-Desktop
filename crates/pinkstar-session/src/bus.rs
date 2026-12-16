@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use tracing::{debug, info};
-use zbus::Connection;
+use zbus::{Connection, OwnedObjectPath};
 
 const SYSTEMD: &str = "org.freedesktop.systemd1";
 const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
@@ -89,6 +89,23 @@ impl Bus {
             }
             Err(e) => info!("environment not exported: {e}"),
         }
+    }
+
+    /// Stop services that drew on the display that is gone, so the next
+    /// session gets fresh ones.
+    pub fn stop(&self, units: &[&str]) {
+        zbus::block_on(async {
+            for unit in units {
+                let result = async {
+                    let p = proxy(&self.conn, SYSTEMD, SYSTEMD_PATH, MANAGER).await?;
+                    p.call::<_, _, OwnedObjectPath>("StopUnit", &(*unit, "replace"))
+                        .await
+                };
+                if let Err(e) = result.await {
+                    debug!("{unit} not stopped: {e}");
+                }
+            }
+        });
     }
 
     /// Remove variables of this session from systemd --user at the end.

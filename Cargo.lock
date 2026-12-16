@@ -914,7 +914,9 @@ name = "komet"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
+ "pinkstar-i18n",
  "pinkstar-kit",
+ "pinkstar-settings",
  "pinkstar-term",
  "pinkstar-xdg",
  "png",
@@ -1260,6 +1262,7 @@ dependencies = [
  "cosmic-text",
  "image",
  "libc",
+ "pinkstar-i18n",
  "pinkstar-ipc",
  "pinkstar-settings",
  "pinkstar-system",
@@ -1321,6 +1324,7 @@ name = "pinkstar-files-app"
 version = "0.1.0"
 dependencies = [
  "pinkstar-files",
+ "pinkstar-i18n",
  "pinkstar-kit",
  "pinkstar-settings",
  "pinkstar-xdg",
@@ -1389,6 +1393,7 @@ version = "0.1.0"
 dependencies = [
  "cosmic-text",
  "libc",
+ "pinkstar-i18n",
  "png",
  "resvg",
  "smithay-client-toolkit",
@@ -1407,6 +1412,7 @@ dependencies = [
  "pinkstar-ipc",
  "pinkstar-kit",
  "pinkstar-settings",
+ "pinkstar-shell",
  "pinkstar-system",
  "tracing",
  "tracing-journald",
@@ -1444,10 +1450,13 @@ name = "pinkstar-polkit-agent"
 version = "0.1.0"
 dependencies = [
  "pinkstar-auth",
+ "pinkstar-i18n",
  "pinkstar-kit",
  "pinkstar-lock",
  "pinkstar-polkit",
+ "pinkstar-settings",
  "pinkstar-shell",
+ "pinkstar-xdg",
  "tracing",
  "tracing-subscriber",
 ]
@@ -1458,6 +1467,7 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "pinkstar-auth",
+ "pinkstar-i18n",
  "pinkstar-ipc",
  "pinkstar-settings",
  "pinkstar-xdg",
@@ -1487,6 +1497,7 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "pinkstar-ipc",
+ "pinkstar-settings",
  "pinkstar-xdg",
  "rustix 1.1.6",
  "serde",
@@ -1503,6 +1514,7 @@ name = "pinkstar-settings"
 version = "0.1.0"
 dependencies = [
  "image",
+ "pinkstar-i18n",
  "pinkstar-xdg",
  "rustix 1.1.6",
  "serde",
@@ -1543,8 +1555,10 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "pinkstar-auth",
+ "pinkstar-i18n",
  "pinkstar-ipc",
  "pinkstar-kit",
+ "pinkstar-session",
  "pinkstar-settings",
  "pinkstar-system",
  "pinkstar-xdg",

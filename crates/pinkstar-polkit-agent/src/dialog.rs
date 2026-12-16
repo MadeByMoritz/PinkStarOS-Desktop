@@ -3,6 +3,7 @@
 //! keyboard, so nothing else sees the password being typed.
 
 use pinkstar_auth::Secret;
+use pinkstar_i18n::tr;
 use pinkstar_kit::geom::Size;
 use pinkstar_kit::layout::{CrossAlign, Flex, MainAlign};
 use pinkstar_kit::widgets::{Button, ButtonKind, ComboBox, Dialog, Image, Label, LabelStyle};
@@ -63,7 +64,7 @@ impl AuthDialog {
         });
         app.add_child(
             col,
-            Label::new("Passwort erforderlich").style(LabelStyle::Heading),
+            Label::new(tr("Passwort erforderlich")).style(LabelStyle::Heading),
         );
         app.add_child(col, Label::paragraph(&v.message));
         app.add_child(col, Label::paragraph(&v.detail).style(LabelStyle::Dim));
@@ -78,16 +79,19 @@ impl AuthDialog {
             }
             None
         };
-        let field = app.add_child(col, PasswordField::new().placeholder("Passwort"));
+        let field = app.add_child(col, PasswordField::new().placeholder(tr("Passwort")));
         app.update_props(field, |p| p.min = Size::new(0.0, FIELD_HEIGHT));
         let note = app.add_child(col, Label::paragraph(""));
         let caps = app.add_child(
             col,
-            Label::new("Die Feststelltaste ist an.").style(LabelStyle::Dim),
+            Label::new(tr("Die Feststelltaste ist an.")).style(LabelStyle::Dim),
         );
         app.update_props(caps, |p| p.hidden = true);
-        let cancel = app.add_child(dialog, Button::new("Abbrechen"));
-        let ok = app.add_child(dialog, Button::new("Bestätigen").kind(ButtonKind::Default));
+        let cancel = app.add_child(dialog, Button::new(tr("Abbrechen")));
+        let ok = app.add_child(
+            dialog,
+            Button::new(tr("Bestätigen")).kind(ButtonKind::Default),
+        );
         app.set_root(root);
         let this = Self {
             users,
@@ -108,8 +112,8 @@ impl AuthDialog {
         if let Some((text, echo)) = &v.question {
             // PAM's own "Password:" says nothing the dialog does not.
             let custom = text.trim_end_matches([':', ' ']);
-            let usual = custom.is_empty() || ["Password", "Passwort"].contains(&custom);
-            let text = if usual { "Passwort" } else { custom };
+            let usual = custom.is_empty() || matches!(custom, "Password" | "Passwort");
+            let text = if usual { tr("Passwort") } else { custom };
             app.with_widget::<PasswordField, _>(self.field, |f, cx| {
                 f.set_placeholder(cx, text);
                 f.set_echo(cx, *echo);
@@ -117,7 +121,7 @@ impl AuthDialog {
         }
         let note = match (&v.note, asking) {
             (Some(Note::Info(t) | Note::Error(t)), _) => t.as_str(),
-            (None, false) => "Wird geprüft …",
+            (None, false) => tr("Wird geprüft …"),
             (None, true) => "",
         };
         app.with_widget::<Label, _>(self.note, |l, cx| l.set_text(cx, note));

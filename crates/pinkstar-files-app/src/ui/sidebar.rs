@@ -29,9 +29,9 @@ pub enum Section {
 impl Section {
     fn title(self) -> &'static str {
         match self {
-            Section::Places => text::SECTION_PLACES,
-            Section::Bookmarks => text::SECTION_BOOKMARKS,
-            Section::Drives => text::SECTION_DRIVES,
+            Section::Places => text::section_places(),
+            Section::Bookmarks => text::section_bookmarks(),
+            Section::Drives => text::section_drives(),
         }
     }
 }

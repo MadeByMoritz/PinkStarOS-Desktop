@@ -3,6 +3,7 @@
 //! by category, places, the power row, the search and the keyboard
 //! selection across all of them.
 
+use pinkstar_i18n::tr;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -18,17 +19,17 @@ pub const RESULTS_SHOWN: usize = 9;
 /// German name of a menu category.
 pub fn category_name(c: MenuCategory) -> &'static str {
     match c {
-        MenuCategory::Accessories => "Zubehör",
-        MenuCategory::Development => "Entwicklung",
-        MenuCategory::Education => "Bildung und Wissenschaft",
-        MenuCategory::Games => "Spiele",
-        MenuCategory::Graphics => "Grafik",
-        MenuCategory::Internet => "Internet",
-        MenuCategory::Multimedia => "Multimedia",
-        MenuCategory::Office => "Büro",
-        MenuCategory::Settings => "Einstellungen",
-        MenuCategory::System => "System",
-        MenuCategory::Other => "Sonstige",
+        MenuCategory::Accessories => tr("Zubehör"),
+        MenuCategory::Development => tr("Entwicklung"),
+        MenuCategory::Education => tr("Bildung und Wissenschaft"),
+        MenuCategory::Games => tr("Spiele"),
+        MenuCategory::Graphics => tr("Grafik"),
+        MenuCategory::Internet => tr("Internet"),
+        MenuCategory::Multimedia => tr("Multimedia"),
+        MenuCategory::Office => tr("Büro"),
+        MenuCategory::Settings => tr("Einstellungen"),
+        MenuCategory::System => tr("System"),
+        MenuCategory::Other => tr("Sonstige"),
     }
 }
 
@@ -45,18 +46,18 @@ pub enum Place {
 impl Place {
     pub fn label(self) -> &'static str {
         match self {
-            Place::Home => "Persönlicher Ordner",
-            Place::Folder(UserDir::Documents) => "Dokumente",
-            Place::Folder(UserDir::Download) => "Downloads",
-            Place::Folder(UserDir::Pictures) => "Bilder",
-            Place::Folder(UserDir::Music) => "Musik",
-            Place::Folder(UserDir::Videos) => "Videos",
-            Place::Folder(UserDir::Desktop) => "Schreibtisch",
-            Place::Folder(UserDir::Templates) => "Vorlagen",
-            Place::Folder(UserDir::PublicShare) => "Öffentlich",
-            Place::Settings => "Einstellungen",
-            Place::FileManager => "Dateimanager",
-            Place::Terminal => "Terminal",
+            Place::Home => tr("Persönlicher Ordner"),
+            Place::Folder(UserDir::Documents) => tr("Dokumente"),
+            Place::Folder(UserDir::Download) => tr("Downloads"),
+            Place::Folder(UserDir::Pictures) => tr("Bilder"),
+            Place::Folder(UserDir::Music) => tr("Musik"),
+            Place::Folder(UserDir::Videos) => tr("Videos"),
+            Place::Folder(UserDir::Desktop) => tr("Schreibtisch"),
+            Place::Folder(UserDir::Templates) => tr("Vorlagen"),
+            Place::Folder(UserDir::PublicShare) => tr("Öffentlich"),
+            Place::Settings => tr("Einstellungen"),
+            Place::FileManager => tr("Dateimanager"),
+            Place::Terminal => tr("Terminal"),
         }
     }
 
@@ -94,10 +95,10 @@ impl Power {
 
     pub fn label(self) -> &'static str {
         match self {
-            Power::Lock => "Sperren",
-            Power::Logout => "Abmelden",
-            Power::Reboot => "Neu starten",
-            Power::Shutdown => "Herunterfahren",
+            Power::Lock => tr("Sperren"),
+            Power::Logout => tr("Abmelden"),
+            Power::Reboot => tr("Neu starten"),
+            Power::Shutdown => tr("Herunterfahren"),
         }
     }
 
@@ -115,16 +116,16 @@ impl Power {
         match self {
             Power::Lock => None,
             Power::Logout => Some((
-                "Abmelden?",
-                "Alle Programme werden beendet. Nicht gespeicherte Arbeit geht verloren.",
+                tr("Abmelden?"),
+                tr("Alle Programme werden beendet. Nicht gespeicherte Arbeit geht verloren."),
             )),
             Power::Reboot => Some((
-                "Neu starten?",
-                "Der Rechner startet neu. Nicht gespeicherte Arbeit geht verloren.",
+                tr("Neu starten?"),
+                tr("Der Rechner startet neu. Nicht gespeicherte Arbeit geht verloren."),
             )),
             Power::Shutdown => Some((
-                "Herunterfahren?",
-                "Der Rechner schaltet sich aus. Nicht gespeicherte Arbeit geht verloren.",
+                tr("Herunterfahren?"),
+                tr("Der Rechner schaltet sich aus. Nicht gespeicherte Arbeit geht verloren."),
             )),
         }
     }
@@ -234,7 +235,10 @@ pub fn save_pins(path: &Path, pinned: &[String]) -> std::io::Result<()> {
         pinned: pinned.to_vec(),
     };
     let body = toml::to_string(&file).map_err(std::io::Error::other)?;
-    let text = format!("# Angeheftete Programme des Startmenüs (Desktop-Datei-IDs).\n{body}");
+    let text = format!(
+        "# {}\n{body}",
+        tr("Angeheftete Programme des Startmenüs (Desktop-Datei-IDs).")
+    );
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -391,15 +395,15 @@ impl StartModel {
     pub fn left_rows(&self) -> Vec<LeftRow> {
         let mut rows = Vec::new();
         if !self.pinned.is_empty() {
-            rows.push(LeftRow::Header("Angeheftet"));
+            rows.push(LeftRow::Header(tr("Angeheftet")));
             rows.extend(self.pinned.iter().cloned().map(LeftRow::App));
         }
         let recent = self.recent_ids();
         if !recent.is_empty() {
-            rows.push(LeftRow::Header("Zuletzt benutzt"));
+            rows.push(LeftRow::Header(tr("Zuletzt benutzt")));
             rows.extend(recent.into_iter().map(LeftRow::App));
         }
-        rows.push(LeftRow::Header("Alle Programme"));
+        rows.push(LeftRow::Header(tr("Alle Programme")));
         for (category, apps) in self.by_category() {
             let open = self.is_open(category);
             rows.push(LeftRow::Category {
@@ -635,11 +639,11 @@ impl StartModel {
         let Some(e) = self.entry(id) else {
             return Vec::new();
         };
-        let mut rows = vec![("Starten".to_owned(), format!("launch:{id}"))];
+        let mut rows = vec![(tr("Starten").to_owned(), format!("launch:{id}"))];
         let pin = if self.is_pinned(id) {
-            "Lösen"
+            tr("Lösen")
         } else {
-            "Anheften"
+            tr("Anheften")
         };
         rows.push((pin.to_owned(), format!("pin:{id}")));
         if !e.actions.is_empty() {

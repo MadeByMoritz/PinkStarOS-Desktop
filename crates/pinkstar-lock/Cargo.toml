@@ -14,6 +14,7 @@ pinkstar-kit.workspace = true
 pinkstar-i18n = { path = "../pinkstar-i18n" }
 pinkstar-auth = { path = "../pinkstar-auth" }
 pinkstar-settings = { path = "../pinkstar-settings" }
+pinkstar-shell = { path = "../pinkstar-shell" }
 pinkstar-system = { path = "../pinkstar-system" }
 pinkstar-ipc.workspace = true
 image.workspace = true

@@ -210,7 +210,7 @@ impl FileView {
                 .is_some_and(|p| p != r.pos);
         (r.hint, r.blocked) = match invalid_reason(text) {
             Some(why) => (Some(why), true),
-            None if taken => (Some(text::NAME_TAKEN), true),
+            None if taken => (Some(text::name_taken()), true),
             None => (warning(text, r.was_hidden), false),
         };
         self.rename = Some(r);

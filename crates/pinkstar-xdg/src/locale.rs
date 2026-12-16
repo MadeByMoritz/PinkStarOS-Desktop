@@ -49,9 +49,16 @@ impl Locale {
         })
     }
 
-    /// The message locale of an environment: `LC_ALL`, then `LC_MESSAGES`,
-    /// then `LANG`, the order in which POSIX resolves the category.
+    /// The message locale of an environment: the first language of
+    /// `LANGUAGE`, as gettext does it, then `LC_ALL`, `LC_MESSAGES` and
+    /// `LANG`, the order in which POSIX resolves the category.
     pub fn from_env(env: &Env) -> Option<Self> {
+        let wanted = env
+            .get_str("LANGUAGE")
+            .and_then(|list| list.split(':').find(|l| !l.trim().is_empty()));
+        if let Some(language) = wanted {
+            return Self::parse(language);
+        }
         ["LC_ALL", "LC_MESSAGES", "LANG"]
             .iter()
             .find_map(|k| env.get_str(k))

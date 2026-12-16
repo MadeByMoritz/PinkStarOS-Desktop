@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! A month calendar for picking a date, and the date arithmetic behind it.
 
+use pinkstar_i18n::{mark, tr};
 use std::time::Instant;
 
 use crate::anim::Anim;
@@ -20,20 +21,28 @@ const CELL_H: f32 = 24.0;
 const ARROW_W: f32 = 28.0;
 
 pub const MONTHS: [&str; 12] = [
-    "Januar",
-    "Februar",
-    "März",
-    "April",
-    "Mai",
-    "Juni",
-    "Juli",
-    "August",
-    "September",
-    "Oktober",
-    "November",
-    "Dezember",
+    mark("Januar"),
+    mark("Februar"),
+    mark("März"),
+    mark("April"),
+    mark("Mai"),
+    mark("Juni"),
+    mark("Juli"),
+    mark("August"),
+    mark("September"),
+    mark("Oktober"),
+    mark("November"),
+    mark("Dezember"),
 ];
-pub const WEEKDAYS_SHORT: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+pub const WEEKDAYS_SHORT: [&str; 7] = [
+    mark("Mo"),
+    mark("Di"),
+    mark("Mi"),
+    mark("Do"),
+    mark("Fr"),
+    mark("Sa"),
+    mark("So"),
+];
 
 /// A day of the proleptic Gregorian calendar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -260,7 +269,7 @@ impl Widget for Calendar {
         p.etched_h(header.x, header.bottom() - 2.0, header.w);
         let title = format!(
             "{} {}",
-            MONTHS[(self.shown.month - 1) as usize],
+            tr(MONTHS[(self.shown.month - 1) as usize]),
             self.shown.year
         );
         let text = if cx.disabled {
@@ -307,7 +316,7 @@ impl Widget for Calendar {
             } else {
                 pal.text_dim
             };
-            p.text(wr, name, fonts.small, color, Align::Center);
+            p.text(wr, tr(name), fonts.small, color, Align::Center);
         }
         let look = theme.row_selection(cx.focused, cx.window_active);
         let days = month_grid(self.shown.year, self.shown.month);

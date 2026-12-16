@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use pinkstar_kit::wayland::{self, Repeat, Runtime, SourceId, Window};
-use pinkstar_settings::{DesktopSettings, Store};
+use pinkstar_settings::{language, DesktopSettings, Store};
 use pinkstar_shell::bridge::{self, LineBuffer};
 use pinkstar_shell::live::{self, IpcMessage, LiveServer};
 use pinkstar_shell::notifyd::Notifyd;
@@ -187,6 +187,7 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     let base = BaseDirs::from_process();
     let store = Store::from_base(&base);
     let settings: DesktopSettings = store.load().value;
+    language::apply(&store);
     let config = Config {
         power: false,
         network: false,
@@ -256,6 +257,18 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         }
     })?;
     live::follow_compositor(move |m| ipc.send(m));
+    // The popups are short-lived: the next one speaks the new language.
+    let store = Store::from_base(&base);
+    match store.watch() {
+        Ok(watcher) => {
+            rt.add_fd(watcher, move |_, w| {
+                if !w.dispatch().is_empty() {
+                    language::apply(&store);
+                }
+            })?;
+        }
+        Err(e) => tracing::warn!(error = %e, "settings are not watched"),
+    }
     serve(rt, &st)?;
     let _ = SurfaceId::Osd;
     Ok(())
@@ -311,6 +324,7 @@ fn media_key(system: &System, name: &str) -> bool {
 
 fn main() -> ExitCode {
     live::init_logging();
+    pinkstar_i18n::add_catalog(pinkstar_shell::CATALOG_EN);
     match wayland::run(setup) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

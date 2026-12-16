@@ -95,13 +95,13 @@ enum Listing {
 
 fn column_title(column: usize, listing: Listing) -> &'static str {
     match (column, listing) {
-        (0, _) => text::COL_NAME,
-        (1, _) => text::COL_SIZE,
-        (2, Listing::Folder) => text::COL_TYPE,
-        (2, Listing::Trash) => text::COL_ORIGIN,
-        (2, Listing::Search) => text::COL_PLACE,
-        (_, Listing::Trash) => text::COL_DELETED,
-        (_, _) => text::COL_MODIFIED,
+        (0, _) => text::col_name(),
+        (1, _) => text::col_size(),
+        (2, Listing::Folder) => text::col_type(),
+        (2, Listing::Trash) => text::col_origin(),
+        (2, Listing::Search) => text::col_place(),
+        (_, Listing::Trash) => text::col_deleted(),
+        (_, _) => text::col_modified(),
     }
 }
 

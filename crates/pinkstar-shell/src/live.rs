@@ -172,6 +172,10 @@ impl LiveBackend {
 }
 
 impl Backend for LiveBackend {
+    fn set_env(&mut self, env: Env) {
+        self.env = env;
+    }
+
     fn compositor(&mut self, action: &str) {
         self.request(&Request::Action {
             action: action.to_owned(),
@@ -262,6 +266,10 @@ impl Backend for LiveBackend {
         let Some(cmd) = pinkstar_xdg::launch::Command::from_argv(argv.to_vec()) else {
             return;
         };
+        let mut cmd = cmd;
+        if let Some(language) = self.env.get("LANGUAGE") {
+            cmd.env.push(("LANGUAGE".into(), language.into()));
+        }
         if let Err(e) = pinkstar_xdg::spawn_detached(&cmd) {
             tracing::warn!(error = %e, "spawn failed");
         }

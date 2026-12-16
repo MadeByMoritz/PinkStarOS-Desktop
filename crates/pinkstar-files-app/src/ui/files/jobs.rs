@@ -93,7 +93,7 @@ fn side_of(p: &Path, files: &Files) -> Side {
         what,
         size: meta.as_ref().map_or_else(String::new, |m| {
             if is_dir {
-                text::FOLDER.into()
+                text::folder().into()
             } else {
                 format::size(m.len())
             }
@@ -101,7 +101,10 @@ fn side_of(p: &Path, files: &Files) -> Side {
         modified: meta
             .and_then(|m| m.modified().ok())
             .and_then(format::local)
-            .map_or_else(|| text::UNKNOWN_DATE.to_owned(), |t| format::date_full(&t)),
+            .map_or_else(
+                || text::unknown_date().to_owned(),
+                |t| format::date_full(&t),
+            ),
     }
 }
 
@@ -123,7 +126,7 @@ impl Files {
         });
         if let Err(e) = ops::spawn(id, kind, self.trash.clone(), cancel, move |m| tx.send(m)) {
             self.jobs.retain(|j| j.id != id);
-            self.message(rt, "dialog-error", text::ERR_JOB_START, &e.to_string());
+            self.message(rt, "dialog-error", text::err_job_start(), &e.to_string());
             return;
         }
         // A job that waits for an answer is not at work: its progress
@@ -169,7 +172,7 @@ impl Files {
         }
         if self.progress.is_none() {
             let desc = WindowDesc::toplevel(
-                text::JOBS_TITLE,
+                text::jobs_title(),
                 super::APP_ID,
                 Size::new(520.0, ROW_H + 24.0),
             );
@@ -279,7 +282,7 @@ impl Files {
                 let folders = conflict.source_is_dir && conflict.target_is_dir;
                 self.open_dialog(
                     rt,
-                    text::CONFLICT_TITLE,
+                    text::conflict_title(),
                     Size::new(540.0, 360.0),
                     move |app| dialogs::conflict(app, &name, folders, &new, &old),
                     DlgKind::Conflict { reply },
@@ -295,11 +298,11 @@ impl Files {
                     .jobs
                     .iter()
                     .find(|j| j.id == id)
-                    .map_or(text::JOB_FALLBACK, |j| j.title);
+                    .map_or(text::job_fallback(), |j| j.title);
                 let name = display_name(&path);
                 self.open_dialog(
                     rt,
-                    text::ERROR_TITLE,
+                    text::error_title(),
                     Size::new(520.0, 200.0),
                     move |app| dialogs::job_error(app, title, &name, &text),
                     DlgKind::JobError { reply },

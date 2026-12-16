@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 
 use pinkstar_kit::wayland;
-use pinkstar_settings::background;
+use pinkstar_settings::{background, language, Store};
 use pinkstar_settings_app::args;
 use pinkstar_settings_app::backend::Backend;
 use pinkstar_settings_app::ui::window;
@@ -22,9 +22,11 @@ fn main() -> ExitCode {
         )
         .with_writer(std::io::stderr)
         .init();
+    pinkstar_i18n::add_catalog(pinkstar_settings_app::CATALOG_EN);
+    language::apply(&Store::from_env());
     let options = match args::parse(std::env::args().skip(1)) {
         Ok(o) => o,
-        Err(e) if e == args::USAGE => {
+        Err(e) if e == args::usage() => {
             println!("{e}");
             return ExitCode::SUCCESS;
         }
@@ -33,7 +35,6 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    pinkstar_i18n::add_catalog(pinkstar_settings_app::CATALOG_EN);
     let (backend, events) = if options.demo {
         let dirs = background::default_dirs(&BaseDirs::from_process());
         let mut backend = Backend::demo(dirs);

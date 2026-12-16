@@ -49,6 +49,13 @@ impl Launcher {
         }
     }
 
+    /// Take another environment, after the language changed: programs are
+    /// listed and started in it.
+    pub fn set_env(&mut self, env: Env) {
+        self.env = env;
+        self.apps = None;
+    }
+
     fn index(&mut self) -> &(AppIndex, MimeApps) {
         let (base, env) = (&self.base, &self.env);
         let pair = self
@@ -130,7 +137,7 @@ impl Launcher {
         let (apps, _) = self.index();
         let entry = apps
             .get(app_id)
-            .ok_or_else(|| text::ERR_APP_GONE.to_owned())?;
+            .ok_or_else(|| text::err_app_gone().to_owned())?;
         pinkstar_files::props::open_with(entry, files, &env, &options)
             .map(|_| ())
             .map_err(|e| errors::launch_text(&e))
@@ -161,7 +168,7 @@ impl Launcher {
         let (apps, _) = self.index();
         let entry = apps
             .get(&id)
-            .ok_or_else(|| text::ERR_NO_TERMINAL.to_owned())?;
+            .ok_or_else(|| text::err_no_terminal().to_owned())?;
         let cmds = commands_for_entry(entry, None, &[], &options, &env)
             .map_err(|e| errors::launch_text(&e))?;
         for mut cmd in cmds {

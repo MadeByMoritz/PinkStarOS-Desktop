@@ -7,13 +7,16 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use pinkstar_i18n::Language;
 use pinkstar_kit::wayland::{
     self, Edges, KeyboardMode, Layer, Runtime, Window, WindowDesc, WindowKind,
 };
 use pinkstar_polkit::{channel_frontend, Agent, AgentConfig, AuthId, Bus};
 use pinkstar_polkit_agent::dialog::{AuthDialog, Input, SIZE};
 use pinkstar_polkit_agent::model::{Model, View};
+use pinkstar_settings::{language, Store};
 use pinkstar_shell::ui::common::shell_theme;
+use pinkstar_xdg::BaseDirs;
 use tracing_subscriber::EnvFilter;
 
 #[derive(Default)]
@@ -106,6 +109,16 @@ fn sync(rt: &mut Runtime, st: &Shared) {
     }
 }
 
+/// The locale for polkit's messages; they come translated from it.
+fn locale() -> Option<String> {
+    let wanted = pinkstar_i18n::language();
+    let name = match wanted {
+        Language::German => "de_DE.UTF-8",
+        Language::English => "en_US.UTF-8",
+    };
+    Some(name.to_owned())
+}
+
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -120,6 +133,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    pinkstar_i18n::add_catalog(pinkstar_polkit_agent::CATALOG_EN);
+    pinkstar_i18n::add_catalog(pinkstar_shell::CATALOG_EN);
+    let store = Store::from_base(&BaseDirs::from_process());
+    language::apply(&store);
     // Another bus only for tests with a stand-in for polkit.
     let bus = std::env::var("PINKSTAR_POLKIT_BUS").map_or(Bus::System, Bus::Address);
     let result = wayland::run(|rt| {
@@ -132,18 +149,40 @@ fn main() -> ExitCode {
             }
             sync(rt, &st);
         })?;
-        let agent = Agent::start(AgentConfig {
-            bus,
-            subject: None,
-            locale: None,
-            frontend: Some(Arc::new(frontend)),
-            helper: None,
-            identities: None,
-        })
-        .map_err(|e| wayland::Error::EventLoop(e.to_string()))?;
-        tracing::info!(session = agent.session_id(), "asking for passwords");
-        // Lives as long as the loop.
-        std::mem::forget(agent);
+        let frontend = Arc::new(frontend);
+        let start = move || {
+            Agent::start(AgentConfig {
+                bus: bus.clone(),
+                subject: None,
+                locale: locale(),
+                frontend: Some(frontend.clone()),
+                helper: None,
+                identities: None,
+            })
+        };
+        let mut agent = Some(start().map_err(|e| wayland::Error::EventLoop(e.to_string()))?);
+        tracing::info!("asking for passwords");
+        let watcher = match store.watch() {
+            Ok(w) => w,
+            Err(e) => {
+                tracing::warn!(error = %e, "the language is not followed live");
+                // Lives as long as the loop.
+                std::mem::forget(agent);
+                return Ok(());
+            }
+        };
+        rt.add_fd(watcher, move |_, w| {
+            if w.dispatch().is_empty() || !language::apply(&store) {
+                return;
+            }
+            // polkit keeps the language an agent registered with. The old
+            // one has to be gone first: there is one per session.
+            drop(agent.take());
+            match start() {
+                Ok(new) => agent = Some(new),
+                Err(e) => tracing::error!(error = %e, "no password dialog any more"),
+            }
+        })?;
         Ok(())
     });
     match result {

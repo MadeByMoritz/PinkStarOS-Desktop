@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! German descriptions of MIME types ("PNG-Bild", "Ordner") from the
+//! Descriptions of MIME types ("PNG-Bild", "Ordner") from the
 //! shared-mime-info package files.
 //!
 //! Each `mime/<media>/<subtype>.xml` carries the translated `<comment>`
@@ -7,6 +7,7 @@
 //! looked up lazily and cached instead of parsing the whole database.
 
 use crate::text;
+use pinkstar_i18n::{language, Language};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,6 +16,8 @@ use std::sync::Arc;
 pub struct MimeText {
     dirs: Vec<PathBuf>,
     cache: HashMap<String, Arc<str>>,
+    /// The language the cache is in.
+    language: Language,
 }
 
 impl MimeText {
@@ -23,12 +26,17 @@ impl MimeText {
         Self {
             dirs: data_dirs.into_iter().map(|d| d.join("mime")).collect(),
             cache: HashMap::new(),
+            language: language(),
         }
     }
 
-    /// The German description of `mime`, or the type itself when no
+    /// The description of `mime`, or the type itself when no
     /// package describes it.
     pub fn describe(&mut self, mime: &str) -> Arc<str> {
+        if self.language != language() {
+            self.language = language();
+            self.cache.clear();
+        }
         if let Some(d) = self.cache.get(mime) {
             return d.clone();
         }
@@ -46,7 +54,7 @@ impl MimeText {
         }
         self.dirs.iter().find_map(|d| {
             let xml = std::fs::read_to_string(d.join(format!("{mime}.xml"))).ok()?;
-            comment(&xml, "de")
+            comment(&xml, self.language.code())
         })
     }
 }
@@ -54,9 +62,9 @@ impl MimeText {
 /// Short words for types no package describes.
 fn fallback(mime: &str) -> String {
     match mime {
-        "inode/directory" => text::FOLDER.to_owned(),
-        "inode/symlink" => text::BROKEN_LINK.to_owned(),
-        "application/octet-stream" => text::UNKNOWN_KIND.to_owned(),
+        "inode/directory" => text::folder().to_owned(),
+        "inode/symlink" => text::broken_link().to_owned(),
+        "application/octet-stream" => text::unknown_kind().to_owned(),
         _ => mime.to_owned(),
     }
 }

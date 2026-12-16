@@ -25,8 +25,9 @@ pub const DEFAULTS: &[(&str, &str)] = &[
 ];
 
 /// Never taken from the user manager: they belong to one running
-/// compositor and would be stale from an earlier session.
-pub const SESSION_ONLY: &[&str] = &["WAYLAND_DISPLAY", "DISPLAY", "PINKSTAR_SOCKET"];
+/// compositor, or follow the settings, and would be stale from an earlier
+/// session.
+pub const SESSION_ONLY: &[&str] = &["WAYLAND_DISPLAY", "DISPLAY", "PINKSTAR_SOCKET", "LANGUAGE"];
 
 /// Variables handed to systemd --user and to D-Bus activation once the
 /// compositor runs.
@@ -42,6 +43,7 @@ pub const EXPORTED: &[&str] = &[
     "QT_STYLE_OVERRIDE",
     "QT_QPA_PLATFORM",
     "PINKSTAR_SOCKET",
+    "LANGUAGE",
 ];
 
 /// What to set, given the current environment and `KEY=VALUE` lines of

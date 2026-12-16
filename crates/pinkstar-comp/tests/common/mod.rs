@@ -71,6 +71,7 @@ pub fn start_with(name: &str, args: &[&str], files: &[(&str, &str)]) -> Composit
         .env("XDG_RUNTIME_DIR", &dir)
         .env("PINKSTAR_SOCKET", dir.join("comp.sock"))
         .env("HOME", &dir)
+        .env("LC_ALL", "de_DE.UTF-8")
         .env("XDG_DATA_HOME", dir.join("data"))
         .env("XDG_CONFIG_HOME", dir.join("config"))
         .env("XDG_STATE_HOME", dir.join("state"))

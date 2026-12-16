@@ -1,40 +1,41 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! German texts for the errors of the libraries below, whose own messages
+//! Texts for the errors of the libraries below, whose own messages
 //! are English and meant for logs.
 
 use std::io;
 
 use pinkstar_files::drives::DrivesError;
 use pinkstar_files::trash::TrashError;
+use pinkstar_i18n::tr;
 use pinkstar_xdg::LaunchError;
 
 /// The usual reasons by error kind; the raw OS text follows for the rest.
 pub fn io_text(e: &io::Error) -> String {
     use io::ErrorKind as K;
     let text = match e.kind() {
-        K::NotFound => "Die Datei oder der Ordner existiert nicht (mehr).",
-        K::PermissionDenied => "Zugriff verweigert.",
-        K::AlreadyExists => "Es gibt bereits eine Datei mit diesem Namen.",
-        K::StorageFull => "Auf dem Datenträger ist kein Platz mehr frei.",
-        K::QuotaExceeded => "Das Speicherkontingent ist erschöpft.",
-        K::ReadOnlyFilesystem => "Der Datenträger ist schreibgeschützt.",
-        K::DirectoryNotEmpty => "Der Ordner ist nicht leer.",
-        K::NotADirectory => "Ein Teil des Pfads ist kein Ordner.",
-        K::IsADirectory => "Das ist ein Ordner.",
-        K::InvalidFilename => "Der Name ist ungültig oder zu lang.",
-        K::CrossesDevices => "Das geht nicht über Datenträgergrenzen hinweg.",
-        K::ResourceBusy => "Die Datei wird gerade verwendet.",
-        K::FileTooLarge => "Die Datei ist für diesen Datenträger zu groß.",
-        K::TimedOut => "Zeitüberschreitung.",
-        K::Interrupted => "Der Vorgang wurde unterbrochen.",
-        K::Unsupported => "Das unterstützt dieser Datenträger nicht.",
+        K::NotFound => tr("Die Datei oder der Ordner existiert nicht (mehr)."),
+        K::PermissionDenied => tr("Zugriff verweigert."),
+        K::AlreadyExists => tr("Es gibt bereits eine Datei mit diesem Namen."),
+        K::StorageFull => tr("Auf dem Datenträger ist kein Platz mehr frei."),
+        K::QuotaExceeded => tr("Das Speicherkontingent ist erschöpft."),
+        K::ReadOnlyFilesystem => tr("Der Datenträger ist schreibgeschützt."),
+        K::DirectoryNotEmpty => tr("Der Ordner ist nicht leer."),
+        K::NotADirectory => tr("Ein Teil des Pfads ist kein Ordner."),
+        K::IsADirectory => tr("Das ist ein Ordner."),
+        K::InvalidFilename => tr("Der Name ist ungültig oder zu lang."),
+        K::CrossesDevices => tr("Das geht nicht über Datenträgergrenzen hinweg."),
+        K::ResourceBusy => tr("Die Datei wird gerade verwendet."),
+        K::FileTooLarge => tr("Die Datei ist für diesen Datenträger zu groß."),
+        K::TimedOut => tr("Zeitüberschreitung."),
+        K::Interrupted => tr("Der Vorgang wurde unterbrochen."),
+        K::Unsupported => tr("Das unterstützt dieser Datenträger nicht."),
         K::InvalidInput => match e.get_ref().map(ToString::to_string).as_deref() {
             Some("a folder cannot be copied or moved into itself") => {
-                "Ein Ordner kann nicht in sich selbst kopiert oder verschoben werden."
+                tr("Ein Ordner kann nicht in sich selbst kopiert oder verschoben werden.")
             }
-            _ => "Ungültige Angabe.",
+            _ => tr("Ungültige Angabe."),
         },
-        _ => return format!("Unerwarteter Fehler ({e})."),
+        _ => return tr!("Unerwarteter Fehler ({e}).", e = e),
     };
     text.to_owned()
 }
@@ -42,32 +43,36 @@ pub fn io_text(e: &io::Error) -> String {
 pub fn trash_text(e: &TrashError) -> String {
     match e {
         TrashError::Io(e) => io_text(e),
-        TrashError::NoTrashDir(_) => "Auf diesem Datenträger gibt es keinen Papierkorb.".to_owned(),
-        TrashError::InsideTrash => "Die Datei liegt bereits im Papierkorb.".to_owned(),
+        TrashError::NoTrashDir(_) => {
+            tr("Auf diesem Datenträger gibt es keinen Papierkorb.").to_owned()
+        }
+        TrashError::InsideTrash => tr("Die Datei liegt bereits im Papierkorb.").to_owned(),
     }
 }
 
 pub fn drives_text(e: &DrivesError) -> String {
     match e {
-        DrivesError::Unavailable(_) => "Die Laufwerksverwaltung (UDisks) läuft nicht.".to_owned(),
-        DrivesError::NotAuthorized(_) => "Keine Berechtigung dafür.".to_owned(),
-        DrivesError::Busy(_) => {
-            "Das Gerät wird noch verwendet. Schließen Sie die Programme, die darauf zugreifen."
-                .to_owned()
+        DrivesError::Unavailable(_) => {
+            tr("Die Laufwerksverwaltung (UDisks) läuft nicht.").to_owned()
         }
-        DrivesError::Failed(m) => format!("Der Vorgang ist fehlgeschlagen ({m})."),
+        DrivesError::NotAuthorized(_) => tr("Keine Berechtigung dafür.").to_owned(),
+        DrivesError::Busy(_) => tr(
+            "Das Gerät wird noch verwendet. Erst die Programme schließen, die darauf zugreifen.",
+        )
+        .to_owned(),
+        DrivesError::Failed(m) => tr!("Der Vorgang ist fehlgeschlagen ({m}).", m = m),
     }
 }
 
 pub fn launch_text(e: &LaunchError) -> String {
     match e {
-        LaunchError::Exec(_) => "Der Programmaufruf ist fehlerhaft.".to_owned(),
+        LaunchError::Exec(_) => tr("Der Programmaufruf ist fehlerhaft.").to_owned(),
         LaunchError::NeedsDBusActivation(_) => {
-            "Das Programm lässt sich nur über D-Bus starten.".to_owned()
+            tr("Das Programm lässt sich nur über D-Bus starten.").to_owned()
         }
-        LaunchError::NoTerminal => "Es ist kein Terminal installiert.".to_owned(),
-        LaunchError::UnknownAction(_) => "Unbekannte Programmaktion.".to_owned(),
-        LaunchError::Spawn(e) => format!("Das Programm startet nicht: {}", io_text(e)),
+        LaunchError::NoTerminal => tr("Es ist kein Terminal installiert.").to_owned(),
+        LaunchError::UnknownAction(_) => tr("Unbekannte Programmaktion.").to_owned(),
+        LaunchError::Spawn(e) => tr!("Das Programm startet nicht: {grund}", grund = io_text(e)),
     }
 }
 

@@ -8,8 +8,8 @@
 
 use std::collections::HashMap;
 
-use pinkstar_settings::DesktopSettings;
-use pinkstar_xdg::{AppIndex, BaseDirs, Env, MimeApps, MimeDb};
+use pinkstar_settings::{language, DesktopSettings};
+use pinkstar_xdg::{AppIndex, BaseDirs, MimeApps, MimeDb};
 
 use crate::files::Files;
 use crate::model::defaults::{App, Kind};
@@ -39,7 +39,7 @@ impl Apps {
     /// Applications and defaults of this user.
     pub fn load(files: &Files) -> Apps {
         let base = BaseDirs::from_process();
-        let env = Env::from_process();
+        let env = language::environment(&pinkstar_settings::Store::from_base(&base));
         let index = AppIndex::load(&base, &env);
         let mimeapps = MimeApps::load(&base, &env);
         let db = MimeDb::load(&base);

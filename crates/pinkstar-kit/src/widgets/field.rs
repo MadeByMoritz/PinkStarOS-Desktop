@@ -6,6 +6,7 @@
 //! Selection, clipboard, primary selection (middle-click paste), undo,
 //! input methods and dropping text work the same in both.
 
+use pinkstar_i18n::tr;
 use std::time::Instant;
 
 use crate::anim::Anim;
@@ -125,26 +126,26 @@ fn context_menu(buf: &EditBuffer, cx: &Cx<'_>, read_only: bool, secret: bool) ->
     let sel = buf.selection().is_some();
     let paste = cx.clipboard().is_some_and(|c| !c.is_empty());
     Menu::new(vec![
-        MenuItem::action("&Rückgängig", "undo")
-            .shortcut("Strg+Z")
+        MenuItem::action(tr("&Rückgängig"), "undo")
+            .shortcut(tr("Strg+Z"))
             .enabled(edit && buf.can_undo()),
-        MenuItem::action("&Wiederholen", "redo")
-            .shortcut("Strg+Y")
+        MenuItem::action(tr("&Wiederholen"), "redo")
+            .shortcut(tr("Strg+Y"))
             .enabled(edit && buf.can_redo()),
         MenuItem::separator(),
-        MenuItem::action("Aus&schneiden", "cut")
-            .shortcut("Strg+X")
+        MenuItem::action(tr("Aus&schneiden"), "cut")
+            .shortcut(tr("Strg+X"))
             .enabled(edit && sel && !secret),
-        MenuItem::action("&Kopieren", "copy")
-            .shortcut("Strg+C")
+        MenuItem::action(tr("&Kopieren"), "copy")
+            .shortcut(tr("Strg+C"))
             .enabled(sel && !secret),
-        MenuItem::action("&Einfügen", "paste")
-            .shortcut("Strg+V")
+        MenuItem::action(tr("&Einfügen"), "paste")
+            .shortcut(tr("Strg+V"))
             .enabled(edit && paste),
-        MenuItem::action("&Löschen", "delete").enabled(edit && sel),
+        MenuItem::action(tr("&Löschen"), "delete").enabled(edit && sel),
         MenuItem::separator(),
-        MenuItem::action("&Alles auswählen", "select-all")
-            .shortcut("Strg+A")
+        MenuItem::action(tr("&Alles auswählen"), "select-all")
+            .shortcut(tr("Strg+A"))
             .enabled(!buf.text().is_empty()),
     ])
 }
@@ -280,6 +281,12 @@ impl TextField {
             caret: None,
             drop_at: None,
         }
+    }
+
+    /// Change the hint shown while the field is empty.
+    pub fn set_placeholder(&mut self, cx: &mut Cx<'_>, text: &str) {
+        self.placeholder = text.to_owned();
+        cx.request_paint();
     }
 
     /// Dim hint shown while the field is empty.

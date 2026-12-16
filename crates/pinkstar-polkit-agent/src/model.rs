@@ -2,6 +2,7 @@
 //! The authentications polkit waits for, in the order they came. One is
 //! shown at a time; answers go back through the replies of the agent.
 
+use pinkstar_i18n::tr;
 use std::collections::VecDeque;
 
 use pinkstar_auth::Secret;
@@ -109,7 +110,7 @@ impl Model {
             AgentEvent::Retry { id } => {
                 if let Some(p) = self.find(id) {
                     p.question = None;
-                    p.note = Some(Note::Error("Das Passwort stimmt nicht.".into()));
+                    p.note = Some(Note::Error(tr("Das Passwort stimmt nicht.").into()));
                 }
             }
             AgentEvent::End { id, .. } => self.queue.retain(|p| p.id != id),

@@ -47,21 +47,21 @@ impl Op {
     /// The noun for "Rückgängig: …" in the menu.
     pub fn label(&self) -> &'static str {
         match self {
-            Op::Renamed { .. } => text::OP_RENAME,
-            Op::Moved(_) => text::OP_MOVE,
+            Op::Renamed { .. } => text::op_rename(),
+            Op::Moved(_) => text::op_move(),
             Op::Created {
                 origin: Origin::Copied,
                 ..
-            } => text::OP_COPY,
+            } => text::op_copy(),
             Op::Created {
                 origin: Origin::New,
                 ..
-            } => text::OP_CREATE,
+            } => text::op_create(),
             Op::Created {
                 origin: Origin::Restored,
                 ..
-            } => text::OP_RESTORE,
-            Op::Trashed(_) => text::OP_TRASH,
+            } => text::op_restore(),
+            Op::Trashed(_) => text::op_trash(),
         }
     }
 

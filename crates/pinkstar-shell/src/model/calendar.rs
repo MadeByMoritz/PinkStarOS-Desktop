@@ -2,6 +2,8 @@
 //! The month view of the clock popup: weeks starting on Monday with ISO
 //! week numbers, like German wall calendars.
 
+use pinkstar_i18n::mark;
+
 /// Days since 1970-01-01 of a proleptic Gregorian date.
 pub fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
     let y = i64::from(year) - i64::from(month <= 2);
@@ -130,7 +132,15 @@ impl MonthGrid {
 }
 
 /// Column headers, Monday first.
-pub const WEEKDAY_SHORT: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+pub const WEEKDAY_SHORT: [&str; 7] = [
+    mark("Mo"),
+    mark("Di"),
+    mark("Mi"),
+    mark("Do"),
+    mark("Fr"),
+    mark("Sa"),
+    mark("So"),
+];
 
 #[cfg(test)]
 mod tests {

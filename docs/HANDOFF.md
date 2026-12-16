@@ -28,7 +28,7 @@ Crate-Wahl: [DESIGN.md](DESIGN.md).
 | Widget-Kit | `pinkstar-kit` | Widgets, Theme, Wayland-Anbindung. Anleitung: [KIT.md](KIT.md) |
 | Dateimanager | `pinkstar-files-app`, `pinkstar-files` | fertig, mit eingespielter Eingabe geprüft. Drag-and-drop ungeprüft |
 | Einstellungen | `pinkstar-settings-app`, `pinkstar-settings` | 15 Seiten, deutsch und englisch. Lücken: [SETTINGS-PARITY.md](SETTINGS-PARITY.md) |
-| Sprache | `pinkstar-i18n` | Deutsch als Quelltext, englische Kataloge. Anleitung: [I18N.md](I18N.md). Bisher nur Einstellungen und Sperr-/Anmeldebildschirm umgestellt |
+| Sprache | `pinkstar-i18n` | Deutsch als Quelltext, englische Kataloge. Anleitung: [I18N.md](I18N.md). Alle Programme umgestellt, Umschalten ohne Neustart. Pflicht für alles Neue: [AGENTS.md](../AGENTS.md) |
 | Login und Sperren | `pinkstar-lock` (Binaries `pinkstar-lock`, `pinkstar-auth`), `pinkstar-greeterd`, `pinkstar-auth` | auf dem Gerät benutzt (echte PAM-Anmeldung, logind-Sitzung). [LOGIN.md](LOGIN.md) |
 | Systemdienste | `pinkstar-system` | Ton, Netzwerk, Bluetooth, Akku, Helligkeit, Zeit, Benachrichtigungen, Tray. [SYSTEM.md](SYSTEM.md) |
 | Kerne ohne Oberfläche | `pinkstar-term`, `pinkstar-sysmon`, `pinkstar-calc`, `pinkstar-imageview`, `pinkstar-portal`, `pinkstar-polkit` | getestete Logik, [APPS.md](APPS.md), [TERMINAL.md](TERMINAL.md) |
@@ -226,8 +226,8 @@ Screenshot und berichtet kurz. Regeln für jeden Subagenten stehen in
    übernimmt Profilbild ohne Verzögerung.
 7. `work/outputs` am Laptop mit einem zweiten Bildschirm prüfen.
 8. `wip/apps`: Rechner, Systemmonitor, Bildbetrachter.
-9. Übrige Programme auf `pinkstar-i18n` umstellen (Shell, Dateimanager, Komet,
-   Kit-eigene Texte).
+9. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme aus den
+   Einstellungen (heute nur derselbe Standard).
 10. Lücken aus SETTINGS-PARITY.md.
 11. Farben und Maße von Fensterrahmen (`pinkstar-comp/src/deco`) und Kit auf
     eine Quelle zusammenführen.

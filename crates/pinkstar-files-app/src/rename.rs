@@ -38,15 +38,15 @@ pub fn stem_range(name: &str, is_dir: bool) -> Range<usize> {
 /// Why a name cannot be used, in words for the user.
 pub fn invalid_reason(name: &str) -> Option<&'static str> {
     if name.is_empty() {
-        Some(text::NAME_EMPTY)
+        Some(text::name_empty())
     } else if name.contains('/') {
-        Some(text::NAME_SLASH)
+        Some(text::name_slash())
     } else if name.contains('\0') {
-        Some(text::NAME_NUL)
+        Some(text::name_nul())
     } else if name == "." || name == ".." {
-        Some(text::NAME_DOTS)
+        Some(text::name_dots())
     } else if name.len() > NAME_MAX {
-        Some(text::NAME_TOO_LONG)
+        Some(text::name_too_long())
     } else {
         None
     }
@@ -56,9 +56,9 @@ pub fn invalid_reason(name: &str) -> Option<&'static str> {
 /// file, spaces at the ends are hard to see.
 pub fn warning(name: &str, was_hidden: bool) -> Option<&'static str> {
     if name.starts_with('.') && !was_hidden {
-        Some(text::NAME_HIDDEN)
+        Some(text::name_hidden())
     } else if name.trim() != name {
-        Some(text::NAME_SPACES)
+        Some(text::name_spaces())
     } else {
         None
     }

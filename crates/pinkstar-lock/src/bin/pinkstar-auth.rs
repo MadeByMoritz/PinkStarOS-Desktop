@@ -15,6 +15,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use pinkstar_auth::protocol::{Reply, Request, DEFAULT_SOCKET, SOCKET_ENV};
+use pinkstar_i18n::tr;
 use pinkstar_kit::theme::Theme;
 use pinkstar_kit::wayland::{self, Repeat, Runtime};
 use pinkstar_lock::flow::{Command, Flow, Mode, User};
@@ -40,9 +41,9 @@ fn parse(args: impl Iterator<Item = String>, env: Option<String>) -> Result<Opti
     let mut args = args.peekable();
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--socket" => o.socket = args.next().ok_or("--socket braucht einen Pfad")?.into(),
+            "--socket" => o.socket = args.next().ok_or(tr("--socket braucht einen Pfad"))?.into(),
             "--stats" => o.stats = true,
-            other => return Err(format!("unbekannte Option {other}")),
+            other => return Err(tr!("unbekannte Option {option}", option = other)),
         }
     }
     Ok(o)
@@ -163,7 +164,7 @@ fn login_tiles(entries: Vec<pinkstar_auth::protocol::UserEntry>) -> Vec<User> {
     // login name, including for accounts supplied by a directory service.
     users.push(User {
         name: String::new(),
-        display_name: "Anderes Konto".into(),
+        display_name: tr("Anderes Konto").into(),
         icon: None,
         avatar: "star".into(),
     });
@@ -175,7 +176,10 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, socket = %o.socket.display(), "no login service");
-            return Err(wayland::Error::Connect(format!("Anmeldedienst: {e}")));
+            return Err(wayland::Error::Connect(tr!(
+                "Anmeldedienst: {grund}",
+                grund = e
+            )));
         }
     };
     if welcome.test_mode {
@@ -231,9 +235,15 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
             match rt.stats(primary).and_then(|s| s.first_commit) {
                 Some(first) => {
                     println!(
-                        "erstes Bild {:.1} ms, Speicher {:.1} MiB",
-                        first.as_secs_f64() * 1e3,
-                        pinkstar_lock::rss_kib().unwrap_or(0) as f64 / 1024.0
+                        "{}",
+                        tr!(
+                            "erstes Bild {bild} ms, Speicher {speicher} MiB",
+                            bild = format_args!("{:.1}", first.as_secs_f64() * 1e3),
+                            speicher = format_args!(
+                                "{:.1}",
+                                pinkstar_lock::rss_kib().unwrap_or(0) as f64 / 1024.0
+                            )
+                        )
                     );
                     Repeat::Stop
                 }
@@ -246,6 +256,7 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
 
 fn main() -> ExitCode {
     pinkstar_lock::init_logging();
+    pinkstar_lock::messages::early();
     let options = match parse(std::env::args().skip(1), std::env::var(SOCKET_ENV).ok()) {
         Ok(o) => o,
         Err(e) => {

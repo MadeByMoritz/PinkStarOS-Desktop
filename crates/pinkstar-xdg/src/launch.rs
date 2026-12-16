@@ -188,6 +188,11 @@ pub fn commands_for_entry(
         // A stale token inherited from our own start must never leak into a
         // child, or the compositor would refuse to focus its window.
         cmd.env_remove = vec!["XDG_ACTIVATION_TOKEN".into(), "DESKTOP_STARTUP_ID".into()];
+        // The desktop can speak another language than the process that
+        // starts the program grew up with.
+        if let Some(language) = env.get("LANGUAGE") {
+            cmd.env.push(("LANGUAGE".into(), language.into()));
+        }
         if let Some(token) = &options.activation_token {
             cmd.set_activation_token(token);
         }

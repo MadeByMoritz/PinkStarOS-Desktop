@@ -20,6 +20,7 @@ mod surface;
 mod text_input;
 mod window;
 
+use pinkstar_i18n::tr;
 use smithay_client_toolkit::reexports::protocols::xdg::toplevel_tag::v1::client::xdg_toplevel_tag_manager_v1::XdgToplevelTagManagerV1;
 use smithay_client_toolkit::reexports::protocols::xdg::foreign::zv2::client::zxdg_importer_v2::ZxdgImporterV2;
 use std::collections::VecDeque;
@@ -269,14 +270,18 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Connect(e) => write!(f, "keine Verbindung zum Compositor: {e}"),
-            Error::Missing(p) => write!(f, "der Compositor bietet {p} nicht an"),
-            Error::Unsupported(p) => write!(f, "der Compositor unterstützt {p} nicht"),
-            Error::Disconnected(e) => write!(f, "Verbindung zum Compositor verloren: {e}"),
-            Error::EventLoop(e) => write!(f, "Ereignisschleife: {e}"),
-            Error::Buffer(e) => write!(f, "Bildpuffer: {e}"),
-            Error::Frame => write!(f, "kein Speicher für das Fensterbild"),
-            Error::UnknownOutput(id) => write!(f, "unbekannter Bildschirm {id}"),
+            Error::Connect(e) => f.write_str(&tr!("keine Verbindung zum Compositor: {e}", e = e)),
+            Error::Missing(p) => f.write_str(&tr!("der Compositor bietet {p} nicht an", p = p)),
+            Error::Unsupported(p) => {
+                f.write_str(&tr!("der Compositor unterstützt {p} nicht", p = p))
+            }
+            Error::Disconnected(e) => {
+                f.write_str(&tr!("Verbindung zum Compositor verloren: {e}", e = e))
+            }
+            Error::EventLoop(e) => f.write_str(&tr!("Ereignisschleife: {e}", e = e)),
+            Error::Buffer(e) => f.write_str(&tr!("Bildpuffer: {e}", e = e)),
+            Error::Frame => f.write_str(tr("kein Speicher für das Fensterbild")),
+            Error::UnknownOutput(id) => f.write_str(&tr!("unbekannter Bildschirm {id}", id = id)),
         }
     }
 }
@@ -339,6 +344,7 @@ where
     F: FnOnce(&mut Runtime) -> Result<(), Error>,
 {
     let started = Instant::now();
+    pinkstar_i18n::add_catalog(crate::CATALOG_EN);
     let conn = Connection::connect_to_env().map_err(|e| Error::Connect(e.to_string()))?;
     let (globals, mut queue) =
         registry_queue_init::<Runtime>(&conn).map_err(|e| Error::Connect(e.to_string()))?;

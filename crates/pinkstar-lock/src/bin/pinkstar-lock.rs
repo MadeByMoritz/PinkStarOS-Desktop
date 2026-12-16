@@ -21,6 +21,7 @@ use std::time::Duration;
 use pinkstar_auth::pam::{MockAccount, MockPam, PamFactory, SystemPam};
 use pinkstar_auth::protocol::Reply;
 use pinkstar_auth::users;
+use pinkstar_i18n::tr;
 use pinkstar_ipc::{client::Client, Request};
 use pinkstar_kit::theme::Theme;
 use pinkstar_kit::wayland::{self, Repeat, Runtime};
@@ -54,15 +55,19 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--preview" => o.preview = true,
             "--stats" => o.stats = true,
             "--quit-after" => {
-                let v = args.next().ok_or("--quit-after braucht Millisekunden")?;
-                let ms = v.parse().map_err(|_| format!("ungültige Dauer: {v}"))?;
+                let v = args
+                    .next()
+                    .ok_or(tr("--quit-after braucht Millisekunden"))?;
+                let ms = v
+                    .parse()
+                    .map_err(|_| tr!("ungültige Dauer: {value}", value = v))?;
                 o.quit_after = Some(Duration::from_millis(ms));
             }
-            other => return Err(format!("unbekannte Option {other}")),
+            other => return Err(tr!("unbekannte Option {option}", option = other)),
         }
     }
     if o.quit_after.is_some() && !o.preview {
-        return Err("--quit-after gibt es nur mit --preview".into());
+        return Err(tr("--quit-after gibt es nur mit --preview").into());
     }
     Ok(o)
 }
@@ -230,9 +235,12 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
                 Some(first) => {
                     let rss = pinkstar_lock::rss_kib().unwrap_or(0);
                     println!(
-                        "erstes Bild {:.1} ms, Speicher {:.1} MiB",
-                        first.as_secs_f64() * 1e3,
-                        rss as f64 / 1024.0
+                        "{}",
+                        tr!(
+                            "erstes Bild {bild} ms, Speicher {speicher} MiB",
+                            bild = format_args!("{:.1}", first.as_secs_f64() * 1e3),
+                            speicher = format_args!("{:.1}", rss as f64 / 1024.0)
+                        )
                     );
                     Repeat::Stop
                 }
@@ -273,6 +281,7 @@ fn run_effect(
 
 fn main() -> ExitCode {
     pinkstar_lock::init_logging();
+    pinkstar_lock::messages::early();
     let options = match parse(std::env::args().skip(1)) {
         Ok(o) => o,
         Err(e) => {

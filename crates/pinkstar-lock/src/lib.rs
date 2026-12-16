@@ -49,3 +49,6 @@ pub fn rss_kib() -> Option<u64> {
     let line = status.lines().find(|l| l.starts_with("VmRSS:"))?;
     line.split_whitespace().nth(1)?.parse().ok()
 }
+
+/// English texts; German is the source language.
+pub const CATALOG_EN: &str = include_str!("../i18n/en.toml");

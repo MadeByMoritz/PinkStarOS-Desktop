@@ -8,6 +8,7 @@
 //! A button reports [`ActionKind::Activated`] with its index; a popup
 //! closes itself afterwards.
 
+use pinkstar_i18n::tr;
 use std::time::Instant;
 
 use crate::anim::Anim;
@@ -283,7 +284,7 @@ impl MessageDialog {
             title: title.to_owned(),
             text: text.to_owned(),
             lines: Vec::new(),
-            buttons: ButtonRow::new(&["OK"]),
+            buttons: ButtonRow::new(&[tr("OK")]),
         }
     }
 
@@ -425,7 +426,7 @@ pub struct AboutDialog {
 
 impl AboutDialog {
     pub fn new(info: AboutInfo) -> Self {
-        let mut buttons = ButtonRow::new(&["&Schließen"]);
+        let mut buttons = ButtonRow::new(&[tr("&Schließen")]);
         buttons.cancel = Some(0);
         Self {
             info,
@@ -503,7 +504,7 @@ impl Widget for AboutDialog {
         };
         let title = FontSpec::display(22.0, true);
         line(p, &self.info.name, title, pal.text, &mut y);
-        let version = format!("Version {}", self.info.version);
+        let version = tr!("Version {nummer}", nummer = self.info.version);
         line(p, &version, f.small, pal.pink.mix(pal.text, 0.3), &mut y);
         y += m.spacing;
         for l in &self.lines {

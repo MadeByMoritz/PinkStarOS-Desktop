@@ -18,7 +18,9 @@ use pinkstar_kit::widgets::{
     Button, ButtonKind, Label, LabelStyle, Menu, MenuItem, MessageDialog, MessageKind, TextField,
 };
 use pinkstar_kit::{Action, ActionKind, WidgetId};
+use pinkstar_settings::{language, Store};
 use pinkstar_term::PtyCommand;
+use pinkstar_xdg::BaseDirs;
 
 use crate::args::Args;
 use crate::config::{self, Config, PromptStyle};
@@ -212,6 +214,7 @@ impl Komet {
         {
             let mut k = komet.borrow_mut();
             k.watch_config(rt);
+            k.follow_language(rt);
             let cwd = args.working_directory.clone();
             let command = if args.command.is_empty() {
                 k.shell_command(cwd)
@@ -242,6 +245,33 @@ impl Komet {
         });
         if let Err(e) = added {
             tracing::warn!("settings are not reloaded live: {e}");
+        }
+    }
+
+    /// Speak the language of the desktop settings as soon as it changes.
+    /// Menus and dialogs ask for their texts when they open; only the
+    /// search bar is there all the time.
+    fn follow_language(&mut self, rt: &mut Runtime) {
+        let store = Store::from_base(&BaseDirs::from_process());
+        let watcher = match store.watch() {
+            Ok(w) => w,
+            Err(e) => {
+                tracing::warn!("the language is not followed live: {e}");
+                return;
+            }
+        };
+        let weak = self.me.clone();
+        let added = rt.add_fd(watcher, move |rt, w| {
+            if !w.dispatch().is_empty() && language::apply(&store) {
+                with(&weak, |k| {
+                    if let Some(app) = rt.ui(k.win) {
+                        label_search(app, &k.ids);
+                    }
+                });
+            }
+        });
+        if let Err(e) = added {
+            tracing::warn!("the language is not followed live: {e}");
         }
     }
 
@@ -583,8 +613,16 @@ impl Komet {
             app.with_widget::<TabBar, _>(bar, |t, cx| t.set_title(cx, index, &title));
         }
         if index == self.active {
-            rt.set_title(win, &title);
+            rt.set_title(win, &self.title_for_window(index));
         }
+    }
+
+    fn title_for_window(&self, index: usize) -> String {
+        let Some(tab) = self.tabs.get(index) else {
+            return texts().app_name.to_owned();
+        };
+        let wanted = self.fixed_title.is_some() || !tab.osc_title.trim().is_empty();
+        window_title(&tab.title, wanted)
     }
 
     /// Brings tab bar and shell in line with `self.tabs`.
@@ -602,8 +640,8 @@ impl Komet {
             s.show_tabs(cx, many);
             s.set_active(cx, view);
         });
-        if let Some(title) = titles.get(active) {
-            rt.set_title(win, title);
+        if active < titles.len() {
+            rt.set_title(win, &self.title_for_window(active));
         }
     }
 
@@ -1196,7 +1234,6 @@ impl Komet {
 
 /// Builds the widget tree of the window.
 fn build(app: &mut App) -> Ids {
-    let t = texts();
     let shell = app.add(Shell::new());
     let tab_bar = app.add_child(shell, TabBar::new());
     let search_bar = app.add_child(
@@ -1206,29 +1243,18 @@ fn build(app: &mut App) -> Ids {
             .padding(Insets::all(4.0))
             .surface(Surface::Chrome),
     );
-    let field = app.add_child(
-        search_bar,
-        TextField::new("").placeholder(t.search_placeholder),
-    );
+    let field = app.add_child(search_bar, TextField::new(""));
     app.update_props(field, |p| p.flex = 1.0);
     let status = app.add_child(search_bar, Label::new("").style(LabelStyle::Dim));
-    let tool = |app: &mut App, icon: &str, tip: &str, kind: ButtonKind| {
-        let id = app.add_child(search_bar, Button::tool(icon).kind(kind));
-        app.update_props(id, |p: &mut Props| p.tooltip = Some(tip.to_owned()));
-        id
-    };
-    let previous = tool(app, "go-up", t.search_previous, ButtonKind::Tool);
-    let next = tool(app, "go-down", t.search_next, ButtonKind::Tool);
-    let case = tool(
-        app,
-        "format-text-bold",
-        t.search_case,
-        ButtonKind::ToolToggle,
-    );
-    let close = tool(app, "window-close", t.search_close, ButtonKind::Tool);
+    let mut tool =
+        |icon: &str, kind: ButtonKind| app.add_child(search_bar, Button::tool(icon).kind(kind));
+    let previous = tool("go-up", ButtonKind::Tool);
+    let next = tool("go-down", ButtonKind::Tool);
+    let case = tool("format-text-bold", ButtonKind::ToolToggle);
+    let close = tool("window-close", ButtonKind::Tool);
     app.with_widget::<Shell, _>(shell, |s, _| s.set_bars(tab_bar, search_bar));
     app.set_root(shell);
-    Ids {
+    let ids = Ids {
         shell,
         tab_bar,
         field,
@@ -1237,6 +1263,47 @@ fn build(app: &mut App) -> Ids {
         case,
         close,
         status,
+    };
+    label_search(app, &ids);
+    ids
+}
+
+/// Put the texts of the current language on the search bar.
+fn label_search(app: &mut App, ids: &Ids) {
+    let t = texts();
+    app.with_widget::<TextField, _>(ids.field, |f, cx| {
+        f.set_placeholder(cx, t.search_placeholder);
+    });
+    for (id, tip) in [
+        (ids.previous, t.search_previous),
+        (ids.next, t.search_next),
+        (ids.case, t.search_case),
+        (ids.close, t.search_close),
+    ] {
+        app.update_props(id, |p: &mut Props| p.tooltip = Some(tip.to_owned()));
+    }
+}
+
+/// Whether a program is a shell waiting for commands; its name says
+/// nothing in a window title.
+fn is_shell(program: &str) -> bool {
+    matches!(
+        program.trim_start_matches('-'),
+        "bash" | "zsh" | "sh" | "dash" | "fish" | "ksh" | "mksh" | "ash" | "nu"
+    )
+}
+
+/// The title of the window for a tab: what the user or the program asked
+/// for as it is, the name of the terminal for a shell, and both names for
+/// any other program.
+fn window_title(tab: &str, wanted: bool) -> String {
+    let app = texts().app_name;
+    if wanted {
+        tab.to_owned()
+    } else if tab.is_empty() || tab == app || is_shell(tab) {
+        app.to_owned()
+    } else {
+        format!("{tab} – {app}")
     }
 }
 

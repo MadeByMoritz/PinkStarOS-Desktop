@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use pinkstar_i18n::tr;
 use pinkstar_system::audio::{AudioDevice, AudioState, AudioStream, Direction};
 use pinkstar_system::bluetooth::{self, Adapter, BluetoothState};
 use pinkstar_system::network::{
@@ -108,7 +109,7 @@ fn network() -> NetworkState {
             saved("Gartenlaube"),
             SavedConnection {
                 path: VPN.into(),
-                id: "Büro-VPN".into(),
+                id: tr("Büro-VPN").into(),
                 uuid: "demo-vpn".into(),
                 kind: "wireguard".into(),
                 ..SavedConnection::default()
@@ -155,7 +156,7 @@ fn bluetooth() -> BluetoothState {
         devices: vec![
             make_bt_device(
                 1,
-                "Kopfhörer Studio",
+                tr("Kopfhörer Studio"),
                 "audio-headphones",
                 true,
                 true,
@@ -207,7 +208,13 @@ fn audio() -> AudioState {
                 0.62,
                 "audio-speakers",
             ),
-            audio_device(2, "headphones", "Kopfhörer Studio", 0.4, "audio-headphones"),
+            audio_device(
+                2,
+                "headphones",
+                tr("Kopfhörer Studio"),
+                0.4,
+                "audio-headphones",
+            ),
         ],
         sources: vec![audio_device(
             3,
@@ -502,7 +509,7 @@ pub fn set_vpn(snap: &mut Snapshot, connection: &str, on: bool) {
         active.push(ActiveConnection {
             path: "/demo/active/vpn".into(),
             connection: connection.to_owned(),
-            id: "Büro-VPN".into(),
+            id: tr("Büro-VPN").into(),
             kind: "wireguard".into(),
             state: ActiveState::Activated,
             vpn: true,

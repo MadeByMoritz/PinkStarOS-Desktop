@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! The run dialog (Super+R): one line with history and completion.
 
+use pinkstar_i18n::tr;
 use std::path::{Path, PathBuf};
 
 use pinkstar_kit::event::Keysym;
@@ -96,23 +97,29 @@ impl RunDialog {
         };
         let app = s.show(SurfaceId::Run, spec)?;
         let root = app.add(RunRoot);
-        let frame = app.add_child(root, PopupFrame::new("Ausführen", 440.0));
+        let frame = app.add_child(root, PopupFrame::new(tr("Ausführen"), 440.0));
         let col = app.add_child(frame, Flex::column().spacing(8.0));
         let top = app.add_child(col, Flex::row().spacing(12.0).cross(CrossAlign::Center));
         app.add_child(top, Image::icon("system-run", 32.0));
         app.add_child(
             top,
-            Label::paragraph(
+            Label::paragraph(tr(
                 "Programm oder Befehl eingeben. Tab ergänzt, Pfeiltasten blättern im Verlauf.",
-            )
+            ))
             .style(LabelStyle::Dim),
         );
-        let field = app.add_child(col, TextField::new(text).placeholder("Befehl").width(392.0));
+        let field = app.add_child(
+            col,
+            TextField::new(text).placeholder(tr("Befehl")).width(392.0),
+        );
         let list = app.add_child(col, Flex::column().spacing(1.0));
         app.update_props(list, |p| p.min = Size::new(0.0, 5.0 * 32.0 + 4.0));
         let buttons = app.add_child(col, Flex::row().spacing(8.0).main(MainAlign::End));
-        let cancel = app.add_child(buttons, Button::new("Abbrechen"));
-        let ok = app.add_child(buttons, Button::new("Ausführen").kind(ButtonKind::Default));
+        let cancel = app.add_child(buttons, Button::new(tr("Abbrechen")));
+        let ok = app.add_child(
+            buttons,
+            Button::new(tr("Ausführen")).kind(ButtonKind::Default),
+        );
         app.set_root(root);
         app.set_focus(Some(field));
         let mut d = RunDialog {

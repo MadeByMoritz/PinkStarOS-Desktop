@@ -235,8 +235,12 @@ impl ScreenCast {
             Some(session) => {
                 let types = number("types").unwrap_or(SCREENS) & (SCREENS | WINDOWS);
                 session.types = if types == 0 { SCREENS } else { types };
+                // The portal's default is a hidden pointer, but a program
+                // that says nothing wanted a mode we do not offer: Chromium
+                // asks for nothing when the pointer does not come as
+                // metadata. Viewers then have to see it in the picture.
                 session.pointer =
-                    number("cursor_mode").unwrap_or(POINTER_HIDDEN) == POINTER_EMBEDDED;
+                    number("cursor_mode").unwrap_or(POINTER_EMBEDDED) == POINTER_EMBEDDED;
                 session.persist = number("persist_mode").unwrap_or(0).min(2);
                 session.restore = opt(&options, "restore_data").and_then(|v| casts.remembered(v));
                 true

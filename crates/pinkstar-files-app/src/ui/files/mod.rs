@@ -32,6 +32,7 @@ use pinkstar_files::trash::Trash;
 use pinkstar_files::{CancelToken, OwnerCache};
 use pinkstar_kit::wayland::{Repeat, Runtime, Sender, Window};
 use pinkstar_kit::{Cx, WidgetId};
+use pinkstar_settings::{language, Store};
 use pinkstar_xdg::{BaseDirs, Env, MimeDb, UserDirs};
 
 use crate::args::Options;
@@ -232,12 +233,13 @@ impl Files {
             cache_root: cache.root().to_path_buf(),
             home: home.clone(),
         };
-        let settings = pinkstar_settings::Store::from_base(&base)
-            .load::<pinkstar_settings::DesktopSettings>()
-            .value;
+        let store = Store::from_base(&base);
+        language::apply(&store);
+        let env = language::environment(&store);
+        let settings = store.load::<pinkstar_settings::DesktopSettings>().value;
         let launcher = Launcher::new(
             base.clone(),
-            env.clone(),
+            env,
             db.clone(),
             settings.default_apps.terminal.clone(),
         );
@@ -334,7 +336,32 @@ impl Files {
         }
         self.install_drives(rt);
         self.install_probes(rt);
+        self.follow_language(rt);
         Ok(())
+    }
+
+    /// Speak the language of the settings as soon as it changes.
+    fn follow_language(&mut self, rt: &mut Runtime) {
+        let store = Store::from_base(&self.base);
+        let watcher = match store.watch() {
+            Ok(w) => w,
+            Err(e) => {
+                tracing::warn!("settings are not watched: {e}");
+                return;
+            }
+        };
+        let weak = self.weak();
+        let added = rt.add_fd(watcher, move |rt, w| {
+            if !w.dispatch().is_empty() && language::apply(&store) {
+                with(&weak, |f| {
+                    f.launcher.set_env(language::environment(&store));
+                    f.rebuild_windows(rt);
+                });
+            }
+        });
+        if let Err(e) = added {
+            tracing::warn!("settings are not watched: {e}");
+        }
     }
 
     fn install_watcher(&mut self, rt: &mut Runtime) {

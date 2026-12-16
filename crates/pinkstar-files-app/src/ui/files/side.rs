@@ -28,8 +28,8 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
     let stick = Volume {
         object_path: "/mock/stick".into(),
         device: PathBuf::from("/dev/sdx1"),
-        name: text::MOCK_STICK.into(),
-        label: text::MOCK_STICK.into(),
+        name: text::mock_stick().into(),
+        label: text::mock_stick().into(),
         uuid: String::new(),
         fs_type: "vfat".into(),
         size: 16_000_000_000,
@@ -46,7 +46,7 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
     let card = Volume {
         object_path: "/mock/card".into(),
         device: PathBuf::from("/dev/mmcblk0p1"),
-        name: text::MOCK_CARD.into(),
+        name: text::mock_card().into(),
         label: String::new(),
         uuid: String::new(),
         fs_type: "exfat".into(),
@@ -89,10 +89,10 @@ pub fn side_rows(src: &SideSource<'_>) -> Vec<(SideItem, SideTarget)> {
     };
     for p in standard_places(src.base, src.user_dirs) {
         let (label, loc) = match (&p.kind, &p.path) {
-            (PlaceKind::Home, Some(path)) => (text::HOME.to_owned(), Location::Dir(path.clone())),
-            (PlaceKind::Trash, _) => (text::TRASH.to_owned(), Location::Trash),
+            (PlaceKind::Home, Some(path)) => (text::home().to_owned(), Location::Dir(path.clone())),
+            (PlaceKind::Trash, _) => (text::trash().to_owned(), Location::Trash),
             (PlaceKind::Root, Some(path)) => {
-                (text::FILESYSTEM.to_owned(), Location::Dir(path.clone()))
+                (text::filesystem().to_owned(), Location::Dir(path.clone()))
             }
             (_, Some(path)) => (p.name.clone(), Location::Dir(path.clone())),
             (_, None) => continue,
@@ -248,7 +248,7 @@ impl Files {
                 self.message(
                     rt,
                     "dialog-error",
-                    text::ERR_FOLDER_GONE,
+                    text::err_folder_gone(),
                     &text::gone(p.display()),
                 );
                 return;
@@ -344,7 +344,7 @@ impl Files {
             self.message(
                 rt,
                 "dialog-error",
-                text::ERR_BOOKMARKS,
+                text::err_bookmarks(),
                 &errors::io_text(&e),
             );
         }
@@ -393,8 +393,8 @@ impl Files {
     pub(crate) fn install_drives(&mut self, rt: &mut Runtime) {
         if self.mock_drives {
             let dir = std::env::temp_dir().join("pinkstar-files-mock-stick");
-            let _ = std::fs::create_dir_all(dir.join(text::MOCK_FOLDER));
-            let _ = std::fs::write(dir.join(text::MOCK_README), text::MOCK_README_TEXT);
+            let _ = std::fs::create_dir_all(dir.join(text::mock_folder()));
+            let _ = std::fs::write(dir.join(text::mock_readme()), text::mock_readme_text());
             self.volumes = mock_volumes(Some(dir));
             for wi in 0..self.wins.len() {
                 self.refresh_sidebar(rt, wi);
@@ -501,7 +501,7 @@ impl Files {
                     }
                 }
             }
-            Err(text) => self.message(rt, "dialog-error", text::ERR_MOUNT, &text),
+            Err(text) => self.message(rt, "dialog-error", text::err_mount(), &text),
         }
     }
 
@@ -553,9 +553,9 @@ impl Files {
                         rt,
                         "dialog-error",
                         if eject {
-                            text::ERR_EJECT
+                            text::err_eject()
                         } else {
-                            text::ERR_UNMOUNT
+                            text::err_unmount()
                         },
                         &errors::drives_text(&e),
                     ),

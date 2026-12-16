@@ -88,10 +88,10 @@ pub fn message(
 /// The about box of the file manager.
 pub fn about(app: &mut App) -> Built {
     let about = AboutDialog::new(AboutInfo {
-        name: text::APP_NAME.to_owned(),
+        name: text::app_name().to_owned(),
         version: env!("CARGO_PKG_VERSION").to_owned(),
         icon: "system-file-manager".to_owned(),
-        description: text::ABOUT_TEXT.to_owned(),
+        description: text::about_text().to_owned(),
         ..AboutInfo::default()
     });
     filled(app, about)
@@ -103,14 +103,14 @@ pub fn shortcuts(app: &mut App, rows: &[(&str, &str)]) -> Built {
     let body = app.add_child(root, Flex::column().spacing(8.0));
     app.add_child(
         body,
-        Label::new(text::SHORTCUTS_TITLE).style(LabelStyle::Heading),
+        Label::new(text::shortcuts_title()).style(LabelStyle::Heading),
     );
     let grid = app.add_child(body, Grid::new(2).spacing(16.0, 6.0).stretch(1));
     for (keys, what) in rows {
         app.add_child(grid, Label::new(keys).style(LabelStyle::Bold));
         app.add_child(grid, Label::new(what));
     }
-    let close = app.add_child(root, Button::new(text::CLOSE).kind(ButtonKind::Default));
+    let close = app.add_child(root, Button::new(text::close()).kind(ButtonKind::Default));
     app.set_root(root);
     Built {
         root: Some(root),
@@ -126,7 +126,7 @@ pub fn input(app: &mut App, heading: &str, text: &str, ok: &str) -> Built {
     app.add_child(body, Label::new(heading).style(LabelStyle::Bold));
     let field = app.add_child(body, TextField::new(text));
     let hint = app.add_child(body, Label::new(" ").style(LabelStyle::Dim));
-    let buttons = buttons(app, root, &[ok, text::CANCEL], 0);
+    let buttons = buttons(app, root, &[ok, text::cancel()], 0);
     app.set_root(root);
     app.set_focus(Some(field));
     Built {
@@ -173,29 +173,29 @@ pub fn conflict(app: &mut App, name: &str, folders: bool, new: &Side, old: &Side
     };
     app.add_child(body, Label::paragraph(&heading).style(LabelStyle::Heading));
     let text = if folders {
-        text::CONFLICT_MERGE_HINT
+        text::conflict_merge_hint()
     } else {
-        text::CONFLICT_REPLACE_HINT
+        text::conflict_replace_hint()
     };
     app.add_child(body, Label::paragraph(text).style(LabelStyle::Dim));
     app.add_child(body, Separator::horizontal());
-    side(app, body, text::CONFLICT_EXISTING, old);
-    side(app, body, text::CONFLICT_INCOMING, new);
+    side(app, body, text::conflict_existing(), old);
+    side(app, body, text::conflict_incoming(), new);
     app.add_child(body, Separator::horizontal());
-    let check = app.add_child(body, CheckBox::new(text::CONFLICT_FOR_ALL));
+    let check = app.add_child(body, CheckBox::new(text::conflict_for_all()));
     let replace = if folders {
-        text::CONFLICT_MERGE
+        text::conflict_merge()
     } else {
-        text::CONFLICT_REPLACE
+        text::conflict_replace()
     };
     let buttons = buttons(
         app,
         root,
         &[
             replace,
-            text::CONFLICT_SKIP,
-            text::CONFLICT_KEEP_BOTH,
-            text::CANCEL,
+            text::conflict_skip(),
+            text::conflict_keep_both(),
+            text::cancel(),
         ],
         2,
     );
@@ -222,10 +222,10 @@ pub fn job_error(app: &mut App, title: &str, name: &str, text: &str) -> Built {
         app,
         root,
         &[
-            text::ERROR_RETRY,
-            text::CONFLICT_SKIP,
-            text::ERROR_SKIP_ALL,
-            text::CANCEL,
+            text::error_retry(),
+            text::conflict_skip(),
+            text::error_skip_all(),
+            text::cancel(),
         ],
         0,
     );
@@ -264,10 +264,13 @@ pub fn job_row(app: &mut App, root: WidgetId, title: &str) -> (WidgetId, JobRow)
     let col = app.add_child(row, Flex::column().spacing(4.0));
     app.update_props(col, |p| p.flex = 1.0);
     let title = app.add_child(col, Label::new(title).style(LabelStyle::Bold));
-    let current = app.add_child(col, Label::new(text::JOB_PREPARING).style(LabelStyle::Dim));
+    let current = app.add_child(
+        col,
+        Label::new(text::job_preparing()).style(LabelStyle::Dim),
+    );
     let bar = app.add_child(col, ProgressBar::new(None));
     let detail = app.add_child(col, Label::new(" ").style(LabelStyle::Dim));
-    let cancel = app.add_child(row, Button::new(text::CANCEL));
+    let cancel = app.add_child(row, Button::new(text::cancel()));
     (
         row,
         JobRow {
@@ -302,14 +305,15 @@ pub fn chooser(
         .collect();
     let list = app.add_child(
         body,
-        ListView::new(VecModel::new(rows)).columns(vec![Column::new(text::CHOOSER_COLUMN, 360.0)]),
+        ListView::new(VecModel::new(rows))
+            .columns(vec![Column::new(text::chooser_column(), 360.0)]),
     );
     app.update_props(list, |p| {
         p.flex = 1.0;
         p.min = Size::new(320.0, 200.0);
     });
     let check = app.add_child(body, CheckBox::new(&text::always_use_for(kind)));
-    let buttons = buttons(app, root, &[text::OPEN_BUTTON, text::CANCEL], 0);
+    let buttons = buttons(app, root, &[text::open_button(), text::cancel()], 0);
     app.set_root(root);
     app.set_focus(Some(list));
     Built {

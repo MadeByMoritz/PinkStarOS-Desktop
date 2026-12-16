@@ -12,6 +12,8 @@ use pinkstar_portal::{
     channel_frontend, Bus, CastInfo, CompositorScreenshot, DialogFrontend, RunningCast,
     ScreenCastSource, Service, ServiceConfig, ShareTarget,
 };
+use pinkstar_settings::{language, Store};
+use pinkstar_xdg::BaseDirs;
 
 fn init_logging() {
     use tracing_subscriber::{fmt, prelude::*, EnvFilter};
@@ -78,12 +80,9 @@ fn start(frontend: Option<Arc<dyn DialogFrontend>>) -> Result<Service, String> {
 fn main() -> ExitCode {
     init_logging();
     pinkstar_i18n::add_catalog(pinkstar_dialogs::CATALOG_EN);
-    let settings = pinkstar_settings::Store::from_base(&pinkstar_xdg::BaseDirs::from_process())
-        .load::<pinkstar_settings::DesktopSettings>()
-        .value;
-    pinkstar_i18n::set_language(pinkstar_i18n::resolve_from_env(
-        settings.locale.language.as_str(),
-    ));
+    pinkstar_i18n::add_catalog(pinkstar_files_app::CATALOG_EN);
+    let store = Store::from_base(&BaseDirs::from_process());
+    language::apply(&store);
     let (frontend, events) = match channel_frontend() {
         Ok(c) => c,
         Err(e) => {
@@ -95,7 +94,9 @@ fn main() -> ExitCode {
     let shown = wayland::run(|rt| {
         rt.stay_without_windows();
         chooser::install(rt)?;
-        rt.add_fd(events, |rt, events| {
+        rt.add_fd(events, move |rt, events| {
+            // The service outlives changes of the settings.
+            language::apply(&store);
             for event in events.drain() {
                 chooser::handle(rt, event);
             }

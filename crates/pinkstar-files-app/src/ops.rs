@@ -43,14 +43,14 @@ impl Kind {
     /// Title of the progress window.
     pub fn title(&self) -> &'static str {
         match self {
-            Kind::Copy { .. } => text::OP_COPY,
-            Kind::Move { .. } => text::OP_MOVE,
-            Kind::Trash(_) => text::OP_TRASH,
-            Kind::Delete(_) | Kind::Purge(_) => text::OP_DELETE,
-            Kind::Restore(_) => text::OP_RESTORE,
-            Kind::EmptyTrash => text::OP_EMPTY_TRASH,
-            Kind::Undo(_) => text::OP_UNDO,
-            Kind::Redo(_) => text::OP_REDO,
+            Kind::Copy { .. } => text::op_copy(),
+            Kind::Move { .. } => text::op_move(),
+            Kind::Trash(_) => text::op_trash(),
+            Kind::Delete(_) | Kind::Purge(_) => text::op_delete(),
+            Kind::Restore(_) => text::op_restore(),
+            Kind::EmptyTrash => text::op_empty_trash(),
+            Kind::Undo(_) => text::op_undo(),
+            Kind::Redo(_) => text::op_redo(),
         }
     }
 }

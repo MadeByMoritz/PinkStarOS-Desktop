@@ -4,6 +4,7 @@
 //! so a change from the keyboard, the panel or another program shows the
 //! same way; the first snapshot after start never shows anything.
 
+use pinkstar_i18n::tr;
 use std::time::{Duration, Instant};
 
 /// How long the display stays after the last change.
@@ -49,14 +50,14 @@ impl OsdKind {
 
     pub fn text(&self) -> String {
         match self {
-            OsdKind::Volume { muted: true, .. } => "Stumm".into(),
+            OsdKind::Volume { muted: true, .. } => tr("Stumm").into(),
             OsdKind::Volume { level, .. } => super::status::percent(*level),
-            OsdKind::Microphone { muted: true } => "Mikrofon stumm".into(),
-            OsdKind::Microphone { muted: false } => "Mikrofon an".into(),
+            OsdKind::Microphone { muted: true } => tr("Mikrofon stumm").into(),
+            OsdKind::Microphone { muted: false } => tr("Mikrofon an").into(),
             OsdKind::Brightness(v) => super::status::percent(*v),
-            OsdKind::Layout(l) => format!("Tastatur: {}", l.to_uppercase()),
-            OsdKind::CapsLock(true) => "Feststelltaste an".into(),
-            OsdKind::CapsLock(false) => "Feststelltaste aus".into(),
+            OsdKind::Layout(l) => tr!("Tastatur: {belegung}", belegung = l.to_uppercase()),
+            OsdKind::CapsLock(true) => tr("Feststelltaste an").into(),
+            OsdKind::CapsLock(false) => tr("Feststelltaste aus").into(),
         }
     }
 }

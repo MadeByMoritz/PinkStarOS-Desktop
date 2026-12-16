@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 pinkstar-kit.workspace = true
+pinkstar-i18n = { path = "../pinkstar-i18n" }
 pinkstar-files = { path = "../pinkstar-files" }
 pinkstar-xdg = { path = "../pinkstar-xdg" }
 pinkstar-settings = { path = "../pinkstar-settings" }

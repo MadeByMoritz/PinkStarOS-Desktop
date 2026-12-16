@@ -28,11 +28,19 @@ use pinkstar_ipc::{Request, StateData};
 use pinkstar_session::bus::Bus;
 use pinkstar_session::supervise::{Exit, Policy, Restart, Supervisor};
 use pinkstar_session::{config, env, files};
+use pinkstar_settings::{language, DesktopSettings, Store};
 use pinkstar_xdg::{BaseDirs, Env};
 use rustix::event::{poll, PollFd, PollFlags};
 use rustix::process::{pidfd_open, Pid, PidfdFlags};
 use tracing::{error, info, warn};
 use tracing_subscriber::prelude::*;
+
+/// Started over D-Bus for this session; they hold its display.
+const DESKTOP_SERVICES: &[&str] = &[
+    "xdg-desktop-portal.service",
+    "xdg-desktop-portal-gtk.service",
+    "pinkstar-portal.service",
+];
 
 const SIGNALS: [libc::c_int; 3] = [libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
 
@@ -210,6 +218,17 @@ fn run() -> Result<ExitCode, String> {
         env: env::changes(&current, &manager_env),
         children: HashMap::new(),
     };
+    let setting = Store::from_base(&base)
+        .load::<DesktopSettings>()
+        .value
+        .locale
+        .language;
+    let wanted = language::variable(setting);
+    if !wanted.is_empty() {
+        session
+            .env
+            .insert(language::VARIABLE.to_owned(), wanted.to_owned());
+    }
     match files::install_gtk4_css(&base) {
         Ok(Some(path)) => info!(path = %path.display(), "GTK 4 style sheet installed"),
         Ok(None) => {}
@@ -400,6 +419,7 @@ fn run() -> Result<ExitCode, String> {
     }
     if let Some(bus) = &bus {
         bus.unexport(env::SESSION_ONLY);
+        bus.stop(DESKTOP_SERVICES);
     }
     info!("session ended");
     Ok(match comp_status {

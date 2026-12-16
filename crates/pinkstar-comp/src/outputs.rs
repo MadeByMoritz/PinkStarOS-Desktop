@@ -343,15 +343,18 @@ pub fn plan(heads: &[HeadFacts], changes: &[HeadChange]) -> Result<Vec<HeadFacts
 /// A sensible scale for a screen nobody configured yet, from its pixel
 /// density. Screens that do not tell their size (or tell nonsense, like
 /// projectors and many TVs) get 1.
-pub fn default_scale(mode: Mode, size_mm: (i32, i32)) -> f64 {
+pub fn default_scale(name: &str, mode: Mode, size_mm: (i32, i32)) -> f64 {
     let (w_mm, h_mm) = size_mm;
     if w_mm < 100 || h_mm < 60 || mode.size.w <= 0 || mode.size.h <= 0 {
         return 1.0;
     }
     let dpi = f64::from(mode.size.w) / (f64::from(w_mm) / 25.4);
-    // 108 dpi is about where a classic desktop monitor sits; steps of a
-    // quarter keep text crisp enough and are what the settings offer.
-    let wanted = dpi / 108.0;
+    // 108 dpi is about where a classic desktop monitor sits. The screen of
+    // a laptop is closer to the eyes: there 135 dpi look the same, and a
+    // 14" Full HD panel keeps its size. Steps of a quarter keep text crisp
+    // enough and are what the settings offer.
+    let built_in = ["eDP", "LVDS", "DSI"].iter().any(|p| name.starts_with(p));
+    let wanted = dpi / if built_in { 135.0 } else { 108.0 };
     let mut scale = 1.0;
     for step in [1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
         if wanted >= step {
@@ -578,7 +581,7 @@ impl Comp {
                 // Virtual outputs have no size; they keep the scale they
                 // were created with.
                 Some(mode) if physical.w > 0 && physical.h > 0 => {
-                    default_scale(mode, (physical.w, physical.h))
+                    default_scale(&name, mode, (physical.w, physical.h))
                 }
                 _ => output.current_scale().fractional_scale(),
             }
@@ -1286,25 +1289,30 @@ mod tests {
     fn default_scales_by_density() {
         let cases = [
             // 24" Full HD, 27" 1440p: classic desktop density.
-            ((1920, 1080), (531, 299), 1.0),
-            ((2560, 1440), (597, 336), 1.0),
-            // 14" Full HD laptop.
-            ((1920, 1080), (309, 174), 1.25),
+            ("DP-1", (1920, 1080), (531, 299), 1.0),
+            ("DP-1", (2560, 1440), (597, 336), 1.0),
+            // 14" Full HD, in a laptop and as a portable monitor.
+            ("eDP-1", (1920, 1080), (309, 174), 1.0),
+            ("HDMI-A-1", (1920, 1080), (309, 174), 1.25),
             // 27" 4K.
-            ((3840, 2160), (597, 336), 1.5),
+            ("DP-1", (3840, 2160), (597, 336), 1.5),
             // 13.3" 2560x1600 and 14" 2880x1800 laptops.
-            ((2560, 1600), (286, 179), 2.0),
-            ((2880, 1800), (302, 189), 2.0),
+            ("eDP-1", (2560, 1600), (286, 179), 1.5),
+            ("eDP-1", (2880, 1800), (302, 189), 1.75),
             // 15.6" 4K laptop.
-            ((3840, 2160), (344, 194), 2.5),
+            ("eDP-1", (3840, 2160), (344, 194), 2.0),
             // No size, or the aspect ratio instead of a size (TVs).
-            ((1920, 1080), (0, 0), 1.0),
-            ((3840, 2160), (16, 9), 1.0),
+            ("HDMI-A-1", (1920, 1080), (0, 0), 1.0),
+            ("HDMI-A-1", (3840, 2160), (16, 9), 1.0),
             // Small and dense, but too few pixels to scale up.
-            ((1024, 600), (154, 90), 1.0),
+            ("DSI-1", (1024, 600), (154, 90), 1.0),
         ];
-        for ((w, h), mm, want) in cases {
-            assert_eq!(default_scale(mode(w, h, 60), mm), want, "{w}x{h} on {mm:?}");
+        for (name, (w, h), mm, want) in cases {
+            assert_eq!(
+                default_scale(name, mode(w, h, 60), mm),
+                want,
+                "{name} {w}x{h} on {mm:?}"
+            );
         }
     }
 

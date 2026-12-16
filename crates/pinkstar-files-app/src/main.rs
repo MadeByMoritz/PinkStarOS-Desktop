@@ -6,6 +6,8 @@ use std::process::ExitCode;
 use pinkstar_files_app::ui::files::Files;
 use pinkstar_files_app::{args, text};
 use pinkstar_kit::wayland;
+use pinkstar_settings::{language, Store};
+use pinkstar_xdg::BaseDirs;
 use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
@@ -15,18 +17,20 @@ fn main() -> ExitCode {
         )
         .with_writer(std::io::stderr)
         .init();
+    pinkstar_i18n::add_catalog(pinkstar_files_app::CATALOG_EN);
+    language::apply(&Store::from_base(&BaseDirs::from_process()));
     let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
     let home = std::env::var_os("HOME").map_or_else(|| cwd.clone(), Into::into);
     let opts = match args::parse(std::env::args().skip(1), &cwd, &home) {
         Ok(o) => o,
         Err(e) => {
             eprintln!("pinkstar-files: {e}");
-            eprintln!("{}", text::CLI_USAGE);
+            eprintln!("{}", text::cli_usage());
             return ExitCode::from(2);
         }
     };
     if opts.help {
-        print!("{}", text::CLI_USAGE);
+        print!("{}", text::cli_usage());
         return ExitCode::SUCCESS;
     }
     let files = Files::new(opts);

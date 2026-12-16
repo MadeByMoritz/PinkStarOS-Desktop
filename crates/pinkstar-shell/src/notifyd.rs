@@ -4,6 +4,7 @@
 //! top right corner and the on-screen display for volume, brightness,
 //! keyboard layout and Caps Lock at the bottom centre.
 
+use pinkstar_i18n::tr;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use pinkstar_kit::geom::Size;
@@ -182,7 +183,7 @@ impl Notifyd {
         CardView {
             id: n.id,
             app: if n.app_name.is_empty() {
-                "Benachrichtigung".into()
+                tr("Benachrichtigung").into()
             } else {
                 n.app_name.clone()
             },

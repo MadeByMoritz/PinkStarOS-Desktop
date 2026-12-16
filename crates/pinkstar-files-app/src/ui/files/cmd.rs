@@ -229,7 +229,7 @@ impl Files {
         if let Some(app_id) = cmd.strip_prefix("open-with:") {
             let files: Vec<PathBuf> = self.picked(rt, wi).into_iter().map(|p| p.path).collect();
             if let Err(e) = self.launcher.open_with(app_id, &files) {
-                self.message(rt, "dialog-error", text::ERR_OPEN, &e);
+                self.message(rt, "dialog-error", text::err_open(), &e);
             }
             return;
         }
@@ -330,7 +330,7 @@ impl Files {
                 };
                 if let Some(d) = dir {
                     if let Err(e) = self.launcher.open_terminal(&d) {
-                        self.message(rt, "dialog-error", text::ERR_TERMINAL, &e);
+                        self.message(rt, "dialog-error", text::err_terminal(), &e);
                     }
                 }
             }
@@ -579,7 +579,7 @@ impl Files {
                 self.message(
                     rt,
                     "dialog-error",
-                    text::ERR_NO_PLACE,
+                    text::err_no_place(),
                     &text::not_found(p.display()),
                 );
             }
@@ -591,8 +591,8 @@ impl Files {
             None => self.message(
                 rt,
                 "dialog-error",
-                text::ERR_ADDRESS,
-                text::ERR_ADDRESS_HINT,
+                text::err_address(),
+                text::err_address_hint(),
             ),
         }
         let ids = self.wins[wi].ids;
@@ -634,7 +634,7 @@ impl Files {
         }
         if !opened.errors.is_empty() {
             let text = opened.errors.join("\n");
-            self.message(rt, "dialog-error", text::ERR_OPEN_SOME, &text);
+            self.message(rt, "dialog-error", text::err_open_some(), &text);
         }
     }
 
@@ -762,9 +762,9 @@ impl Files {
             return;
         }
         let base = if folder {
-            text::NEW_FOLDER_NAME
+            text::new_folder_name()
         } else {
-            text::NEW_FILE_NAME
+            text::new_file_name()
         };
         let target = unique_name(&dir, OsStr::new(base), folder);
         let Some(name) = target.file_name().map(OsStr::to_os_string) else {
@@ -795,9 +795,9 @@ impl Files {
                 rt,
                 "dialog-error",
                 if folder {
-                    text::ERR_NEW_FOLDER
+                    text::err_new_folder()
                 } else {
-                    text::ERR_NEW_FILE
+                    text::err_new_file()
                 },
                 &errors::io_text(&e),
             ),
@@ -833,7 +833,7 @@ impl Files {
                 } else {
                     errors::io_text(&e)
                 };
-                self.message(rt, "dialog-error", text::ERR_RENAME, &text);
+                self.message(rt, "dialog-error", text::err_rename(), &text);
             }
         }
     }

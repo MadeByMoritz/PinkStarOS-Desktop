@@ -16,6 +16,7 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 
+use pinkstar_i18n::{language, Language};
 use pinkstar_ipc::Event;
 use pinkstar_xdg::{BaseDirs, UserDir, UserDirs};
 use smithay::input::pointer::CursorIcon;
@@ -26,8 +27,14 @@ use tracing::{info, warn};
 use crate::layout::Rect;
 use crate::state::Comp;
 
-/// Folder below the pictures directory.
-pub const SUBDIR: &str = "Bildschirmfotos";
+/// Folder below the pictures directory and the start of the file names,
+/// in the language of the desktop.
+fn names() -> (&'static str, &'static str) {
+    match language() {
+        Language::German => ("Bildschirmfotos", "Bildschirmfoto"),
+        Language::English => ("Screenshots", "Screenshot"),
+    }
+}
 
 /// Data the compositor offers on the clipboard.
 #[derive(Debug, Clone)]
@@ -45,14 +52,17 @@ pub fn directory(base: &BaseDirs) -> PathBuf {
         .get(UserDir::Pictures)
         .map(Path::to_path_buf)
         .unwrap_or_else(|| {
-            let english = base.home.join("Pictures");
-            if english.is_dir() && !base.home.join("Bilder").is_dir() {
-                english
-            } else {
-                base.home.join("Bilder")
+            // Nothing configured: the folder there is, else the one of the
+            // language.
+            let (german, english) = (base.home.join("Bilder"), base.home.join("Pictures"));
+            match (german.is_dir(), english.is_dir(), language()) {
+                (true, false, _) => german,
+                (false, true, _) => english,
+                (_, _, Language::German) => german,
+                (_, _, Language::English) => english,
             }
         });
-    pictures.join(SUBDIR)
+    pictures.join(names().0)
 }
 
 /// Local date and time as (year, month, day, hour, minute, second).
@@ -83,7 +93,8 @@ pub fn local_now() -> (i32, u32, u32, u32, u32, u32) {
 /// `Bildschirmfoto_2026-12-15_12-30-05.png`, with `-2`, `-3` ... if taken.
 pub fn file_path(dir: &Path, time: (i32, u32, u32, u32, u32, u32)) -> PathBuf {
     let (y, mo, d, h, mi, s) = time;
-    let stem = format!("Bildschirmfoto_{y:04}-{mo:02}-{d:02}_{h:02}-{mi:02}-{s:02}");
+    let name = names().1;
+    let stem = format!("{name}_{y:04}-{mo:02}-{d:02}_{h:02}-{mi:02}-{s:02}");
     let mut path = dir.join(format!("{stem}.png"));
     let mut n = 2;
     while path.exists() {
@@ -212,7 +223,9 @@ impl Comp {
     }
 
     fn save_pixels(&mut self, width: u32, height: u32, pixels: Vec<u8>) -> Result<(), String> {
-        let dir = directory(&BaseDirs::from_process());
+        let base = BaseDirs::from_process();
+        pinkstar_settings::language::apply(&pinkstar_settings::Store::from_base(&base));
+        let dir = directory(&base);
         let path = file_path(&dir, local_now());
         let tx = self
             .screenshot_jobs()

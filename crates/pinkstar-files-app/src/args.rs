@@ -72,11 +72,11 @@ pub fn parse(
             "--stats" => o.stats = true,
             "--mock-drives" => o.mock_drives = true,
             "--select" => {
-                let v = args.next().ok_or(text::CLI_SELECT_NEEDS_FILE)?;
+                let v = args.next().ok_or(text::cli_select_needs_file())?;
                 o.starts.push(start_for(&v, cwd, home, true)?);
             }
             "--quit-after" => {
-                let v = args.next().ok_or(text::CLI_QUIT_NEEDS_MS)?;
+                let v = args.next().ok_or(text::cli_quit_needs_ms())?;
                 let ms = v.parse().map_err(|_| text::cli_bad_duration(&v))?;
                 o.quit_after = Some(Duration::from_millis(ms));
             }

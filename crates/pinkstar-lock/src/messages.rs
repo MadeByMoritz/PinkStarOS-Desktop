@@ -6,10 +6,16 @@
 //! `pam_unix` are translated here. Unknown texts pass through unchanged.
 
 use pinkstar_auth::FailureReason;
-use pinkstar_i18n::Language;
+use pinkstar_i18n::{mark, Language};
+
+/// The language before anything else is known, for the command line.
+pub fn early() {
+    pinkstar_i18n::add_catalog(crate::CATALOG_EN);
+    pinkstar_i18n::add_catalog(pinkstar_shell::CATALOG_EN);
+    pinkstar_settings::language::apply(&pinkstar_settings::Store::from_env());
+}
 
 pub fn init(desktop: &pinkstar_settings::DesktopSettings, layouts: &[String]) {
-    pinkstar_i18n::add_catalog(include_str!("../en.toml"));
     let setting = desktop.locale.language.as_str();
     // The system greeter and the session can inherit different locales.
     // Honour explicit choices before using the German login default.
@@ -23,33 +29,30 @@ pub fn init(desktop: &pinkstar_settings::DesktopSettings, layouts: &[String]) {
 // Every visible text of the login view lives in this module, so the
 // translation into other languages has one place to start from.
 
-pub const PASSWORD: &str = "Passwort";
-pub const LOG_IN: &str = "Anmelden";
-pub const UNLOCK: &str = "Entsperren";
-pub const NEXT: &str = "Weiter";
-pub const RETRY: &str = "Erneut versuchen";
-pub const BACK: &str = "Zurück";
-pub const WAITING: &str = "Einen Moment …";
-pub const CAPS_LOCK: &str = "Die Feststelltaste ist aktiv.";
-pub const EXPIRED: &str = "Das Passwort ist abgelaufen. Bitte ein neues festlegen.";
-pub const SESSION_STARTING: &str = "Die Sitzung wird gestartet …";
-pub const REFUSED: &str = "Die Anmeldung ist gerade nicht möglich.";
-pub const NO_SERVICE: &str = "Der Anmeldedienst ist nicht erreichbar.";
-pub const POWER_OFF: &str = "Ausschalten";
-pub const REBOOT: &str = "Neu starten";
-pub const CANCEL: &str = "Abbrechen";
-pub const POWER_OFF_QUESTION: &str = "Den Rechner jetzt ausschalten?";
-pub const REBOOT_QUESTION: &str = "Den Rechner jetzt neu starten?";
-pub const POWER_FAILED: &str = "Der Rechner lässt sich gerade nicht ausschalten.";
-pub const SESSION: &str = "Sitzung";
-pub const KEYBOARD: &str = "Tastaturbelegung";
-pub const KEYBOARD_SEVERAL: &str = "Tastaturbelegungen";
-pub const ON_BATTERY: &str = "Akku";
-pub const CHARGING: &str = "Akku wird geladen";
-pub const WIRED: &str = "Kabelnetz verbunden";
-pub const WIRELESS: &str = "WLAN verbunden";
-pub const OFFLINE: &str = "Kein Netz";
-pub const LOCKED_TITLE: &str = "Gesperrt";
+pub const PASSWORD: &str = mark("Passwort");
+pub const LOG_IN: &str = mark("Anmelden");
+pub const UNLOCK: &str = mark("Entsperren");
+pub const NEXT: &str = mark("Weiter");
+pub const RETRY: &str = mark("Erneut versuchen");
+pub const BACK: &str = mark("Zurück");
+pub const WAITING: &str = mark("Einen Moment …");
+pub const CAPS_LOCK: &str = mark("Die Feststelltaste ist aktiv.");
+pub const EXPIRED: &str = mark("Das Passwort ist abgelaufen. Bitte ein neues festlegen.");
+pub const SESSION_STARTING: &str = mark("Die Sitzung wird gestartet …");
+pub const REFUSED: &str = mark("Die Anmeldung ist gerade nicht möglich.");
+pub const NO_SERVICE: &str = mark("Der Anmeldedienst ist nicht erreichbar.");
+pub const POWER_OFF: &str = mark("Ausschalten");
+pub const REBOOT: &str = mark("Neu starten");
+pub const CANCEL: &str = mark("Abbrechen");
+pub const POWER_OFF_QUESTION: &str = mark("Den Rechner jetzt ausschalten?");
+pub const REBOOT_QUESTION: &str = mark("Den Rechner jetzt neu starten?");
+pub const POWER_FAILED: &str = mark("Der Rechner lässt sich gerade nicht ausschalten.");
+pub const SESSION: &str = mark("Sitzung");
+pub const KEYBOARD: &str = mark("Tastaturbelegung");
+pub const KEYBOARD_SEVERAL: &str = mark("Tastaturbelegungen");
+pub const ON_BATTERY: &str = mark("Akku");
+pub const CHARGING: &str = mark("Akku wird geladen");
+pub const LOCKED_TITLE: &str = mark("Gesperrt");
 
 /// Battery charge as shown in the bar.
 pub fn percent(value: f64) -> String {
@@ -59,15 +62,17 @@ pub fn percent(value: f64) -> String {
 /// What the card says after a failed attempt.
 pub fn failure_text(reason: FailureReason) -> &'static str {
     match reason {
-        FailureReason::BadCredentials => "Das Passwort ist falsch. Bitte erneut versuchen.",
+        FailureReason::BadCredentials => mark("Das Passwort ist falsch. Bitte erneut versuchen."),
         FailureReason::TooManyAttempts => {
-            "Zu viele Fehlversuche. Bitte später noch einmal versuchen."
+            mark("Zu viele Fehlversuche. Bitte später noch einmal versuchen.")
         }
-        FailureReason::AccountExpired => "Dieses Konto ist gesperrt oder abgelaufen.",
-        FailureReason::AccessDenied => "Für dieses Konto ist die Anmeldung gerade nicht erlaubt.",
-        FailureReason::PasswordChangeFailed => "Das Passwort konnte nicht geändert werden.",
-        FailureReason::Cancelled => "Die Anmeldung wurde abgebrochen.",
-        FailureReason::ServiceUnavailable => "Der Anmeldedienst ist nicht erreichbar.",
+        FailureReason::AccountExpired => mark("Dieses Konto ist gesperrt oder abgelaufen."),
+        FailureReason::AccessDenied => {
+            mark("Für dieses Konto ist die Anmeldung gerade nicht erlaubt.")
+        }
+        FailureReason::PasswordChangeFailed => mark("Das Passwort konnte nicht geändert werden."),
+        FailureReason::Cancelled => mark("Die Anmeldung wurde abgebrochen."),
+        FailureReason::ServiceUnavailable => mark("Der Anmeldedienst ist nicht erreichbar."),
     }
 }
 
@@ -75,16 +80,18 @@ pub fn failure_text(reason: FailureReason) -> &'static str {
 pub fn prompt_label(text: &str) -> String {
     let key = normalize(text);
     let known = match key.as_str() {
-        "password" | "passwort" | "unix password" => Some("Passwort"),
+        "password" | "passwort" | "unix password" => Some(mark("Passwort")),
         "current password" | "(current) unix password" | "current unix password" => {
-            Some("Aktuelles Passwort")
+            Some(mark("Aktuelles Passwort"))
         }
-        "new password" | "new unix password" | "enter new unix password" => Some("Neues Passwort"),
+        "new password" | "new unix password" | "enter new unix password" => {
+            Some(mark("Neues Passwort"))
+        }
         "retype new password"
         | "retype new unix password"
         | "repeat new password"
-        | "confirm new password" => Some("Neues Passwort wiederholen"),
-        "login" | "username" | "user name" | "benutzername" => Some("Benutzername"),
+        | "confirm new password" => Some(mark("Neues Passwort wiederholen")),
+        "login" | "username" | "user name" | "benutzername" => Some(mark("Benutzername")),
         _ => None,
     };
     match known {
@@ -97,17 +104,19 @@ pub fn prompt_label(text: &str) -> String {
 pub fn pam_message(text: &str) -> String {
     let key = normalize(text);
     let known = if key.starts_with("you are required to change your password immediately") {
-        Some("Das Passwort ist abgelaufen und muss jetzt geändert werden.")
+        Some(mark(
+            "Das Passwort ist abgelaufen und muss jetzt geändert werden.",
+        ))
     } else if key.starts_with("sorry, passwords do not match")
         || key.starts_with("passwords don't match")
     {
-        Some("Die Passwörter stimmen nicht überein.")
+        Some(mark("Die Passwörter stimmen nicht überein."))
     } else if key.starts_with("password unchanged") {
-        Some("Das neue Passwort muss sich vom alten unterscheiden.")
+        Some(mark("Das neue Passwort muss sich vom alten unterscheiden."))
     } else if key.starts_with("bad password") || key.contains("password is too") {
         None
     } else if key.starts_with("authentication token manipulation error") {
-        Some("Das Passwort konnte nicht geändert werden.")
+        Some(mark("Das Passwort konnte nicht geändert werden."))
     } else {
         None
     };

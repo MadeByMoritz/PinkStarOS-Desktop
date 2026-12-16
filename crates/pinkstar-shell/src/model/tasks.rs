@@ -5,6 +5,7 @@
 //! IPC events. Every user gesture becomes an action string of
 //! `pinkstar-ipc`, so the widgets never talk to the compositor themselves.
 
+use pinkstar_i18n::tr;
 use pinkstar_ipc::{Action, Event, OutputInfo, StateData, WindowInfo};
 
 /// Number of desktops the switcher shows.
@@ -249,7 +250,7 @@ impl TaskModel {
         let mut rows = Vec::new();
         let desktops = (1..=DESKTOPS)
             .map(|d| MenuRow {
-                label: format!("Desktop {d}"),
+                label: tr!("Desktop {d}", d = d),
                 command: act(Action::MoveToDesktop(d)),
                 checked: Some(w.desktop == d),
                 enabled: w.desktop != d,
@@ -257,38 +258,41 @@ impl TaskModel {
             })
             .collect();
         rows.push(MenuRow {
-            label: "Auf Desktop verschieben".into(),
+            label: tr("Auf Desktop verschieben").into(),
             command: String::new(),
             checked: None,
             enabled: true,
             children: desktops,
         });
         rows.push(MenuRow::check(
-            "Schwebend",
+            tr("Schwebend"),
             act(Action::ToggleFloating),
             w.floating,
         ));
         rows.push(MenuRow::check(
-            "Immer im Vordergrund",
+            tr("Immer im Vordergrund"),
             act(Action::KeepAbove),
             w.keep_above,
         ));
         rows.push(MenuRow::separator());
         if w.minimized {
-            rows.push(MenuRow::plain("Wiederherstellen", act(Action::Activate)));
+            rows.push(MenuRow::plain(
+                tr("Wiederherstellen"),
+                act(Action::Activate),
+            ));
         } else {
-            rows.push(MenuRow::plain("Minimieren", act(Action::Minimize)));
+            rows.push(MenuRow::plain(tr("Minimieren"), act(Action::Minimize)));
         }
         rows.push(MenuRow::plain(
             if w.maximized {
-                "Maximierung aufheben"
+                tr("Maximierung aufheben")
             } else {
-                "Maximieren"
+                tr("Maximieren")
             },
             act(Action::Maximize),
         ));
         rows.push(MenuRow::separator());
-        rows.push(MenuRow::plain("Schließen", act(Action::Close)));
+        rows.push(MenuRow::plain(tr("Schließen"), act(Action::Close)));
         rows
     }
 }

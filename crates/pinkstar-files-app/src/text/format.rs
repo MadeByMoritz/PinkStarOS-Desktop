@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! German texts for sizes, dates, counts and permissions.
+//! Texts for sizes, dates, counts and permissions.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pinkstar_files::sys::LocalDateTime;
+use pinkstar_i18n::{language, tr, trn, Language};
+
+/// A number with a point as its decimal sign in the way of the language.
+fn decimal(text: String) -> String {
+    match language() {
+        Language::German => text.replace('.', ","),
+        Language::English => text,
+    }
+}
 
 /// Size with decimal units and a German decimal comma: one decimal below
 /// 100 units ("1,2 MB", "12,4 GB"), whole numbers above ("184 kB").
 pub fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["kB", "MB", "GB", "TB", "PB"];
     if bytes < 1000 {
-        return if bytes == 1 {
-            "1 Byte".to_owned()
-        } else {
-            format!("{bytes} Bytes")
-        };
+        return trn!("{n} Byte", "{n} Bytes", bytes);
     }
     let mut v = bytes as f64 / 1000.0;
     let mut unit = 0;
@@ -23,7 +28,7 @@ pub fn size(bytes: u64) -> String {
         unit += 1;
     }
     if v < 99.95 {
-        format!("{:.1} {}", v, UNITS[unit]).replace('.', ",")
+        decimal(format!("{:.1} {}", v, UNITS[unit]))
     } else {
         format!("{v:.0} {}", UNITS[unit])
     }
@@ -35,7 +40,10 @@ pub fn bytes_exact(bytes: u64) -> String {
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('.');
+            out.push(match language() {
+                Language::German => '.',
+                Language::English => ',',
+            });
         }
         out.push(c);
     }
@@ -75,18 +83,23 @@ fn day_number(year: i32, month: u8, day: u8) -> i64 {
 pub fn date_relative(t: &LocalDateTime, now: &LocalDateTime) -> String {
     let days = day_number(now.year, now.month, now.day) - day_number(t.year, t.month, t.day);
     match days {
-        0 => format!("Heute, {:02}:{:02}", t.hour, t.minute),
-        1 => format!("Gestern, {:02}:{:02}", t.hour, t.minute),
+        0 => tr!("Heute, {uhrzeit}", uhrzeit = clock(t)),
+        1 => tr!("Gestern, {uhrzeit}", uhrzeit = clock(t)),
         _ => date_full(t),
     }
 }
 
 /// "12.03.2003 09:14".
 pub fn date_full(t: &LocalDateTime) -> String {
-    format!(
-        "{:02}.{:02}.{:04} {:02}:{:02}",
-        t.day, t.month, t.year, t.hour, t.minute
-    )
+    match language() {
+        Language::German => format!("{:02}.{:02}.{:04} {}", t.day, t.month, t.year, clock(t)),
+        // Day and month cannot be mixed up this way round.
+        Language::English => format!("{:04}-{:02}-{:02} {}", t.year, t.month, t.day, clock(t)),
+    }
+}
+
+fn clock(t: &LocalDateTime) -> String {
+    format!("{:02}:{:02}", t.hour, t.minute)
 }
 
 /// Local date of a file time; `None` for times the C library cannot
@@ -97,11 +110,7 @@ pub fn local(t: SystemTime) -> Option<LocalDateTime> {
 
 /// "1 Objekt", "14 Objekte".
 pub fn objects(n: usize) -> String {
-    if n == 1 {
-        "1 Objekt".to_owned()
-    } else {
-        format!("{n} Objekte")
-    }
+    trn!("{n} Objekt", "{n} Objekte", n)
 }
 
 /// Left part of the status bar: the count, and the selection with its
@@ -114,7 +123,7 @@ pub fn status(
 ) -> String {
     let mut s = objects(total);
     if selected > 0 {
-        s.push_str(&format!(", {selected} ausgewählt"));
+        s.push_str(&tr!(", {n} ausgewählt", n = selected));
         // Folder sizes say nothing about their content; only files count.
         if selected > folders_selected {
             s.push_str(&format!(" ({})", size(selected_bytes)));
@@ -126,26 +135,29 @@ pub fn status(
 /// What one class of users may do, in words.
 pub fn access_words(read: bool, write: bool, exec: bool, dir: bool) -> &'static str {
     match (read, write, exec, dir) {
-        (_, _, _, true) if read && write && exec => "Inhalt ansehen und ändern",
-        (_, _, _, true) if read && exec => "Inhalt ansehen",
-        (_, _, _, true) if read => "Nur Namen auflisten",
-        (_, _, _, true) if exec => "Nur betreten",
-        (_, _, _, true) => "Kein Zugriff",
-        (true, true, _, false) => "Lesen und schreiben",
-        (true, false, _, false) => "Nur lesen",
-        (false, true, _, false) => "Nur schreiben",
-        (false, false, _, false) => "Kein Zugriff",
+        (_, _, _, true) if read && write && exec => tr("Inhalt ansehen und ändern"),
+        (_, _, _, true) if read && exec => tr("Inhalt ansehen"),
+        (_, _, _, true) if read => tr("Nur Namen auflisten"),
+        (_, _, _, true) if exec => tr("Nur betreten"),
+        (_, _, _, true) => tr("Kein Zugriff"),
+        (true, true, _, false) => tr("Lesen und schreiben"),
+        (true, false, _, false) => tr("Nur lesen"),
+        (false, true, _, false) => tr("Nur schreiben"),
+        (false, false, _, false) => tr("Kein Zugriff"),
     }
 }
 
 /// Remaining time of a job in words ("noch 3 Minuten").
 pub fn remaining(secs: u64) -> String {
     match secs {
-        0..=4 => "gleich fertig".to_owned(),
-        5..=59 => format!("noch {secs} Sekunden"),
-        60..=119 => "noch 1 Minute".to_owned(),
-        120..=3599 => format!("noch {} Minuten", secs / 60),
-        _ => format!("noch {} Std. {} Min.", secs / 3600, (secs % 3600) / 60),
+        0..=4 => tr("gleich fertig").to_owned(),
+        5..=59 => tr!("noch {n} Sekunden", n = secs),
+        60..=3599 => trn!("noch {n} Minute", "noch {n} Minuten", secs / 60),
+        _ => tr!(
+            "noch {h} Std. {m} Min.",
+            h = secs / 3600,
+            m = (secs % 3600) / 60
+        ),
     }
 }
 

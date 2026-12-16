@@ -14,7 +14,8 @@ use pinkstar_kit::widgets::{
 };
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_portal::{DialogResponse, ParentWindow, Reply, RequestId, RequestInfo, ShareTarget};
-use pinkstar_xdg::{AppIndex, BaseDirs, Env};
+use pinkstar_settings::{language, Store};
+use pinkstar_xdg::{AppIndex, BaseDirs};
 
 use crate::model::line;
 
@@ -148,7 +149,8 @@ pub fn present(
     let Some(state) = state() else {
         return;
     };
-    let apps = AppIndex::load(&BaseDirs::from_process(), &Env::from_process());
+    let base = BaseDirs::from_process();
+    let apps = AppIndex::load(&base, &language::environment(&Store::from_base(&base)));
     let items = items(&state, screens, windows, |id| {
         entry(&apps, id).and_then(|e| e.icon.clone())
     });

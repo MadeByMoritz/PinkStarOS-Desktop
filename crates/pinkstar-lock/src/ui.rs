@@ -300,8 +300,7 @@ pub fn watch_system(rt: &mut Runtime, shared: &Shared) {
                     with_screen(rt, &s, |screen, app| screen.set_battery(app, b));
                 }
                 SysEvent::Network(NetworkEvent::Changed(state)) => {
-                    let n = status::network(&state);
-                    with_screen(rt, &s, |screen, app| screen.set_network(app, n));
+                    with_screen(rt, &s, |screen, app| screen.set_network(app, state));
                 }
                 _ => {}
             }

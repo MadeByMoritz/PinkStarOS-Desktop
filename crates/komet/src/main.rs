@@ -8,8 +8,12 @@ use komet::config::{default_path, Config};
 use komet::strings::texts;
 use komet::window::{report, Komet};
 use pinkstar_kit::wayland;
+use pinkstar_settings::{language, Store};
+use pinkstar_xdg::BaseDirs;
 
 fn main() -> ExitCode {
+    pinkstar_i18n::add_catalog(komet::CATALOG_EN);
+    language::apply(&Store::from_base(&BaseDirs::from_process()));
     let args = match parse(std::env::args_os().skip(1)) {
         Parsed::Run(args) => args,
         Parsed::Help => {

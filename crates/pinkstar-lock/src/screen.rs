@@ -7,18 +7,20 @@
 
 use pinkstar_auth::protocol::Reply;
 use pinkstar_auth::Secret;
-use pinkstar_i18n::{language, set_language, tr, tr_text, Language};
+use pinkstar_i18n::{language, mark, set_language, tr, tr_text, Language};
 use pinkstar_kit::layout::{CrossAlign, Flex, Spacer};
 use pinkstar_kit::widgets::{
     Button, ButtonKind, ComboBox, Label, LabelStyle, Menu, MenuItem, MessageDialog, MessageKind,
 };
 use pinkstar_kit::{Action, ActionKind, App, Placement, WidgetId};
+use pinkstar_system::network::NetworkState;
 
 use crate::avatar::Picture;
 use crate::clock::LocalTime;
 use crate::flow::{Command, Flow, Mode, Notice, Stage, User};
 use crate::messages;
 use crate::password::PasswordField;
+use crate::status;
 use crate::view::{
     AvatarCache, Backdrop, Card, Hint, HintKind, Indicator, Strip, Tile, UserBadge, UserTiles,
 };
@@ -84,7 +86,8 @@ pub struct Screen {
     power_menu: Option<WidgetId>,
     layouts: Vec<String>,
     battery_tip: Option<String>,
-    network_tip: Option<String>,
+    /// Kept to name it again in another language.
+    network: NetworkState,
     caps: bool,
     badge_user: Option<usize>,
     focused_stage: Option<Stage>,
@@ -296,7 +299,7 @@ impl Screen {
             confirm: None,
             power_menu: None,
             layouts: spec.layouts.clone(),
-            network_tip: None,
+            network: NetworkState::default(),
             battery_tip: None,
             caps: false,
             badge_user: None,
@@ -357,14 +360,9 @@ impl Screen {
         set_indicator(app, self.ids.battery, battery);
     }
 
-    /// Network: icon name and tooltip, `None` without NetworkManager.
-    pub fn set_network(&mut self, app: &mut App, network: Option<(String, String)>) {
-        self.network_tip = network.as_ref().map(|(_, tip)| tip.clone());
-        set_indicator(
-            app,
-            self.ids.network,
-            network.map(|(icon, tip)| (icon, String::new(), tip)),
-        );
+    pub fn set_network(&mut self, app: &mut App, network: NetworkState) {
+        self.network = network;
+        set_indicator(app, self.ids.network, status::network(&self.network));
     }
 
     /// A message from the authentication backend.
@@ -463,9 +461,9 @@ impl Screen {
         let ids = self.ids;
         let mut tip =
             |id, text: &str| app.update_props(id, |p| p.tooltip = Some(tr_text(text).into()));
-        tip(ids.language, "Sprache");
+        tip(ids.language, mark("Sprache"));
         if let Some(id) = ids.power {
-            tip(id, "Ein/Aus");
+            tip(id, mark("Ein/Aus"));
         }
         if let Some(id) = ids.session {
             tip(id, messages::SESSION);
@@ -487,9 +485,7 @@ impl Screen {
         if let Some(text) = &self.battery_tip {
             tip(ids.battery, text);
         }
-        if let Some(text) = &self.network_tip {
-            tip(ids.network, text);
-        }
+        set_indicator(app, ids.network, status::network(&self.network));
     }
 
     // Only change presentation. Rebuilding the view would lose input and

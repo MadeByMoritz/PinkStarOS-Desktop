@@ -122,7 +122,7 @@ impl Files {
                 m.set_sort(sort);
                 m.set_show_hidden(hidden);
                 v.set_dir(cx, dir, trash);
-                v.set_placeholder(cx, text::LOADING);
+                v.set_placeholder(cx, text::loading());
                 v.refresh(cx);
             });
         }
@@ -208,11 +208,11 @@ impl Files {
                     tracing::debug!("{unreadable} entries unreadable");
                 }
                 placeholder = Some(if searching {
-                    text::NOTHING_FOUND.to_owned()
+                    text::nothing_found().to_owned()
                 } else if tab.location.is_trash() {
-                    text::TRASH_EMPTY.to_owned()
+                    text::trash_empty().to_owned()
                 } else {
-                    text::FOLDER_EMPTY.to_owned()
+                    text::folder_empty().to_owned()
                 });
             }
             LoadMsg::Failed { error, .. } => {
@@ -374,8 +374,8 @@ impl Files {
             v.set_mode(cx, mode);
             let text = match (&error, loading) {
                 (Some(e), _) => text::folder_unreadable(e),
-                (None, true) => text::LOADING.to_owned(),
-                (None, false) if v.model().is_empty() => text::FOLDER_EMPTY.to_owned(),
+                (None, true) => text::loading().to_owned(),
+                (None, false) if v.model().is_empty() => text::folder_empty().to_owned(),
                 _ => String::new(),
             };
             v.set_placeholder(cx, &text);
@@ -526,7 +526,7 @@ impl Files {
                         v.reveal(cx, p);
                     }
                     let empty = v.model().is_empty();
-                    v.set_placeholder(cx, if empty { text::FOLDER_EMPTY } else { "" });
+                    v.set_placeholder(cx, if empty { text::folder_empty() } else { "" });
                     v.refresh(cx);
                     found
                 });
@@ -684,7 +684,7 @@ impl Files {
         self.view(rt, wi, |v, cx| {
             v.model_mut().clear();
             v.set_dir(cx, None, false);
-            v.set_placeholder(cx, text::SEARCHING);
+            v.set_placeholder(cx, text::searching());
             v.refresh(cx);
         });
         let src = self.sources.clone();

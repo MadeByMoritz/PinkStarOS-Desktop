@@ -29,7 +29,7 @@ pub struct AddressField {
 impl AddressField {
     pub fn new(home: PathBuf) -> Self {
         Self {
-            inner: TextField::new("").placeholder(text::ADDRESS_HINT),
+            inner: TextField::new("").placeholder(text::address_hint()),
             cwd: home.clone(),
             home,
             shown: String::new(),

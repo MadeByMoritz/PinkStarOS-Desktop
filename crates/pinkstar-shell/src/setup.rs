@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! What the panel reads at start: programs, pins, settings and the user.
 
-use pinkstar_settings::{DesktopSettings, InputSettings, Store};
+use pinkstar_settings::{language, DesktopSettings, InputSettings, Store};
 use pinkstar_xdg::{AppIndex, BaseDirs, DesktopEntry, Env, RecentApps};
 
 use crate::backend::Backend;
@@ -40,14 +40,16 @@ pub struct Startup {
 
 impl Startup {
     pub fn load() -> Startup {
-        let env = Env::from_process();
-        let base = BaseDirs::from_env(&env);
+        let base = BaseDirs::from_process();
+        let store = Store::from_base(&base);
+        language::apply(&store);
+        let env = language::environment(&store);
         let index = AppIndex::load(&base, &env);
         let visible = StartModel::entries_of(&index);
         let all = index.all().to_vec();
         let pins = start::load_pins(&start::pins_path(&base.config_home))
             .unwrap_or_else(|| start::default_pins(&visible));
-        let settings = panel_settings(&Store::from_base(&base));
+        let settings = panel_settings(&store);
         Startup {
             user: crate::user::current_user(),
             env,

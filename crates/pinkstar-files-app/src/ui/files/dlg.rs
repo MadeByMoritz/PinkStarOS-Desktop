@@ -59,24 +59,26 @@ pub struct Dlg {
 }
 
 /// The keyboard shortcuts, for the help.
-const SHORTCUTS: [(&str, &str); 16] = [
-    (text::HELP_KEYS_TABS, text::HELP_TABS),
-    (text::HELP_KEYS_NEXT_TAB, text::HELP_NEXT_TAB),
-    (text::HELP_KEYS_HISTORY, text::HELP_HISTORY),
-    (text::HELP_KEYS_UP, text::HELP_UP),
-    (text::KEY_CTRL_L, text::HELP_LOCATION),
-    (text::KEY_CTRL_F, text::HELP_SEARCH),
-    ("F5", text::HELP_RELOAD),
-    (text::HELP_KEYS_PANES, text::HELP_PANES),
-    (text::HELP_KEYS_CLIPBOARD, text::HELP_CLIPBOARD),
-    (text::HELP_KEYS_UNDO, text::HELP_UNDO),
-    ("F2", text::HELP_RENAME),
-    (text::HELP_KEYS_DELETE, text::HELP_DELETE),
-    (text::KEY_CTRL_SHIFT_N, text::HELP_NEW_FOLDER),
-    (text::KEY_CTRL_H, text::HELP_HIDDEN),
-    (text::HELP_KEYS_VIEW, text::HELP_VIEW),
-    (text::HELP_KEYS_PROPS, text::HELP_PROPS),
-];
+fn shortcut_list() -> [(&'static str, &'static str); 16] {
+    [
+        (text::help_keys_tabs(), text::help_tabs()),
+        (text::help_keys_next_tab(), text::help_next_tab()),
+        (text::help_keys_history(), text::help_history()),
+        (text::help_keys_up(), text::help_up()),
+        (text::key_ctrl_l(), text::help_location()),
+        (text::key_ctrl_f(), text::help_search()),
+        ("F5", text::help_reload()),
+        (text::help_keys_panes(), text::help_panes()),
+        (text::help_keys_clipboard(), text::help_clipboard()),
+        (text::help_keys_undo(), text::help_undo()),
+        ("F2", text::help_rename()),
+        (text::help_keys_delete(), text::help_delete()),
+        (text::key_ctrl_shift_n(), text::help_new_folder()),
+        (text::key_ctrl_h(), text::help_hidden()),
+        (text::help_keys_view(), text::help_view()),
+        (text::help_keys_props(), text::help_props()),
+    ]
+}
 
 impl Files {
     /// Open a small window built by `build`.
@@ -122,9 +124,9 @@ impl Files {
         let (heading, text) = (heading.to_owned(), text.to_owned());
         self.open_dialog(
             rt,
-            text::APP_NAME,
+            text::app_name(),
             message_size(&text),
-            move |app| dialogs::message(app, kind, &heading, &text, &[text::OK], 0),
+            move |app| dialogs::message(app, kind, &heading, &text, &[text::ok()], 0),
             DlgKind::Message,
         );
     }
@@ -132,7 +134,7 @@ impl Files {
     pub(crate) fn show_about(&mut self, rt: &mut Runtime) {
         self.open_dialog(
             rt,
-            text::ABOUT_TITLE,
+            text::about_title(),
             Size::new(400.0, 300.0),
             dialogs::about,
             DlgKind::Message,
@@ -142,9 +144,9 @@ impl Files {
     pub(crate) fn show_shortcuts(&mut self, rt: &mut Runtime) {
         self.open_dialog(
             rt,
-            text::SHORTCUTS_TITLE,
-            Size::new(520.0, 120.0 + 30.0 * SHORTCUTS.len() as f32),
-            |app| dialogs::shortcuts(app, &SHORTCUTS),
+            text::shortcuts_title(),
+            Size::new(520.0, 120.0 + 30.0 * shortcut_list().len() as f32),
+            |app| dialogs::shortcuts(app, &shortcut_list()),
             DlgKind::Message,
         );
     }
@@ -156,15 +158,15 @@ impl Files {
         };
         self.open_dialog(
             rt,
-            text::OP_DELETE,
+            text::op_delete(),
             Size::new(460.0, 180.0),
             move |app| {
                 dialogs::message(
                     app,
                     MessageKind::Warning,
                     &heading,
-                    text::DELETE_HINT,
-                    &[text::DELETE_BUTTON, text::CANCEL],
+                    text::delete_hint(),
+                    &[text::delete_button(), text::cancel()],
                     1,
                 )
             },
@@ -175,15 +177,15 @@ impl Files {
     pub(crate) fn confirm_empty_trash(&mut self, rt: &mut Runtime) {
         self.open_dialog(
             rt,
-            text::OP_EMPTY_TRASH,
+            text::op_empty_trash(),
             Size::new(460.0, 180.0),
             |app| {
                 dialogs::message(
                     app,
                     MessageKind::Question,
-                    text::EMPTY_TRASH_QUESTION,
-                    text::EMPTY_TRASH_HINT,
-                    &[text::EMPTY_TRASH_BUTTON, text::CANCEL],
+                    text::empty_trash_question(),
+                    text::empty_trash_hint(),
+                    &[text::empty_trash_button(), text::cancel()],
                     1,
                 )
             },
@@ -195,9 +197,16 @@ impl Files {
         let label = label.to_owned();
         let win = self.open_dialog(
             rt,
-            text::BOOKMARK_RENAME_TITLE,
+            text::bookmark_rename_title(),
             Size::new(400.0, 160.0),
-            move |app| dialogs::input(app, text::BOOKMARK_NAME_LABEL, &label, text::RENAME_BUTTON),
+            move |app| {
+                dialogs::input(
+                    app,
+                    text::bookmark_name_label(),
+                    &label,
+                    text::rename_button(),
+                )
+            },
             DlgKind::BookmarkName { uri },
         );
         if let Some(win) = win {
@@ -245,7 +254,7 @@ impl Files {
             .collect();
         self.open_dialog(
             rt,
-            text::OPEN_WITH_TITLE,
+            text::open_with_title(),
             Size::new(440.0, 480.0),
             move |app| dialogs::chooser(app, &heading, &rows, &kind),
             DlgKind::Chooser { mime, files, apps },
@@ -377,11 +386,11 @@ impl Files {
                 };
                 if apply_all {
                     if let Err(e) = self.launcher.set_default(&mime, &app.id) {
-                        self.message(rt, "dialog-error", text::ERR_ASSOCIATION, &e);
+                        self.message(rt, "dialog-error", text::err_association(), &e);
                     }
                 }
                 if let Err(e) = self.launcher.open_with(&app.id, &files) {
-                    self.message(rt, "dialog-error", text::ERR_OPEN, &e);
+                    self.message(rt, "dialog-error", text::err_open(), &e);
                 }
             }
             DlgKind::Conflict { reply } => {

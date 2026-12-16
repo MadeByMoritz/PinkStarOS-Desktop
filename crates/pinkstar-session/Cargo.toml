@@ -13,6 +13,7 @@ publish.workspace = true
 pinkstar-ipc.workspace = true
 serde_json.workspace = true
 pinkstar-xdg = { path = "../pinkstar-xdg" }
+pinkstar-settings = { path = "../pinkstar-settings" }
 serde.workspace = true
 toml.workspace = true
 tracing.workspace = true

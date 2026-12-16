@@ -6,6 +6,7 @@
 //! updates and widget actions into requests to its [`Backend`]. The
 //! surfaces come from a [`Surfaces`] host.
 
+use pinkstar_i18n::tr;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -330,9 +331,9 @@ fn tray_items(key: &str, item: &pinkstar_system::tray::MenuItem) -> Vec<MenuItem
 
 fn profile_label(p: &PowerProfile) -> String {
     match p {
-        PowerProfile::PowerSaver => "Energiesparen".into(),
-        PowerProfile::Balanced => "Ausgewogen".into(),
-        PowerProfile::Performance => "Leistung".into(),
+        PowerProfile::PowerSaver => tr("Energiesparen").into(),
+        PowerProfile::Balanced => tr("Ausgewogen").into(),
+        PowerProfile::Performance => tr("Leistung").into(),
         PowerProfile::Other(s) => s.clone(),
     }
 }
@@ -450,10 +451,12 @@ impl Panel {
         let tasks = app.add_child(root, TaskList::new());
         let search = app.add_child(
             root,
-            TextField::new("").placeholder("Suchen").width(SEARCH_WIDTH),
+            TextField::new("")
+                .placeholder(tr("Suchen"))
+                .width(SEARCH_WIDTH),
         );
         let orb = app.add_child(root, StartOrb::new());
-        app.update_props(orb, |p| p.tooltip = Some("Startmenü".into()));
+        app.update_props(orb, |p| p.tooltip = Some(tr("Startmenü").into()));
         let right = app.add_child(root, Flex::row().spacing(2.0).cross(CrossAlign::Center));
         let tray = app.add_child(right, Flex::row().spacing(2.0).cross(CrossAlign::Center));
         let mut status_ids = Vec::new();
@@ -477,7 +480,7 @@ impl Panel {
         app.add_child(right, Spacer::new(4.0, 1.0));
         let clock = app.add_child(right, Clock::new());
         let strip = app.add_child(root, ShowDesktop::new());
-        app.update_props(strip, |p| p.tooltip = Some("Desktop zeigen".into()));
+        app.update_props(strip, |p| p.tooltip = Some(tr("Desktop zeigen").into()));
         app.set_root(root);
         self.bar = Some(BarIds {
             parts: PanelParts {
@@ -889,6 +892,26 @@ impl Panel {
         }
     }
 
+    /// Show everything in the language that is set now, with the programs
+    /// under their names in it.
+    pub fn language_changed(
+        &mut self,
+        s: &mut dyn Surfaces,
+        visible: Vec<DesktopEntry>,
+        all: Vec<DesktopEntry>,
+        env: pinkstar_xdg::Env,
+    ) {
+        self.dismiss_all(s);
+        self.backend.set_env(env);
+        if let Some(app) = s.app(SurfaceId::Panel) {
+            if let Some(old) = app.root() {
+                app.remove(old);
+            }
+        }
+        self.show(s);
+        self.set_entries(s, visible, all);
+    }
+
     // --- actions ----------------------------------------------------------
 
     /// Handle the actions of all surfaces after input (hosts that collect
@@ -1234,12 +1257,12 @@ impl Panel {
 
     fn popup_title(kind: PopupKind) -> (&'static str, f32) {
         match kind {
-            PopupKind::Network => ("Netzwerk", 320.0),
-            PopupKind::Volume => ("Lautstärke", 320.0),
-            PopupKind::Battery => ("Energie", 300.0),
-            PopupKind::Bluetooth => ("Bluetooth", 300.0),
-            PopupKind::Layout => ("Tastaturbelegung", 260.0),
-            PopupKind::Bell => ("Benachrichtigungen", 360.0),
+            PopupKind::Network => (tr("Netzwerk"), 320.0),
+            PopupKind::Volume => (tr("Lautstärke"), 320.0),
+            PopupKind::Battery => (tr("Energie"), 300.0),
+            PopupKind::Bluetooth => (tr("Bluetooth"), 300.0),
+            PopupKind::Layout => (tr("Tastaturbelegung"), 260.0),
+            PopupKind::Bell => (tr("Benachrichtigungen"), 360.0),
             PopupKind::Clock => ("", 292.0),
         }
     }
@@ -1480,10 +1503,10 @@ impl Panel {
         match (result, &mut self.wifi_job) {
             (Err(e), Some(job)) => {
                 job.problem = Some(match e {
-                    Error::WrongPassword => "Das Passwort stimmt nicht",
-                    Error::LoginRefused => "Anmeldung abgelehnt",
-                    Error::Certificate(_) => "Zertifikat passt nicht",
-                    _ => "Verbinden fehlgeschlagen",
+                    Error::WrongPassword => tr("Das Passwort stimmt nicht"),
+                    Error::LoginRefused => tr("Anmeldung abgelehnt"),
+                    Error::Certificate(_) => tr("Zertifikat passt nicht"),
+                    _ => tr("Verbinden fehlgeschlagen"),
                 });
             }
             _ => self.wifi_job = None,
@@ -1660,7 +1683,7 @@ impl Panel {
     fn fill_network(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
         let n = &self.network;
         if !n.available.is_available() {
-            Self::dim(app, content, "Der Netzwerkdienst ist nicht verfügbar.");
+            Self::dim(app, content, tr("Der Netzwerkdienst ist nicht verfügbar."));
             return;
         }
         let wifi_dev = n
@@ -1669,10 +1692,10 @@ impl Panel {
             .find(|d| d.kind == pinkstar_system::network::DeviceKind::Wifi);
         let row = app.add_child(content, Flex::row().spacing(16.0).cross(CrossAlign::Center));
         if wifi_dev.is_some_and(|d| d.managed) {
-            let sw = app.add_child(row, Switch::new("WLAN").on(n.wireless_enabled));
+            let sw = app.add_child(row, Switch::new(tr("WLAN")).on(n.wireless_enabled));
             cmds.insert(sw, Cmd::WifiSwitch);
         }
-        let air = app.add_child(row, Switch::new("Flugmodus").on(n.airplane_mode()));
+        let air = app.add_child(row, Switch::new(tr("Flugmodus")).on(n.airplane_mode()));
         cmds.insert(air, Cmd::Airplane);
         // The list below marks the connected network itself.
         let listed = n.wireless_enabled
@@ -1691,21 +1714,24 @@ impl Panel {
                 Self::dim(
                     app,
                     content,
-                    "Ein Programm, das der Desktop nicht kennt, verwaltet dieses WLAN. Netze lassen sich hier deshalb nicht wählen.",
+                    tr("Ein Programm, das der Desktop nicht kennt, verwaltet dieses WLAN. Netze lassen sich hier deshalb nicht wählen."),
                 );
             }
             Some(d) if n.wireless_enabled => {
                 let head =
                     app.add_child(content, Flex::row().spacing(8.0).cross(CrossAlign::Center));
-                app.add_child(head, Label::new("Verfügbare Netze").style(LabelStyle::Bold));
+                app.add_child(
+                    head,
+                    Label::new(tr("Verfügbare Netze")).style(LabelStyle::Bold),
+                );
                 let gap = app.add_child(head, Spacer::flexible());
                 app.update_props(gap, |p| p.flex = 1.0);
                 let scan = app.add_child(head, Button::tool("view-refresh").kind(ButtonKind::Tool));
-                app.update_props(scan, |p| p.tooltip = Some("Neu suchen".into()));
+                app.update_props(scan, |p| p.tooltip = Some(tr("Neu suchen").into()));
                 cmds.insert(scan, Cmd::Scan(d.path.clone()));
                 let nets = n.wifi_networks();
                 if nets.is_empty() {
-                    Self::dim(app, content, "Keine Netze gefunden.");
+                    Self::dim(app, content, tr("Keine Netze gefunden."));
                 }
                 let list = app.add_child(content, Flex::column().spacing(2.0));
                 for net in nets.iter().take(7) {
@@ -1713,25 +1739,25 @@ impl Panel {
                     let secure = ap.security.needs_password();
                     let job = self.wifi_job.as_ref().filter(|j| j.ap == ap.path);
                     let sub = if let Some(j) = job {
-                        j.problem.unwrap_or("Wird verbunden …")
+                        j.problem.unwrap_or(tr("Wird verbunden …"))
                     } else if ap.connected {
-                        "Verbunden"
+                        tr("Verbunden")
                     } else if ap.known {
-                        "Gespeichert"
+                        tr("Gespeichert")
                     } else if secure {
-                        "Gesichert"
+                        tr("Gesichert")
                     } else {
-                        "Offen"
+                        tr("Offen")
                     };
                     let name = if ap.ssid.is_empty() {
-                        "(verborgen)"
+                        tr("(verborgen)")
                     } else {
                         ap.ssid.as_str()
                     };
                     let mut r = ListRow::new(RowStyle::Entry, name)
                         .icon(IconRef::Named(status::wifi_row_icon(ap.strength, false)))
                         .subtitle(sub)
-                        .trailing(&format!("{} %", ap.strength))
+                        .trailing(&status::percent(f64::from(ap.strength) / 100.0))
                         .current(ap.connected);
                     if secure {
                         r = r.trailing_icon(IconRef::named("network-wireless-encrypted"));
@@ -1759,20 +1785,20 @@ impl Panel {
                             pw,
                             TextField::new(&self.password_text)
                                 .password(true)
-                                .placeholder("Passwort")
+                                .placeholder(tr("Passwort"))
                                 .width(180.0),
                         );
                         app.update_props(field, |p| p.flex = 1.0);
                         cmds.insert(field, Cmd::Password);
-                        let go =
-                            app.add_child(pw, Button::new("Verbinden").kind(ButtonKind::Default));
+                        let go = app
+                            .add_child(pw, Button::new(tr("Verbinden")).kind(ButtonKind::Default));
                         cmds.insert(go, Cmd::PasswordGo);
                         app.set_focus(Some(field));
                     }
                 }
             }
             Some(_) => {
-                Self::dim(app, content, "WLAN ist ausgeschaltet.");
+                Self::dim(app, content, tr("WLAN ist ausgeschaltet."));
             }
             None => {}
         }
@@ -1820,15 +1846,15 @@ impl Panel {
     fn fill_volume(&self, app: &mut App, content: WidgetId, filled: &mut Filled) {
         let a = &self.audio;
         let Some(out) = a.output() else {
-            Self::dim(app, content, "Kein Soundserver verfügbar.");
+            Self::dim(app, content, tr("Kein Soundserver verfügbar."));
             return;
         };
-        Self::section(app, content, "Ausgabe");
+        Self::section(app, content, tr("Ausgabe"));
         let level = Self::slider_row(
             app,
             content,
             status::volume_icon(out.volume, out.muted),
-            "Stumm",
+            tr("Stumm"),
             out.volume.min(1.0),
             Some(out.muted),
             Cmd::OutVolume,
@@ -1844,12 +1870,12 @@ impl Panel {
             Self::dim(app, content, &out.description);
         }
         if let Some(inp) = a.input() {
-            Self::section(app, content, "Eingabe");
+            Self::section(app, content, tr("Eingabe"));
             let level = Self::slider_row(
                 app,
                 content,
                 status::microphone_icon(inp.muted),
-                "Mikrofon stumm",
+                tr("Mikrofon stumm"),
                 inp.volume.min(1.0),
                 Some(inp.muted),
                 Cmd::InVolume,
@@ -1871,15 +1897,14 @@ impl Panel {
             let col = app.add_child(row, Flex::column().spacing(2.0));
             app.add_child(
                 col,
-                Label::new(&format!("{} %", b.percentage.round() as u32))
-                    .style(LabelStyle::Heading),
+                Label::new(&status::percent(b.percentage / 100.0)).style(LabelStyle::Heading),
             );
             app.add_child(col, Label::new(status::battery_state_text(b.state)));
             let rest = match (b.time_to_empty, b.time_to_full) {
                 (Some(d), _) if !p.on_battery_is_charging(b) => {
-                    Some(format!("Noch {}", status::duration_text(d)))
+                    Some(tr!("Noch {dauer}", dauer = status::duration_text(d)))
                 }
-                (_, Some(d)) => Some(format!("Voll in {}", status::duration_text(d))),
+                (_, Some(d)) => Some(tr!("Voll in {dauer}", dauer = status::duration_text(d))),
                 _ => None,
             };
             if let Some(rest) = rest {
@@ -1887,7 +1912,7 @@ impl Panel {
             }
         }
         if p.profiles.is_available() && !p.available_profiles.is_empty() {
-            Self::section(app, content, "Energieprofil");
+            Self::section(app, content, tr("Energieprofil"));
             let names: Vec<String> = p
                 .available_profiles
                 .iter()
@@ -1907,7 +1932,7 @@ impl Panel {
             .primary()
             .filter(|_| self.backlight.available.is_available())
         {
-            Self::section(app, content, "Helligkeit");
+            Self::section(app, content, tr("Helligkeit"));
             let level = Self::slider_row(
                 app,
                 content,
@@ -1924,10 +1949,10 @@ impl Panel {
     fn fill_bluetooth(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
         let b = &self.bluetooth;
         let Some(adapter) = b.adapters.first() else {
-            Self::dim(app, content, "Kein Bluetooth-Adapter gefunden.");
+            Self::dim(app, content, tr("Kein Bluetooth-Adapter gefunden."));
             return;
         };
-        let sw = app.add_child(content, Switch::new("Bluetooth").on(adapter.powered));
+        let sw = app.add_child(content, Switch::new(tr("Bluetooth")).on(adapter.powered));
         cmds.insert(sw, Cmd::BtSwitch(adapter.path.clone()));
         if !adapter.powered {
             return;
@@ -1937,13 +1962,13 @@ impl Panel {
         }
         let paired: Vec<_> = b.devices.iter().filter(|d| d.paired).collect();
         if !paired.is_empty() {
-            Self::section(app, content, "Gekoppelt");
+            Self::section(app, content, tr("Gekoppelt"));
             let list = app.add_child(content, Flex::column().spacing(2.0));
             for d in paired {
                 let state = match (d.connected, d.battery) {
-                    (true, Some(b)) => format!("Verbunden, Akku {b} %"),
-                    (true, None) => "Verbunden".into(),
-                    (false, _) => "Nicht verbunden".into(),
+                    (true, Some(b)) => tr!("Verbunden, Akku {n} %", n = b),
+                    (true, None) => tr("Verbunden").into(),
+                    (false, _) => tr("Nicht verbunden").into(),
                 };
                 let cmd = Cmd::BtDevice {
                     path: d.path.clone(),
@@ -1952,10 +1977,10 @@ impl Panel {
                 cmds.insert(self.bluetooth_row(app, list, d, &state), cmd);
             }
         }
-        Self::section(app, content, "In der Nähe");
+        Self::section(app, content, tr("In der Nähe"));
         let found = nearby(b);
         if found.is_empty() {
-            Self::dim(app, content, "Geräte werden gesucht …");
+            Self::dim(app, content, tr("Geräte werden gesucht …"));
             return;
         }
         let height = (found.len() as f32 * 42.0 - 2.0).min(NEARBY_HEIGHT);
@@ -1963,7 +1988,7 @@ impl Panel {
         app.update_props(scroll, |p| p.max = Size::new(f32::INFINITY, height));
         let list = app.add_child(scroll, Flex::column().spacing(2.0));
         for d in found {
-            let id = self.bluetooth_row(app, list, d, "Zum Koppeln anklicken");
+            let id = self.bluetooth_row(app, list, d, tr("Zum Koppeln anklicken"));
             cmds.insert(id, Cmd::BtPair(d.path.clone()));
         }
     }
@@ -1972,10 +1997,10 @@ impl Panel {
     fn bluetooth_row(&self, app: &mut App, list: WidgetId, d: &BtDevice, state: &str) -> WidgetId {
         let job = self.bt_job.as_ref().filter(|j| j.device == d.path);
         let sub = match job.map(|j| (j.pairing, j.failed)) {
-            Some((true, false)) => "Wird gekoppelt …",
-            Some((true, true)) => "Koppeln fehlgeschlagen",
-            Some((false, false)) => "Wird verbunden …",
-            Some((false, true)) => "Verbinden fehlgeschlagen",
+            Some((true, false)) => tr("Wird gekoppelt …"),
+            Some((true, true)) => tr("Koppeln fehlgeschlagen"),
+            Some((false, false)) => tr("Wird verbunden …"),
+            Some((false, true)) => tr("Verbinden fehlgeschlagen"),
             None => state,
         };
         let icon = if d.icon.is_empty() {
@@ -2001,38 +2026,38 @@ impl Panel {
         r: &AgentRequest,
     ) {
         let name = if r.device_name.is_empty() {
-            "Das Gerät"
+            tr("Das Gerät")
         } else {
             r.device_name.as_str()
         };
         let (text, code, yes) = match &r.kind {
             AgentRequestKind::Confirm(n) => (
-                format!("{name}: Steht dort derselbe Code?"),
+                tr!("{name}: Steht dort derselbe Code?", name = name),
                 Some(format!("{n:06}")),
-                Some("Koppeln"),
+                Some(tr("Koppeln")),
             ),
             AgentRequestKind::DisplayPinCode(pin) => (
-                format!("{name}: Diesen Code dort eingeben."),
+                tr!("{name}: Diesen Code dort eingeben.", name = name),
                 Some(pin.clone()),
                 None,
             ),
             AgentRequestKind::DisplayPasskey { passkey, .. } => (
-                format!("{name}: Diesen Code dort eingeben."),
+                tr!("{name}: Diesen Code dort eingeben.", name = name),
                 Some(format!("{passkey:06}")),
                 None,
             ),
             AgentRequestKind::PinCode | AgentRequestKind::Passkey => (
-                format!("{name} verlangt einen Code."),
+                tr!("{name} verlangt einen Code.", name = name),
                 None,
-                Some("Koppeln"),
+                Some(tr("Koppeln")),
             ),
             AgentRequestKind::Authorize | AgentRequestKind::AuthorizeService(_) => (
-                format!("{name} möchte sich verbinden."),
+                tr!("{name} möchte sich verbinden.", name = name),
                 None,
-                Some("Erlauben"),
+                Some(tr("Erlauben")),
             ),
         };
-        Self::section(app, content, "Koppeln");
+        Self::section(app, content, tr("Koppeln"));
         app.add_child(content, Label::paragraph(&text));
         if let Some(code) = code {
             app.add_child(content, Label::new(&code).style(LabelStyle::Heading));
@@ -2044,7 +2069,7 @@ impl Panel {
             let field = app.add_child(
                 content,
                 TextField::new(&self.bt_code)
-                    .placeholder("Code")
+                    .placeholder(tr("Code"))
                     .width(180.0),
             );
             cmds.insert(field, Cmd::BtCode);
@@ -2059,7 +2084,7 @@ impl Panel {
                 .spacing(8.0)
                 .main(pinkstar_kit::layout::MainAlign::End),
         );
-        let no = app.add_child(row, Button::new("Ablehnen"));
+        let no = app.add_child(row, Button::new(tr("Ablehnen")));
         cmds.insert(no, Cmd::BtAnswer(false));
         let ok = app.add_child(row, Button::new(yes).kind(ButtonKind::Default));
         cmds.insert(ok, Cmd::BtAnswer(true));
@@ -2071,25 +2096,25 @@ impl Panel {
                 content,
                 ListRow::new(RowStyle::Entry, &l.to_uppercase())
                     .icon(IconRef::named("input-keyboard"))
-                    .subtitle(if i == 0 { "Erste Belegung" } else { "" })
+                    .subtitle(if i == 0 { tr("Erste Belegung") } else { "" })
                     .current(i == 0),
             );
         }
         Self::dim(
             app,
             content,
-            "Belegungen werden in den Einstellungen festgelegt.",
+            tr("Belegungen werden in den Einstellungen festgelegt."),
         );
     }
 
     fn fill_bell(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
         let sw = app.add_child(
             content,
-            Switch::new("Nicht stören").on(self.notes.do_not_disturb),
+            Switch::new(tr("Nicht stören")).on(self.notes.do_not_disturb),
         );
         cmds.insert(sw, Cmd::Dnd);
         if self.notes.history.is_empty() {
-            Self::dim(app, content, "Keine Benachrichtigungen.");
+            Self::dim(app, content, tr("Keine Benachrichtigungen."));
             return;
         }
         let now = unix_now();
@@ -2121,14 +2146,14 @@ impl Panel {
             Self::dim(
                 app,
                 content,
-                &format!("und {} weitere", self.notes.history.len() - 6),
+                &tr!("und {n} weitere", n = self.notes.history.len() - 6),
             );
         }
         let row = app.add_child(
             content,
             Flex::row().main(pinkstar_kit::layout::MainAlign::End),
         );
-        let clear = app.add_child(row, Button::new("Alle löschen").icon("edit-clear-all"));
+        let clear = app.add_child(row, Button::new(tr("Alle löschen")).icon("edit-clear-all"));
         cmds.insert(clear, Cmd::Clear);
     }
 
@@ -2400,7 +2425,11 @@ impl Panel {
         let detail = if host.is_empty() {
             self.user.detail.clone()
         } else {
-            format!("{} auf {host}", self.user.detail)
+            tr!(
+                "{konto} auf {rechner}",
+                konto = self.user.detail,
+                rechner = host
+            )
         };
         let avatar = self
             .user
@@ -2455,7 +2484,7 @@ impl Panel {
         if self.start.searching() {
             let q = self.start.query().to_owned();
             left.push((
-                ListRow::new(RowStyle::Header, &format!("Suchergebnisse für „{q}“")),
+                ListRow::new(RowStyle::Header, &tr!("Suchergebnisse für „{q}“", q = q)),
                 None,
             ));
             for id in self.start.results().to_vec() {
@@ -2503,7 +2532,7 @@ impl Panel {
                 let is_folder = matches!(p, Place::Home | Place::Folder(_));
                 if last_folder && !is_folder {
                     v.push((
-                        ListRow::new(RowStyle::Header, "System"),
+                        ListRow::new(RowStyle::Header, tr("System")),
                         Item::Power(Power::Lock),
                     ));
                 }
@@ -2557,11 +2586,11 @@ impl Panel {
         if empty_search {
             app.add_child(
                 list,
-                Label::paragraph("Keine Programme gefunden. Enter startet den Text als Befehl im Ausführen-Dialog.")
+                Label::paragraph(tr("Keine Programme gefunden. Enter startet den Text als Befehl im Ausführen-Dialog."))
                     .style(LabelStyle::Dim),
             );
         }
-        app.add_child(places, ListRow::new(RowStyle::Header, "Orte"));
+        app.add_child(places, ListRow::new(RowStyle::Header, tr("Orte")));
         for (row, item) in right {
             let header = row.is_header();
             let id = app.add_child(places, row);
@@ -2854,7 +2883,7 @@ impl Panel {
         app.update_props(texts, |pr| pr.flex = 1.0);
         app.add_child(texts, Label::new(title).style(LabelStyle::Heading));
         app.add_child(texts, Label::paragraph(text));
-        let cancel = app.add_child(dialog, Button::new("Abbrechen"));
+        let cancel = app.add_child(dialog, Button::new(tr("Abbrechen")));
         let ok = app.add_child(dialog, Button::new(p.label()).kind(ButtonKind::Default));
         app.set_root(frame);
         app.set_focus(Some(ok));

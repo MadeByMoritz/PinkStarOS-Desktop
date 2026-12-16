@@ -3,6 +3,7 @@
 //! which tooltip each service gets. A missing service yields `None` and its
 //! icon simply disappears.
 
+use pinkstar_i18n::{language, tr, trn, Language};
 use std::time::Duration;
 
 use pinkstar_system::audio::AudioState;
@@ -26,9 +27,13 @@ impl Indicator {
     }
 }
 
-/// Rounded percentage text: `76 %`.
+/// Rounded percentage text: `76 %`, in English `76%`.
 pub fn percent(fraction: f64) -> String {
-    format!("{} %", (fraction * 100.0).round().clamp(0.0, 999.0) as u32)
+    let n = (fraction * 100.0).round().clamp(0.0, 999.0) as u32;
+    match language() {
+        Language::German => format!("{n} %"),
+        Language::English => format!("{n}%"),
+    }
 }
 
 /// Remaining time: `3:05 h`, `45 min`.
@@ -58,7 +63,7 @@ pub fn network(state: &NetworkState) -> Option<Indicator> {
         return None;
     }
     if state.airplane_mode() {
-        return Some(Indicator::new("airplane-mode", "Flugmodus"));
+        return Some(Indicator::new("airplane-mode", tr("Flugmodus")));
     }
     let limited = matches!(
         state.connectivity,
@@ -85,18 +90,22 @@ pub fn network(state: &NetworkState) -> Option<Indicator> {
                 .devices
                 .iter()
                 .any(|d| d.path == net.device && d.manager == Manager::NetworkManager);
-        let (icon, extra) = if limited {
-            ("network-wireless-no-route".to_owned(), ", eingeschränkt")
+        let (icon, tip) = if limited {
+            (
+                "network-wireless-no-route".to_owned(),
+                tr!(
+                    "WLAN: {name} ({n} %, eingeschränkt)",
+                    name = ap.ssid,
+                    n = ap.strength
+                ),
+            )
         } else {
             (
                 format!("network-wireless-signal-{}", signal_level(ap.strength)),
-                "",
+                tr!("WLAN: {name} ({n} %)", name = ap.ssid, n = ap.strength),
             )
         };
-        return Some(Indicator::new(
-            icon,
-            format!("WLAN: {} ({} %{extra})", ap.ssid, ap.strength),
-        ));
+        return Some(Indicator::new(icon, tip));
     }
     if wired {
         let name = primary.map(|p| p.id.clone()).unwrap_or_default();
@@ -106,9 +115,9 @@ pub fn network(state: &NetworkState) -> Option<Indicator> {
             "network-wired"
         };
         let text = if name.is_empty() {
-            "Kabelnetzwerk verbunden".to_owned()
+            tr("Kabelnetzwerk verbunden").to_owned()
         } else {
-            format!("Kabelnetzwerk: {name}")
+            tr!("Kabelnetzwerk: {name}", name = name)
         };
         return Some(Indicator::new(icon, text));
     }
@@ -122,15 +131,18 @@ pub fn network(state: &NetworkState) -> Option<Indicator> {
                 .is_some_and(|ip| !ip.addresses.is_empty() && ip.gateway.is_some())
     });
     if let Some(d) = unmanaged {
-        let (icon, kind) = if d.kind == DeviceKind::Wifi {
-            ("network-wireless-connected", "WLAN")
+        let (icon, tip) = if d.kind == DeviceKind::Wifi {
+            (
+                "network-wireless-connected",
+                tr!("WLAN verbunden ({name})", name = d.interface),
+            )
         } else {
-            ("network-wired", "Kabelnetzwerk")
+            (
+                "network-wired",
+                tr!("Kabelnetzwerk verbunden ({name})", name = d.interface),
+            )
         };
-        return Some(Indicator::new(
-            icon,
-            format!("{kind} verbunden ({})", d.interface),
-        ));
+        return Some(Indicator::new(icon, tip));
     }
     if connecting {
         let icon = if has_wifi_device {
@@ -138,18 +150,21 @@ pub fn network(state: &NetworkState) -> Option<Indicator> {
         } else {
             "network-wired-acquiring"
         };
-        return Some(Indicator::new(icon, "Verbindung wird hergestellt …"));
+        return Some(Indicator::new(icon, tr("Verbindung wird hergestellt …")));
     }
     if has_wifi_device && !state.wireless_enabled {
-        return Some(Indicator::new("network-wireless-offline", "WLAN ist aus"));
+        return Some(Indicator::new(
+            "network-wireless-offline",
+            tr("WLAN ist aus"),
+        ));
     }
     if has_wifi_device {
         return Some(Indicator::new(
             "network-wireless-disconnected",
-            "Nicht verbunden",
+            tr("Nicht verbunden"),
         ));
     }
-    Some(Indicator::new("network-offline", "Nicht verbunden"))
+    Some(Indicator::new("network-offline", tr("Nicht verbunden")))
 }
 
 pub fn bluetooth(state: &BluetoothState) -> Option<Indicator> {
@@ -157,7 +172,10 @@ pub fn bluetooth(state: &BluetoothState) -> Option<Indicator> {
         return None;
     }
     if !state.powered() {
-        return Some(Indicator::new("bluetooth-disabled", "Bluetooth ist aus"));
+        return Some(Indicator::new(
+            "bluetooth-disabled",
+            tr("Bluetooth ist aus"),
+        ));
     }
     let connected: Vec<&str> = state
         .devices
@@ -166,11 +184,11 @@ pub fn bluetooth(state: &BluetoothState) -> Option<Indicator> {
         .map(|d| d.name.as_str())
         .collect();
     Some(match connected.as_slice() {
-        [] => Indicator::new("bluetooth-active", "Bluetooth ist an"),
+        [] => Indicator::new("bluetooth-active", tr("Bluetooth ist an")),
         [one] => Indicator::new("bluetooth-connected", format!("Bluetooth: {one}")),
         many => Indicator::new(
             "bluetooth-connected",
-            format!("Bluetooth: {} Geräte verbunden", many.len()),
+            tr!("Bluetooth: {n} Geräte verbunden", n = many.len()),
         ),
     })
 }
@@ -205,9 +223,13 @@ pub fn volume(state: &AudioState) -> Option<Indicator> {
     }
     let out = state.output()?;
     let tip = if out.muted {
-        format!("Lautstärke: stumm ({})", out.description)
+        tr!("Lautstärke: stumm ({name})", name = out.description)
     } else {
-        format!("Lautstärke: {} ({})", percent(out.volume), out.description)
+        tr!(
+            "Lautstärke: {pegel} ({name})",
+            pegel = percent(out.volume),
+            name = out.description
+        )
     };
     Some(Indicator::new(volume_icon(out.volume, out.muted), tip))
 }
@@ -228,39 +250,49 @@ pub fn battery(state: &PowerState) -> Option<Indicator> {
         return None;
     }
     let b = state.battery.as_ref()?;
-    let pct = format!("{} %", b.percentage.round().clamp(0.0, 100.0) as u32);
+    let pct = percent(b.percentage.clamp(0.0, 100.0) / 100.0);
     let charging = matches!(
         b.state,
         BatteryState::Charging | BatteryState::PendingCharge
     );
     let tip = match b.state {
-        BatteryState::Full => format!("Akku: {pct}, vollständig geladen"),
+        BatteryState::Full => tr!("Akku: {pct}, vollständig geladen", pct = pct),
         BatteryState::Charging => match b.time_to_full {
-            Some(d) => format!("Akku: {pct}, wird geladen, voll in {}", duration_text(d)),
-            None => format!("Akku: {pct}, wird geladen"),
+            Some(d) => tr!(
+                "Akku: {pct}, wird geladen, voll in {dauer}",
+                pct = pct,
+                dauer = duration_text(d)
+            ),
+            None => tr!("Akku: {pct}, wird geladen", pct = pct),
         },
         BatteryState::Discharging => match b.time_to_empty {
-            Some(d) => format!("Akku: {pct}, noch {}", duration_text(d)),
-            None => format!("Akku: {pct}"),
+            Some(d) => tr!(
+                "Akku: {pct}, noch {dauer}",
+                pct = pct,
+                dauer = duration_text(d)
+            ),
+            None => tr!("Akku: {pct}", pct = pct),
         },
         BatteryState::PendingCharge | BatteryState::PendingDischarge => {
-            format!("Akku: {pct}, am Netzteil, lädt nicht")
+            tr!("Akku: {pct}, am Netzteil, lädt nicht", pct = pct)
         }
-        BatteryState::Empty => format!("Akku: {pct}, leer"),
-        BatteryState::Unknown => format!("Akku: {pct}"),
+        BatteryState::Empty => tr!("Akku: {pct}, leer", pct = pct),
+        BatteryState::Unknown => tr!("Akku: {pct}", pct = pct),
     };
     Some(Indicator::new(battery_icon(b.percentage, charging), tip))
 }
 
-/// German state word of the battery for the battery popup.
+/// State word of the battery for the battery popup.
 pub fn battery_state_text(state: BatteryState) -> &'static str {
     match state {
-        BatteryState::Charging => "Wird geladen",
-        BatteryState::Discharging => "Akkubetrieb",
-        BatteryState::Full => "Vollständig geladen",
-        BatteryState::Empty => "Leer",
-        BatteryState::PendingCharge | BatteryState::PendingDischarge => "Am Netzteil, lädt nicht",
-        BatteryState::Unknown => "Unbekannt",
+        BatteryState::Charging => tr("Wird geladen"),
+        BatteryState::Discharging => tr("Akkubetrieb"),
+        BatteryState::Full => tr("Vollständig geladen"),
+        BatteryState::Empty => tr("Leer"),
+        BatteryState::PendingCharge | BatteryState::PendingDischarge => {
+            tr("Am Netzteil, lädt nicht")
+        }
+        BatteryState::Unknown => tr("Unbekannt"),
     }
 }
 
@@ -277,9 +309,10 @@ pub fn keyboard_layout(layouts: &[String], active: usize) -> Option<Indicator> {
         .join(", ");
     Some(Indicator::new(
         current.to_uppercase(),
-        format!(
-            "Tastaturbelegung: {} (eingerichtet: {all})",
-            current.to_uppercase()
+        tr!(
+            "Tastaturbelegung: {aktiv} (eingerichtet: {alle})",
+            aktiv = current.to_uppercase(),
+            alle = all
         ),
     ))
 }
@@ -294,15 +327,13 @@ pub fn bell(count: usize, dnd: bool) -> Indicator {
         "notification"
     };
     let tip = match (count, dnd) {
-        (0, false) => "Keine Benachrichtigungen".to_owned(),
-        (0, true) => "Nicht stören ist an".to_owned(),
-        (1, d) => format!(
-            "1 Benachrichtigung{}",
-            if d { ", nicht stören" } else { "" }
-        ),
-        (n, d) => format!(
-            "{n} Benachrichtigungen{}",
-            if d { ", nicht stören" } else { "" }
+        (0, false) => tr("Keine Benachrichtigungen").to_owned(),
+        (0, true) => tr("Nicht stören ist an").to_owned(),
+        (n, false) => trn!("{n} Benachrichtigung", "{n} Benachrichtigungen", n),
+        (n, true) => trn!(
+            "{n} Benachrichtigung, nicht stören",
+            "{n} Benachrichtigungen, nicht stören",
+            n
         ),
     };
     Indicator::new(icon, tip)

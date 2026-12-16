@@ -8,6 +8,7 @@
 //! small accent.
 
 use crate::text::FontSpec;
+use pinkstar_i18n::tr;
 
 /// An sRGB colour with straight (not premultiplied) alpha.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -412,10 +413,12 @@ pub enum ThemeError {
 impl std::fmt::Display for ThemeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ThemeError::Syntax(e) => write!(f, "Syntaxfehler: {e}"),
-            ThemeError::UnknownSection(s) => write!(f, "unbekannter Abschnitt [{s}]"),
-            ThemeError::UnknownKey(k) => write!(f, "unbekannter Schlüssel {k}"),
-            ThemeError::BadValue(k) => write!(f, "ungültiger Wert für {k}"),
+            ThemeError::Syntax(e) => f.write_str(&tr!("Syntaxfehler: {e}", e = e)),
+            ThemeError::UnknownSection(s) => {
+                f.write_str(&tr!("unbekannter Abschnitt [{s}]", s = s))
+            }
+            ThemeError::UnknownKey(k) => f.write_str(&tr!("unbekannter Schlüssel {k}", k = k)),
+            ThemeError::BadValue(k) => f.write_str(&tr!("ungültiger Wert für {k}", k = k)),
         }
     }
 }
