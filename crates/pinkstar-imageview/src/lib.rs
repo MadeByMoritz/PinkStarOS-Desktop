@@ -34,7 +34,7 @@ pub use decode::{
 };
 pub use error::{ImageError, LossReason, Result};
 pub use exif::Metadata;
-pub use folder::Folder;
+pub use folder::{is_media, Folder};
 pub use format::{from_name as format_from_name, sniff as sniff_format, Format};
 pub use image::RgbaImage;
 pub use loader::{Loaded, Loader};

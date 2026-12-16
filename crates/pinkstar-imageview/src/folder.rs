@@ -25,6 +25,26 @@ fn is_hidden(name: &OsStr) -> bool {
     name.to_str().is_some_and(|n| n.starts_with('.'))
 }
 
+pub fn is_media(path: &Path) -> bool {
+    path.extension().and_then(OsStr::to_str).is_some_and(|ext| {
+        matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "mp4"
+                | "mkv"
+                | "webm"
+                | "mov"
+                | "avi"
+                | "ogv"
+                | "mp3"
+                | "flac"
+                | "ogg"
+                | "opus"
+                | "m4a"
+                | "wav"
+        )
+    })
+}
+
 fn is_image_name(name: &OsStr) -> bool {
     name.to_str()
         .and_then(format::from_name)
@@ -39,7 +59,7 @@ fn list(dir: &Path, show_hidden: bool, keep: Option<&Path>) -> io::Result<Vec<Pa
         let path = entry.path();
         let name = entry.file_name();
         let wanted = keep == Some(path.as_path())
-            || (is_image_name(&name) && (show_hidden || !is_hidden(&name)));
+            || ((is_image_name(&name) || is_media(&path)) && (show_hidden || !is_hidden(&name)));
         if !wanted {
             continue;
         }
@@ -211,6 +231,16 @@ mod tests {
             std::fs::write(dir.path().join(n), b"x")?;
         }
         Ok(dir)
+    }
+
+    #[test]
+    fn mixed_folder() -> io::Result<()> {
+        let d = setup(&["1.png", "2.MKV", "3.flac", "4.txt"])?;
+        let mut f = Folder::open(&d.path().join("1.png"))?;
+        assert_eq!(f.entries().len(), 3);
+        assert_eq!(f.next(true), Some(d.path().join("2.MKV").as_path()));
+        assert_eq!(f.next(true), Some(d.path().join("3.flac").as_path()));
+        Ok(())
     }
 
     #[test]

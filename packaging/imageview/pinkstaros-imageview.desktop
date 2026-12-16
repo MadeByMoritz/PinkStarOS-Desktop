@@ -2,9 +2,9 @@
 Type=Application
 Name=Image Viewer
 Name[de]=Bildbetrachter
-Comment=View, rotate and mirror pictures
-Comment[de]=Bilder ansehen, drehen und spiegeln
+Comment=View images and play videos and music
+Comment[de]=Bilder ansehen, Videos und Musik abspielen
 Exec=pinkstar-imageview %f
 Icon=image-viewer
-Categories=Graphics;Viewer;
-MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/vnd.microsoft.icon;image/x-icon;image/svg+xml;image/svg+xml-compressed;image/apng;
+Categories=Graphics;Viewer;AudioVideo;Player;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/vnd.microsoft.icon;image/x-icon;image/svg+xml;image/svg+xml-compressed;image/apng;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/ogg;audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/x-m4a;audio/x-wav;audio/wav;

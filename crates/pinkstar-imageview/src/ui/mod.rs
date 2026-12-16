@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 mod content;
+mod media;
+mod playback;
 mod toolbar;
 
 use content::{Content, Pixels};
@@ -33,6 +35,9 @@ use std::{
 use toolbar::Widgets;
 
 enum Event {
+    Media(u64, playback::Update),
+    Input(media::Input),
+    Hide(u64, u64),
     Command(String),
     Open(PathBuf),
     Chosen(Result<Option<PathBuf>, pinkstar_picker::DialogError>),
@@ -46,6 +51,7 @@ enum Event {
 }
 
 struct Viewer {
+    media: Option<media::Media>,
     win: Window,
     widgets: Widgets,
     tx: Sender<Event>,
@@ -93,6 +99,7 @@ pub fn install(rt: &mut Runtime) -> Result<(), Error> {
         }
     })?;
     let mut v = Viewer {
+        media: None,
         win,
         widgets,
         tx: tx.clone(),
@@ -153,7 +160,13 @@ pub fn install(rt: &mut Runtime) -> Result<(), Error> {
         })?;
     }
     rt.on_action(win, move |_, a| {
-        if let ActionKind::Dropped(d, _) = &a.kind {
+        if let Some(i) = state
+            .borrow()
+            .as_ref()
+            .and_then(|v| v.widgets.controls.input(&a))
+        {
+            tx.send(Event::Input(i));
+        } else if let ActionKind::Dropped(d, _) = &a.kind {
             if let Some(path) = d.data.lines().find_map(uri_to_path) {
                 tx.send(Event::Open(path));
             }
@@ -184,6 +197,7 @@ impl Viewer {
     }
     fn show(&mut self, rt: &mut Runtime, path: Option<PathBuf>, scan: bool) {
         self.stop_animation(rt);
+        self.stop_media(rt);
         self.load_id += 1;
         self.render_id += 1;
         self.paused = false;
@@ -195,7 +209,11 @@ impl Viewer {
         self.canvas(rt, |c, cx| c.0.set_image(cx, None, vec![]));
         if let Some(p) = path {
             self.message = Some(mark("Bild wird geladen …"));
-            self.loader.show(&p, &self.options);
+            if let Some(uri) = path_to_uri(&p).filter(|_| pinkstar_imageview::is_media(&p)) {
+                self.start_media(rt, uri);
+            } else {
+                self.loader.show(&p, &self.options);
+            }
             if scan {
                 self.folder = None;
                 let id = self.load_id;
@@ -209,7 +227,9 @@ impl Viewer {
     }
     fn preload(&self) {
         if let Some(f) = &self.folder {
-            self.loader.preload(&f.neighbours(1, true), &self.options)
+            let mut paths = f.neighbours(1, true);
+            paths.retain(|p| !pinkstar_imageview::is_media(p));
+            self.loader.preload(&paths, &self.options)
         }
     }
     fn prepare(&mut self, rt: &mut Runtime) {
@@ -269,6 +289,23 @@ impl Viewer {
     }
     fn handle(&mut self, rt: &mut Runtime, e: Event) {
         match e {
+            Event::Media(id, u) if id == self.load_id => {
+                self.media_update(rt, u);
+                return;
+            }
+            Event::Hide(id, serial) if id == self.load_id => self.hide(rt, serial),
+            Event::Input(i) => self.media_input(rt, i),
+            Event::Command(cmd) if cmd == "place" => {
+                self.place_video(rt);
+                return;
+            }
+            Event::Command(cmd) if cmd == "motion" => {
+                let hidden = self.media.as_ref().is_some_and(|m| m.hidden);
+                self.activity(rt);
+                if !hidden {
+                    return;
+                }
+            }
             Event::Command(cmd) => self.command(rt, &cmd),
             Event::Open(p) if !self.busy && self.confirm.is_none() => self.show(rt, Some(p), true),
             Event::Chosen(result) => {
@@ -383,6 +420,14 @@ impl Viewer {
             }
             return;
         }
+        if self.media_key(rt, c) {
+            return;
+        }
+        let c = match c {
+            "back" => "prev",
+            "forward" => "next",
+            other => other,
+        };
         match c {
             "open" => {
                 self.stop_slides(rt);
@@ -390,11 +435,12 @@ impl Viewer {
                 self.job(rt, || {
                     Event::Chosen(pinkstar_picker::file(
                         tr("Öffnen"),
-                        tr("Bilder"),
+                        tr("Medien"),
                         &[
                             "*.jpg", "*.jpeg", "*.jpe", "*.jfif", "*.png", "*.apng", "*.webp",
                             "*.gif", "*.bmp", "*.dib", "*.tiff", "*.tif", "*.ico", "*.cur",
-                            "*.svg", "*.svgz",
+                            "*.svg", "*.svgz", "*.mp4", "*.webm", "*.mkv", "*.mov", "*.avi",
+                            "*.ogv", "*.mp3", "*.flac", "*.ogg", "*.opus", "*.m4a", "*.wav",
                         ],
                     ))
                 })
@@ -412,7 +458,8 @@ impl Viewer {
             }
             "full" | "escape" => {
                 self.full = c == "full" && !self.full;
-                rt.set_fullscreen(self.win, self.full)
+                rt.set_fullscreen(self.win, self.full);
+                self.activity(rt)
             }
             "info" => self.info = !self.info,
             "fit" => self.canvas(rt, |c, cx| c.0.set_fit(cx)),

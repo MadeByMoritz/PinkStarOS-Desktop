@@ -36,8 +36,10 @@ const TOOLS: &[(&str, &str, &str)] = &[
 fn shortcuts() -> Shortcuts {
     let mut s = Shortcuts::new();
     for (k, c) in [
-        (Keysym::LEFT, "prev"),
-        (Keysym::RIGHT, "next"),
+        (Keysym::UP, "louder"),
+        (Keysym::DOWN, "quieter"),
+        (Keysym::LEFT, "back"),
+        (Keysym::RIGHT, "forward"),
         (Keysym::DELETE, "delete"),
         (Keysym::ESCAPE, "escape"),
         (Keysym::SPACE, "play"),
@@ -59,6 +61,8 @@ fn shortcuts() -> Shortcuts {
 }
 
 pub struct Widgets {
+    pub controls: super::media::Controls,
+    foot: WidgetId,
     pub content: WidgetId,
     bar: WidgetId,
     buttons: Vec<WidgetId>,
@@ -80,7 +84,7 @@ impl Widgets {
             .collect();
         let body = app.add_child(col, Flex::row());
         app.update_props(body, |p| p.flex = 1.);
-        let content = app.add_child(body, Content(ImageCanvas::new()));
+        let content = app.add_child(body, Content(ImageCanvas::new(), None));
         app.update_props(content, |p| p.flex = 1.);
         let info = app.add_child(body, Flex::column().padding(Insets::all(gap)));
         app.update_props(info, |p| {
@@ -88,6 +92,7 @@ impl Widgets {
             p.max.w = gap * 30.;
         });
         let details = app.add_child(info, Label::paragraph(""));
+        let controls = super::media::Controls::build(app, col);
         let foot = app.add_child(col, Flex::row().spacing(gap).padding(Insets::all(gap)));
         let status = app.add_child(foot, Label::new("").style(LabelStyle::Dim));
         app.update_props(status, |p| p.flex = 1.);
@@ -95,6 +100,8 @@ impl Widgets {
         let cancel = app.add_child(foot, Button::new(tr("Abbrechen")));
         app.set_root(root);
         Self {
+            controls,
+            foot,
             content,
             bar,
             buttons,
@@ -172,6 +179,13 @@ impl Viewer {
         rt.set_title(self.win, &caption);
         let Some(app) = rt.ui(self.win) else { return };
         let w = &self.widgets;
+        app.update_props(w.controls.root, |p| {
+            p.hidden = self.media.as_ref().is_none_or(|m| m.hidden)
+        });
+        app.update_props(w.foot, |p| p.hidden = self.full && self.media.is_some());
+        if let Some(m) = &self.media {
+            w.controls.labels(app, m)
+        }
         app.update_props(w.bar, |p| p.hidden = self.full);
         app.update_props(w.info, |p| p.hidden = !self.info);
         app.with_widget::<Label, _>(w.details, |l, cx| l.set_text(cx, &self.details()));
@@ -209,7 +223,7 @@ impl Viewer {
                     || match cmd {
                         "undo" => self.undo.is_none(),
                         "save" => self.rendering || self.orientation == Default::default(),
-                        "play" => self.frames.len() < 2,
+                        "play" => self.media.is_none() && self.frames.len() < 2,
                         "prev" | "next" | "slides" => {
                             self.folder.as_ref().is_none_or(|f| f.entries().len() < 2)
                         }
@@ -231,8 +245,10 @@ mod tests {
     fn bindings() {
         let keys = shortcuts();
         for (k, cmd) in [
-            (Keysym::LEFT, "prev"),
-            (Keysym::RIGHT, "next"),
+            (Keysym::UP, "louder"),
+            (Keysym::DOWN, "quieter"),
+            (Keysym::LEFT, "back"),
+            (Keysym::RIGHT, "forward"),
             (Keysym::DELETE, "delete"),
             (Keysym::SPACE, "play"),
             (Keysym(0xffc8), "full"),

@@ -162,7 +162,7 @@ API:
   `allow_lossy`, sonst `ImageError::NeedsConfirmation(grund)`.
   Animationen, ICO und SVG werden nicht verändert. Atomisches Ersetzen,
   Dateirechte bleiben.
-- `Folder::open(datei)`: Bilder des Ordners in natürlicher Sortierung
+- `Folder::open(datei)`: Bilder, Videos und Musik des Ordners in natürlicher Sortierung
   (`NaturalKey` aus `pinkstar-files`), `next`/`previous` (wahlweise
   umlaufend), `neighbours(n)` für das Vorausladen, `refresh`,
   `remove_current`.
@@ -186,6 +186,15 @@ die Diaschau, I zeigt Bilddaten. R dreht, M spiegelt, Strg+S fragt vor dem
 Überschreiben nach. Entf verschiebt in den Papierkorb, Strg+Z holt die letzte
 Datei zurück. Strg+C kopiert die Datei als URI-Liste und den Pfad als Text.
 Die Oberfläche begrenzt dekodierte Bilder auf 192 MiB, den Cache auf 256 MiB.
+
+Videos und Musik laufen über GStreamer (playbin3 und appsink). Leertaste
+pausiert, Links und Rechts springen fünf Sekunden, Hoch und Runter regeln
+die Lautstärke, M schaltet stumm. Die Leiste bietet Zeit, Tempo, Tonspur
+und Untertitel. Im Vollbild verschwinden Leiste und Zeiger nach zwei Sekunden.
+Das Kit stellt eine eigene Wayland-Unterfläche (VideoPlane) bereit. Lineare
+XRGB-Puffer können bei passender Ankündigung direkt als DMA-BUF ankommen.
+Sonst dienen bis zu drei wl_shm-Puffer als Ausgabe. Die laufende Wiedergabe
+eines Videos hemmt den Leerlauf. Beispiel im Kit unter examples/video_plane.rs.
 
 Messwerte (Release, gleicher Rechner, Last durch parallele Builds;
 `cargo run --release -p pinkstar-imageview --example imageview-bench`,

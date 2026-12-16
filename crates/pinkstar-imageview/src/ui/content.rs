@@ -41,12 +41,16 @@ impl Pixels {
     }
 }
 
-pub struct Content(pub ImageCanvas);
+pub struct Content(pub ImageCanvas, pub Option<Rect>);
 impl Widget for Content {
     fn measure(&mut self, cx: &mut Cx<'_>, s: Size) -> Size {
         self.0.measure(cx, s)
     }
     fn layout(&mut self, cx: &mut Cx<'_>, r: Rect) {
+        if self.1 != Some(r) {
+            self.1 = Some(r);
+            cx.emit(ActionKind::Menu("place".into()))
+        }
         self.0.layout(cx, r)
     }
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
@@ -57,6 +61,10 @@ impl Widget for Content {
     }
     fn event(&mut self, cx: &mut Cx<'_>, e: WidgetEvent) -> Response {
         match e {
+            WidgetEvent::PointerMove(_) => {
+                cx.emit(ActionKind::Menu("motion".into()));
+                return self.0.event(cx, e);
+            }
             WidgetEvent::Drop { payload, .. } => cx.emit(ActionKind::Dropped(payload, None)),
             WidgetEvent::Scroll { delta, .. } if cx.mods().shift => {
                 let (ScrollDelta::Pixels { x, y } | ScrollDelta::Lines { x, y }) = delta;
