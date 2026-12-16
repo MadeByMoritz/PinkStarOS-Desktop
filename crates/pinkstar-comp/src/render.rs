@@ -95,6 +95,26 @@ where
     if with_cursor {
         elements.extend(cursor_elements(comp, renderer, output, out_geo.loc));
     }
+    // What is being dragged between clients follows the pointer.
+    if comp.dnd_icon.as_ref().is_some_and(|s| !s.is_alive()) {
+        comp.dnd_icon = None;
+    }
+    if let Some(icon) = &comp.dnd_icon {
+        let pos = comp.pointer_location();
+        if out_geo.to_f64().contains(pos) {
+            let loc = (pos - out_geo.loc.to_f64())
+                .to_physical(scale)
+                .to_i32_round();
+            elements.extend(render_elements_from_surface_tree(
+                renderer,
+                icon,
+                loc,
+                scale,
+                1.0,
+                Kind::Unspecified,
+            ));
+        }
+    }
 
     // Area selection for a screenshot: darken everything but the area.
     if comp
@@ -286,6 +306,19 @@ where
     }
 
     let phys = output_physical_size(output);
+    // A new picture fades in: the old one lies above it and gets clearer.
+    if let Some((buffer, pixels, alpha)) = comp.background.fading(&name) {
+        if let Some(el) = crate::decoration::stretched(
+            renderer,
+            (0.0, 0.0).into(),
+            &buffer,
+            pixels,
+            out_geo.size,
+            alpha,
+        ) {
+            elements.push(OutputElement::Memory(el));
+        }
+    }
     if let Some((buffer, pixels)) = comp
         .background
         .buffer(&name, (phys.w.max(0) as u32, phys.h.max(0) as u32))
@@ -575,6 +608,67 @@ where
     }
 }
 
+/// Commit counter of a surface up to which its shm content was counted as
+/// uploaded, kept in the surface's data map.
+struct CountedUpload(std::sync::Mutex<Option<smithay::backend::renderer::utils::CommitCounter>>);
+
+/// Bytes of shm pixel data the next import of this surface reads: the
+/// damage since the last import.
+fn pending_upload_bytes(states: &smithay::wayland::compositor::SurfaceData) -> u64 {
+    use smithay::backend::renderer::utils::RendererSurfaceStateUserData;
+    use smithay::backend::renderer::{buffer_type, BufferType};
+    let Some(state) = states.data_map.get::<RendererSurfaceStateUserData>() else {
+        return 0;
+    };
+    let Ok(state) = state.lock() else {
+        return 0;
+    };
+    if !state
+        .buffer()
+        .is_some_and(|b| matches!(buffer_type(b), Some(BufferType::Shm)))
+    {
+        return 0;
+    }
+    let counted = states
+        .data_map
+        .get_or_insert_threadsafe(|| CountedUpload(std::sync::Mutex::new(None)));
+    let Ok(mut counted) = counted.0.lock() else {
+        return 0;
+    };
+    let bytes = state
+        .damage_since(*counted)
+        .iter()
+        .map(|r| r.size.w.max(0) as u64 * r.size.h.max(0) as u64 * 4)
+        .sum();
+    *counted = Some(state.current_commit());
+    bytes
+}
+
+/// Import the buffers a commit brought to `surface` and its subsurfaces.
+/// Shm content is copied into its texture here (only the damaged parts),
+/// GPU buffers are only wrapped.
+pub fn import_committed<R>(
+    renderer: &mut R,
+    surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
+) where
+    R: Renderer + ImportAll,
+    R::TextureId: 'static,
+{
+    use smithay::wayland::compositor::{with_surface_tree_downward, TraversalAction};
+    let mut bytes = 0;
+    with_surface_tree_downward(
+        surface,
+        (),
+        |_, _, _| TraversalAction::DoChildren(()),
+        |_, states, _| bytes += pending_upload_bytes(states),
+        |_, _, _| true,
+    );
+    crate::perf::note_upload(bytes);
+    if let Err(e) = smithay::backend::renderer::utils::import_surface_tree(renderer, surface) {
+        tracing::debug!("early buffer import failed: {e:?}");
+    }
+}
+
 /// After rendering: frame callbacks, scan-out bookkeeping and preferred
 /// fractional scales for everything on `output`.
 pub fn post_repaint(comp: &mut Comp, output: &Output, states: Option<&RenderElementStates>) {
@@ -604,6 +698,25 @@ pub fn post_repaint(comp: &mut Comp, output: &Output, states: Option<&RenderElem
             window.send_frame(output, time, throttle, surface_primary_scanout_output);
         }
     }
+    // A fullscreen window is asked for buffers the display can show
+    // directly; everything else for buffers that are cheap to composite.
+    if let Some(global) = &comp.dmabuf {
+        let name = output.name();
+        let fullscreen = comp
+            .workspaces
+            .get(&name)
+            .and_then(|ws| ws.active().fullscreen_window())
+            .filter(|_| !comp.lock.is_locked());
+        for (id, info) in comp.windows.iter().filter(|(_, i)| i.output == name) {
+            let preference = if fullscreen == Some(*id) {
+                crate::dmabuf::Preference::Scanout
+            } else {
+                crate::dmabuf::Preference::Render
+            };
+            info.window
+                .with_surfaces(|s, d| global.prefer(s, d, preference));
+        }
+    }
     let map = layer_map_for_output(output);
     for layer in map.layers() {
         layer.with_surfaces(|s, d| update(s, d));
@@ -619,6 +732,9 @@ pub fn post_repaint(comp: &mut Comp, output: &Output, states: Option<&RenderElem
             throttle,
             surface_primary_scanout_output,
         );
+    }
+    if let Some(icon) = &comp.dnd_icon {
+        send_frames_surface_tree(icon, output, time, throttle, |_, _| Some(output.clone()));
     }
     if let CursorImageStatus::Surface(surface) = &comp.cursor_status {
         with_surfaces_surface_tree(surface, |s, d| update(s, d));

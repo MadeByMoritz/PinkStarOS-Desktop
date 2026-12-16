@@ -16,6 +16,9 @@ Commands:
   inject-key <combo>        Headless only: type a key combination
   inject-pointer <x> <y> [left|middle|right | scroll <n>]
                             Headless only: move the pointer, click or scroll
+  perf [--reset] [--json]   Frame statistics of the recent bursts of frames
+  bench-drag <window> move|resize <dx> <dy> [ms]
+                            Measuring: drag a window there and back
   subscribe                 Print events as JSON lines until interrupted
   reload                    Reload compositor.toml
   quit                      Leave the compositor
@@ -95,6 +98,33 @@ fn run(args: &[String]) -> Result<(), String> {
                 scroll,
             }
         }
+        "perf" => Request::Perf {
+            reset: rest.iter().any(|a| a == "--reset"),
+        },
+        "bench-drag" => {
+            let number = |i: usize, what: &str| -> Result<i64, String> {
+                rest.get(i)
+                    .ok_or(format!("bench-drag needs {what}"))?
+                    .parse()
+                    .map_err(|_| format!("{what} must be a whole number"))
+            };
+            let resize = match rest.get(1).map(String::as_str) {
+                Some("move") => false,
+                Some("resize") => true,
+                _ => return Err("bench-drag needs 'move' or 'resize'".into()),
+            };
+            Request::BenchDrag {
+                window: number(0, "a window id")? as u64,
+                resize,
+                dx: number(2, "dx")? as i32,
+                dy: number(3, "dy")? as i32,
+                ms: if rest.len() > 4 {
+                    number(4, "a duration")?.clamp(1, 60_000) as u32
+                } else {
+                    1000
+                },
+            }
+        }
         "subscribe" => Request::Subscribe,
         "reload" => Request::Reload,
         "quit" => Request::Quit,
@@ -123,6 +153,9 @@ fn run(args: &[String]) -> Result<(), String> {
                     serde_json::from_value(data).map_err(|e| format!("bad state: {e}"))?;
                 print_state(&state);
             }
+        }
+        Request::Perf { .. } if !rest.iter().any(|a| a == "--json") => {
+            print_perf(&response.data.unwrap_or_default());
         }
         Request::Subscribe => loop {
             let event = client.next_event().map_err(|e| e.to_string())?;
@@ -190,6 +223,54 @@ fn print_state(state: &StateData) {
             w.x,
             w.y,
             flags.join(" ")
+        );
+    }
+}
+
+/// One line per burst: frames, missed VBlanks, render times and the parts
+/// of the slowest frame.
+fn print_perf(data: &serde_json::Value) {
+    let bursts = data.as_array().map(Vec::as_slice).unwrap_or_default();
+    if bursts.is_empty() {
+        println!("no frame bursts recorded");
+        return;
+    }
+    let ms = |v: &serde_json::Value, key: &str| v[key].as_u64().unwrap_or(0) as f64 / 1000.0;
+    for b in bursts {
+        let frames = b["frames"].as_u64().unwrap_or(0).max(1) as f64;
+        let renders = b["renders"].as_u64().unwrap_or(0).max(1) as f64;
+        let (sum, worst) = (&b["sum"], &b["worst"]);
+        println!(
+            "{} frames={} missed={} max_interval={:.1}ms render avg={:.2}ms max={:.2}ms",
+            b["output"].as_str().unwrap_or("?"),
+            b["frames"],
+            b["missed"],
+            b["max_interval_ms"].as_f64().unwrap_or(0.0),
+            b["avg_render_ms"].as_f64().unwrap_or(0.0),
+            b["max_render_ms"].as_f64().unwrap_or(0.0),
+        );
+        println!(
+            "  avg/frame: layout={:.2} deco={:.2} commit={:.2} build={:.2} composite={:.2} post={:.2} submit={:.2} ms, upload={:.0} KiB",
+            ms(sum, "layout_us") / frames,
+            ms(sum, "decoration_us") / frames,
+            ms(sum, "commit_us") / frames,
+            ms(sum, "build_us") / renders,
+            ms(sum, "composite_us") / renders,
+            ms(sum, "post_us") / renders,
+            ms(sum, "submit_us") / renders,
+            sum["upload_bytes"].as_u64().unwrap_or(0) as f64 / 1024.0 / frames,
+        );
+        println!(
+            "  worst:     layout={:.2} deco={:.2} commit={:.2} build={:.2} composite={:.2} post={:.2} submit={:.2} ms (cpu {:.2}), upload={} KiB",
+            ms(worst, "layout_us"),
+            ms(worst, "decoration_us"),
+            ms(worst, "commit_us"),
+            ms(worst, "build_us"),
+            ms(worst, "composite_us"),
+            ms(worst, "post_us"),
+            ms(worst, "submit_us"),
+            ms(worst, "cpu_us"),
+            worst["upload_bytes"].as_u64().unwrap_or(0) / 1024,
         );
     }
 }

@@ -312,6 +312,22 @@ impl Comp {
                     Err(e) => Response::error(e),
                 }
             }
+            Request::Perf { reset } => {
+                match serde_json::to_value(self.frame_stats.reports(reset)) {
+                    Ok(v) => Response::ok(Some(v)),
+                    Err(e) => Response::error(e.to_string()),
+                }
+            }
+            Request::BenchDrag {
+                window,
+                resize,
+                dx,
+                dy,
+                ms,
+            } => match self.bench_drag(window, resize, (dx, dy), ms) {
+                Ok(()) => Response::ok(None),
+                Err(e) => Response::error(e),
+            },
             Request::Reload => {
                 self.reload_config();
                 Response::ok(None)

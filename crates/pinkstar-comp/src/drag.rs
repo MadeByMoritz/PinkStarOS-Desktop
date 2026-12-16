@@ -433,9 +433,83 @@ impl Comp {
     }
 }
 
+/// Pointer offset of a scripted drag after the fraction `t` of its time:
+/// straight to the target and back, so the window ends where it started.
+fn bench_offset(delta: (i32, i32), t: f64) -> (f64, f64) {
+    let there = 1.0 - (2.0 * t.clamp(0.0, 1.0) - 1.0).abs();
+    (f64::from(delta.0) * there, f64::from(delta.1) * there)
+}
+
+impl Comp {
+    /// Measuring: drag a window like the mouse would, by `delta` and back
+    /// within `ms` milliseconds. A move grabs the title bar, a resize the
+    /// lower right corner. The pointer itself stays where it is.
+    pub fn bench_drag(
+        &mut self,
+        id: WinId,
+        resize: bool,
+        delta: (i32, i32),
+        ms: u32,
+    ) -> Result<(), String> {
+        use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+        use std::time::{Duration, Instant};
+        if self.drag.is_some() {
+            return Err("a drag is already running".into());
+        }
+        let frame = self.frame_of(id).ok_or("the window is not shown")?;
+        let start: Point<f64, Logical> = if resize {
+            (f64::from(frame.right() - 1), f64::from(frame.bottom() - 1)).into()
+        } else {
+            (f64::from(frame.x + frame.w / 2), f64::from(frame.y + 8)).into()
+        };
+        if resize {
+            let edges = Edges {
+                right: true,
+                bottom: true,
+                ..Edges::default()
+            };
+            self.start_resize(id, edges, start);
+        } else {
+            self.start_move(id, start, true);
+        }
+        if self.drag.is_none() {
+            return Err("the window cannot be dragged".into());
+        }
+        let began = Instant::now();
+        let duration = Duration::from_millis(u64::from(ms.max(1)));
+        // Mice report about every 8 ms.
+        let step = Duration::from_millis(8);
+        self.lh
+            .insert_source(Timer::from_duration(step), move |_, _, comp| {
+                if comp.drag.map(|d| d.window()) != Some(id) {
+                    return TimeoutAction::Drop;
+                }
+                let t = began.elapsed().as_secs_f64() / duration.as_secs_f64();
+                let (ox, oy) = bench_offset(delta, t);
+                comp.drag_motion((start.x + ox, start.y + oy).into());
+                if t >= 1.0 {
+                    comp.drag_finish();
+                    return TimeoutAction::Drop;
+                }
+                TimeoutAction::ToDuration(step)
+            })
+            .map(|_| ())
+            .map_err(|e| format!("cannot start the drag: {e}"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scripted_drag_goes_there_and_back() {
+        assert_eq!(bench_offset((200, -100), 0.0), (0.0, 0.0));
+        assert_eq!(bench_offset((200, -100), 0.25), (100.0, -50.0));
+        assert_eq!(bench_offset((200, -100), 0.5), (200.0, -100.0));
+        assert_eq!(bench_offset((200, -100), 1.0), (0.0, 0.0));
+        assert_eq!(bench_offset((200, -100), 7.0), (0.0, 0.0));
+    }
 
     #[test]
     fn edges_and_cursors() {

@@ -27,7 +27,7 @@ libc = "=0.2.191"
 png.workspace = true
 xcursor.workspace = true
 x11rb = { version = "=0.14.0", default-features = false }
-rustix.workspace = true
+rustix = { workspace = true, features = ["time"] }
 
 [dependencies.smithay]
 workspace = true

@@ -25,7 +25,28 @@ use crate::layout::{Mode, Rect, Workspace};
 use crate::state::{Comp, WinId, WinInfo};
 use crate::window::{Configure, WindowExt};
 
+/// Where a dialog of `size` opens: centred over its parent's frame, moved
+/// as little as needed to lie inside the work area.
+fn dialog_rect(parent: Rect, size: (i32, i32), work: Rect) -> Rect {
+    parent.centered_on(size.0, size.1).clamp_into(work)
+}
+
 impl Comp {
+    /// The window a dialog belongs to.
+    pub fn parent_of(&self, id: WinId) -> Option<WinId> {
+        use smithay::desktop::WindowSurface;
+        let window = &self.windows.get(&id)?.window;
+        match window.underlying_surface() {
+            WindowSurface::Wayland(t) => self.window_for_surface(&t.parent()?),
+            WindowSurface::X11(x) => {
+                let parent = x.is_transient_for()?;
+                self.windows.iter().find_map(|(other, info)| {
+                    (info.window.x11_surface()?.window_id() == parent).then_some(*other)
+                })
+            }
+        }
+    }
+
     pub fn window_for_surface(&self, surface: &WlSurface) -> Option<WinId> {
         self.windows
             .iter()
@@ -67,9 +88,8 @@ impl Comp {
     /// Apply the layout of an output: configure sizes and states, map the
     /// visible windows into the space and update decorations.
     pub fn relayout(&mut self, output_name: &str) {
-        let started = std::time::Instant::now();
+        let _scope = crate::perf::Scope::new(crate::perf::Part::Layout);
         self.relayout_inner(output_name);
-        crate::perf::slow("relayout", started);
     }
 
     fn relayout_inner(&mut self, output_name: &str) {
@@ -212,9 +232,8 @@ impl Comp {
 
     /// Manage a new window (xdg toplevel or X11 window).
     pub fn add_window(&mut self, window: Window) {
-        let started = std::time::Instant::now();
+        let _scope = crate::perf::Scope::new(crate::perf::Part::Layout);
         self.add_window_inner(window);
-        crate::perf::slow("add window", started);
     }
 
     fn add_window_inner(&mut self, window: Window) {
@@ -363,6 +382,13 @@ impl Comp {
                     (geo.size.w, geo.size.h)
                 };
                 let output = info.output.clone();
+                // Dialogs open centred over the window they belong to.
+                let over = self
+                    .parent_of(id)
+                    .and_then(|p| self.windows.get(&p))
+                    .filter(|p| p.output == output)
+                    .and_then(|p| p.frame)
+                    .map(|(frame, _, _)| frame);
                 if let Some(o) = self.output_by_name(&output) {
                     let work = self.work_area(&o).unwrap_or_default();
                     if let Some(ws) = self.workspaces.get_mut(&output) {
@@ -374,7 +400,10 @@ impl Comp {
                                     id,
                                     Rect::new(i32::MIN / 2, i32::MIN / 2, 0, 0),
                                 );
-                                let rect = d.cascade((w, h), work);
+                                let rect = match over {
+                                    Some(parent) => dialog_rect(parent, (w, h), work),
+                                    None => d.cascade((w, h), work),
+                                };
                                 d.set_floating_rect(id, rect);
                             }
                         }
@@ -474,6 +503,7 @@ impl Comp {
             self.slides.remove(output);
         }
         any |= self.slides.contains_key(output);
+        any |= self.background.is_fading(output);
         self.closing.retain(|c| !c.anim.finished());
         any |= self.closing.iter().any(|c| c.output == output);
         any
@@ -900,10 +930,8 @@ impl Comp {
 
     /// Run an action from a key binding or IPC.
     pub fn run_action(&mut self, action: &Action) -> Result<(), String> {
-        let started = std::time::Instant::now();
-        let result = self.run_action_inner(action);
-        crate::perf::slow("action", started);
-        result
+        let _scope = crate::perf::Scope::new(crate::perf::Part::Layout);
+        self.run_action_inner(action)
     }
 
     fn run_action_inner(&mut self, action: &Action) -> Result<(), String> {
@@ -1391,5 +1419,26 @@ impl Comp {
             wayland_display: self.socket_name.clone(),
             xwayland_display: self.x_display,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dialogs_open_over_their_parent() {
+        let work = Rect::new(0, 32, 1920, 1048);
+        let parent = Rect::new(400, 200, 800, 600);
+        assert_eq!(
+            dialog_rect(parent, (300, 200), work),
+            Rect::new(650, 400, 300, 200)
+        );
+        // A parent at the edge: the dialog stays on screen.
+        let parent = Rect::new(1700, 900, 400, 300);
+        assert_eq!(
+            dialog_rect(parent, (600, 400), work),
+            Rect::new(1320, 680, 600, 400)
+        );
     }
 }

@@ -169,12 +169,20 @@ impl Comp {
         }
     }
 
+    /// Synthetic input is for tests: always possible headless, on real
+    /// hardware only when the session was started for development
+    /// (`dev/show.sh` sets `PINKSTAR_DEV_INJECT`).
+    fn injection_allowed(&self) -> bool {
+        matches!(self.backend, crate::backend::Backend::Headless(_))
+            || std::env::var_os("PINKSTAR_DEV_INJECT").is_some()
+    }
+
     /// Headless tests: type a key combination such as `Super+Ctrl+Left`
     /// through the real keyboard path (xkb state, bindings, clients).
     pub fn inject_combo(&mut self, combo: &str) -> Result<(), String> {
         use smithay::input::keyboard::xkb;
-        if !matches!(self.backend, crate::backend::Backend::Headless(_)) {
-            return Err("inject-key only works in the headless backend".into());
+        if !self.injection_allowed() {
+            return Err("inject-key only works headless or in a dev session".into());
         }
         let (layout, variant, options) = crate::settings::xkb_names(self.keyboard_settings());
         let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
@@ -232,8 +240,8 @@ impl Comp {
         button: Option<&str>,
         scroll: i32,
     ) -> Result<(), String> {
-        if !matches!(self.backend, crate::backend::Backend::Headless(_)) {
-            return Err("inject-pointer only works in the headless backend".into());
+        if !self.injection_allowed() {
+            return Err("inject-pointer only works headless or in a dev session".into());
         }
         // "left" clicks; "left-down" and "left-up" press or release only,
         // for drags.
@@ -583,6 +591,10 @@ impl Comp {
         };
         let pos = self.pointer_location();
         let serial = SERIAL_COUNTER.next_serial();
+        match state {
+            ButtonState::Pressed => self.buttons_down += 1,
+            ButtonState::Released => self.buttons_down = self.buttons_down.saturating_sub(1),
+        }
         if self.screenshots.selection.is_some() {
             match (button, state) {
                 (BTN_LEFT, ButtonState::Pressed) => self.selection_press(pos.x, pos.y),

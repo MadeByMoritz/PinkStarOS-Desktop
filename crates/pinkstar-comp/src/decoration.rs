@@ -29,6 +29,8 @@ pub fn pixmap_to_buffer(pixmap: &Pixmap, opaque: bool) -> MemoryRenderBuffer {
 /// Like [`pixmap_to_buffer`] for a pixmap painted at an integer buffer scale.
 pub fn pixmap_to_buffer_scaled(pixmap: &Pixmap, scale: i32, opaque: bool) -> MemoryRenderBuffer {
     let size = (pixmap.width() as i32, pixmap.height() as i32);
+    // A new buffer is uploaded as a whole when it is first drawn.
+    crate::perf::note_upload(pixmap.data().len() as u64);
     let opaque_regions = opaque.then(|| vec![Rectangle::from_size(size.into())]);
     MemoryRenderBuffer::from_slice(
         pixmap.data(),
@@ -76,9 +78,13 @@ pub struct Caption<'a> {
 pub struct Decoration {
     left: Option<LeftPart>,
     right: Option<(FrameStyle, u64, Piece)>,
-    sides: Option<((i32, bool, u64), Piece, Piece)>,
-    bottom: Option<((i32, bool, u64), Piece)>,
+    /// One row of the left and right border; stretched to the frame height.
+    sides: Option<((bool, u64), Piece, Piece)>,
+    /// Bottom border: left corner, one stretched column, right corner.
+    bottom: Option<((bool, u64), [Piece; 3])>,
     natural: Option<(String, f32)>,
+    /// How many pieces were painted so far.
+    painted: u64,
     width: i32,
     scale: f64,
     pub hovered: Option<Button>,
@@ -96,11 +102,9 @@ impl Decoration {
         scale: f64,
         caption: Caption<'_>,
     ) {
-        let started = std::time::Instant::now();
+        let _scope = crate::perf::Scope::new(crate::perf::Part::Decoration);
         let s = scale as f32;
         let sb = scale.to_bits();
-        let t = metrics::TITLEBAR_HEIGHT;
-        let b = metrics::BORDER;
         let style = FrameStyle {
             active: caption.active,
             maximized: caption.maximized,
@@ -150,6 +154,7 @@ impl Decoration {
                 room: Some(if clip { room } else { natural.ceil() + 2.0 }),
             };
             if let Some(p) = titlebar::paint_titlebar(text, width, s, &cap, &style, Part::Left) {
+                self.painted += 1;
                 self.left = Some(LeftPart {
                     key,
                     buffer: pixmap_to_buffer(&p, false),
@@ -169,29 +174,34 @@ impl Decoration {
             if let Some(p) =
                 titlebar::paint_titlebar(text, titlebar::RIGHT_PART, s, &cap, &style, Part::Right)
             {
+                self.painted += 1;
                 self.right = Some((style.clone(), sb, piece(&p, false)));
             }
         }
 
-        let side_h = (frame.h - t - b).max(0);
-        let side_key = (side_h, caption.active, sb);
-        if !matches!(&self.sides, Some((k, _, _)) if *k == side_key) {
+        // The borders are painted once per look and stretched to the frame
+        // (nine-patch), so a resize neither paints nor uploads them again.
+        let border_key = (caption.active, sb);
+        if !matches!(&self.sides, Some((k, _, _)) if *k == border_key) {
             if let (Some(l), Some(r)) = (
-                titlebar::paint_side(side_h, s, caption.active, false),
-                titlebar::paint_side(side_h, s, caption.active, true),
+                titlebar::paint_side(1, s, caption.active, false),
+                titlebar::paint_side(1, s, caption.active, true),
             ) {
-                self.sides = Some((side_key, piece(&l, true), piece(&r, true)));
+                self.painted += 2;
+                self.sides = Some((border_key, piece(&l, true), piece(&r, true)));
             }
         }
-        let bottom_key = (frame.w, caption.active, sb);
-        if !matches!(&self.bottom, Some((k, _)) if *k == bottom_key) {
-            if let Some(p) = titlebar::paint_bottom(frame.w, s, caption.active) {
-                self.bottom = Some((bottom_key, piece(&p, true)));
+        if !matches!(&self.bottom, Some((k, _)) if *k == border_key) {
+            if let Some([l, m, r]) = titlebar::paint_bottom_pieces(s, caption.active) {
+                self.painted += 3;
+                self.bottom = Some((
+                    border_key,
+                    [piece(&l, true), piece(&m, true), piece(&r, true)],
+                ));
             }
         }
         self.width = frame.w;
         self.scale = scale;
-        crate::perf::slow("decoration paint", started);
     }
 
     /// The pieces placed for the current frame.
@@ -201,7 +211,7 @@ impl Decoration {
         let w = self.width;
         let px = |v: i32| (f64::from(v) * self.scale).round() as i32;
         let left_w = (w - titlebar::RIGHT_PART).max(1);
-        let mut out = Vec::with_capacity(5);
+        let mut out = Vec::with_capacity(7);
         if let Some(l) = &self.left {
             out.push((&l.buffer, (px(left_w), px(t)), Rect::new(0, 0, left_w, t)));
         }
@@ -217,8 +227,11 @@ impl Decoration {
             out.push((&l.buffer, l.pixels, Rect::new(0, t, b, side_h)));
             out.push((&r.buffer, r.pixels, Rect::new(w - b, t, b, side_h)));
         }
-        if let Some((_, p)) = &self.bottom {
-            out.push((&p.buffer, p.pixels, Rect::new(0, height - b, w, b)));
+        if let Some((_, [l, m, r])) = &self.bottom {
+            let y = height - b;
+            out.push((&l.buffer, l.pixels, Rect::new(0, y, b, b)));
+            out.push((&m.buffer, m.pixels, Rect::new(b, y, (w - 2 * b).max(0), b)));
+            out.push((&r.buffer, r.pixels, Rect::new(w - b, y, b, b)));
         }
         out
     }
@@ -239,6 +252,7 @@ impl Decoration {
     {
         self.pieces(height)
             .into_iter()
+            .filter(|(_, _, area)| area.w > 0 && area.h > 0)
             .filter_map(|(buffer, pixels, area)| {
                 let loc = Point::<i32, Logical>::from((origin.x + area.x, origin.y + area.y))
                     .to_f64()
@@ -382,12 +396,28 @@ mod tests {
         let mut deco = Decoration::default();
         let frame = Rect::new(0, 0, 300, 200);
         deco.update(&mut text, frame, 1.0, caption(true));
-        assert_eq!(deco.pieces(200).len(), 5);
+        assert_eq!(deco.pieces(200).len(), 7);
         let width = deco.left.as_ref().map(|l| l.width);
         // Growing a little keeps the wide left part.
         deco.update(&mut text, Rect::new(0, 0, 320, 200), 1.0, caption(true));
         assert_eq!(deco.left.as_ref().map(|l| l.width), width);
         deco.update(&mut text, frame, 1.0, caption(false));
         assert!(deco.left.as_ref().is_some_and(|l| !l.key.2));
+    }
+
+    #[test]
+    fn resizing_paints_no_border_again() {
+        let mut text = TextRenderer::new();
+        let mut deco = Decoration::default();
+        deco.update(&mut text, Rect::new(0, 0, 300, 200), 1.0, caption(true));
+        let painted = deco.painted;
+        assert_eq!(painted, 7);
+        // Within the width step of the title part, so nothing is painted.
+        deco.update(&mut text, Rect::new(0, 0, 320, 460), 1.0, caption(true));
+        assert_eq!(deco.painted, painted);
+        let after = deco.pieces(460);
+        // The straight parts follow the new size.
+        assert_eq!(after[2].2, Rect::new(0, 28, 4, 428));
+        assert_eq!(after[5].2, Rect::new(4, 456, 312, 4));
     }
 }

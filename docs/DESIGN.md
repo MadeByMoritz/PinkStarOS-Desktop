@@ -195,10 +195,35 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | Mehrere Ausgaben (in `wm`) | Wird ein Bildschirm abgezogen, ziehen seine Fenster auf denselben Desktop des ersten verbleibenden; jedes merkt sich Ausgabe, Desktop und schwebende Lage. Kommt der Bildschirm zurück, kehren sie dorthin zurück, außer der Nutzer hat ein Fenster inzwischen selbst auf eine andere Ausgabe gelegt. Desktops (auch Kachelmodus) einer abgezogenen Ausgabe bleiben erhalten |
 | `backend::headless` | Offscreen-Ausgabe für Tests und Screenshots ohne Bildschirm |
 
+Die Rahmen sind Nine-Patch-Teile: Seiten und unterer Rand werden je
+Aussehen einmal gezeichnet und gestreckt, die Titelleiste besteht aus einem
+breiten linken Teil (Symbol und Titel, zugeschnitten) und dem festen
+Knopfteil. Eine Größenänderung zeichnet und lädt nichts neu, solange der
+Titel nicht gekürzt werden muss.
+
 Die Schließen-Animation hält mit GLES und Pixman ein Bild des Fensters
 fest. Ein Vollbildfenster darf direkt auf die primäre Ebene (Scanout ohne
 Kopie), wenn sein Puffer passt; ein Wechsel steht im Log
 (`primary plane scanout`).
+
+### Grafikpuffer der Clients (`dmabuf`)
+
+Das Global `zwp_linux_dmabuf_v1` ist in `dmabuf.rs` selbst umgesetzt, in
+Version 5 mit Feedback: Hauptgerät ist der Render-Node der GPU, die Tranche
+nennt alle Formate und Modifier, die der Renderer importiert. Erst damit
+findet Mesa in den Clients die GPU; Chrome, Firefox, GTK 4, Qt Quick und
+XWayland (Glamor, DRI3) rendern in Hardware. Smithays eigenes Global wird
+nicht benutzt, weil es mit Feedback fest Version 6 ankündigt und dort
+`main_device` weglässt: GTK bis mindestens 4.18 bindet jede angekündigte
+Version und stürzt ohne `main_device` ab. Die Puffer selbst sind Smithays
+`Dmabuf`-Objekte. Ein Vollbildfenster bekommt über das Oberflächen-Feedback
+zusätzlich eine Scanout-Tranche mit den Formaten der primären Ebene, damit
+sein Puffer ohne Compositing auf den Bildschirm kann. Ein `wl_drm`-Global
+gibt es nicht (im gepinnten Smithay nicht vorhanden, mit Feedback unnötig).
+
+Puffer werden beim Commit importiert, nicht erst im Renderdurchlauf:
+shm-Inhalt wird genau einmal und nur im beschädigten Bereich in die Textur
+kopiert.
 
 Gezeichnet wird nur, wenn sich etwas geändert hat: Jede Ausgabe hat einen
 Zustand (ruhend, angefordert, wartet auf VBlank). Im Stillstand gibt es weder
@@ -327,11 +352,11 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
   gamma-control gibt es im gepinnten Stand nicht.
 - wlr-output-power-management gibt es im gepinnten Smithay nicht; der
   Bildschirm geht über `[idle]` und die IPC-Aktion `screen-off` aus.
-- `zwp_linux_dmabuf_v1` wird in Version 3 angeboten (Formate und Modifier
-  als Ereignisse, ohne Feedback). Der gepinnte Smithay legt das Global mit
-  Feedback immer in Version 6 an und lässt dort `main_device` weg; GTK 4.18
-  stürzt daran ab. Mit einem Smithay-Stand, der Version 5 erlaubt, kann das
-  Feedback (und damit Scanout-Tranchen) zurückkommen.
+- shm-Puffer werden nicht sofort nach dem Hochladen freigegeben: Smithay
+  hält den Puffer einer Oberfläche bis zum nächsten (`RendererSurfaceState`
+  hat dafür keine Schnittstelle, auch nicht im aktuellen Stand). foot meldet
+  deshalb „not releasing buffers immediately“ und kopiert je Bild den
+  Schaden des vorigen nach; Kit-Programme tun das ohnehin.
 - Zusammenführung mit `pinkstar-kit`: Der Compositor zeichnet seine Rahmen
   vorerst mit dem eigenen Modul `deco`, damit sein Build nicht vom
   Zwischenstand des Widget-Kits abhängt. In einem eigenen späteren Schritt

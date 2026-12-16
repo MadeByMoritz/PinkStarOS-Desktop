@@ -68,7 +68,12 @@ struct Slot {
     shown: Option<Shown>,
     /// Ticket, source and size of the job in flight.
     pending: Option<(u64, Source, (u32, u32))>,
+    /// The picture shown before, fading out over the new one.
+    fading: Option<(MemoryRenderBuffer, (i32, i32), crate::anim::Animation)>,
 }
+
+/// How long a new background fades in over the old one.
+const FADE_MS: u64 = 300;
 
 pub struct Background {
     store: Store,
@@ -90,8 +95,10 @@ fn worker(jobs: mpsc::Receiver<Job>, done: channel::Sender<Done>) {
     while let Ok(first) = jobs.recv() {
         let mut batch = vec![first];
         batch.extend(jobs.try_iter());
+        let batch = newest_per_output(batch);
         let mut rendered = false;
         for job in batch {
+            let started = std::time::Instant::now();
             match job {
                 Job::Prefetch(path) => {
                     if let Err(e) = cache.get(&path) {
@@ -110,6 +117,12 @@ fn worker(jobs: mpsc::Receiver<Job>, done: channel::Sender<Done>) {
                         warn!("cannot show background: {e}");
                         render(&fallback, size, &mut cache)
                     });
+                    debug!(
+                        output = %output,
+                        ticket,
+                        ms = started.elapsed().as_millis() as u64,
+                        "background decoded and scaled"
+                    );
                     match image {
                         Ok(image) => {
                             if done
@@ -135,6 +148,30 @@ fn worker(jobs: mpsc::Receiver<Job>, done: channel::Sender<Done>) {
             release_freed_memory();
         }
     }
+}
+
+/// Drop render jobs that a later job for the same output replaced: when
+/// pictures are picked in quick succession only the last one is worth the
+/// work.
+fn newest_per_output(batch: Vec<Job>) -> Vec<Job> {
+    let latest: HashMap<String, u64> = batch
+        .iter()
+        .filter_map(|job| match job {
+            Job::Render { ticket, output, .. } => Some((output.clone(), *ticket)),
+            Job::Prefetch(_) => None,
+        })
+        .fold(HashMap::new(), |mut latest, (output, ticket)| {
+            let newest = latest.entry(output).or_insert(ticket);
+            *newest = (*newest).max(ticket);
+            latest
+        });
+    batch
+        .into_iter()
+        .filter(|job| match job {
+            Job::Render { ticket, output, .. } => latest.get(output) == Some(ticket),
+            Job::Prefetch(_) => true,
+        })
+        .collect()
 }
 
 extern "C" {
@@ -371,6 +408,26 @@ impl Background {
         current
     }
 
+    /// The previous picture of an output and its opacity while the new one
+    /// fades in; it is drawn above the new one.
+    pub fn fading(&mut self, output: &str) -> Option<(MemoryRenderBuffer, (i32, i32), f32)> {
+        let slot = self.slots.get_mut(output)?;
+        if slot.fading.as_ref().is_some_and(|(_, _, a)| a.finished()) {
+            slot.fading = None;
+        }
+        slot.fading
+            .as_ref()
+            .map(|(buffer, pixels, anim)| (buffer.clone(), *pixels, 1.0 - anim.progress() as f32))
+    }
+
+    /// Whether a fade between two pictures runs on an output.
+    pub fn is_fading(&self, output: &str) -> bool {
+        self.slots
+            .get(output)
+            .and_then(|s| s.fading.as_ref())
+            .is_some_and(|(_, _, a)| !a.finished())
+    }
+
     /// Forget the buffer of an output that went away.
     pub fn forget(&mut self, output: &str) {
         self.slots.remove(output);
@@ -390,12 +447,13 @@ impl Background {
             return false;
         }
         let (buffer, pixels) = to_buffer(&done.image);
-        slot.shown = Some(Shown {
+        let old = slot.shown.replace(Shown {
             source,
             size,
             buffer,
             pixels,
         });
+        slot.fading = old.map(|o| (o.buffer, o.pixels, crate::anim::Animation::new(FADE_MS)));
         true
     }
 }
@@ -432,5 +490,36 @@ impl Comp {
         self.background.set(path)?;
         crate::backend::queue_redraw_all(self);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_newest_job_per_output_is_rendered() {
+        let black = bg::Background::default().fallback();
+        let job = |ticket, output: &str| Job::Render {
+            ticket,
+            output: output.to_owned(),
+            source: black.clone(),
+            fallback: black.clone(),
+            size: (4, 4),
+        };
+        let batch = vec![
+            job(1, "A"),
+            Job::Prefetch(PathBuf::from("x")),
+            job(2, "B"),
+            job(3, "A"),
+        ];
+        let kept: Vec<Option<u64>> = newest_per_output(batch)
+            .iter()
+            .map(|j| match j {
+                Job::Render { ticket, .. } => Some(*ticket),
+                Job::Prefetch(_) => None,
+            })
+            .collect();
+        assert_eq!(kept, vec![None, Some(2), Some(3)]);
     }
 }

@@ -66,6 +66,23 @@ pub enum Request {
     /// Headless tests only: plug in or unplug the virtual output `name`
     /// (`HEADLESS-1` to `HEADLESS-9`), like a monitor cable.
     InjectHotplug { name: String },
+    /// Frame statistics of the recent bursts of frames (animations, drags,
+    /// redrawing clients), oldest first; `reset` empties the list.
+    Perf {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reset: bool,
+    },
+    /// Measuring only: drag a window by (`dx`, `dy`) and back within `ms`
+    /// milliseconds, as the mouse would on its title bar, or with `resize`
+    /// on its lower right corner.
+    BenchDrag {
+        window: u64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        resize: bool,
+        dx: i32,
+        dy: i32,
+        ms: u32,
+    },
     /// Reload `compositor.toml`.
     Reload,
     /// Leave the compositor cleanly.

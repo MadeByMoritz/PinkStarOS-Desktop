@@ -16,6 +16,9 @@ export XDG_RUNTIME_DIR
 RUN_DIR="$XDG_RUNTIME_DIR/pinkstaros"
 PID_FILE="$RUN_DIR/dev.pid"
 LOG_FILE="$RUN_DIR/dev.log"
+# The dev session has its own IPC socket: a real login of the same user
+# owns comp.sock, and nothing sent to the dev session may land there.
+DEV_SOCKET="$RUN_DIR/dev-comp.sock"
 COMP="$REPO/target/release/pinkstar-comp"
 CTL="$REPO/target/release/pinkstarctl"
 DEV_VT=7
@@ -69,16 +72,19 @@ install_dev_fonts() {
 # whatever else is installed. Only files named pinkstaros-* in the user's
 # applications directory are written; programs not built yet are skipped.
 install_dev_desktop_files() {
+    # Programs are started from the directory given, by default the build
+    # output of this checkout.
+    bindir=${1:-$REPO/target/release}
     apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
     mkdir -p "$apps"
     for src in "$REPO"/packaging/*/pinkstaros-*.desktop; do
         [ -f "$src" ] || continue
         bin=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$src" | head -n 1)
-        [ -n "$bin" ] && [ -x "$REPO/target/release/$bin" ] || continue
+        [ -n "$bin" ] && [ -x "$bindir/$bin" ] || continue
         dst="$apps/$(basename "$src")"
         # Exec quotes the path, so a checkout with spaces in its name works.
-        sed -e "s|^Exec=$bin|Exec=\"$REPO/target/release/$bin\"|" \
-            -e "s|^TryExec=$bin\$|TryExec=$REPO/target/release/$bin|" \
+        sed -e "s|^Exec=$bin|Exec=\"$bindir/$bin\"|" \
+            -e "s|^TryExec=$bin\$|TryExec=$bindir/$bin|" \
             "$src" >"$dst.tmp"
         mv "$dst.tmp" "$dst"
     done

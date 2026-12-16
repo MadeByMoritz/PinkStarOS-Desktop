@@ -18,6 +18,7 @@ use smithay::backend::renderer::{
 use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Physical, Size, Transform};
 use smithay::wayland::presentation::Refresh;
 use tracing::{info, warn};
@@ -53,29 +54,39 @@ pub struct HeadlessData {
     /// Size and scale of new outputs.
     pub default_size: (i32, i32),
     pub default_scale: f64,
+    /// Render node of the GPU used by the GLES renderer.
+    render_node: Option<libc::dev_t>,
 }
 
-fn gles() -> Result<GlesRenderer, String> {
+fn gles() -> Result<(GlesRenderer, Option<libc::dev_t>), String> {
     let device = EGLDevice::enumerate()
         .map_err(|e| e.to_string())?
         .find(|d| !d.is_software() && d.try_get_render_node().ok().flatten().is_some())
         .ok_or("no hardware EGL device")?;
+    let node = device
+        .try_get_render_node()
+        .ok()
+        .flatten()
+        .map(|n| n.dev_id());
     // SAFETY: the display is created from a device enumerated by EGL itself
     // and is only used through Smithay.
     let display = unsafe { EGLDisplay::new(device) }.map_err(|e| e.to_string())?;
     let context = EGLContext::new(&display).map_err(|e| e.to_string())?;
     // SAFETY: the context was just created and is used by this renderer only.
-    unsafe { GlesRenderer::new(context) }.map_err(|e| e.to_string())
+    let renderer = unsafe { GlesRenderer::new(context) }.map_err(|e| e.to_string())?;
+    Ok((renderer, node))
 }
 
 impl HeadlessData {
     pub fn new(software: bool) -> Self {
+        let mut render_node = None;
         let renderer = if software {
             None
         } else {
             match gles() {
-                Ok(r) => {
+                Ok((r, node)) => {
                     info!("headless: GLES renderer");
+                    render_node = node;
                     Some(Renderers::Gles(r))
                 }
                 Err(e) => {
@@ -100,6 +111,15 @@ impl HeadlessData {
             globals: HashMap::new(),
             default_size: (1920, 1080),
             default_scale: 1.0,
+            render_node,
+        }
+    }
+
+    pub fn early_import(&mut self, surface: &WlSurface) {
+        match self.renderer.as_mut() {
+            Some(Renderers::Gles(r)) => render::import_committed(r, surface),
+            Some(Renderers::Pixman(r)) => render::import_committed(r, surface),
+            None => {}
         }
     }
 
@@ -141,14 +161,18 @@ pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
         None,
     );
 
-    let dmabuf_formats: Vec<_> = match &comp.backend {
-        Backend::Headless(data) => match data.renderer.as_ref() {
-            Some(Renderers::Gles(r)) => r.dmabuf_formats().into_iter().collect(),
-            _ => Vec::new(),
+    let dmabuf: Option<(Vec<_>, libc::dev_t)> = match &comp.backend {
+        Backend::Headless(data) => match (data.renderer.as_ref(), data.render_node) {
+            (Some(Renderers::Gles(r)), Some(node)) => {
+                Some((r.dmabuf_formats().into_iter().collect(), node))
+            }
+            _ => None,
         },
-        Backend::Udev(_) => Vec::new(),
+        Backend::Udev(_) => None,
     };
-    super::create_dmabuf_global(comp, dmabuf_formats);
+    if let Some((formats, device)) = dmabuf {
+        super::create_dmabuf_global(comp, formats, device, &[]);
+    }
     if let Backend::Headless(data) = &mut comp.backend {
         let shm = match data.renderer.as_ref() {
             Some(Renderers::Gles(r)) => r.shm_formats().collect::<Vec<_>>(),
@@ -239,7 +263,12 @@ where
     R: Renderer + ImportAll + ImportMem + Bind<T>,
     R::TextureId: Send + Clone + 'static,
 {
-    let elements: Vec<OutputElement<R>> = render::output_elements(comp, renderer, output, true);
+    use crate::perf::{Part, Scope};
+    let elements: Vec<OutputElement<R>> = {
+        let _scope = Scope::new(Part::Build);
+        render::output_elements(comp, renderer, output, true)
+    };
+    let _scope = Scope::new(Part::Composite);
     let mut fb = renderer.bind(target).map_err(|e| e.to_string())?;
     let result = tracker
         .render_output(renderer, &mut fb, age, &elements, render::clear_color())
@@ -272,7 +301,10 @@ pub fn render(comp: &mut Comp, output: &Output) -> Rendered {
     }
     match result {
         Ok((damaged, states)) => {
-            render::post_repaint(comp, output, Some(&states));
+            {
+                let _scope = crate::perf::Scope::new(crate::perf::Part::Post);
+                render::post_repaint(comp, output, Some(&states));
+            }
             if !damaged {
                 return Rendered::NoDamage;
             }

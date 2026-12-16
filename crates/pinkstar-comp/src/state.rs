@@ -19,7 +19,6 @@ use smithay::reexports::wayland_server::{Display, DisplayHandle};
 use smithay::utils::{Clock, Logical, Monotonic, Point};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::cursor_shape::CursorShapeManagerState;
-use smithay::wayland::dmabuf::{DmabufGlobal, DmabufState};
 use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::output::OutputManagerState;
 use smithay::wayland::presentation::PresentationState;
@@ -200,7 +199,8 @@ pub struct Comp {
     /// Black behind lock surfaces, per output.
     pub lock_backdrops:
         HashMap<String, smithay::backend::renderer::element::solid::SolidColorBuffer>,
-    pub dmabuf: Option<(DmabufState, DmabufGlobal)>,
+    /// The dmabuf global, when the renderer can import GPU buffers.
+    pub dmabuf: Option<crate::dmabuf::DmabufGlobal>,
     pub xwayland_shell_state: smithay::wayland::xwayland_shell::XWaylandShellState,
     pub xwm: Option<smithay::xwayland::X11Wm>,
     /// X display number once XWayland runs (for `DISPLAY`).
@@ -209,8 +209,6 @@ pub struct Comp {
     pub xsettings: Option<crate::xsettings::XSettings>,
     /// Unmanaged X11 windows (menus, tooltips) in stacking order.
     pub x11_overrides: Vec<Window>,
-    /// Placeholder handed to Smithay if it ever asks without a global.
-    pub dmabuf_fallback: Option<DmabufState>,
 
     pub seat: Seat<Comp>,
     pub space: Space<Window>,
@@ -267,6 +265,11 @@ pub struct Comp {
     pub first_frame_logged: bool,
     /// `logout` was asked for; the compositor ends once the windows are gone.
     pub logging_out: bool,
+    /// Pointer buttons held right now.
+    pub buttons_down: u32,
+    /// Picture a client attached to a running drag and drop; it follows
+    /// the pointer.
+    pub dnd_icon: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
 }
 
 impl Comp {
@@ -426,7 +429,6 @@ impl Comp {
             x_display: None,
             xsettings: None,
             x11_overrides: Vec::new(),
-            dmabuf_fallback: None,
             seat,
             space: Space::default(),
             popups: PopupManager::default(),
@@ -462,6 +464,8 @@ impl Comp {
             logo_tap: false,
             first_frame_logged: false,
             logging_out: false,
+            buttons_down: 0,
+            dnd_icon: None,
         })
     }
 

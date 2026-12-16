@@ -467,6 +467,37 @@ pub fn paint_bottom(width: i32, scale: f32, active: bool) -> Option<Pixmap> {
     Some(pixmap)
 }
 
+/// The bottom border as three pieces that fit every frame width: the two
+/// mitred corners and one column of the straight part between them, which
+/// the compositor stretches.
+pub fn paint_bottom_pieces(scale: f32, active: bool) -> Option<[Pixmap; 3]> {
+    let b = metrics::BORDER;
+    // The strip must end on a whole device pixel, otherwise its last column
+    // is only partly covered and the right corner shines through. With
+    // fractional scales that takes a longer straight part.
+    let whole = |w: i32| {
+        let px = w as f32 * scale;
+        (px - px.round()).abs() < 1e-3
+    };
+    let straight = (1..=20).find(|n| whole(2 * b + n)).unwrap_or(1);
+    let strip = paint_bottom(2 * b + straight, scale, active)?;
+    let corner = ((b as f32 * scale).round() as i32).max(1);
+    let width = strip.width() as i32;
+    let cut = |from: i32, to: i32| {
+        strip.clone_rect(tiny_skia::IntRect::from_ltrb(
+            from,
+            0,
+            to,
+            strip.height() as i32,
+        )?)
+    };
+    Some([
+        cut(0, corner)?,
+        cut(width / 2, width / 2 + 1)?,
+        cut(width - corner, width)?,
+    ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -578,6 +609,30 @@ mod tests {
             Some((135, 6))
         );
         assert!(paint_bottom(0, 1.0, true).is_none());
+    }
+
+    #[test]
+    fn bottom_pieces_rebuild_the_full_border() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let Some([left, middle, right]) = paint_bottom_pieces(scale, true) else {
+                panic!("pieces");
+            };
+            let Some(full) = paint_bottom(60, scale, true) else {
+                panic!("bottom");
+            };
+            let corner = (4.0 * scale) as u32;
+            assert_eq!((left.width(), left.height()), (corner, corner));
+            assert_eq!(right.width(), corner);
+            assert_eq!(middle.height(), corner);
+            for y in 0..corner {
+                for x in 0..corner {
+                    assert_eq!(left.pixel(x, y), full.pixel(x, y));
+                    assert_eq!(right.pixel(x, y), full.pixel(full.width() - corner + x, y));
+                }
+                // The straight part is the same in every column.
+                assert_eq!(middle.pixel(0, y), full.pixel(full.width() / 2, y));
+            }
+        }
     }
 
     #[test]

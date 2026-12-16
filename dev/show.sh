@@ -11,6 +11,13 @@ install_dev_fonts
 install_dev_desktop_files
 sudo_auth
 "$REPO/dev/stop.sh" --keep-vt
+# A real login on the dev VT owns the screen; starting next to it cannot
+# work. Only its user may end it (log out there first).
+if command -v loginctl >/dev/null 2>&1 &&
+    loginctl list-sessions --no-legend 2>/dev/null | grep -qw "tty$DEV_VT"; then
+    echo "Auf VT $DEV_VT läuft eine angemeldete Sitzung; dev/show.sh startet nicht daneben. Dort erst abmelden." >&2
+    exit 1
+fi
 mkdir -p "$RUN_DIR"
 : >"$LOG_FILE"
 
@@ -25,12 +32,12 @@ sudo openvt -c "$DEV_VT" -s -f -- runuser -u "$(id -un)" -- env -i \
     DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
     XDG_CURRENT_DESKTOP=PinkStarOS XDG_SESSION_DESKTOP=PinkStarOS \
     XCURSOR_THEME=PinkStarOS XCURSOR_SIZE=24 \
-    LIBSEAT_BACKEND=seatd RUST_LOG="${RUST_LOG:-info}" \
+    PINKSTAR_DEV_INJECT=1 PINKSTAR_SOCKET="$DEV_SOCKET" LIBSEAT_BACKEND=seatd RUST_LOG="${RUST_LOG:-info}" \
     sh -c 'echo $$ >"$1"; exec "$2" >>"$3" 2>&1' sh "$PID_FILE" "$COMP" "$LOG_FILE"
 
 # Wait for the IPC socket.
 i=0
-until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
+until PINKSTAR_SOCKET="$DEV_SOCKET" "$CTL" state >/dev/null 2>&1; do
     i=$((i + 1))
     pid=$(cat "$PID_FILE" 2>/dev/null || true)
     if [ $i -gt 150 ] || { [ -n "$pid" ] && [ ! -d "/proc/$pid" ]; }; then
@@ -41,7 +48,30 @@ until PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" state >/dev/null 2>&1; do
     sleep 0.1
 done
 
-ctl() { PINKSTAR_SOCKET="$RUN_DIR/comp.sock" "$CTL" "$@"; }
+ctl() { PINKSTAR_SOCKET="$DEV_SOCKET" "$CTL" "$@"; }
+
+# Without a screen (another session holds the graphics card) the instance
+# is useless: end it again instead of leaving it behind.
+i=0
+until grep -q "output connected" "$LOG_FILE"; do
+    i=$((i + 1))
+    if [ $i -gt 30 ] || grep -q "cannot set up output" "$LOG_FILE"; then
+        echo "Kein Bildschirm für die Dev-Sitzung (Grafikkarte belegt?), siehe $LOG_FILE" >&2
+        "$REPO/dev/stop.sh" --keep-vt
+        exit 1
+    fi
+    sleep 0.1
+done
+
+# Services started over D-Bus (portals, keyring prompts) must find this
+# display. Without it xdg-desktop-portal fails to start and every GTK or
+# Chromium program waits for its time-out (25 s and more) before it opens.
+wl=$(sed -n 's/.*listening for Wayland clients socket=\([A-Za-z0-9_-]*\).*/\1/p' "$LOG_FILE" | head -n 1)
+if [ -n "$wl" ] && command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
+        dbus-update-activation-environment --systemd \
+        WAYLAND_DISPLAY="$wl" XDG_CURRENT_DESKTOP=PinkStarOS XDG_SESSION_TYPE=wayland || true
+fi
 # The shell: panel with start menu. Each part is restarted when it ends, so
 # a crash of the shell never takes the windows with it.
 # The notification and on-screen display service is kept alive the same way.

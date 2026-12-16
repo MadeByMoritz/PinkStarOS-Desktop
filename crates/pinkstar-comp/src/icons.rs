@@ -189,7 +189,6 @@ impl IconCache {
     pub fn get(&mut self, app_id: &str, px: u32) -> Option<&Pixmap> {
         let key = (app_id.to_owned(), px);
         if !self.cache.contains_key(&key) {
-            let started = std::time::Instant::now();
             let dirs = data_dirs();
             let (icon, categories) = if app_id.is_empty() {
                 (None, Vec::new())
@@ -201,7 +200,6 @@ impl IconCache {
                 .find_map(|(theme, name)| find_png(theme, &name, px, &dirs))
                 .and_then(|path| load_pixmap(&path, px));
             self.cache.insert(key.clone(), pixmap);
-            crate::perf::slow("icon lookup", started);
         }
         self.cache.get(&key).and_then(Option::as_ref)
     }

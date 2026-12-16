@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Smithay protocol handlers.
 
-use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::delegate_dispatch2;
 use smithay::desktop::{
@@ -12,6 +11,7 @@ use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecoMode;
+use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::protocol::{wl_buffer, wl_output, wl_seat, wl_surface::WlSurface};
 use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::utils::Serial;
@@ -20,7 +20,6 @@ use smithay::wayland::compositor::{
     get_parent, is_sync_subsurface, with_states, CompositorClientState, CompositorHandler,
     CompositorState,
 };
-use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::fractional_scale::FractionalScaleHandler;
 use smithay::wayland::output::OutputHandler;
 use smithay::wayland::selection::data_device::{
@@ -65,15 +64,19 @@ impl CompositorHandler for Comp {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
-        let started = std::time::Instant::now();
+        let _scope = crate::perf::Scope::new(crate::perf::Part::Commit);
         self.commit_inner(surface);
-        crate::perf::slow("commit", started);
     }
 }
 
 impl Comp {
     fn commit_inner(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
+        // Upload the new content now: the buffer is read exactly once, with
+        // its damage, and the render pass only composites.
+        if !is_sync_subsurface(surface) {
+            crate::backend::early_import(self, surface);
+        }
         if self.lock_surface_committed(surface) {
             return;
         }
@@ -119,7 +122,9 @@ impl Comp {
             crate::backend::queue_redraw_all(self);
         }
 
-        if matches!(&self.cursor_status, CursorImageStatus::Surface(s) if *s == root) {
+        if matches!(&self.cursor_status, CursorImageStatus::Surface(s) if *s == root)
+            || self.dnd_icon.as_ref() == Some(&root)
+        {
             self.redraw_pointer_outputs();
         }
     }
@@ -249,6 +254,42 @@ impl XdgShellHandler for Comp {
         }
     }
 
+    /// A client that draws its own title bar asks to be moved.
+    fn move_request(&mut self, surface: ToplevelSurface, _seat: wl_seat::WlSeat, _serial: Serial) {
+        if !self.pointer_button_down() {
+            return;
+        }
+        if let Some(id) = self.window_for_surface(surface.wl_surface()) {
+            let pos = self.pointer_location();
+            self.start_move(id, pos, true);
+        }
+    }
+
+    /// A client that draws its own frame asks to be resized at an edge.
+    fn resize_request(
+        &mut self,
+        surface: ToplevelSurface,
+        _seat: wl_seat::WlSeat,
+        _serial: Serial,
+        edges: xdg_toplevel::ResizeEdge,
+    ) {
+        use xdg_toplevel::ResizeEdge as E;
+        if !self.pointer_button_down() {
+            return;
+        }
+        let Some(id) = self.window_for_surface(surface.wl_surface()) else {
+            return;
+        };
+        let edges = crate::drag::Edges {
+            left: matches!(edges, E::Left | E::TopLeft | E::BottomLeft),
+            right: matches!(edges, E::Right | E::TopRight | E::BottomRight),
+            top: matches!(edges, E::Top | E::TopLeft | E::TopRight),
+            bottom: matches!(edges, E::Bottom | E::BottomLeft | E::BottomRight),
+        };
+        let pos = self.pointer_location();
+        self.start_resize(id, edges, pos);
+    }
+
     fn maximize_request(&mut self, surface: ToplevelSurface) {
         if let Some(id) = self.window_for_surface(surface.wl_surface()) {
             self.set_maximized(id, true);
@@ -301,6 +342,12 @@ impl XdgShellHandler for Comp {
 }
 
 impl Comp {
+    /// Moves and resizes asked for by clients only start while a button is
+    /// held, like the press on a title bar they answer to.
+    fn pointer_button_down(&self) -> bool {
+        self.buttons_down > 0
+    }
+
     fn unconstrain_popup(&self, popup: &PopupSurface) {
         let Ok(root) = find_popup_root_surface(&PopupKind::Xdg(popup.clone())) else {
             return;
@@ -526,13 +573,33 @@ impl DataDeviceHandler for Comp {
     }
 }
 
-impl DndGrabHandler for Comp {}
+impl DndGrabHandler for Comp {
+    fn dropped(
+        &mut self,
+        _target: Option<smithay::input::dnd::DndTarget<'_, Self>>,
+        _validated: bool,
+        _seat: Seat<Self>,
+        _location: smithay::utils::Point<f64, smithay::utils::Logical>,
+    ) {
+        self.dnd_icon = None;
+        self.redraw_pointer_outputs();
+    }
+
+    fn cancelled(
+        &mut self,
+        _seat: Seat<Self>,
+        _location: smithay::utils::Point<f64, smithay::utils::Logical>,
+    ) {
+        self.dnd_icon = None;
+        self.redraw_pointer_outputs();
+    }
+}
 
 impl WaylandDndGrabHandler for Comp {
     fn dnd_requested<S: Source>(
         &mut self,
         source: S,
-        _icon: Option<WlSurface>,
+        icon: Option<WlSurface>,
         seat: Seat<Self>,
         serial: Serial,
         type_: GrabType,
@@ -541,6 +608,7 @@ impl WaylandDndGrabHandler for Comp {
         match (type_, pointer.as_ref().and_then(|p| p.grab_start_data())) {
             (GrabType::Pointer, Some(start)) => {
                 if let Some(pointer) = pointer {
+                    self.dnd_icon = icon;
                     let grab = DnDGrab::new_pointer(&self.dh, start, source, seat);
                     pointer.set_grab(self, grab, serial, Focus::Keep);
                 }
@@ -576,30 +644,6 @@ impl FractionalScaleHandler for Comp {
                     fs.set_preferred_scale(scale)
                 });
             });
-        }
-    }
-}
-
-impl DmabufHandler for Comp {
-    fn dmabuf_state(&mut self) -> &mut DmabufState {
-        // The global only exists when the backend created the state, so this
-        // is only ever called with it present.
-        match self.dmabuf.as_mut() {
-            Some((state, _)) => state,
-            None => self.dmabuf_fallback.get_or_insert_with(DmabufState::new),
-        }
-    }
-
-    fn dmabuf_imported(
-        &mut self,
-        _global: &DmabufGlobal,
-        dmabuf: Dmabuf,
-        notifier: ImportNotifier,
-    ) {
-        if crate::backend::import_dmabuf(self, &dmabuf) {
-            let _ = notifier.successful::<Comp>();
-        } else {
-            notifier.failed();
         }
     }
 }

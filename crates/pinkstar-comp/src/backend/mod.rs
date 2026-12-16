@@ -16,9 +16,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::allocator::Format;
 use smithay::output::Output;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use tracing::{debug, info, warn};
 
 use crate::state::Comp;
@@ -123,7 +125,6 @@ fn redraw(comp: &mut Comp, output: &Output) {
         return;
     }
     comp.check_lock_client();
-    let started = std::time::Instant::now();
     let result = if comp.idle.screen_off {
         // A blank screen shows nothing; the next input wakes it.
         Rendered::Skipped
@@ -143,7 +144,10 @@ fn redraw(comp: &mut Comp, output: &Output) {
             comp.lock_frame_shown(&name);
         }
     }
-    comp.frame_stats.rendered(&output.name(), started.elapsed());
+    comp.frame_stats.rendered(&output.name());
+    if result != Rendered::Submitted {
+        comp.frame_stats.not_submitted(&output.name());
+    }
     debug!(result = ?result, "rendered");
     match result {
         Rendered::Submitted => {
@@ -229,7 +233,6 @@ pub fn vblank(comp: &mut Comp, output: &Output) {
     }
     let duration = frame_duration(output);
     let wants = animation_wants_frame(comp, output);
-    comp.frame_stats.vblank(&output.name(), duration, wants);
     if !comp.first_frame_logged {
         comp.first_frame_logged = true;
         // XWayland is not needed for the first frame; start it right after.
@@ -257,6 +260,7 @@ pub fn vblank(comp: &mut Comp, output: &Output) {
         };
         again
     });
+    comp.frame_stats.vblank(&output.name(), duration, again);
     if again {
         redraw(comp, output);
     }
@@ -360,22 +364,42 @@ pub fn import_dmabuf(comp: &mut Comp, dmabuf: &Dmabuf) -> bool {
     }
 }
 
-/// Offer dmabuf client buffers with the formats the renderer can sample.
-///
-/// The global is created in version 3 (formats and modifiers as events)
-/// instead of 6 with default feedback: the pinned Smithay always announces
-/// version 6 together with feedback, and from version 6 on it leaves out the
-/// deprecated `main_device` event. GTK 4.18 (Debian 13) binds version 6 and
-/// still reads `main_device` in `linux_dmabuf_tranche_done`, so every GTK 4
-/// program crashed on start (seen on the device with GLES). Version 3 is
-/// understood by every client; per-surface feedback is not used here.
-pub fn create_dmabuf_global(comp: &mut Comp, formats: Vec<smithay::backend::allocator::Format>) {
-    if comp.dmabuf.is_some() || formats.is_empty() {
+/// Offer dmabuf client buffers: the formats the renderer can sample, on
+/// the GPU `device` (its render node), with the formats the primary plane
+/// can show directly for fullscreen windows.
+pub fn create_dmabuf_global(
+    comp: &mut Comp,
+    formats: Vec<Format>,
+    device: libc::dev_t,
+    scanout_formats: &[Format],
+) {
+    if formats.is_empty() {
         return;
     }
-    let mut state = smithay::wayland::dmabuf::DmabufState::new();
-    let global = state.create_global::<Comp>(&comp.dh, formats);
-    comp.dmabuf = Some((state, global));
+    let feedbacks = match crate::dmabuf::Feedbacks::new(device, &formats, scanout_formats) {
+        Ok(f) => f,
+        Err(e) => {
+            warn!("no dmabuf support: {e}");
+            return;
+        }
+    };
+    match &comp.dmabuf {
+        Some(global) => global.set_feedbacks(feedbacks),
+        None => {
+            comp.dmabuf = Some(crate::dmabuf::DmabufGlobal::new(
+                &comp.dh, formats, feedbacks,
+            ))
+        }
+    }
+}
+
+/// Import the buffers a commit attached to `surface` and its subsurfaces
+/// right away instead of in the next render pass.
+pub fn early_import(comp: &mut Comp, surface: &WlSurface) {
+    match &mut comp.backend {
+        Backend::Udev(data) => data.early_import(surface),
+        Backend::Headless(data) => data.early_import(surface),
+    }
 }
 
 /// Turn the screens on or off (DPMS on real outputs).

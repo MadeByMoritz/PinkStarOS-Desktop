@@ -15,7 +15,7 @@ use smithay::backend::drm::compositor::FrameFlags;
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
 use smithay::backend::drm::{
-    DrmDevice, DrmDeviceFd, DrmEvent, DrmEventMetadata, DrmEventTime, DrmNode,
+    DrmDevice, DrmDeviceFd, DrmEvent, DrmEventMetadata, DrmEventTime, DrmNode, NodeType,
 };
 use smithay::backend::egl::{EGLContext, EGLDisplay};
 use smithay::backend::input::InputEvent;
@@ -36,6 +36,7 @@ use smithay::reexports::input::{self, DeviceCapability, Libinput};
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
 use smithay::reexports::wayland_server::backend::GlobalId;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{DeviceFd, Transform};
 use smithay::wayland::presentation::Refresh;
 use tracing::{debug, error, info, warn};
@@ -94,6 +95,9 @@ pub struct UdevData {
     renderer: Option<Renderers>,
     gpu: Option<Gpu>,
     primary_path: Option<std::path::PathBuf>,
+    /// What clients are told about GPU buffers: the formats the renderer
+    /// samples and the device it runs on.
+    dmabuf: Option<(Vec<Format>, libc::dev_t)>,
 }
 
 impl UdevData {
@@ -112,6 +116,14 @@ impl UdevData {
         match self.renderer.as_mut() {
             Some(Renderers::Gles(r)) => r.import_dmabuf(dmabuf, None).is_ok(),
             _ => false,
+        }
+    }
+
+    pub fn early_import(&mut self, surface: &WlSurface) {
+        match self.renderer.as_mut() {
+            Some(Renderers::Gles(r)) => render::import_committed(r, surface),
+            Some(Renderers::Pixman(r)) => render::import_committed(r, surface),
+            None => {}
         }
     }
 
@@ -166,6 +178,7 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
         renderer: None,
         gpu: None,
         primary_path: None,
+        dmabuf: None,
     };
 
     let lh = event_loop.handle();
@@ -351,12 +364,30 @@ fn add_gpu(comp: &mut Comp, node: DrmNode, path: &Path) -> Result<(), String> {
         Renderers::Pixman(r) => r.shm_formats().collect(),
     };
     comp.shm_state.update_formats(shm);
-    if let Renderers::Gles(r) = &renderer {
-        let formats: Vec<_> = r.dmabuf_formats().into_iter().collect();
-        super::create_dmabuf_global(comp, formats);
+    // Clients must render on the node they may open: the render node of
+    // the GPU, not the card node that only the session owner controls.
+    let client_node = node
+        .node_with_type(NodeType::Render)
+        .and_then(Result::ok)
+        .unwrap_or(node);
+    let dmabuf = match &renderer {
+        Renderers::Gles(r) => Some((
+            r.dmabuf_formats().into_iter().collect::<Vec<_>>(),
+            client_node.dev_id(),
+        )),
+        Renderers::Pixman(_) => None,
+    };
+    if let Some((formats, device)) = &dmabuf {
+        info!(
+            node = ?client_node.dev_path(),
+            formats = formats.len(),
+            "GPU buffers of clients are imported directly"
+        );
+        super::create_dmabuf_global(comp, formats.clone(), *device, &[]);
     }
 
     if let Some(d) = data(comp) {
+        d.dmabuf = dmabuf;
         d.renderer = Some(renderer);
         d.primary_path = Some(path.to_owned());
         d.gpu = Some(Gpu {
@@ -545,6 +576,13 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
         refresh_mhz = wl_mode.refresh,
         "output connected"
     );
+    // Fullscreen windows are told which formats the primary plane shows
+    // without compositing.
+    let plane_formats: Vec<Format> =
+        drm_output.with_compositor(|c| c.surface().plane_info().formats.iter().copied().collect());
+    if let Some((formats, device)) = data(comp).and_then(|d| d.dmabuf.clone()) {
+        super::create_dmabuf_global(comp, formats, device, &plane_formats);
+    }
     let global = output.create_global::<Comp>(&comp.dh);
     if let Some(gpu) = data(comp).and_then(|d| d.gpu.as_mut()) {
         gpu.surfaces.insert(
@@ -617,7 +655,7 @@ where
     R::TextureId: Texture + Send + Clone + 'static,
     R::Error: Send + Sync + 'static,
 {
-    let t0 = std::time::Instant::now();
+    use crate::perf::{Part, Scope};
     // A fullscreen window may go straight to the primary plane (no copy
     // through the renderer) when its buffer fits; otherwise everything is
     // composited as before.
@@ -627,9 +665,10 @@ where
         .and_then(|ws| ws.active().fullscreen_window())
         .is_some()
         && !comp.lock.is_locked();
-    let elements: Vec<OutputElement<R>> = render::output_elements(comp, renderer, output, true);
-    crate::perf::slow("build elements", t0);
-    let t1 = std::time::Instant::now();
+    let elements: Vec<OutputElement<R>> = {
+        let _scope = Scope::new(Part::Build);
+        render::output_elements(comp, renderer, output, true)
+    };
     let Some(surface) = data(comp)
         .and_then(|d| d.gpu.as_mut())
         .and_then(|g| g.surfaces.get_mut(&crtc))
@@ -641,9 +680,12 @@ where
     } else {
         FrameFlags::DEFAULT
     };
-    let result = surface
-        .drm_output
-        .render_frame(renderer, &elements, render::clear_color(), flags);
+    let result = {
+        let _scope = Scope::new(Part::Composite);
+        surface
+            .drm_output
+            .render_frame(renderer, &elements, render::clear_color(), flags)
+    };
     let (empty, states) = match result {
         Ok(r) => {
             let scanout = matches!(
@@ -661,13 +703,14 @@ where
             return Rendered::Skipped;
         }
     };
-    crate::perf::slow("render_frame", t1);
-    let t2 = std::time::Instant::now();
-    render::post_repaint(comp, output, Some(&states));
-    crate::perf::slow("post_repaint", t2);
+    {
+        let _scope = Scope::new(Part::Post);
+        render::post_repaint(comp, output, Some(&states));
+    }
     if empty {
         return Rendered::NoDamage;
     }
+    let _scope = Scope::new(Part::Submit);
     let feedback = render::presentation_feedback(comp, output, &states);
     let Some(surface) = data(comp)
         .and_then(|d| d.gpu.as_mut())

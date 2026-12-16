@@ -118,10 +118,7 @@ pub fn compose(image: &RgbImage, size: (u32, u32), fit: Fit, backdrop: Rgb) -> R
             let crop_h = (f64::from(h) / factor).round().clamp(1.0, f64::from(sh)) as u32;
             let view =
                 imageops::crop_imm(image, (sw - crop_w) / 2, (sh - crop_h) / 2, crop_w, crop_h);
-            if (crop_w, crop_h) == (w, h) {
-                return opaque(&view.to_image());
-            }
-            opaque(&imageops::resize(&*view, w, h, FilterType::CatmullRom))
+            opaque(&resize(&view.to_image(), w, h))
         }
         Fit::Fit => {
             let factor = (f64::from(w) / f64::from(sw)).min(f64::from(h) / f64::from(sh));
@@ -155,11 +152,52 @@ pub fn compose(image: &RgbImage, size: (u32, u32), fit: Fit, backdrop: Rgb) -> R
     }
 }
 
+/// Scale to `w`×`h`. Shrinking by two or more first averages whole blocks
+/// of pixels, which is exact for the common case (a 4K picture on a Full
+/// HD screen) and many times faster than filtering every source pixel; the
+/// bicubic filter only does what is left.
 fn resize(image: &RgbImage, w: u32, h: u32) -> RgbImage {
     if image.dimensions() == (w, h) {
         return image.clone();
     }
+    let block = (image.width() / w.max(1)).min(image.height() / h.max(1));
+    if block >= 2 {
+        let shrunk = box_shrink(image, block);
+        if shrunk.dimensions() == (w, h) {
+            return shrunk;
+        }
+        return imageops::resize(&shrunk, w, h, FilterType::CatmullRom);
+    }
     imageops::resize(image, w, h, FilterType::CatmullRom)
+}
+
+/// Average blocks of `block`×`block` pixels; pixels left over at the right
+/// and bottom edge (less than one block) are dropped.
+fn box_shrink(image: &RgbImage, block: u32) -> RgbImage {
+    let k = block.max(1) as usize;
+    let (sw, sh) = (image.width() as usize, image.height() as usize);
+    let (w, h) = ((sw / k).max(1), (sh / k).max(1));
+    let src = image.as_raw();
+    let mut out = vec![0u8; w * h * 3];
+    let mut sums = vec![0u32; w * 3];
+    let area = (k * k) as u32;
+    for y in 0..h {
+        sums.fill(0);
+        for row in 0..k.min(sh) {
+            let line = &src[(y * k + row) * sw * 3..][..sw * 3];
+            for (x, sum) in sums.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+                for px in line[x * k * 3..].as_chunks::<3>().0.iter().take(k) {
+                    sum[0] += u32::from(px[0]);
+                    sum[1] += u32::from(px[1]);
+                    sum[2] += u32::from(px[2]);
+                }
+            }
+        }
+        for (dst, sum) in out[y * w * 3..][..w * 3].iter_mut().zip(&sums) {
+            *dst = ((sum + area / 2) / area) as u8;
+        }
+    }
+    RgbImage::from_raw(w as u32, h as u32, out).unwrap_or_else(|| image.clone())
 }
 
 fn opaque(image: &RgbImage) -> RgbaImage {
@@ -199,6 +237,24 @@ mod tests {
 
     fn at(img: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
         img.get_pixel(x, y).0
+    }
+
+    #[test]
+    fn shrinking_averages_blocks() {
+        let mut image = RgbImage::new(4, 4);
+        for (x, y, px) in image.enumerate_pixels_mut() {
+            *px = Px([if x < 2 { 10 } else { 200 }, (y * 40) as u8, 7]);
+        }
+        let half = box_shrink(&image, 2);
+        assert_eq!(half.dimensions(), (2, 2));
+        assert_eq!(*half.get_pixel(0, 0), Px([10, 20, 7]));
+        assert_eq!(*half.get_pixel(1, 1), Px([200, 100, 7]));
+        // The fast path and the filter agree on the size.
+        assert_eq!(resize(&image, 2, 2), half);
+        let big = RgbImage::from_pixel(700, 500, Px([9, 9, 9]));
+        let small = resize(&big, 300, 200);
+        assert_eq!(small.dimensions(), (300, 200));
+        assert_eq!(*small.get_pixel(150, 100), Px([9, 9, 9]));
     }
 
     #[test]

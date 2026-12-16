@@ -144,3 +144,77 @@ zuerst 978 096 B je Bild (59 % des Fensters), weil Liste, Baum und
 Symbolraster bei jedem Hover-Wechsel ihre ganze Fläche neu zeichneten. Seit
 sie nur die alte und die neue Zeile oder Zelle neu zeichnen, sind es
 215 808 B (13 %).
+
+## Grafikbeschleunigung und Frame-Aufschlüsselung (gfx)
+
+Gemessen am 15./16.12.2026 auf demselben Laptop (Intel UHD CML GT2,
+1920 × 1080, 60 Hz), Release-Build, Dev-Sitzung auf VT 7, sechs
+foot-Fenster. Während aller Messungen war der Rechner fremd belastet
+(Load 7 bis 25 durch parallele Bauläufe und drei Dauerläufer); die
+Wandzeiten sind deshalb Obergrenzen. Werkzeug: `pinkstarctl perf` (Zeiten je
+Frame-Folge aus `perf.rs`), `pinkstarctl bench-drag` (Ziehen und Resize wie
+mit der Maus, 1,5 s hin und zurück), Aktionen über IPC.
+
+„Vorher“ ist das Log der Sitzung vom 15.12. vor den Änderungen (dort zählte
+der Textur-Upload zur Renderzeit), „nachher“ der Stand mit Import beim
+Commit, Nine-Patch-Rahmen und dmabuf-Feedback.
+
+| Szenario (6 Fenster) | vorher: verpasste VBlanks / Render max | nachher: verpasste VBlanks | Render Mittel / max | größter Posten im schlechtesten Frame |
+|---|---|---|---|---|
+| Kacheln an/aus (6 Wechsel) | 1 bis 5 je Wechsel / 15 bis 69 ms | 1 in 6 Wechseln | 2,2 bis 3,7 ms / 4,9 bis 10,8 ms | Commit 5,6 bis 24,7 ms bei 3,4 bis 8,2 MiB shm-Upload |
+| Vollbild an/aus (6 Wechsel) | 3 bis 5 / bis 50 ms | 1 in 6 Wechseln | 1,9 bis 3,9 ms / 4,0 bis 13,1 ms | Commit 19 ms bei 8,1 MiB (ein Full-HD-Puffer) |
+| Fenster ziehen (92 Frames) | nicht gemessen | 0 | 1,5 ms / 5,0 ms | Layout 0,6 ms je Frame |
+| Resize größer (92 Frames) | nicht gemessen | 0 | 2,3 ms / 6,2 ms | Upload 2,0 MiB je Frame, Commit 0,8 ms |
+| Resize kleiner (92 Frames) | nicht gemessen | 0 | 2,0 ms / 6,8 ms | Commit 1,1 ms |
+| Startmenü öffnen | „ruckelt“ | 0 | 1 bis 2 Frames im Compositor | siehe unten |
+
+Aufschlüsselung im Mittel je Frame (Kacheln an/aus): Layout 0,02 bis
+0,11 ms, Dekoration 0 bis 0,45 ms (nur beim ersten Wechsel, danach 0),
+Commit mit Upload 0,6 bis 2,5 ms, Elemente bauen 0,15 ms, Compositing 1,6
+bis 3,0 ms, Frame-Callbacks 0,05 ms, Submit 0,2 bis 1,1 ms.
+
+Befunde:
+
+- Der Renderdurchlauf selbst liegt im Ziel (Mittel unter 4 ms). Was Frames
+  kostet, ist das Hochladen großer shm-Puffer: Wechselt ein Fenster die
+  Größe, zeichnet der Client neu und der Compositor kopiert den ganzen
+  Puffer in eine neue Textur (8,1 MiB für ein Vollbild-foot). Auf dem
+  belasteten Rechner dauerte das 5 bis 25 ms am Stück. Dagegen hilft nur,
+  dass Clients GPU-Puffer liefern (dmabuf, siehe unten) oder weniger Fläche
+  neu zeichnen; der Compositor kopiert bereits nur beschädigte Bereiche.
+- Rahmen kosten nach dem ersten Zeichnen nichts mehr: Seiten und unterer
+  Rand sind Nine-Patch-Teile, ein Resize zeichnet und lädt nichts neu
+  (vorher je Schritt zwei Seitenstreifen und der untere Rand).
+- Das Startmenü ist im Compositor nach ein bis zwei Frames auf dem
+  Bildschirm (keine Animation, ein Layer-Surface-Commit). Wahrgenommenes
+  Ruckeln liegt in der Zeit, die die Leiste zum Zeichnen des Menüs braucht.
+- `foot` meldet weiter „compositor is not releasing buffers immediately“:
+  Smithay hält den Puffer bis zum nächsten Commit (siehe DESIGN.md).
+
+### GPU für Clients
+
+Mit dem dmabuf-Feedback (Version 5, Render-Node als Hauptgerät) rendern
+Clients in Hardware. Nachgewiesen headless mit GLES auf dem Gerät (verschachtelt
+gestartet, Real-Screenshots):
+
+| Programm | Ergebnis |
+|---|---|
+| `eglinfo -p wayland` | Mesa Intel UHD Graphics (CML GT2) |
+| `glxinfo` über XWayland | direct rendering: Yes, Mesa Intel UHD (Glamor/DRI3) |
+| Google Chrome 157 (Wayland) | chrome://gpu: Compositing, Rasterization, WebGL, Video Decode „Hardware accelerated“; Seite lädt, Tastatur kommt an |
+| GTK 4.14 (`gtk4-demo`, `gtk4-widget-factory`) | bindet dmabuf v5, erhält `main_device`, zeichnet, kein Absturz |
+
+GTK- und Chromium-Programme starteten in der Dev-Sitzung 25 bis 70 s
+verzögert, weil `xdg-desktop-portal` ohne `WAYLAND_DISPLAY` in der
+D-Bus-Aktivierungsumgebung nicht startet. `dev/show.sh` setzt die Variable
+jetzt (`dbus-update-activation-environment`); danach erscheint `gtk4-demo`
+nach unter 5 s. Eine echte Sitzung muss dasselbe tun.
+
+### Hintergrundwechsel
+
+Ein 4K-JPEG auf Full HD brauchte 1,9 bis 2,2 s (Dekodieren und bikubisches
+Skalieren jedes Quellpixels, belasteter Rechner), und schnell
+hintereinander gewählte Bilder wurden alle nacheinander gerechnet (daher
+bis zu 20 s). Jetzt mittelt die Skalierung bei Verkleinerung um das
+Zweifache oder mehr zuerst ganze Pixelblöcke, der Worker rechnet je Ausgabe
+nur den neuesten Auftrag, und das neue Bild blendet in 300 ms über das alte.

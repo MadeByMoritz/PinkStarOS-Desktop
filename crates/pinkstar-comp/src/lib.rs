@@ -14,6 +14,7 @@ pub mod config;
 pub mod cursor;
 pub mod deco;
 pub mod decoration;
+pub mod dmabuf;
 pub mod drag;
 pub mod handlers;
 pub mod icons;

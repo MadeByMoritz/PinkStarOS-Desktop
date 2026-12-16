@@ -50,6 +50,19 @@ gespeichert.
   aus; die vollständige Liste steht in docs/DESIGN.md und in
   `~/.config/pinkstaros/compositor.toml`.
 
+Die Dev-Sitzung hat einen eigenen IPC-Socket
+(`$XDG_RUNTIME_DIR/pinkstaros/dev-comp.sock`), damit nichts in einer echten
+Anmeldung desselben Benutzers landet; für `pinkstarctl` von außen also
+`PINKSTAR_SOCKET` darauf setzen. Läuft auf VT 7 schon eine angemeldete
+Sitzung, bricht `dev/show.sh` ab; `dev/stop.sh` beendet nur die Instanz aus
+der eigenen PID-Datei. In der Dev-Sitzung sind `inject-key` und
+`inject-pointer` erlaubt (`PINKSTAR_DEV_INJECT`), sonst nur headless.
+
+Messen: `pinkstarctl perf [--reset]` zeigt je Frame-Folge verpasste VBlanks
+und die Zeitanteile (Layout, Dekoration, Commit mit Textur-Upload, Elemente
+bauen, Compositing, Submit), `pinkstarctl bench-drag <id> move|resize <dx>
+<dy> [ms]` zieht ein Fenster wie mit der Maus hin und zurück.
+
 Ohne Tastatur lassen sich alle Aktionen über `pinkstarctl` auslösen:
 
     target/release/pinkstarctl state
