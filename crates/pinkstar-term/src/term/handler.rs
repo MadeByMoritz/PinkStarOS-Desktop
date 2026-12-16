@@ -668,6 +668,7 @@ impl State {
         self.fix_wide_edges(row, c0, c1);
         let blank = self.blank();
         let cols = self.cols();
+        let protection_used = self.protection_used;
         let r = self.grid_mut().row_mut(row);
         let keep = match mode {
             Erase::All => Flags::empty(),
@@ -675,10 +676,10 @@ impl State {
             Erase::Selective => Flags::PROTECTED | Flags::ISO_PROTECTED,
         };
         let len = r.cells.len();
-        let protected_in_range = r
-            .cells
-            .get(c0..(c1 + 1).min(len))
-            .is_some_and(|s| s.iter().any(|c| c.flags.intersects(keep)));
+        let protected_in_range = protection_used
+            && r.cells
+                .get(c0..(c1 + 1).min(len))
+                .is_some_and(|s| s.iter().any(|c| c.flags.intersects(keep)));
         if c1 == cols - 1 {
             r.set_wrapped(false);
         }
@@ -1246,9 +1247,17 @@ impl State {
         // On the stack: SGR is the most frequent sequence of all.
         let mut buf: [&[u16]; crate::parser::MAX_PARAMS] = [&[]; crate::parser::MAX_PARAMS];
         let mut count = 0;
-        for g in params.groups() {
-            buf[count] = g;
-            count += 1;
+        if params.has_subparams() {
+            for g in params.groups() {
+                buf[count] = g;
+                count += 1;
+            }
+        } else {
+            // The usual semicolon form: one group per value.
+            for v in params.values() {
+                buf[count] = std::slice::from_ref(v);
+                count += 1;
+            }
         }
         let groups = &buf[..count];
         let mut i = 0;
@@ -1785,6 +1794,7 @@ impl Perform for State {
             ([b' '], b'q') => self.cursor_style(params.arg(0, 0)),
             ([b'"'], b'q') => {
                 let prot = params.arg(0, 0) == 1;
+                self.protection_used |= prot;
                 self.cursor.pen.template.flags.set(Flags::PROTECTED, prot);
             }
             ([], b'r') => self.set_margins_tb(params),
@@ -1835,12 +1845,14 @@ impl Perform for State {
                     self.move_right(1);
                 }
             }
-            ([], b'V') => self
-                .cursor
-                .pen
-                .template
-                .flags
-                .set(Flags::ISO_PROTECTED, true),
+            ([], b'V') => {
+                self.protection_used = true;
+                self.cursor
+                    .pen
+                    .template
+                    .flags
+                    .set(Flags::ISO_PROTECTED, true);
+            }
             ([], b'W') => self
                 .cursor
                 .pen

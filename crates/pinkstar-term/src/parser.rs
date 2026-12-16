@@ -127,6 +127,17 @@ impl Params {
         self.groups().nth(i).and_then(|g| g.first().copied())
     }
 
+    /// Whether any value is a colon-separated sub-parameter. Without
+    /// them every value is a group of its own.
+    pub fn has_subparams(&self) -> bool {
+        self.sub[..self.len].iter().any(|&s| s)
+    }
+
+    /// All values in order, sub-parameters included.
+    pub fn values(&self) -> &[u16] {
+        &self.values[..self.len]
+    }
+
     /// Iterator over colon-separated groups; each group has at least one value.
     pub fn groups(&self) -> Groups<'_> {
         Groups {
@@ -223,8 +234,15 @@ fn scan_text(bytes: &[u8], from: usize) -> (usize, bool) {
         // Any byte below 0x20, or equal to 0x7f (exact existence tests).
         let below = x.wrapping_sub(ONES * 0x20) & !x & HIGH;
         let del = (x ^ (ONES * 0x7f)).wrapping_sub(ONES) & !(x ^ (ONES * 0x7f)) & HIGH;
-        if below | del != 0 {
-            break;
+        let stop = below | del;
+        if stop != 0 {
+            // The lowest set bit marks the first control byte exactly
+            // (the tests can only be wrong above a real hit), so the
+            // run ends there without looking at single bytes.
+            let n = (stop.trailing_zeros() / 8) as usize;
+            let before = (1u64 << (8 * n)).wrapping_sub(1);
+            high |= x & HIGH & before;
+            return (i + n, high == 0);
         }
         high |= x & HIGH;
         i += 8;
@@ -307,6 +325,15 @@ impl Parser {
                         }
                         continue;
                     }
+                    // Fast path: `ESC [` opens most sequences of coloured
+                    // output; entering CSI directly saves two trips
+                    // through the state machine. In the ground state ESC
+                    // only resets what entering CSI resets as well.
+                    if bytes[i] == 0x1b && bytes.get(i + 1) == Some(&b'[') {
+                        self.enter_csi();
+                        i += 2;
+                        continue;
+                    }
                 }
                 State::CsiEntry | State::CsiParam => {
                     // Fast path: parameter digits and separators.
@@ -328,6 +355,15 @@ impl Parser {
                     }
                     if i == bytes.len() {
                         break;
+                    }
+                    // A final byte right after the parameters: dispatch
+                    // here, exactly as the state machine would.
+                    let b = bytes[i];
+                    if (0x40..=0x7e).contains(&b) && self.state != State::CsiIgnore {
+                        perf.csi_dispatch(&self.params, self.intermediates(), self.ignoring, b);
+                        self.state = State::Ground;
+                        i += 1;
+                        continue;
                     }
                 }
                 _ => {}

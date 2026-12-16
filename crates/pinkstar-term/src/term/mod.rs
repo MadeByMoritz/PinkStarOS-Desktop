@@ -288,6 +288,10 @@ pub(crate) struct State {
     pub cwd: Option<String>,
     pub link: Option<Arc<Hyperlink>>,
     pub last_mouse_cell: Option<(usize, usize, u32, u32)>,
+    /// A program has switched character protection on at some time
+    /// (DECSCA, SPA). Until then no cell can be protected and erasing
+    /// need not look for protected cells.
+    pub protection_used: bool,
     pub mouse_buttons: u8,
 }
 
@@ -350,6 +354,7 @@ impl Terminal {
             cwd: None,
             link: None,
             last_mouse_cell: None,
+            protection_used: false,
             mouse_buttons: 0,
         };
         Terminal {

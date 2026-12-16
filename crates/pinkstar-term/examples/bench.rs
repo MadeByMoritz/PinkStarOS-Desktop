@@ -193,6 +193,16 @@ fn main() {
         .unwrap_or(100);
     println!("generating {mb} MiB of test data ...");
     let mixed = generate(mb);
+    // `bench N mixed` feeds only the mixed data once, for profilers.
+    if std::env::args().nth(2).as_deref() == Some("mixed") {
+        let mut t = Terminal::new(Config::default(), Size::new(200, 50));
+        for chunk in mixed.chunks(64 * 1024) {
+            t.feed(chunk);
+            let _ = t.take_damage();
+        }
+        println!("fed {} lines of history", t.history_len());
+        return;
+    }
     let ascii = ascii_only(mb);
     let before = rss_kib().unwrap_or(0);
     let mixed_t = run("mixed output", &mixed);
