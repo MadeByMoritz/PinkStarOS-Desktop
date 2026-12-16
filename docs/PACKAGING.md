@@ -256,9 +256,6 @@ Weitere Beobachtungen:
   `/usr/lib/environment.d/` und gilt damit für jede systemd-Benutzersitzung
   des Rechners, auch GNOME oder KDE (`QT_STYLE_OVERRIDE=kvantum`,
   `XCURSOR_THEME`). Vorschlag: nur in der PinkStarOS-Sitzung setzen.
-- `pinkstar-greeterd.service` verweist auf
-  `file:///usr/share/doc/pinkstaros/LOGIN.md`; installiert ist
-  `/usr/share/doc/pinkstaros-login/LOGIN.md` (unkomprimiert).
 
 ## Systembibliotheken in Debian 13
 
