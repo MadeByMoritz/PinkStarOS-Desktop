@@ -6,6 +6,14 @@
 //! `pam_unix` are translated here. Unknown texts pass through unchanged.
 
 use pinkstar_auth::FailureReason;
+use pinkstar_i18n::tr;
+
+pub fn init(desktop: &pinkstar_settings::DesktopSettings) {
+    pinkstar_i18n::add_catalog(include_str!("../en.toml"));
+    pinkstar_i18n::set_language(pinkstar_i18n::resolve_from_env(
+        desktop.locale.language.as_str(),
+    ));
+}
 
 // Every visible text of the login view lives in this module, so the
 // translation into other languages has one place to start from.
@@ -45,7 +53,7 @@ pub fn percent(value: f64) -> String {
 
 /// What the card says after a failed attempt.
 pub fn failure_text(reason: FailureReason) -> &'static str {
-    match reason {
+    tr(match reason {
         FailureReason::BadCredentials => "Das Passwort ist falsch. Bitte erneut versuchen.",
         FailureReason::TooManyAttempts => {
             "Zu viele Fehlversuche. Bitte später noch einmal versuchen."
@@ -55,7 +63,7 @@ pub fn failure_text(reason: FailureReason) -> &'static str {
         FailureReason::PasswordChangeFailed => "Das Passwort konnte nicht geändert werden.",
         FailureReason::Cancelled => "Die Anmeldung wurde abgebrochen.",
         FailureReason::ServiceUnavailable => "Der Anmeldedienst ist nicht erreichbar.",
-    }
+    })
 }
 
 /// The label above the field for a PAM prompt such as `Password: `.
@@ -66,9 +74,7 @@ pub fn prompt_label(text: &str) -> String {
         "current password" | "(current) unix password" | "current unix password" => {
             Some("Aktuelles Passwort")
         }
-        "new password" | "new unix password" | "enter new unix password" => {
-            Some("Neues Passwort")
-        }
+        "new password" | "new unix password" | "enter new unix password" => Some("Neues Passwort"),
         "retype new password"
         | "retype new unix password"
         | "repeat new password"
@@ -77,7 +83,7 @@ pub fn prompt_label(text: &str) -> String {
         _ => None,
     };
     match known {
-        Some(label) => label.to_owned(),
+        Some(label) => tr(label).to_owned(),
         None => text.trim().trim_end_matches(':').trim_end().to_owned(),
     }
 }
@@ -101,7 +107,7 @@ pub fn pam_message(text: &str) -> String {
         None
     };
     match known {
-        Some(t) => t.to_owned(),
+        Some(t) => tr(t).to_owned(),
         None => text.trim().to_owned(),
     }
 }

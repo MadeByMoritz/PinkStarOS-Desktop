@@ -271,7 +271,9 @@ pub fn encode_request(request: &Request) -> Result<Zeroizing<Vec<u8>>, ProtocolE
         Request::PowerOff => "power-off",
         Request::Reboot => "reboot",
     };
-    let mut out = Zeroizing::new(Vec::with_capacity(256));
+    // Reserve for the largest escaped answer up front. Vec growth
+    // would free an unwiped allocation containing a password prefix.
+    let mut out = Zeroizing::new(Vec::with_capacity(256 + 6 * crate::secret::MAX_SECRET_LEN));
     serde_json::to_writer(&mut *out, &w).map_err(|e| ProtocolError::Malformed(e.to_string()))?;
     out.push(b'\n');
     Ok(out)

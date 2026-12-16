@@ -1,0 +1,4 @@
+#%PAM-1.0
+# Unlocking checks credentials and account policy without opening a session.
+@include common-auth
+@include common-account

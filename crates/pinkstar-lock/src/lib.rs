@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! The login view of PinkStarOS, shared by the lock screen
-//! (`pinkstar-lock`) and the graphical greeter (`pinkstar-greeter`):
+//! (`pinkstar-lock`) and the graphical greeter (`pinkstar-auth`):
 //! background, big clock, a plastic card with user tiles and a password
 //! field, and the bar with session, keyboard, battery and power.
 //!
@@ -31,8 +31,7 @@ pub use screen::{Effect, Screen, Spec};
 /// from `PINKSTAR_LOG` (default `info`).
 pub fn init_logging() {
     use tracing_subscriber::{fmt, prelude::*, EnvFilter};
-    let filter =
-        EnvFilter::try_from_env("PINKSTAR_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter = EnvFilter::try_from_env("PINKSTAR_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
     let registry = tracing_subscriber::registry().with(filter);
     if std::env::var_os("JOURNAL_STREAM").is_some() {
         if let Ok(journald) = tracing_journald::layer() {

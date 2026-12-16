@@ -101,7 +101,10 @@ fn converse(mut tr: Transaction, answers: &mpsc::Receiver<Secret>, post: &dyn Fn
         };
         let reply = Reply::from_event(event);
         let prompt = matches!(reply, Reply::Prompt { .. });
-        let last = matches!(reply, Reply::AuthSucceeded { .. } | Reply::AuthFailed { .. });
+        let last = matches!(
+            reply,
+            Reply::AuthSucceeded { .. } | Reply::AuthFailed { .. }
+        );
         post(reply);
         if last {
             return;
@@ -169,7 +172,12 @@ mod tests {
         assert!(matches!(r, Reply::Prompt { .. }));
         auth.handle(Command::Answer(Secret::from("geheim")));
         let (_, r) = next(&rx);
-        assert_eq!(r, Reply::AuthSucceeded { user: "alice".into() });
+        assert_eq!(
+            r,
+            Reply::AuthSucceeded {
+                user: "alice".into()
+            }
+        );
     }
 
     #[test]

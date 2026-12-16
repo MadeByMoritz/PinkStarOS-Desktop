@@ -79,11 +79,23 @@ impl LocalTime {
 
     /// `Dienstag, 15. Dezember 2026`.
     pub fn date_text(&self) -> String {
-        let day = WEEKDAYS.get(usize::from(self.weekday)).copied().unwrap_or("");
+        let day = WEEKDAYS
+            .get(usize::from(self.weekday))
+            .copied()
+            .unwrap_or("");
         let month = MONTHS
             .get(usize::from(self.month).wrapping_sub(1))
             .copied()
             .unwrap_or("");
+        if pinkstar_i18n::language() == pinkstar_i18n::Language::English {
+            return format!(
+                "{}, {} {} {}",
+                pinkstar_i18n::tr(day),
+                self.day,
+                pinkstar_i18n::tr(month),
+                self.year
+            );
+        }
         format!("{day}, {}. {month} {}", self.day, self.year)
     }
 }
@@ -124,7 +136,11 @@ mod tests {
         };
         assert_eq!(t.time_text(), "09:05");
         assert_eq!(t.date_text(), "Dienstag, 15. Dezember 2026");
-        let m = LocalTime { month: 3, weekday: 0, ..t };
+        let m = LocalTime {
+            month: 3,
+            weekday: 0,
+            ..t
+        };
         assert_eq!(m.date_text(), "Sonntag, 15. März 2026");
     }
 

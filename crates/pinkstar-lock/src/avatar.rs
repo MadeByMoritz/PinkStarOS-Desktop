@@ -13,16 +13,34 @@ use pinkstar_kit::tiny_skia::{IntSize, Pixmap};
 /// installed. Names as in `pinkstar_auth::users::AVATARS`.
 const BUILTIN: [(&str, &str); 8] = [
     ("cat", include_str!("../../../assets/icons/avatars/cat.svg")),
-    ("flower", include_str!("../../../assets/icons/avatars/flower.svg")),
-    ("heart", include_str!("../../../assets/icons/avatars/heart.svg")),
+    (
+        "flower",
+        include_str!("../../../assets/icons/avatars/flower.svg"),
+    ),
+    (
+        "heart",
+        include_str!("../../../assets/icons/avatars/heart.svg"),
+    ),
     (
         "lightning",
         include_str!("../../../assets/icons/avatars/lightning.svg"),
     ),
-    ("planet", include_str!("../../../assets/icons/avatars/planet.svg")),
-    ("rocket", include_str!("../../../assets/icons/avatars/rocket.svg")),
-    ("star", include_str!("../../../assets/icons/avatars/star.svg")),
-    ("wave", include_str!("../../../assets/icons/avatars/wave.svg")),
+    (
+        "planet",
+        include_str!("../../../assets/icons/avatars/planet.svg"),
+    ),
+    (
+        "rocket",
+        include_str!("../../../assets/icons/avatars/rocket.svg"),
+    ),
+    (
+        "star",
+        include_str!("../../../assets/icons/avatars/star.svg"),
+    ),
+    (
+        "wave",
+        include_str!("../../../assets/icons/avatars/wave.svg"),
+    ),
 ];
 /// Pictures larger than this are scaled down on load.
 const MAX_SOURCE: u32 = 512;
@@ -34,9 +52,15 @@ pub struct Picture(image::RgbaImage);
 impl Picture {
     /// Decode a picture file, cropped to a centred square.
     pub fn load(path: &Path) -> Result<Self, String> {
-        let img = image::ImageReader::open(path)
+        let mut reader = image::ImageReader::open(path)
             .and_then(|r| r.with_guessed_format())
-            .map_err(|e| format!("{}: {e}", path.display()))?
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(4096);
+        limits.max_image_height = Some(4096);
+        limits.max_alloc = Some(64 * 1024 * 1024);
+        reader.limits(limits);
+        let img = reader
             .decode()
             .map_err(|e| format!("{}: {e}", path.display()))?
             .into_rgba8();
@@ -49,7 +73,12 @@ impl Picture {
         let y = (img.height() - side.min(img.height())) / 2;
         let square = imageops::crop_imm(&img, x, y, side, side).to_image();
         if side > MAX_SOURCE {
-            Self(imageops::resize(&square, MAX_SOURCE, MAX_SOURCE, FilterType::Triangle))
+            Self(imageops::resize(
+                &square,
+                MAX_SOURCE,
+                MAX_SOURCE,
+                FilterType::Triangle,
+            ))
         } else {
             Self(square)
         }
@@ -61,7 +90,7 @@ impl Picture {
         let scaled = imageops::resize(&self.0, size, size, FilterType::Triangle);
         let mut data = scaled.into_raw();
         // Premultiply for tiny-skia.
-        for px in data.chunks_exact_mut(4) {
+        for px in data.as_chunks_mut::<4>().0 {
             let a = u16::from(px[3]);
             for c in &mut px[..3] {
                 *c = ((u16::from(*c) * a + 127) / 255) as u8;
@@ -81,7 +110,8 @@ pub fn installed_default(name: &str) -> Option<std::path::PathBuf> {
 
 /// Icon name under which the built-in avatar is registered.
 fn icon_name(name: &str) -> String {
-    format!("pinkstar-avatar-{name}")
+    // Dashed names fall back to the kit's built-in "pinkstar" icon.
+    format!("login_avatar_{name}")
 }
 
 /// The built-in default avatar as a round pixmap, rendered through the
@@ -106,7 +136,7 @@ pub fn builtin(res: &mut Resources, name: &str, size: u32) -> Option<Pixmap> {
 pub fn mask_circle(pm: &mut Pixmap) {
     let (w, h) = (pm.width() as usize, pm.height() as usize);
     let c = w.min(h) as f32 / 2.0;
-    for (i, px) in pm.data_mut().chunks_exact_mut(4).enumerate() {
+    for (i, px) in pm.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let (x, y) = ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
         if (i / w) >= h {
             break;
@@ -141,8 +171,13 @@ mod tests {
     #[test]
     fn every_default_avatar_renders() {
         let mut res = Resources::new();
+        let mut images = std::collections::HashSet::new();
         for name in pinkstar_auth::users::AVATARS {
             let pm = builtin(&mut res, name, 48).unwrap();
+            assert!(
+                images.insert(pm.data().to_vec()),
+                "duplicate avatar: {name}"
+            );
             assert_eq!(pm.width(), 48);
             assert_eq!(pm.data()[3], 0, "{name}: corner cut away");
         }

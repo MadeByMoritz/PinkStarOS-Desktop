@@ -174,6 +174,7 @@ impl PasswordField {
     /// secret owns the only copy.
     pub fn take(&mut self, cx: &mut Cx<'_>) -> Secret {
         self.chars = 0;
+        self.reveal = false;
         cx.request_paint();
         std::mem::take(&mut self.secret)
     }
@@ -182,6 +183,7 @@ impl PasswordField {
     pub fn clear(&mut self, cx: &mut Cx<'_>) {
         self.secret.clear();
         self.chars = 0;
+        self.reveal = false;
         cx.request_paint();
     }
 
@@ -406,7 +408,12 @@ impl Widget for PasswordField {
             }
             WidgetEvent::Press { .. } => Response::Handled,
             WidgetEvent::Key(k) => self.key(cx, &k),
-            WidgetEvent::FocusIn(_) | WidgetEvent::FocusOut => {
+            WidgetEvent::FocusOut => {
+                self.reveal = false;
+                cx.request_paint();
+                Response::Handled
+            }
+            WidgetEvent::FocusIn(_) => {
                 cx.request_paint();
                 Response::Handled
             }
@@ -467,9 +474,10 @@ mod tests {
         feed(&mut app, typed("gehe1m ä"));
         let actions = app.take_actions();
         assert!(
-            actions
-                .iter()
-                .all(|a| !matches!(&a.kind, ActionKind::TextChanged(_) | ActionKind::Submitted(_))),
+            actions.iter().all(|a| !matches!(
+                &a.kind,
+                ActionKind::TextChanged(_) | ActionKind::Submitted(_)
+            )),
             "no copies of the text leave the field"
         );
         assert_eq!(app.widget::<PasswordField>(id).unwrap().len(), 8);
@@ -484,13 +492,19 @@ mod tests {
         feed(&mut app, typed("abä"));
         feed(
             &mut app,
-            vec![Event::Key(KeyEvent::press(Keysym::BACKSPACE, Modifiers::NONE))],
+            vec![Event::Key(KeyEvent::press(
+                Keysym::BACKSPACE,
+                Modifiers::NONE,
+            ))],
         );
         assert_eq!(take(&mut app, id).expose_str(), Some("ab"));
         feed(&mut app, typed("xyz"));
         feed(
             &mut app,
-            vec![Event::Key(KeyEvent::press(Keysym::BACKSPACE, Modifiers::CTRL))],
+            vec![Event::Key(KeyEvent::press(
+                Keysym::BACKSPACE,
+                Modifiers::CTRL,
+            ))],
         );
         assert!(app.widget::<PasswordField>(id).unwrap().is_empty());
     }
@@ -528,7 +542,10 @@ mod tests {
     fn caps_lock_from_letters() {
         let (mut app, id) = app();
         feed(&mut app, typed("A"));
-        assert_eq!(app.widget::<PasswordField>(id).unwrap().caps_lock(), Some(true));
+        assert_eq!(
+            app.widget::<PasswordField>(id).unwrap().caps_lock(),
+            Some(true)
+        );
         assert!(app
             .take_actions()
             .iter()
@@ -536,14 +553,23 @@ mod tests {
         let mut shifted = KeyEvent::typed('B');
         shifted.mods = Modifiers::SHIFT;
         feed(&mut app, vec![Event::Key(shifted)]);
-        assert_eq!(app.widget::<PasswordField>(id).unwrap().caps_lock(), Some(false));
+        assert_eq!(
+            app.widget::<PasswordField>(id).unwrap().caps_lock(),
+            Some(false)
+        );
         feed(
             &mut app,
             vec![Event::Key(KeyEvent::press(CAPS_LOCK, Modifiers::NONE))],
         );
-        assert_eq!(app.widget::<PasswordField>(id).unwrap().caps_lock(), Some(true));
+        assert_eq!(
+            app.widget::<PasswordField>(id).unwrap().caps_lock(),
+            Some(true)
+        );
         feed(&mut app, typed("1"));
-        assert_eq!(app.widget::<PasswordField>(id).unwrap().caps_lock(), Some(true));
+        assert_eq!(
+            app.widget::<PasswordField>(id).unwrap().caps_lock(),
+            Some(true)
+        );
     }
 
     #[test]
@@ -561,6 +587,9 @@ mod tests {
         assert!(!app.render().is_empty());
         app.with_widget::<PasswordField, _>(id, |f, cx| f.set_reveal(cx, true));
         assert!(app.widget::<PasswordField>(id).unwrap().revealed());
+        app.render();
+        drop(take(&mut app, id));
+        assert!(!app.widget::<PasswordField>(id).unwrap().revealed());
         assert!(!app.render().is_empty());
     }
 

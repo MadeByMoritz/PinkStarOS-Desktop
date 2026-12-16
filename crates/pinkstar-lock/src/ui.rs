@@ -20,7 +20,9 @@ use pinkstar_kit::wayland::{
     WindowKind,
 };
 use pinkstar_kit::{App, WidgetId};
-use pinkstar_system::{network::NetworkEvent, power::PowerEvent, Config, Event as SysEvent, System};
+use pinkstar_system::{
+    network::NetworkEvent, power::PowerEvent, Config, Event as SysEvent, System,
+};
 
 use crate::avatar::{self, Picture};
 use crate::screen::{self, Effect, Screen, Spec};
@@ -51,7 +53,13 @@ pub type Shared = Rc<RefCell<Ui>>;
 /// Called for every effect of the view.
 pub type EffectFn = Rc<dyn Fn(&mut Runtime, &Shared, Effect)>;
 
-fn desc(surface: Surface, output: Option<u32>, size: Size, primary: bool, app_id: &str) -> WindowDesc {
+fn desc(
+    surface: Surface,
+    output: Option<u32>,
+    size: Size,
+    primary: bool,
+    app_id: &str,
+) -> WindowDesc {
     let kind = match (surface, output) {
         (Surface::Lock, Some(output)) => WindowKind::Lock { output },
         _ => WindowKind::Layer(LayerDesc {
@@ -91,8 +99,11 @@ pub fn open(
     spec: &Spec,
     effects: EffectFn,
 ) -> Result<Shared, wayland::Error> {
-    let mut outputs: Vec<(Option<u32>, Size)> =
-        rt.outputs().into_iter().map(|o| (Some(o.id), o.size)).collect();
+    let mut outputs: Vec<(Option<u32>, Size)> = rt
+        .outputs()
+        .into_iter()
+        .map(|o| (Some(o.id), o.size))
+        .collect();
     if outputs.is_empty() {
         if surface == Surface::Lock {
             return Err(wayland::Error::Missing("wl_output"));
@@ -149,7 +160,9 @@ pub fn open(
             }
         });
     }
-    for (w, root) in std::iter::once((primary, None)).chain(others.iter().map(|&(w, r)| (w, Some(r)))) {
+    for (w, root) in
+        std::iter::once((primary, None)).chain(others.iter().map(|&(w, r)| (w, Some(r))))
+    {
         let s = shared.clone();
         let mut loaded: Option<(u32, u32)> = None;
         rt.on_state(w, move |rt, state| {
@@ -233,6 +246,23 @@ fn start_clock(rt: &mut Runtime, shared: &Shared) -> Result<(), wayland::Error> 
     Ok(())
 }
 
+/// Keep the widget tree on the Wayland loop. Only the result crosses
+/// threads, so the callback can hold a local reference to the UI.
+pub fn load_async<T: Send + 'static>(
+    rt: &mut Runtime,
+    work: impl FnOnce() -> T + Send + 'static,
+    done: impl FnMut(&mut Runtime, T) + 'static,
+) -> Result<(), wayland::Error> {
+    let tx = rt.channel(done)?;
+    std::thread::Builder::new()
+        .name("pinkstar-avatars".into())
+        .spawn(move || {
+            tx.send(work());
+        })
+        .map(|_| ())
+        .map_err(|e| wayland::Error::EventLoop(e.to_string()))
+}
+
 /// Decode profile pictures off the loop: `(user index, path)`.
 pub fn load_pictures(rt: &mut Runtime, shared: &Shared, files: Vec<(usize, PathBuf)>) {
     if files.is_empty() {
@@ -258,7 +288,7 @@ pub fn load_pictures(rt: &mut Runtime, shared: &Shared, files: Vec<(usize, PathB
             }
         });
     };
-    if let Err(e) = rt.spawn(work, done) {
+    if let Err(e) = load_async(rt, work, done) {
         tracing::warn!(error = %e, "cannot load profile pictures");
     }
 }
@@ -324,7 +354,12 @@ pub fn watch_system(rt: &mut Runtime, shared: &Shared) {
 pub fn last_input(rt: &mut Runtime, shared: &Shared) -> Instant {
     let (primary, root, others, mut last) = {
         let ui = shared.borrow();
-        (ui.primary, ui.screen.root(), ui.others.clone(), ui.last_action)
+        (
+            ui.primary,
+            ui.screen.root(),
+            ui.others.clone(),
+            ui.last_action,
+        )
     };
     for (w, root) in std::iter::once((primary, root)).chain(others) {
         if let Some(t) = rt
@@ -341,7 +376,12 @@ pub fn last_input(rt: &mut Runtime, shared: &Shared) -> Instant {
 /// after every new spell of input followed by `after` of quiet. One timer,
 /// set to the next possible deadline; no periodic wake-ups while busy
 /// beyond one per `after`.
-pub fn on_idle(rt: &mut Runtime, shared: &Shared, after: Duration, blank: impl Fn(&mut Runtime) + 'static) {
+pub fn on_idle(
+    rt: &mut Runtime,
+    shared: &Shared,
+    after: Duration,
+    blank: impl Fn(&mut Runtime) + 'static,
+) {
     let s = shared.clone();
     let mut blanked_for: Option<Instant> = None;
     let added = rt.add_timer(after, move |rt| {

@@ -1213,6 +1213,7 @@ dependencies = [
  "image",
  "libc",
  "pinkstar-auth",
+ "pinkstar-i18n",
  "pinkstar-ipc",
  "pinkstar-kit",
  "pinkstar-settings",

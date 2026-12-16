@@ -3,6 +3,7 @@
 //! `pinkstar-system`. Machines without battery or NetworkManager show
 //! nothing.
 
+use pinkstar_i18n::tr;
 use pinkstar_system::network::{NetworkState, NmState};
 use pinkstar_system::power::{BatteryState, PowerState};
 use pinkstar_system::Availability;
@@ -27,9 +28,9 @@ pub fn battery(state: &PowerState) -> Option<(String, String, String)> {
         b.icon_name.clone()
     };
     let tip = if charging {
-        messages::CHARGING
+        tr(messages::CHARGING)
     } else {
-        messages::ON_BATTERY
+        tr(messages::ON_BATTERY)
     };
     Some((icon, messages::percent(b.percentage), tip.to_owned()))
 }
@@ -44,15 +45,13 @@ pub fn network(state: &NetworkState) -> Option<(String, String)> {
         NmState::ConnectedGlobal | NmState::ConnectedSite | NmState::ConnectedLocal
     );
     if !connected {
-        return Some(("network-offline".into(), messages::OFFLINE.into()));
+        return Some(("network-offline".into(), tr(messages::OFFLINE).into()));
     }
-    let wireless = state
-        .primary()
-        .is_some_and(|c| c.kind == "802-11-wireless");
+    let wireless = state.primary().is_some_and(|c| c.kind == "802-11-wireless");
     Some(if wireless {
-        ("network-wireless".into(), messages::WIRELESS.into())
+        ("network-wireless".into(), tr(messages::WIRELESS).into())
     } else {
-        ("network-wired".into(), messages::WIRED.into())
+        ("network-wired".into(), tr(messages::WIRED).into())
     })
 }
 
@@ -81,7 +80,7 @@ mod tests {
         let (icon, text, tip) = battery(&state).unwrap();
         assert_eq!(icon, "battery-level-80");
         assert_eq!(text, "76 %");
-        assert_eq!(tip, messages::ON_BATTERY);
+        assert_eq!(tip, tr(messages::ON_BATTERY));
     }
 
     #[test]

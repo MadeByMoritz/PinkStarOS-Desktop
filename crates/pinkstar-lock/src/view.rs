@@ -216,10 +216,7 @@ impl Widget for Backdrop {
         let kids = cx.children();
         let bar_h = if kids.len() > 1 { BAR_HEIGHT } else { 0.0 };
         if let Some(&bar) = kids.get(1) {
-            cx.place(
-                bar,
-                Rect::new(rect.x, rect.bottom() - bar_h, rect.w, bar_h),
-            );
+            cx.place(bar, Rect::new(rect.x, rect.bottom() - bar_h, rect.w, bar_h));
         }
         if let Some(&card) = kids.first() {
             let s = cx.measure(card, Size::new(rect.w - 32.0, rect.h - bar_h));
@@ -347,7 +344,11 @@ impl Widget for Card {
             let d = i as f32 * 2.0;
             let s = Rect::new(r.x - d / 2.0, r.y - d / 2.0 + 6.0, r.w + d, r.h + d);
             let a = (18 - i).max(2) as u8;
-            p.round_rect(s, CARD_RADIUS + d / 2.0, Fill::Solid(pal.shadow.with_alpha(a)));
+            p.round_rect(
+                s,
+                CARD_RADIUS + d / 2.0,
+                Fill::Solid(pal.shadow.with_alpha(a)),
+            );
         }
         p.round_rect(r, CARD_RADIUS, Fill::Solid(pal.ink));
         let body = r.inflate(-1.0);
@@ -370,9 +371,19 @@ impl Widget for Card {
                 (1.0, pal.white.with_alpha(0)),
             ]),
         );
-        let gloss = Rect::new(body.x + CARD_RADIUS, body.y, body.w - 2.0 * CARD_RADIUS, 1.0);
+        let gloss = Rect::new(
+            body.x + CARD_RADIUS,
+            body.y,
+            body.w - 2.0 * CARD_RADIUS,
+            1.0,
+        );
         p.fill_rect(gloss, pal.white.with_alpha(80));
-        let edge = Rect::new(body.x + CARD_RADIUS, body.bottom() - 1.0, body.w - 2.0 * CARD_RADIUS, 1.0);
+        let edge = Rect::new(
+            body.x + CARD_RADIUS,
+            body.bottom() - 1.0,
+            body.w - 2.0 * CARD_RADIUS,
+            1.0,
+        );
         p.fill_rect(edge, pal.bevel_light.with_alpha(90));
     }
 }
@@ -425,30 +436,30 @@ impl UserTiles {
         }
     }
 
-    fn grid(&self) -> (usize, usize) {
-        let n = self.tiles.len().max(1);
-        let cols = n.min(TILES_PER_ROW);
-        (cols, n.div_ceil(cols))
+    pub fn multiple_pages(count: usize) -> bool {
+        count > TILES_PER_ROW
+    }
+
+    fn page(&self) -> std::ops::Range<usize> {
+        let start = self.focus / TILES_PER_ROW * TILES_PER_ROW;
+        start..(start + TILES_PER_ROW).min(self.tiles.len())
+    }
+
+    pub fn next_page(&mut self, cx: &mut Cx<'_>) {
+        let end = self.page().end;
+        self.set_focus_index(cx, if end == self.tiles.len() { 0 } else { end });
     }
 
     fn tile_rect(&self, r: Rect, i: usize) -> Rect {
-        let n = self.tiles.len();
-        let (cols, _) = self.grid();
-        let row = i / cols;
-        let in_row = (n - row * cols).min(cols);
+        let in_row = self.page().len();
         let row_w = in_row as f32 * TILE_W + (in_row as f32 - 1.0) * TILE_GAP;
         let x0 = r.x + ((r.w - row_w) / 2.0).round();
-        let col = i % cols;
-        Rect::new(
-            x0 + col as f32 * (TILE_W + TILE_GAP),
-            r.y + row as f32 * (TILE_H + TILE_GAP),
-            TILE_W,
-            TILE_H,
-        )
+        let col = i % TILES_PER_ROW;
+        Rect::new(x0 + col as f32 * (TILE_W + TILE_GAP), r.y, TILE_W, TILE_H)
     }
 
     fn at(&self, r: Rect, pos: Point) -> Option<usize> {
-        (0..self.tiles.len()).find(|&i| self.tile_rect(r, i).contains(pos))
+        self.page().find(|&i| self.tile_rect(r, i).contains(pos))
     }
 
     fn move_focus(&mut self, cx: &mut Cx<'_>, delta: isize) {
@@ -463,17 +474,17 @@ impl UserTiles {
 
 impl Widget for UserTiles {
     fn measure(&mut self, _cx: &mut Cx<'_>, _avail: Size) -> Size {
-        let (cols, rows) = self.grid();
+        let cols = self.tiles.len().clamp(1, TILES_PER_ROW);
         Size::new(
             cols as f32 * TILE_W + (cols as f32 - 1.0) * TILE_GAP,
-            rows as f32 * TILE_H + (rows as f32 - 1.0) * TILE_GAP,
+            TILE_H,
         )
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
         let pal = p.theme().palette.clone();
         let font = FontSpec::ui_semibold(14.0);
-        for i in 0..self.tiles.len() {
+        for i in self.page() {
             let t = self.tile_rect(cx.rect, i);
             let focused = cx.focused && i == self.focus;
             let hovered = self.hover == Some(i);
@@ -546,7 +557,7 @@ impl Widget for UserTiles {
                 Response::Handled
             }
             WidgetEvent::Key(k) if k.pressed => {
-                let (cols, _) = self.grid();
+                let cols = TILES_PER_ROW;
                 match k.keysym {
                     Keysym::LEFT => self.move_focus(cx, -1),
                     Keysym::RIGHT => self.move_focus(cx, 1),
@@ -591,7 +602,11 @@ pub struct UserBadge {
 
 impl Widget for UserBadge {
     fn measure(&mut self, _cx: &mut Cx<'_>, avail: Size) -> Size {
-        let w = if avail.w.is_finite() { avail.w } else { CARD_CONTENT };
+        let w = if avail.w.is_finite() {
+            avail.w
+        } else {
+            CARD_CONTENT
+        };
         Size::new(w, BADGE_AVATAR + 8.0 + 44.0)
     }
 
@@ -671,7 +686,11 @@ const HINT_ICON: f32 = 16.0;
 
 impl Widget for Hint {
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
-        let w = if avail.w.is_finite() { avail.w } else { CARD_CONTENT };
+        let w = if avail.w.is_finite() {
+            avail.w
+        } else {
+            CARD_CONTENT
+        };
         let text_w = w - HINT_ICON - 6.0;
         if (self.width - text_w).abs() > 0.5 {
             self.lines = wrap(&mut cx.resources().text, &self.text, Self::font(), text_w);
@@ -698,7 +717,12 @@ impl Widget for Hint {
             .fold(0.0, f32::max);
         let total = HINT_ICON + 6.0 + widest;
         let x0 = r.x + ((r.w - total) / 2.0).max(0.0).round();
-        let icon = Rect::new(x0, r.y + ((lh - HINT_ICON) / 2.0).round(), HINT_ICON, HINT_ICON);
+        let icon = Rect::new(
+            x0,
+            r.y + ((lh - HINT_ICON) / 2.0).round(),
+            HINT_ICON,
+            HINT_ICON,
+        );
         p.icon(icon, self.icon(), 1.0);
         for (i, line) in self.lines.iter().enumerate() {
             let lr = Rect::new(
@@ -725,7 +749,10 @@ impl Widget for Strip {
 
     fn layout(&mut self, cx: &mut Cx<'_>, rect: Rect) {
         if let Some(&row) = cx.children().first() {
-            cx.place(row, Rect::new(rect.x + 12.0, rect.y + 8.0, rect.w - 24.0, rect.h - 14.0));
+            cx.place(
+                row,
+                Rect::new(rect.x + 12.0, rect.y + 8.0, rect.w - 24.0, rect.h - 14.0),
+            );
         }
     }
 
@@ -734,14 +761,14 @@ impl Widget for Strip {
         let r = cx.rect;
         p.fill_gradient(
             r,
-            &[(0.0, pal.ink.with_alpha(150)), (1.0, pal.ink.with_alpha(215))],
+            &[
+                (0.0, pal.ink.with_alpha(150)),
+                (1.0, pal.ink.with_alpha(215)),
+            ],
         );
         let d = p.dev(r);
         let h = p.hair();
-        p.fill_dev(
-            pinkstar_kit::geom::IRect::new(d.x, d.y, d.w, h),
-            pal.ink,
-        );
+        p.fill_dev(pinkstar_kit::geom::IRect::new(d.x, d.y, d.w, h), pal.ink);
         p.fill_dev(
             pinkstar_kit::geom::IRect::new(d.x, d.y + h, d.w, h),
             pal.white.with_alpha(36),

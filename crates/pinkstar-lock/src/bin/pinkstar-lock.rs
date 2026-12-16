@@ -11,12 +11,9 @@
 //! `--preview` shows the view as full-screen layer surfaces instead of
 //! locking, with a fake account (password `vorschau`), for screenshots.
 //! `--stats` prints the time to the first frame and the memory in use.
-//! Debug builds also take `--test-auth`: a real lock, but the fake account
-//! instead of PAM, for the headless compositor tests; release builds do
-//! not know the option.
 
-use std::process::ExitCode;
 use std::cell::{Cell, RefCell};
+use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -41,8 +38,6 @@ const BLANK_AFTER: Duration = Duration::from_secs(60);
 
 struct Options {
     preview: bool,
-    /// Lock for real but authenticate against the fake account.
-    test_auth: bool,
     stats: bool,
     quit_after: Option<Duration>,
 }
@@ -50,7 +45,6 @@ struct Options {
 fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut o = Options {
         preview: false,
-        test_auth: false,
         stats: false,
         quit_after: None,
     };
@@ -58,8 +52,6 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--preview" => o.preview = true,
-            #[cfg(debug_assertions)]
-            "--test-auth" => o.test_auth = true,
             "--stats" => o.stats = true,
             "--quit-after" => {
                 let v = args.next().ok_or("--quit-after braucht Millisekunden")?;
@@ -93,11 +85,11 @@ fn current_user() -> Option<User> {
     })
 }
 
-/// Real name and picture from AccountsService, off the loop.
+/// Profile picture from AccountsService, off the loop.
 fn complete_user(rt: &mut Runtime, shared: &Shared, name: String) {
     let s = shared.clone();
     let work = move || {
-        let account = users::AccountsService::connect().and_then(|a| a.find_user(&name));
+        let account = users::accounts::AccountsService::connect().and_then(|a| a.find_user(&name));
         match account {
             Ok(a) => a.icon_file,
             Err(e) => {
@@ -119,7 +111,7 @@ fn complete_user(rt: &mut Runtime, shared: &Shared, name: String) {
             ui::load_pictures(rt, &s, vec![(0, path)]);
         }
     };
-    if let Err(e) = rt.spawn(work, done) {
+    if let Err(e) = ui::load_async(rt, work, done) {
         tracing::warn!(error = %e, "cannot ask AccountsService");
     }
 }
@@ -140,13 +132,18 @@ fn screen_off() {
 fn theme() -> Theme {
     let store = Store::from_env();
     let desktop = store.load::<DesktopSettings>().value;
+    pinkstar_lock::messages::init(&desktop);
     let mut theme = Theme::default();
     theme.animation.enabled = desktop.appearance.animations;
     theme
 }
 
 fn layouts() -> Vec<String> {
-    Store::from_env().load::<InputSettings>().value.keyboard.layouts
+    Store::from_env()
+        .load::<InputSettings>()
+        .value
+        .keyboard
+        .layouts
 }
 
 fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), wayland::Error> {
@@ -157,10 +154,7 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
     };
     rt.set_theme(theme());
     let name = user.name.clone();
-    if o.test_auth {
-        tracing::warn!("test build: the lock takes the password {PREVIEW_PASSWORD}");
-    }
-    let factory: Arc<dyn PamFactory> = if o.preview || o.test_auth {
+    let factory: Arc<dyn PamFactory> = if o.preview {
         Arc::new(MockPam::new(
             vec![MockAccount::new(&name, PREVIEW_PASSWORD)],
             Duration::from_secs(2),
@@ -181,7 +175,10 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
         if !current {
             return;
         }
-        if matches!(reply, Reply::AuthSucceeded { .. } | Reply::AuthFailed { .. }) {
+        if matches!(
+            reply,
+            Reply::AuthSucceeded { .. } | Reply::AuthFailed { .. }
+        ) {
             if let Some(a) = auth_for_replies.borrow_mut().as_mut() {
                 a.finished();
             }
@@ -304,7 +301,10 @@ mod tests {
     use super::*;
 
     fn args(v: &[&str]) -> impl Iterator<Item = String> {
-        v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>().into_iter()
+        v.iter()
+            .map(|s| (*s).to_owned())
+            .collect::<Vec<_>>()
+            .into_iter()
     }
 
     #[test]
@@ -314,7 +314,11 @@ mod tests {
         let o = parse(args(&["--preview", "--stats", "--quit-after", "500"])).unwrap();
         assert!(o.preview && o.stats);
         assert_eq!(o.quit_after, Some(Duration::from_millis(500)));
-        assert!(parse(args(&["--quit-after", "500"])).is_err(), "never ends a real lock");
+        assert!(
+            parse(args(&["--quit-after", "500"])).is_err(),
+            "never ends a real lock"
+        );
+        assert!(parse(args(&["--test-auth"])).is_err());
         assert!(parse(args(&["--weg"])).is_err());
     }
 

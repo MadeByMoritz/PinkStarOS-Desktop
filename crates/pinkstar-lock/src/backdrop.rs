@@ -50,7 +50,7 @@ pub fn soften(image: &mut RgbaImage) {
         box_pass(buf, &mut tmp, w, h, BLUR_RADIUS, true);
         box_pass(&tmp, buf, w, h, BLUR_RADIUS, false);
     }
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         for c in &mut px[..3] {
             *c = (f32::from(*c) * DARKEN).round() as u8;
         }

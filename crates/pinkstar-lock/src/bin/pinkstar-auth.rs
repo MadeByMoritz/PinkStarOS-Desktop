@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! `pinkstar-greeter`: the graphical login screen.
+//! `pinkstar-auth`: the graphical login screen.
 //!
 //! Started by `pinkstar-greeterd` inside the compositor
-//! (`pinkstar-comp --spawn pinkstar-greeter`) as the unprivileged user
+//! (`pinkstar-comp --greeter`) as the unprivileged user
 //! `pinkstar-greeter`. Talks to the daemon over its socket
 //! (`PINKSTAR_GREETER_SOCKET`, or `--socket PATH`): lists the users and
 //! sessions, runs the PAM conversation through the daemon and asks it to
@@ -17,7 +17,7 @@ use std::time::Duration;
 use pinkstar_auth::protocol::{Reply, Request, DEFAULT_SOCKET, SOCKET_ENV};
 use pinkstar_kit::theme::Theme;
 use pinkstar_kit::wayland::{self, Repeat, Runtime};
-use pinkstar_lock::flow::{Flow, Mode, User};
+use pinkstar_lock::flow::{Command, Flow, Mode, User};
 use pinkstar_lock::greeter::{Connection, Replies};
 use pinkstar_lock::screen::{Effect, Spec};
 use pinkstar_lock::ui::{self, Shared, Surface};
@@ -50,27 +50,46 @@ fn parse(args: impl Iterator<Item = String>, env: Option<String>) -> Result<Opti
 
 struct Daemon {
     conn: Connection,
-    /// A power request is out; its `ok`/`failed` is not for the flow.
-    power_pending: bool,
+    pending: Acks,
 }
 
-fn read_replies(rt: &mut Runtime, mut replies: Replies, shared: Shared, daemon: Rc<RefCell<Daemon>>) -> Result<(), wayland::Error> {
+#[derive(Default)]
+struct Acks(std::collections::VecDeque<Pending>);
+
+#[derive(Debug, PartialEq)]
+enum Pending {
+    Cancel,
+    Power,
+}
+
+impl Acks {
+    // Cancel is a barrier. Until its acknowledgement even a successful
+    // authentication can belong to the previous tile.
+    fn consume(&mut self, reply: &Reply) -> Option<Pending> {
+        if matches!(reply, Reply::Ok)
+            || (matches!(reply, Reply::Failed { .. }) && self.0.front() == Some(&Pending::Power))
+        {
+            return self.0.pop_front();
+        }
+        self.0.contains(&Pending::Cancel).then_some(Pending::Cancel)
+    }
+}
+
+fn read_replies(
+    rt: &mut Runtime,
+    mut replies: Replies,
+    shared: Shared,
+    daemon: Rc<RefCell<Daemon>>,
+) -> Result<(), wayland::Error> {
     let tx = rt.channel(move |rt, reply: Option<Reply>| {
         let Some(reply) = reply else {
             tracing::error!("the login service closed the connection");
-            ui::with_screen(rt, &shared, |screen, app| {
-                screen.reply(
-                    app,
-                    Reply::Failed {
-                        error: "connection closed".into(),
-                    },
-                )
-            });
+            rt.quit();
             return;
         };
-        if matches!(reply, Reply::Ok | Reply::Failed { .. }) && daemon.borrow().power_pending {
-            daemon.borrow_mut().power_pending = false;
-            if matches!(reply, Reply::Failed { .. }) {
+        let consumed = daemon.borrow_mut().pending.consume(&reply);
+        if let Some(kind) = consumed {
+            if kind == Pending::Power && matches!(reply, Reply::Failed { .. }) {
                 ui::with_screen(rt, &shared, |screen, app| screen.power_failed(app));
             }
             return;
@@ -93,7 +112,7 @@ fn read_replies(rt: &mut Runtime, mut replies: Replies, shared: Shared, daemon: 
     std::thread::Builder::new()
         .name("pinkstar-greeter-replies".into())
         .spawn(move || loop {
-            match replies.next() {
+            match replies.receive() {
                 Ok(r) => {
                     if !tx.send(Some(r)) {
                         return;
@@ -114,14 +133,19 @@ fn run_effect(rt: &mut Runtime, shared: &Shared, daemon: &Rc<RefCell<Daemon>>, e
     let session = shared.borrow().screen.session();
     let mut d = daemon.borrow_mut();
     let sent = match effect {
-        Effect::Auth(cmd) => d.conn.command(cmd, session),
+        Effect::Auth(cmd) => {
+            if cmd == Command::Cancel {
+                d.pending.0.push_back(Pending::Cancel);
+            }
+            d.conn.command(cmd, session)
+        }
         Effect::PowerOff => {
-            d.power_pending = true;
+            d.pending.0.push_back(Pending::Power);
             tracing::info!("power off requested");
             d.conn.send(&Request::PowerOff)
         }
         Effect::Reboot => {
-            d.power_pending = true;
+            d.pending.0.push_back(Pending::Power);
             tracing::info!("reboot requested");
             d.conn.send(&Request::Reboot)
         }
@@ -129,19 +153,25 @@ fn run_effect(rt: &mut Runtime, shared: &Shared, daemon: &Rc<RefCell<Daemon>>, e
     drop(d);
     if let Err(e) = sent {
         tracing::error!(error = %e, "cannot reach the login service");
-        ui::with_screen(rt, shared, |screen, app| {
-            screen.reply(
-                app,
-                Reply::Failed {
-                    error: e.to_string(),
-                },
-            )
-        });
+        rt.quit();
     }
 }
 
+fn login_tiles(entries: Vec<pinkstar_auth::protocol::UserEntry>) -> Vec<User> {
+    let mut users: Vec<_> = entries.into_iter().map(User::from).collect();
+    // ListCachedUsers may be empty or incomplete. Let PAM ask for the
+    // login name, including for accounts supplied by a directory service.
+    users.push(User {
+        name: String::new(),
+        display_name: pinkstar_i18n::tr("Anderes Konto").into(),
+        icon: None,
+        avatar: "star".into(),
+    });
+    users
+}
+
 fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
-    let (conn, replies, welcome) = match Connection::open(&o.socket, "pinkstar-greeter") {
+    let (conn, replies, welcome) = match Connection::open(&o.socket, "pinkstar-auth") {
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, socket = %o.socket.display(), "no login service");
@@ -153,9 +183,11 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
     }
     let store = Store::from_env();
     let mut theme = Theme::default();
-    theme.animation.enabled = store.load::<DesktopSettings>().value.appearance.animations;
+    let desktop = store.load::<DesktopSettings>().value;
+    pinkstar_lock::messages::init(&desktop);
+    theme.animation.enabled = desktop.appearance.animations;
     rt.set_theme(theme);
-    let users: Vec<User> = welcome.users.into_iter().map(User::from).collect();
+    let users = login_tiles(welcome.users);
     let pictures: Vec<(usize, PathBuf)> = users
         .iter()
         .enumerate()
@@ -177,11 +209,18 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
     };
     let daemon = Rc::new(RefCell::new(Daemon {
         conn,
-        power_pending: false,
+        pending: Default::default(),
     }));
     let d = daemon.clone();
     let effects: ui::EffectFn = Rc::new(move |rt, shared, e| run_effect(rt, shared, &d, e));
-    let shared = ui::open(rt, Surface::Overlay, APP_ID, Flow::new(Mode::Greeter, users), &spec, effects)?;
+    let shared = ui::open(
+        rt,
+        Surface::Overlay,
+        APP_ID,
+        Flow::new(Mode::Greeter, users),
+        &spec,
+        effects,
+    )?;
     read_replies(rt, replies, shared.clone(), daemon)?;
     ui::load_pictures(rt, &shared, pictures);
     ui::watch_system(rt, &shared);
@@ -209,14 +248,14 @@ fn main() -> ExitCode {
     let options = match parse(std::env::args().skip(1), std::env::var(SOCKET_ENV).ok()) {
         Ok(o) => o,
         Err(e) => {
-            eprintln!("pinkstar-greeter: {e}");
+            eprintln!("pinkstar-auth: {e}");
             return ExitCode::FAILURE;
         }
     };
     match wayland::run(|rt| setup(rt, &options)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("pinkstar-greeter: {e}");
+            eprintln!("pinkstar-auth: {e}");
             ExitCode::FAILURE
         }
     }
@@ -227,8 +266,37 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
+    #[test]
+    fn empty_cache_starts_a_manual_login() {
+        let mut flow = Flow::new(Mode::Greeter, login_tiles(Vec::new()));
+        assert_eq!(flow.start(), [Command::Begin(String::new())]);
+        flow.on_reply(Reply::Prompt {
+            echo: true,
+            text: "login:".into(),
+        });
+        assert!(matches!(
+            flow.stage(),
+            pinkstar_lock::flow::Stage::Prompt { echo: true, .. }
+        ));
+    }
+
+    #[test]
+    fn ignore_late_success_until_cancel_is_acknowledged() {
+        let mut pending = Acks::default();
+        pending.0.push_back(Pending::Cancel);
+        let success = Reply::AuthSucceeded {
+            user: "former".into(),
+        };
+        assert_eq!(pending.consume(&success), Some(Pending::Cancel));
+        assert_eq!(pending.consume(&Reply::Ok), Some(Pending::Cancel));
+        assert_eq!(pending.consume(&success), None);
+    }
+
     fn args(v: &[&str]) -> impl Iterator<Item = String> {
-        v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>().into_iter()
+        v.iter()
+            .map(|s| (*s).to_owned())
+            .collect::<Vec<_>>()
+            .into_iter()
     }
 
     #[test]
@@ -237,7 +305,11 @@ mod tests {
         assert_eq!(o.socket, PathBuf::from(DEFAULT_SOCKET));
         let o = parse(args(&[]), Some("/tmp/a.sock".into())).unwrap();
         assert_eq!(o.socket, PathBuf::from("/tmp/a.sock"));
-        let o = parse(args(&["--socket", "/tmp/b.sock", "--stats"]), Some("/x".into())).unwrap();
+        let o = parse(
+            args(&["--socket", "/tmp/b.sock", "--stats"]),
+            Some("/x".into()),
+        )
+        .unwrap();
         assert_eq!(o.socket, PathBuf::from("/tmp/b.sock"));
         assert!(o.stats);
         assert!(parse(args(&["--socket"]), None).is_err());

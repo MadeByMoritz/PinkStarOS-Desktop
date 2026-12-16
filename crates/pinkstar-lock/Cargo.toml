@@ -1,6 +1,6 @@
 [package]
 name = "pinkstar-lock"
-description = "Lock screen and graphical greeter of PinkStarOS: the shared login view and the programs pinkstar-lock and pinkstar-greeter"
+description = "Lock screen and graphical greeter of PinkStarOS: the shared login view and the programs pinkstar-lock and pinkstar-auth"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 pinkstar-kit.workspace = true
+pinkstar-i18n = { path = "../pinkstar-i18n" }
 pinkstar-auth = { path = "../pinkstar-auth" }
 pinkstar-settings = { path = "../pinkstar-settings" }
 pinkstar-system = { path = "../pinkstar-system" }
@@ -26,8 +27,8 @@ name = "pinkstar-lock"
 path = "src/bin/pinkstar-lock.rs"
 
 [[bin]]
-name = "pinkstar-greeter"
-path = "src/bin/pinkstar-greeter.rs"
+name = "pinkstar-auth"
+path = "src/bin/pinkstar-auth.rs"
 
 [lints]
 workspace = true

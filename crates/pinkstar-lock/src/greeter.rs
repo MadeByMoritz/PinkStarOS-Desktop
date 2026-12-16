@@ -33,7 +33,7 @@ pub struct Replies(LineReader<UnixStream>);
 
 impl Replies {
     /// The next reply; `Err` once the daemon went away.
-    pub fn next(&mut self) -> Result<Reply, ProtocolError> {
+    pub fn receive(&mut self) -> Result<Reply, ProtocolError> {
         match self.0.read_line()? {
             Some(line) => decode_reply(&line),
             None => Err(ProtocolError::Closed),
@@ -50,25 +50,29 @@ impl Connection {
     /// Connect, say hello and fetch users and sessions.
     pub fn open(path: &Path, client: &str) -> Result<(Self, Replies, Welcome), ProtocolError> {
         let stream = UnixStream::connect(path)?;
+        let timeout = Some(std::time::Duration::from_secs(15));
+        stream.set_write_timeout(timeout)?;
+        stream.set_read_timeout(timeout)?;
         let mut replies = Replies(LineReader::new(stream.try_clone()?));
         let mut conn = Self { writer: stream };
         conn.send(&Request::Hello {
             client: client.to_owned(),
         })?;
-        let test_mode = expect(replies.next()?, |r| match r {
+        let test_mode = expect(replies.receive()?, |r| match r {
             Reply::Hello { test_mode, .. } => Some(test_mode),
             _ => None,
         })?;
         conn.send(&Request::ListUsers)?;
-        let users = expect(replies.next()?, |r| match r {
+        let users = expect(replies.receive()?, |r| match r {
             Reply::Users { users } => Some(users),
             _ => None,
         })?;
         conn.send(&Request::ListSessions)?;
-        let (sessions, default_session) = expect(replies.next()?, |r| match r {
+        let (sessions, default_session) = expect(replies.receive()?, |r| match r {
             Reply::Sessions { sessions, default } => Some((sessions, default)),
             _ => None,
         })?;
+        conn.writer.set_read_timeout(None)?;
         Ok((
             conn,
             replies,
@@ -88,9 +92,15 @@ impl Connection {
     }
 
     /// Send what the flow asks for. `session` is the chosen session id.
-    pub fn command(&mut self, command: Command, session: Option<String>) -> Result<(), ProtocolError> {
+    pub fn command(
+        &mut self,
+        command: Command,
+        session: Option<String>,
+    ) -> Result<(), ProtocolError> {
         let request = match command {
-            Command::Begin(user) => Request::Begin { user: Some(user) },
+            Command::Begin(user) => Request::Begin {
+                user: (!user.is_empty()).then_some(user),
+            },
             Command::Answer(response) => Request::Answer { response },
             Command::Cancel => Request::Cancel,
             Command::StartSession => Request::StartSession { session },
@@ -161,14 +171,23 @@ mod tests {
         assert!(welcome.test_mode);
         assert_eq!(welcome.users[0].name, "alice");
         conn.command(Command::Begin("alice".into()), None).unwrap();
-        conn.command(Command::Answer(Secret::from("pw")), None).unwrap();
-        conn.command(Command::StartSession, Some("pinkstar".into())).unwrap();
+        conn.command(Command::Answer(Secret::from("pw")), None)
+            .unwrap();
+        conn.command(Command::StartSession, Some("pinkstar".into()))
+            .unwrap();
         conn.command(Command::Unlock, None).unwrap();
+        conn.command(Command::Begin(String::new()), None).unwrap();
         drop(conn);
         drop(_replies);
         let seen = handle.join().unwrap();
-        assert_eq!(seen.len(), 3);
-        assert_eq!(seen[0], Request::Begin { user: Some("alice".into()) });
+        assert_eq!(seen.len(), 4);
+        assert_eq!(seen[3], Request::Begin { user: None });
+        assert_eq!(
+            seen[0],
+            Request::Begin {
+                user: Some("alice".into())
+            }
+        );
         assert_eq!(
             seen[2],
             Request::StartSession {
