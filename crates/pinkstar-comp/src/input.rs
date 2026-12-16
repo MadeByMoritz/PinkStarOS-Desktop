@@ -180,6 +180,7 @@ impl Comp {
 
     /// Headless tests: type a key combination such as `Super+Ctrl+Left`
     /// through the real keyboard path (xkb state, bindings, clients).
+    /// `Super-down` and `Super-up` only press or release.
     pub fn inject_combo(&mut self, combo: &str) -> Result<(), String> {
         use smithay::input::keyboard::xkb;
         if !self.injection_allowed() {
@@ -208,6 +209,11 @@ impl Comp {
             found
         };
         let mut codes = Vec::new();
+        let (combo, press, release) = match combo.rsplit_once('-') {
+            Some((keys, "down")) => (keys, true, false),
+            Some((keys, "up")) => (keys, false, true),
+            _ => (combo, true, true),
+        };
         let parts: Vec<&str> = combo.split('+').map(str::trim).collect();
         for (i, part) in parts.iter().enumerate() {
             let last = i + 1 == parts.len();
@@ -223,11 +229,15 @@ impl Comp {
             };
             codes.push(code_for(&name).ok_or_else(|| format!("no key for '{part}'"))?);
         }
-        for code in &codes {
-            self.handle_key(*code, KeyState::Pressed, InputTime::now());
+        if press {
+            for code in &codes {
+                self.handle_key(*code, KeyState::Pressed, InputTime::now());
+            }
         }
-        for code in codes.iter().rev() {
-            self.handle_key(*code, KeyState::Released, InputTime::now());
+        if release {
+            for code in codes.iter().rev() {
+                self.handle_key(*code, KeyState::Released, InputTime::now());
+            }
         }
         Ok(())
     }
@@ -273,6 +283,7 @@ impl Comp {
             let Some(pointer) = self.seat.get_pointer() else {
                 return Ok(());
             };
+            self.logo_tap = false;
             let notches = f64::from(scroll);
             let frame = AxisFrame::new(InputTime::now())
                 .source(AxisSource::Wheel)
@@ -607,7 +618,11 @@ impl Comp {
         let pos = self.pointer_location();
         let serial = SERIAL_COUNTER.next_serial();
         match state {
-            ButtonState::Pressed => self.buttons_down += 1,
+            ButtonState::Pressed => {
+                self.buttons_down += 1;
+                // Super + click is no tap of Super.
+                self.logo_tap = false;
+            }
             ButtonState::Released => self.buttons_down = self.buttons_down.saturating_sub(1),
         }
         if self.screenshots.selection.is_some() {
@@ -788,6 +803,8 @@ impl Comp {
                 .or_else(|| v120.map(|v| v * 15.0 / 120.0))
                 .unwrap_or(0.0);
             if amount != 0.0 {
+                // Super + wheel is no tap of Super.
+                self.logo_tap = false;
                 frame = frame
                     .relative_direction(axis, event.relative_direction(axis))
                     .value(axis, amount);

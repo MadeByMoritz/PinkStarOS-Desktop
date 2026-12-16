@@ -220,13 +220,32 @@ fn default_key_bindings_work() {
         }
         while let Ok(event) = c.next_event() {
             if matches!(event, pinkstar_ipc::Event::Custom { ref name } if name == "start-menu-toggle")
+                && tx.send(()).is_err()
             {
-                let _ = tx.send(());
                 return;
             }
         }
     });
     std::thread::sleep(Duration::from_millis(100));
+    // Super held for the wheel or a click is no tap.
+    for (button, scroll) in [(None, 1), (Some("left"), 0)] {
+        key(&comp, "Super-down");
+        let r = ipc(
+            &comp,
+            &Request::InjectPointer {
+                x: 5.0,
+                y: 5.0,
+                button: button.map(str::to_owned),
+                scroll,
+            },
+        );
+        assert!(r.ok, "{:?}", r.error);
+        key(&comp, "Super-up");
+        assert!(
+            rx.recv_timeout(Duration::from_millis(300)).is_err(),
+            "Super with the pointer opened the start menu"
+        );
+    }
     key(&comp, "Super");
     assert!(
         rx.recv_timeout(Duration::from_secs(2)).is_ok(),

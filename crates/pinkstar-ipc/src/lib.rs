@@ -48,7 +48,8 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         presented: bool,
     },
-    /// Headless tests only: type a key combination like `Super+Left`.
+    /// Headless tests only: type a key combination like `Super+Left`;
+    /// `Super-down` and `Super-up` only press or release.
     InjectKey { combo: String },
     /// Headless tests only: move the pointer to a position and, with a
     /// `button` ("left", "middle", "right"), click there; "left-down" and
