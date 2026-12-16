@@ -9,7 +9,7 @@ version = 1
 family = "Moritz Code"
 # Größe in Punkt (6 bis 72). Strg+Plus, Strg+Minus und Strg+0 ändern sie
 # nur für das laufende Fenster.
-size = 11.0
+size = 14.0
 
 [scrollback]
 # Zeilen, die im Verlauf bleiben (höchstens 1000000).

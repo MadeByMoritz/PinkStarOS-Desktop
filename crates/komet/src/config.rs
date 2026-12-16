@@ -39,7 +39,7 @@ impl Default for FontConfig {
     fn default() -> Self {
         Self {
             family: DEFAULT_FAMILY.into(),
-            size: 11.0,
+            size: 14.0,
         }
     }
 }
@@ -271,7 +271,7 @@ impl Config {
         let size = config.font.size;
         if !size.is_finite() || !(FONT_SIZE_RANGE.0..=FONT_SIZE_RANGE.1).contains(&size) {
             warnings.push(format!(
-                "[font] size = {size} is out of range 6..=72, using 11"
+                "[font] size = {size} is out of range 6..=72, using 14"
             ));
             config.font.size = FontConfig::default().size;
         }
