@@ -127,6 +127,17 @@ fn font_system(db: fontdb::Database) -> FontSystem {
     FontSystem::new_with_locale_and_db("de-DE".to_owned(), db)
 }
 
+/// Font of Debian with coloured emoji.
+const EMOJI_FAMILY: &str = "Noto Color Emoji";
+
+/// Whether `text` is an emoji shown in colour: variation selector 16 asks
+/// for it, and the pictographs that occupy two cells are shown so by
+/// default.
+fn wants_emoji(text: &str, cells: u8) -> bool {
+    let pictograph = |c: char| matches!(c, '\u{231a}'..='\u{2bff}' | '\u{1f000}'..='\u{1faff}');
+    text.contains('\u{fe0f}') || (cells == 2 && text.chars().next().is_some_and(pictograph))
+}
+
 /// Fonts and glyph caches shared by all terminals of the process.
 pub struct Fonts {
     system: FontSystem,
@@ -386,17 +397,20 @@ impl Fonts {
         let mut size = px;
         let mut style = style;
         let mut placed = Vec::new();
+        // Without this the shaper takes the first font that has the
+        // character, which is often a black and white one.
+        let emoji = wants_emoji(&text, cells) && self.has_family(EMOJI_FAMILY);
         // Characters the grid font has must never come from another
         // font. Where only its regular face has them, the bold request
         // would send the shaper to a foreign font; the regular face is
         // the right answer then.
-        let own = self.covered(&text, false);
+        let own = !emoji && self.covered(&text, false);
         // A fallback glyph wider than its cells (emoji, CJK in a narrow
         // grid) is shaped a second time at the size that fits.
         let mut fitted = false;
         for _ in 0..4 {
             placed.clear();
-            let shaped = self.shape(&text, size, m, style, &mut placed);
+            let shaped = self.shape(&text, size, m, style, emoji, &mut placed);
             if own && shaped.foreign && style.bold {
                 style.bold = false;
                 continue;
@@ -446,11 +460,16 @@ impl Fonts {
         size: f32,
         m: CellMetrics,
         style: Style,
+        emoji: bool,
         out: &mut Vec<Placed>,
     ) -> Shaped {
         let mut buffer = Buffer::new_empty(Metrics::new(size, m.height as f32));
         let attrs = Attrs::new()
-            .family(Family::Name(&self.family))
+            .family(Family::Name(if emoji {
+                EMOJI_FAMILY
+            } else {
+                &self.family
+            }))
             .weight(if style.bold {
                 Weight::BOLD
             } else {
@@ -772,15 +791,32 @@ mod tests {
                 for ch in text.chars().filter(|c| *c != ' ') {
                     let mut placed = Vec::new();
                     let mut probe = style;
-                    let mut shaped = fonts.shape(&ch.to_string(), px, m, probe, &mut placed);
+                    let mut shaped = fonts.shape(&ch.to_string(), px, m, probe, false, &mut placed);
                     if shaped.foreign && probe.bold {
                         probe.bold = false;
                         placed.clear();
-                        shaped = fonts.shape(&ch.to_string(), px, m, probe, &mut placed);
+                        shaped = fonts.shape(&ch.to_string(), px, m, probe, false, &mut placed);
                     }
                     assert!(!shaped.foreign, "{ch:?} {style:?} left the family");
                     assert!(!shaped.missing, "{ch:?} {style:?} is missing");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn emoji_are_told_from_text() {
+        assert!(wants_emoji("\u{1f600}", 2));
+        assert!(wants_emoji("\u{2764}\u{fe0f}", 2));
+        assert!(!wants_emoji("\u{2764}", 1), "a heart without selector");
+        assert!(!wants_emoji("\u{6f22}", 2));
+        let mut fonts = Fonts::new(EMBEDDED_FAMILY);
+        fonts.adopt_system(SystemFonts::load());
+        if fonts.has_family(EMOJI_FAMILY) {
+            let px = pixels(11.0, 1.0);
+            for (ch, rest) in [('\u{1f600}', None), ('\u{2764}', Some("\u{fe0f}"))] {
+                let g = fonts.glyph(px, ch, rest, Style::default(), 2);
+                assert!(g.color, "{ch:?} is not coloured");
             }
         }
     }
