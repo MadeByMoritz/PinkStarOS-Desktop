@@ -188,6 +188,9 @@ pub enum ActionKind {
     Expanded(usize, bool),
     /// Escape in a dialog.
     Cancelled,
+    /// A popup the application opened was dismissed: a click elsewhere,
+    /// Escape or the compositor took it away.
+    PopupClosed,
     /// A list header was clicked: sort by `column`. The application sorts
     /// its model and calls `refresh`.
     Sorted {

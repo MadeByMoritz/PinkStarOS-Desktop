@@ -70,6 +70,11 @@ impl Slider {
         self.value
     }
 
+    /// The pointer holds the thumb.
+    pub fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
     pub fn set_value(&mut self, cx: &mut Cx<'_>, value: f64) {
         let v = snap(value, self.min, self.max, self.step);
         if v != self.value {

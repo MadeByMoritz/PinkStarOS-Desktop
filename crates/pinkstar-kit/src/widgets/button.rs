@@ -96,6 +96,14 @@ impl Button {
         cx.request_layout();
     }
 
+    pub fn set_icon(&mut self, cx: &mut Cx<'_>, icon: &str) {
+        if self.icon.as_deref() != Some(icon) {
+            self.icon = Some(icon.to_owned());
+            cx.request_layout();
+            cx.request_paint();
+        }
+    }
+
     pub fn label(&self) -> &str {
         &self.label.text
     }

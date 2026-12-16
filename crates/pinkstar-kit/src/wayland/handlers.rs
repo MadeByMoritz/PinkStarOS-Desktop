@@ -1044,7 +1044,7 @@ impl PopupHandler for Runtime {
             return;
         };
         if let Some(e) = self.entry_mut(w) {
-            e.app.close_popup(id);
+            e.app.dismiss_popup(id);
         }
     }
 }

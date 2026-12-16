@@ -877,6 +877,32 @@ impl Core {
         }
     }
 
+    /// Close a popup on behalf of the user and tell the application if the
+    /// popup is its own.
+    fn dismiss_popup(&mut self, id: WidgetId) {
+        let own = |l: &&Layer| !l.passive && l.owner.is_none();
+        if let Some(i) = self.layers.iter().position(|l| l.root == id) {
+            let closed: Vec<WidgetId> = self.layers[i..]
+                .iter()
+                .filter(own)
+                .map(|l| l.root)
+                .collect();
+            self.close_popup(id);
+            for source in closed {
+                self.actions.push(Action {
+                    source,
+                    kind: ActionKind::PopupClosed,
+                });
+            }
+        }
+    }
+
+    fn dismiss_menus(&mut self) {
+        if let Some(first) = self.layers.iter().find(|l| !l.passive).map(|l| l.root) {
+            self.dismiss_popup(first);
+        }
+    }
+
     fn close_tooltip(&mut self) {
         self.tooltip_pending = None;
         if let Some(t) = self.tooltip.take() {
@@ -1038,7 +1064,7 @@ impl Core {
         if self.top_menu().is_some() && !self.in_menu(pos) {
             // A click outside closes the menus and is used up by that, so
             // it does not also trigger whatever lies below.
-            self.close_menus();
+            self.dismiss_menus();
             return;
         }
         let clicks = match self.last_click {
@@ -1144,7 +1170,7 @@ impl Core {
             // Menus own the keyboard while they are open.
             let handled = self.send(menu, WidgetEvent::Key(key.clone())).handled();
             if !handled && key.keysym == Keysym::ESCAPE {
-                self.close_popup(menu);
+                self.dismiss_popup(menu);
             }
             return;
         }
@@ -2017,6 +2043,13 @@ impl App {
         self.core.flush();
     }
 
+    /// Like [`App::close_popup`] when the compositor or the user took the
+    /// popup away: the application gets [`ActionKind::PopupClosed`].
+    pub fn dismiss_popup(&mut self, id: WidgetId) {
+        self.core.dismiss_popup(id);
+        self.core.flush();
+    }
+
     // --- native popups -------------------------------------------------
 
     /// Show popups as surfaces of their own instead of painting them into
@@ -2366,7 +2399,7 @@ impl App {
                 if core.window_active != active {
                     core.window_active = active;
                     if !active {
-                        core.close_menus();
+                        core.dismiss_menus();
                         core.close_tooltip();
                         if !core.native_drag() {
                             core.cancel_drag();
@@ -3045,6 +3078,34 @@ mod tests {
         assert!(events.contains(&"b:drag-enter".to_string()), "{events:?}");
         assert!(events.contains(&"b:drop-a".to_string()), "{events:?}");
         assert!(events.contains(&"a:release-out".to_string()), "{events:?}");
+    }
+
+    #[test]
+    fn dismissed_popups_are_reported() {
+        let l = log();
+        let (mut app, _, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        let t = Instant::now();
+        let open = |app: &mut App| {
+            let at = Placement::At(Point::new(60.0, 60.0));
+            app.open_popup(Probe::new("p", &l), at)
+        };
+        let closed = |p| Action {
+            source: p,
+            kind: ActionKind::PopupClosed,
+        };
+        let p = open(&mut app);
+        click(&mut app, 5.0, 5.0, t);
+        assert_eq!(app.take_actions(), [closed(p)]);
+        let p = open(&mut app);
+        key(&mut app, Keysym::ESCAPE, Modifiers::NONE, t);
+        assert_eq!(app.take_actions(), [closed(p)]);
+        let p = open(&mut app);
+        app.dismiss_popup(p);
+        assert_eq!(app.take_actions(), [closed(p)]);
+        // The application knows about popups it closes itself.
+        let p = open(&mut app);
+        app.close_popup(p);
+        assert!(app.take_actions().is_empty());
     }
 
     #[test]

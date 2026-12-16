@@ -248,7 +248,7 @@ impl WinEntry {
             match created {
                 Some(p) => self.popups.push(p),
                 None => {
-                    self.app.close_popup(info.id);
+                    self.app.dismiss_popup(info.id);
                     break;
                 }
             }
