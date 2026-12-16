@@ -35,6 +35,15 @@ const LINE_HEIGHT_FACTOR: f32 = 1.25;
 /// Shaped lines kept around before unused ones are dropped.
 const LINE_CACHE_LIMIT: usize = 2048;
 
+/// The cut that comes closest to a weight. Only weights that exist may be
+/// asked for: otherwise a font of the system that has it wins over ours.
+fn nearest_cut(cuts: &[u16], weight: u16) -> u16 {
+    cuts.iter()
+        .copied()
+        .min_by_key(|c| c.abs_diff(weight))
+        .unwrap_or(weight)
+}
+
 /// Which face to use for a piece of text.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FontSpec {
@@ -244,14 +253,16 @@ impl TextRenderer {
             let size = font.size * scale;
             let metrics = Metrics::new(size, (size * LINE_HEIGHT_FACTOR).ceil());
             let mut buffer = Buffer::new(fonts, metrics);
-            let (family, weight) = if font.mono {
-                (Family::Name(MONO_FAMILY), font.weight)
+            let (family, cuts, weight) = if font.mono {
+                (MONO_FAMILY, &[500][..], font.weight)
             } else if font.is_display() {
-                (Family::Name(DISPLAY_FAMILY), font.weight - 1)
+                (DISPLAY_FAMILY, &[400, 700][..], font.weight - 1)
             } else {
-                (Family::Name(UI_FAMILY), font.weight)
+                (UI_FAMILY, &[500, 600, 700][..], font.weight)
             };
-            let attrs = Attrs::new().family(family).weight(Weight(weight));
+            let attrs = Attrs::new()
+                .family(Family::Name(family))
+                .weight(Weight(nearest_cut(cuts, weight)));
             let mut b = buffer.borrow_with(fonts);
             b.set_wrap(Wrap::None);
             if max_px.is_some() {

@@ -227,17 +227,19 @@ impl Fonts {
         self.generation += 1;
     }
 
-    fn primary(&mut self, bold: bool) -> Option<std::sync::Arc<cosmic_text::Font>> {
-        let weight = if bold {
-            fontdb::Weight::BOLD
-        } else {
-            fontdb::Weight::NORMAL
-        };
-        let id = self.system.db().query(&fontdb::Query {
+    /// The face of the chosen family for normal or bold text.
+    fn face(&self, bold: bool) -> Option<(fontdb::ID, Weight)> {
+        let db = self.system.db();
+        let id = db.query(&fontdb::Query {
             families: &[fontdb::Family::Name(&self.family)],
-            weight,
+            weight: if bold { Weight::BOLD } else { Weight::NORMAL },
             ..fontdb::Query::default()
         })?;
+        Some((id, db.face(id)?.weight))
+    }
+
+    fn primary(&mut self, bold: bool) -> Option<std::sync::Arc<cosmic_text::Font>> {
+        let (id, weight) = self.face(bold)?;
         self.system.get_font(id, weight)
     }
 
@@ -464,17 +466,20 @@ impl Fonts {
         out: &mut Vec<Placed>,
     ) -> Shaped {
         let mut buffer = Buffer::new_empty(Metrics::new(size, m.height as f32));
+        // A weight the family has: otherwise another font that has it wins.
+        let normal = if style.bold {
+            Weight::BOLD
+        } else {
+            Weight::NORMAL
+        };
+        let weight = self.face(style.bold).map_or(normal, |(_, w)| w);
         let attrs = Attrs::new()
             .family(Family::Name(if emoji {
                 EMOJI_FAMILY
             } else {
                 &self.family
             }))
-            .weight(if style.bold {
-                Weight::BOLD
-            } else {
-                Weight::NORMAL
-            })
+            .weight(if emoji { normal } else { weight })
             .style(if style.italic {
                 FontStyle::Italic
             } else {
