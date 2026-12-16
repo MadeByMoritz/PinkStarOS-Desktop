@@ -1,7 +1,12 @@
-# PinkStarOS Desktop
+# Orbit
 
-Der Desktop von PinkStarOS: Wayland-Compositor, Shell, Login-Manager und
-System-Programme, komplett in Rust geschrieben. Basis ist Debian 13.
+**Orbit** (Orbit DE, „Orbit Desktop Environment“) ist der Desktop von
+PinkStarOS: Wayland-Compositor, Shell, Login-Manager und System-Programme,
+komplett in Rust geschrieben. Das Terminal heißt **Komet**.
+
+Orbit ist für PinkStarOS gemacht, Basis ist Debian 13. Quelltext und
+[Lizenz](LICENSE) sind offen, er lässt sich also auch anderswo einsetzen;
+geprüft wird er nur dort.
 
 Das Projekt ist im Aufbau. Architektur, Crate-Wahl und Designsprache stehen in
 [docs/DESIGN.md](docs/DESIGN.md), Messwerte in
