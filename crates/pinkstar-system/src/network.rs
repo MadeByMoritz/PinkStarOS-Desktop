@@ -862,7 +862,8 @@ impl Network {
                 Manager::Supplicant { .. } => return netd::scan(&conn, &device).await,
                 Manager::Iwd => return iwd::scan(&conn, &device).await,
                 Manager::ConnMan => return connman::scan(&conn).await,
-                Manager::NetworkManager | Manager::None => {}
+                Manager::None => return Err(Error::Unavailable),
+                Manager::NetworkManager => {}
             }
             let options: HashMap<String, OwnedVariant> = HashMap::new();
             dbus::call::<_, ()>(&conn, NM, &device, WIRELESS, "RequestScan", &options).await?;
@@ -919,7 +920,8 @@ impl Network {
                 Manager::Supplicant { .. } => return netd::connect(&conn, &ap, pw, login).await,
                 Manager::Iwd => return iwd::connect(&conn, &rt, &ap, pw, login).await,
                 Manager::ConnMan => return connman::connect(&conn, &rt, &ap, pw, login).await,
-                Manager::NetworkManager | Manager::None => {}
+                Manager::None => return Err(Error::Unavailable),
+                Manager::NetworkManager => {}
             }
             let known = snapshot
                 .saved_connections
@@ -1015,7 +1017,8 @@ impl Network {
                 (Manager::Iwd, _) => return iwd::disconnect(&conn, &path).await,
                 (Manager::ConnMan, Some(s)) => return connman::disconnect(&conn, &s).await,
                 (Manager::ConnMan, None) => return connman::disconnect(&conn, &path).await,
-                (Manager::NetworkManager | Manager::None, _) => {}
+                (Manager::None, _) => return Err(Error::Unavailable),
+                (Manager::NetworkManager, _) => {}
             }
             dbus::call_interactive::<_, ()>(&conn, NM, &path, DEVICE, "Disconnect", &()).await?;
             Ok(())

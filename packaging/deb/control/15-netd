@@ -1,0 +1,18 @@
+# requires: bin:pinkstar-netd path:packaging/netd
+Package: pinkstaros-netd
+Section: net
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ default-dbus-system-bus | dbus-system-bus,
+ polkitd,
+Enhances:
+ pinkstaros-settings,
+ pinkstaros-shell,
+Description: Wi-Fi of the PinkStarOS desktop without NetworkManager
+ Lets the panel and the settings of PinkStarOS show and choose Wi-Fi networks
+ when the interface is run by wpa_supplicant without NetworkManager: from
+ /etc/network/interfaces as the Debian installer sets it up, from
+ systemd-networkd or from dhcpcd. NetworkManager, iwd and ConnMan are left
+ alone. The service is started over D-Bus when it is needed.

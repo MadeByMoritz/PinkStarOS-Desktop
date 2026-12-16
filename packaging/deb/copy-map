@@ -7,3 +7,4 @@ pinkstaros-login packaging/login/pinkstar-greeterd.service pinkstaros-login.pink
 pinkstaros-login packaging/login/sysusers.d/pinkstar-greeter.conf pinkstaros-login.pinkstar-greeter.sysusers
 pinkstaros-login packaging/login/tmpfiles.d/pinkstar-greeter.conf pinkstaros-login.pinkstar-greeter.tmpfiles
 pinkstaros-lock packaging/login/pam.d/pinkstar-lock pinkstaros-lock.pinkstar-lock.pam
+pinkstaros-netd packaging/netd/pinkstar-netd.service pinkstaros-netd.pinkstar-netd.service

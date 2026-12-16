@@ -22,7 +22,7 @@ use pinkstar_system::backlight::BacklightState;
 use pinkstar_system::bluetooth::{
     AgentReply, AgentRequest, AgentRequestKind, BluetoothEvent, BluetoothState, Device as BtDevice,
 };
-use pinkstar_system::network::{NetworkEvent, NetworkState};
+use pinkstar_system::network::{Manager, NetworkEvent, NetworkState};
 use pinkstar_system::power::{PowerEvent, PowerProfile, PowerState};
 use pinkstar_system::tray::{TrayItem, TrayState};
 use pinkstar_system::ActionId;
@@ -1263,6 +1263,9 @@ impl Panel {
         });
         self.fill_popup(s);
         self.sync_discovery();
+        if kind == PopupKind::Network {
+            self.scan_wifi();
+        }
         if kind == PopupKind::Clock {
             self.set_clock_open(s, true);
         }
@@ -1414,6 +1417,21 @@ impl Panel {
             app.with_widget::<Label, _>(l.percent, |w, cx| {
                 w.set_text(cx, &status::percent(percent / 100.0));
             });
+        }
+    }
+
+    /// Ask for fresh results where nothing scans on its own; NetworkManager,
+    /// iwd and ConnMan do.
+    fn scan_wifi(&mut self) {
+        let devices: Vec<String> = self
+            .network
+            .devices
+            .iter()
+            .filter(|d| matches!(d.manager, Manager::Supplicant { .. }))
+            .map(|d| d.path.clone())
+            .collect();
+        for device in devices {
+            self.backend.system(SystemCommand::ScanWifi { device });
         }
     }
 
@@ -1618,7 +1636,7 @@ impl Panel {
                 Self::dim(
                     app,
                     content,
-                    "NetworkManager verwaltet dieses WLAN nicht. Netze lassen sich hier deshalb nicht wählen.",
+                    "Ein Programm, das der Desktop nicht kennt, verwaltet dieses WLAN. Netze lassen sich hier deshalb nicht wählen.",
                 );
             }
             Some(d) if n.wireless_enabled => {

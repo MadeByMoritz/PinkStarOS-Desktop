@@ -217,6 +217,7 @@ pub fn demo_network() -> NetworkState {
             kind: DeviceKind::Wifi,
             state: DeviceState::Activated,
             managed: true,
+            manager: pinkstar_system::network::Manager::NetworkManager,
             hw_address: String::new(),
             speed: 0,
             active_connection: Some("/demo/active".into()),

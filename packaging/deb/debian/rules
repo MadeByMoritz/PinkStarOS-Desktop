@@ -27,6 +27,7 @@ STAGE = debian/tmp
 PACKAGES := $(shell dh_listpackages)
 LOGIN = $(filter pinkstaros-login,$(PACKAGES))
 LOCK = $(filter pinkstaros-lock,$(PACKAGES))
+NETD = $(filter pinkstaros-netd,$(PACKAGES))
 FONTS = $(filter pinkstaros-fonts,$(PACKAGES))
 GTKQT = $(filter pinkstaros-theme-gtk-qt,$(PACKAGES))
 
@@ -103,6 +104,10 @@ override_dh_compress:
 override_dh_installsystemd:
 ifneq (,$(LOGIN))
 	dh_installsystemd -p$(LOGIN) --name=pinkstar-greeterd --no-enable --no-stop-on-upgrade
+endif
+ifneq (,$(NETD))
+	# Started over D-Bus, never by the package.
+	dh_installsystemd -p$(NETD) --name=pinkstar-netd --no-enable --no-start --no-stop-on-upgrade
 endif
 	dh_installsystemd --remaining-packages
 

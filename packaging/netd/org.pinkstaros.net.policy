@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>PinkStarOS</vendor>
+  <icon_name>network-wireless</icon_name>
+  <action id="org.pinkstaros.net.control">
+    <description>Search for Wi-Fi networks, connect and disconnect</description>
+    <description xml:lang="de">WLAN-Netze suchen, verbinden und trennen</description>
+    <message>Authentication is required to control Wi-Fi</message>
+    <message xml:lang="de">Das Steuern des WLANs erfordert eine Anmeldung</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+  <action id="org.pinkstaros.net.modify">
+    <description>Add and remove Wi-Fi networks</description>
+    <description xml:lang="de">WLAN-Netze hinzufügen und entfernen</description>
+    <message>Authentication is required to change Wi-Fi networks</message>
+    <message xml:lang="de">Das Ändern der WLAN-Netze erfordert eine Anmeldung</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

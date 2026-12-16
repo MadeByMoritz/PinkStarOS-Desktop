@@ -19,6 +19,9 @@ pub enum Error {
     WrongPassword,
     /// A login server showed a certificate that does not fit.
     Certificate(String),
+    /// An enterprise login failed, and the service does not say whether for
+    /// the password or the certificate.
+    LoginRefused,
     /// The user or the service cancelled the request.
     Cancelled,
     /// Anything else the service reported.
@@ -33,6 +36,7 @@ impl fmt::Display for Error {
             Self::InvalidArgument(m) => write!(f, "invalid argument: {m}"),
             Self::WrongPassword => f.write_str("wrong password"),
             Self::Certificate(m) => write!(f, "certificate refused: {m}"),
+            Self::LoginRefused => f.write_str("login or certificate refused"),
             Self::Cancelled => f.write_str("cancelled"),
             Self::Failed(m) => f.write_str(m),
         }

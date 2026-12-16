@@ -199,15 +199,29 @@ pub(super) async fn connect(
     if let Some(agent) = agent {
         agent.unregister(conn).await;
     }
-    match result {
+    let Err(error) = result else {
+        return Ok(());
+    };
+    if password.is_none() && login.is_none() {
+        return Err(error.into());
+    }
+    // iwd would go on trying with what was just refused, which locks
+    // accounts.
+    if let Some(new) = known(conn, &ap.path).await? {
+        forget(conn, &new).await?;
+    }
+    match (&error, login) {
         // iwd has no word for a wrong password.
-        Err(zbus::Error::MethodError(name, _, _))
-            if name.as_str() == "net.connman.iwd.Failed"
-                && (password.is_some() || login.is_some()) =>
+        (zbus::Error::MethodError(name, _, _), login)
+            if name.as_str() == "net.connman.iwd.Failed" =>
         {
-            Err(Error::WrongPassword)
+            Err(if login.is_some() {
+                Error::LoginRefused
+            } else {
+                Error::WrongPassword
+            })
         }
-        r => Ok(r?),
+        _ => Err(error.into()),
     }
 }
 
