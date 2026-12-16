@@ -1247,6 +1247,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-automount"
+version = "0.1.0"
+dependencies = [
+ "pinkstar-files",
+ "pinkstar-i18n",
+ "pinkstar-settings",
+ "pinkstar-xdg",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
 name = "pinkstar-calc"
 version = "0.1.0"
 dependencies = [

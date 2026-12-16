@@ -284,6 +284,7 @@ pub const SETTINGS: &[Setting] = settings![
     "apps.music", DefaultApps, mark("Musik"), mark("audio");
     "apps.video", DefaultApps, mark("Videos"), mark("film video");
     "apps.terminal", DefaultApps, mark("Terminal"), mark("konsole shell");
+    "drives.automount", DefaultApps, mark("Beim Einstecken einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
     "about.system", About, mark("System"), mark("version os");
     "about.hardware", About, mark("Gerät"), mark("hardware prozessor speicher grafik");
     "about.license", About, mark("Lizenz"), mark("mol lizenzen rechtliches");

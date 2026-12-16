@@ -3,8 +3,10 @@
 //! music and video, and which terminal the desktop starts.
 
 use pinkstar_i18n::{mark, tr};
-use pinkstar_kit::widgets::ComboBox;
+use pinkstar_kit::widgets::{ComboBox, Switch};
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
+
+use pinkstar_settings::DesktopSettings;
 
 use super::{Ctx, Page};
 use crate::model::defaults::Kind;
@@ -30,6 +32,7 @@ struct Choice {
 #[derive(Default)]
 pub struct DefaultApps {
     choices: Vec<Choice>,
+    automount: Option<WidgetId>,
 }
 
 impl Page for DefaultApps {
@@ -58,9 +61,23 @@ impl Page for DefaultApps {
                 self.choices.push(Choice { kind, combo, ids });
             }
         }
+        let section = b.section(page, tr("Laufwerke"));
+        let row = b.row(section, "drives.automount");
+        let on = cx.load::<DesktopSettings>().drives.automount;
+        self.automount = Some(b.add(row, Switch::new("").on(on)));
+        b.hint(
+            row,
+            tr("USB-Sticks, Festplatten und Speicherkarten sind sofort da, USB-Laufwerke auch unter /usb1, /usb2 und so weiter."),
+        );
     }
 
     fn action(&mut self, _app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        if let (ActionKind::Toggled(on), Some(id)) = (&a.kind, self.automount) {
+            if a.source == id {
+                cx.save::<DesktopSettings>(|d| d.drives.automount = *on);
+                return true;
+            }
+        }
         let ActionKind::Selected(Some(i)) = a.kind else {
             return false;
         };

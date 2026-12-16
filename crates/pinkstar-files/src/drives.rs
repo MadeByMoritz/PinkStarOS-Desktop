@@ -104,6 +104,11 @@ pub struct Volume {
     pub ejectable: bool,
     /// Part of the system (UDisks' HintSystem): root, boot, internal disks.
     pub system: bool,
+    /// UDisks finds it fit for mounting without being asked (HintAuto):
+    /// drives that come and go.
+    pub auto: bool,
+    /// Connected through USB.
+    pub usb: bool,
     /// Read-only device.
     pub read_only: bool,
     /// Icon name from the Icon Naming Specification.
@@ -203,6 +208,12 @@ fn p_paths(props: Option<&Props>, key: &str) -> Vec<PathBuf> {
         .map(path_of)
         .filter(|p| !p.as_os_str().is_empty())
         .collect()
+}
+
+/// Whether nothing can be written to the file system at `path`.
+pub fn is_read_only(path: &std::path::Path) -> bool {
+    rustix::fs::statvfs(path)
+        .is_ok_and(|s| s.f_flag.contains(rustix::fs::StatVfsMountFlags::RDONLY))
 }
 
 /// Human readable size with decimal units, as disk vendors count.
@@ -333,6 +344,8 @@ fn volumes_from(objects: &ManagedObjects) -> Vec<Volume> {
             removable,
             ejectable,
             system: p_bool(block, "HintSystem"),
+            auto: p_bool(block, "HintAuto"),
+            usb: bus == "usb",
             read_only: p_bool(block, "ReadOnly"),
             icon_name,
             drive: (!drive_path.is_empty() && drive_path != "/").then_some(drive_path),
@@ -346,6 +359,17 @@ fn volumes_from(objects: &ManagedObjects) -> Vec<Volume> {
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     out
+}
+
+/// Whether a Windows in hibernation (also its "fast startup") left its
+/// memory on this drive. It would not notice changes made meanwhile and
+/// destroy files when it wakes up.
+fn windows_sleeps(root: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 4];
+    std::fs::File::open(root.join("hiberfil.sys"))
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok_and(|()| head.eq_ignore_ascii_case(b"hibr"))
 }
 
 /// Connection to UDisks2.
@@ -407,8 +431,31 @@ impl Drives {
 
     /// Mounts a volume (polkit may ask for a password) and returns the
     /// mount point.
+    ///
+    /// Drives are often pulled out without ejecting them. The kernel then
+    /// refuses to write to NTFS, where Windows just cleans up; the same
+    /// happens here, unless a sleeping Windows still counts on the drive.
+    /// What cannot be repaired is opened for reading, so the files are
+    /// within reach.
     pub fn mount(&self, volume: &Volume) -> Result<PathBuf, DrivesError> {
+        let first = match self.mount_with(volume, HashMap::new()) {
+            Err(e @ DrivesError::Failed(_)) => e,
+            done => return done,
+        };
+        let read_only = || HashMap::from([("options", Variant::from("ro"))]);
+        let at = self.mount_with(volume, read_only()).map_err(|_| first)?;
+        let repairable = volume.fs_type == "ntfs" && volume.auto && !volume.system;
+        if !repairable || windows_sleeps(&at) || self.unmount(volume).is_err() {
+            return Ok(at);
+        }
         let opts: Options = HashMap::new();
+        // Whether it helped shows with the next try.
+        let _ = self.call::<_, bool>(&volume.object_path, IFACE_FS, "Repair", &(opts,));
+        self.mount_with(volume, HashMap::new())
+            .or_else(|_| self.mount_with(volume, read_only()))
+    }
+
+    fn mount_with(&self, volume: &Volume, opts: Options) -> Result<PathBuf, DrivesError> {
         let path: String = self.call(&volume.object_path, IFACE_FS, "Mount", &(opts,))?;
         Ok(PathBuf::from(path))
     }
@@ -514,6 +561,17 @@ type OwnedVariantIgnore = HashMap<String, HashMap<String, OwnedVariant>>;
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sleeping_windows_is_recognised() {
+        let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let file = tmp.path().join("hiberfil.sys");
+        assert!(!windows_sleeps(tmp.path()));
+        std::fs::write(&file, b"\0\0\0\0rest").unwrap_or_default();
+        assert!(!windows_sleeps(tmp.path()), "switched off properly");
+        std::fs::write(&file, b"HIBRrest").unwrap_or_default();
+        assert!(windows_sleeps(tmp.path()));
+    }
 
     #[test]
     fn sizes_are_readable() {

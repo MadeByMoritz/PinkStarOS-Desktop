@@ -109,6 +109,9 @@ ifneq (,$(NETD))
 	# Started over D-Bus, never by the package.
 	dh_installsystemd -p$(NETD) --name=pinkstar-netd --no-enable --no-start --no-stop-on-upgrade
 endif
+ifneq (,$(filter pinkstaros-drives,$(PACKAGES)))
+	dh_installsystemd -ppinkstaros-drives --name=pinkstar-usb-links
+endif
 	dh_installsystemd --remaining-packages
 
 override_dh_installpam:

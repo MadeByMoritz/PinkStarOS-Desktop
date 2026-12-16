@@ -29,6 +29,8 @@ Crate-Wahl: [DESIGN.md](DESIGN.md).
 | Dateimanager | `pinkstar-files-app`, `pinkstar-files` | fertig, mit eingespielter Eingabe geprüft. Drag-and-drop ungeprüft |
 | Einstellungen | `pinkstar-settings-app`, `pinkstar-settings` | 15 Seiten, deutsch und englisch. Lücken: [SETTINGS-PARITY.md](SETTINGS-PARITY.md) |
 | Sprache | `pinkstar-i18n` | Deutsch als Quelltext, englische Kataloge. Anleitung: [I18N.md](I18N.md). Alle Programme umgestellt, Umschalten ohne Neustart. Pflicht für alles Neue: [AGENTS.md](../AGENTS.md) |
+| Laufwerke | `pinkstar-automount` | Einbinden beim Einstecken mit Hinweis (Öffnen, Auswerfen), `/usb1`, `/usb2` … über den Dienst `pinkstar-usb-links`. NTFS, exFAT, FAT, HFS+, APFS (nur lesen, braucht `apfs-dkms`), alle Linux-Formate. Testen ohne Stick: `modprobe dummy_hcd; modprobe g_mass_storage file=abbild.img removable=1`. Offen: verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone) |
+| Bildschirm teilen | `pinkstar-portal`, `pinkstar-screencast`, Leiste | Symbol in der Leiste nur, solange geteilt wird; Beenden dort. Das eigene Hinweisfenster von Chromium blendet der Compositor aus (`capture.rs`, `is_sharing_notice`) |
 | Login und Sperren | `pinkstar-lock` (Binaries `pinkstar-lock`, `pinkstar-auth`), `pinkstar-greeterd`, `pinkstar-auth` | auf dem Gerät benutzt (echte PAM-Anmeldung, logind-Sitzung). [LOGIN.md](LOGIN.md) |
 | Systemdienste | `pinkstar-system` | Ton, Netzwerk, Bluetooth, Akku, Helligkeit, Zeit, Benachrichtigungen, Tray. [SYSTEM.md](SYSTEM.md) |
 | Kerne ohne Oberfläche | `pinkstar-term`, `pinkstar-sysmon`, `pinkstar-calc`, `pinkstar-imageview`, `pinkstar-portal`, `pinkstar-polkit` | getestete Logik, [APPS.md](APPS.md), [TERMINAL.md](TERMINAL.md) |

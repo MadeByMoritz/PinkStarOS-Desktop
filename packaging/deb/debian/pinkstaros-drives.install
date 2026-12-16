@@ -1,0 +1,3 @@
+usr/bin/pinkstar-automount
+usr/bin/pinkstar-usb-links usr/libexec/
+packaging/drives/mount_options.conf etc/udisks2/

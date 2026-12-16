@@ -49,6 +49,7 @@ impl Default for SessionConfig {
                 part("panel", "pinkstar-panel"),
                 part("notifications", "pinkstar-notifyd"),
                 part("passwords", "pinkstar-polkit-agent"),
+                part("drives", "pinkstar-automount"),
             ],
             autostart: true,
         }

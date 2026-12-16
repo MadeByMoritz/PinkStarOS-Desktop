@@ -27,3 +27,8 @@ command = ["pinkstar-notifyd"]
 [[part]]
 name = "passwords"
 command = ["pinkstar-polkit-agent"]
+
+# Bindet USB-Sticks und andere Laufwerke beim Einstecken ein.
+[[part]]
+name = "drives"
+command = ["pinkstar-automount"]

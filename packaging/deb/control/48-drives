@@ -1,0 +1,29 @@
+# requires: bin:pinkstar-automount path:packaging/drives
+Package: pinkstaros-drives
+Section: utils
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ dbus-user-session | default-dbus-session-bus,
+ udisks2,
+Recommends:
+ btrfs-progs,
+ cryptsetup-bin,
+ dosfstools,
+ exfatprogs,
+ f2fs-tools,
+ hfsplus,
+ ntfs-3g,
+ udftools,
+ xfsprogs,
+Suggests:
+ apfs-dkms,
+Description: plug and play for drives in the PinkStarOS desktop
+ Mounts USB drives, disks and memory cards when they are plugged in and
+ offers to open or eject them. A small service links mounted USB drives as
+ /usb1, /usb2 and so on.
+ .
+ NTFS, exFAT, FAT, HFS+, ext4, Btrfs, XFS, F2FS, UDF and ISO 9660 work with
+ Debian's kernel. The file system of newer Macs (APFS) needs the module from
+ apfs-dkms.

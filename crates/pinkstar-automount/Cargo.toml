@@ -1,0 +1,33 @@
+[package]
+name = "pinkstar-automount"
+description = "Plug and play for drives in the PinkStarOS desktop: mounts them when they are plugged in, says so, and links them as /usb1, /usb2 ..."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+pinkstar-files = { path = "../pinkstar-files" }
+pinkstar-i18n = { path = "../pinkstar-i18n" }
+pinkstar-settings = { path = "../pinkstar-settings" }
+pinkstar-xdg = { path = "../pinkstar-xdg" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[[bin]]
+name = "pinkstar-automount"
+path = "src/bin/pinkstar-automount.rs"
+
+[[bin]]
+name = "pinkstar-usb-links"
+path = "src/bin/pinkstar-usb-links.rs"
+
+[lints]
+workspace = true

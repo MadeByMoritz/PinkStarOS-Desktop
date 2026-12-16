@@ -39,6 +39,8 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
         removable: true,
         ejectable: true,
         system: false,
+        auto: true,
+        usb: true,
         read_only: false,
         icon_name: "drive-removable-media".into(),
         drive: Some("/mock/drive".into()),
@@ -57,6 +59,8 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
         removable: true,
         ejectable: true,
         system: false,
+        auto: true,
+        usb: true,
         read_only: false,
         icon_name: "media-flash".into(),
         drive: Some("/mock/card-drive".into()),
@@ -108,7 +112,12 @@ pub fn side_rows(src: &SideSource<'_>) -> Vec<(SideItem, SideTarget)> {
         let Some(path) = b.path() else {
             continue;
         };
-        // A bookmark whose target is missing stays, shown less bright.
+        // What is on a drive comes and goes with it.
+        if !path.exists() && on_drive(&path) {
+            continue;
+        }
+        // Any other bookmark whose target is missing stays, shown less
+        // bright.
         let icon = if path.is_file() {
             "text-x-generic"
         } else {
@@ -150,6 +159,18 @@ pub fn side_rows(src: &SideSource<'_>) -> Vec<(SideItem, SideTarget)> {
         rows.push((it, SideTarget::Drive(Box::new(v.clone()))));
     }
     rows
+}
+
+/// Whether a path lies where drives that are plugged in are mounted.
+fn on_drive(path: &Path) -> bool {
+    let short = path
+        .strip_prefix("/")
+        .ok()
+        .and_then(|p| p.components().next())
+        .and_then(|c| c.as_os_str().to_str())
+        .and_then(|name| name.strip_prefix("usb"))
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    short || path.starts_with("/media") || path.starts_with("/run/media")
 }
 
 /// The folder behind a row; drives have one once they are mounted.
@@ -431,9 +452,34 @@ impl Files {
         if volumes == self.volumes {
             return;
         }
+        // Tabs on a drive that was pulled out go home, without a word.
+        let gone: Vec<PathBuf> = self
+            .volumes
+            .iter()
+            .flat_map(|v| &v.mount_points)
+            .filter(|m| !volumes.iter().any(|v| v.mount_points.contains(m)))
+            .cloned()
+            .collect();
         self.volumes = volumes;
+        self.leave(rt, &gone);
         for wi in 0..self.wins.len() {
             self.refresh_sidebar(rt, wi);
+        }
+    }
+
+    /// Shows the home folder in windows that are in one of these folders.
+    fn leave(&mut self, rt: &mut Runtime, folders: &[PathBuf]) {
+        for wi in 0..self.wins.len() {
+            let inside = self.wins[wi]
+                .tabs
+                .current()
+                .location
+                .dir()
+                .is_some_and(|d| folders.iter().any(|m| d.starts_with(m)));
+            if inside {
+                let home = self.home.clone();
+                self.navigate(rt, wi, Location::Dir(home));
+            }
         }
     }
 
@@ -508,16 +554,7 @@ impl Files {
     fn unmount(&mut self, rt: &mut Runtime, v: Volume, eject: bool) {
         // Tabs on the drive move away first, so nothing holds it busy.
         let mounts = v.mount_points.clone();
-        for wi in 0..self.wins.len() {
-            let on = |l: &Location| {
-                l.dir()
-                    .is_some_and(|d| mounts.iter().any(|m| d.starts_with(m)))
-            };
-            if on(&self.wins[wi].tabs.current().location) {
-                let home = self.home.clone();
-                self.navigate(rt, wi, Location::Dir(home));
-            }
-        }
+        self.leave(rt, &mounts);
         if self.mock_drives {
             if let Some(m) = self
                 .volumes
@@ -593,5 +630,20 @@ fn follow_drives(
         });
     if let Err(e) = spawned {
         tracing::warn!("drive changes not followed: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folders_on_drives_are_known_by_their_place() {
+        for p in ["/media/u/STICK/a", "/run/media/u/X", "/usb1", "/usb12/b"] {
+            assert!(on_drive(Path::new(p)), "{p}");
+        }
+        for p in ["/home/u/usb1", "/usb", "/usbx", "/usr", "/srv"] {
+            assert!(!on_drive(Path::new(p)), "{p}");
+        }
     }
 }

@@ -358,6 +358,24 @@ const IDLE_DOCS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Drives that are plugged in.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Drives {
+    pub automount: bool,
+}
+
+impl Default for Drives {
+    fn default() -> Self {
+        Self { automount: true }
+    }
+}
+
+const DRIVES_DOCS: &[(&str, &str)] = &[(
+    "automount",
+    mark("USB-Sticks, Festplatten und Speicherkarten beim Einstecken einbinden."),
+)];
+
 /// Applications that open terminals, folders and text files.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -568,6 +586,7 @@ pub struct DesktopSettings {
     pub notifications: Notifications,
     pub idle: Idle,
     pub default_apps: DefaultApps,
+    pub drives: Drives,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -603,6 +622,7 @@ impl SettingsFile for DesktopSettings {
             notifications: take_section(doc, "notifications", notes),
             idle: take_section(doc, "idle", notes),
             default_apps: take_section(doc, "default-apps", notes),
+            drives: take_section(doc, "drives", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
@@ -634,6 +654,7 @@ impl SettingsFile for DesktopSettings {
             &self.default_apps,
             DEFAULT_APPS_DOCS,
         )?;
+        write_section(&mut out, "drives", &self.drives, DRIVES_DOCS)?;
         Ok(out)
     }
 }

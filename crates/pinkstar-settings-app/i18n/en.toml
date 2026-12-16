@@ -763,3 +763,7 @@
 "Telefon von Kim" = "Kim's phone"
 "Benachrichtigungen je Anwendung, geschrieben von den Einstellungen." = "Notifications of each application, written by the settings."
 "false: die Anwendung darf keine Benachrichtigungen zeigen." = "false: the application may not show notifications."
+"Beim Einstecken einbinden" = "Mount when plugged in"
+"usb stick festplatte laufwerk speicherkarte" = "usb stick disk drive memory card"
+"USB-Sticks, Festplatten und Speicherkarten sind sofort da, USB-Laufwerke auch unter /usb1, /usb2 und so weiter." = "USB sticks, disks and memory cards are there at once, USB drives also as /usb1, /usb2 and so on."
+"Laufwerke" = "Drives"

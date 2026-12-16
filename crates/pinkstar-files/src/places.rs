@@ -336,6 +336,8 @@ mod tests {
             removable: true,
             ejectable: true,
             system: false,
+            auto: true,
+            usb: true,
             read_only: false,
             icon_name: "drive-removable-media-usb".into(),
             drive: None,
