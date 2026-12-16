@@ -138,6 +138,8 @@ pub struct ClientState {
     /// Wakes the compositor when the client goes away, so that a lock
     /// program that died is noticed at once (see `lock`).
     pub gone: Option<smithay::reexports::calloop::ping::Ping>,
+    /// Connected through a security context, as Flatpak does it.
+    pub sandboxed: bool,
 }
 
 impl ClientData for ClientState {
@@ -198,6 +200,8 @@ pub struct Comp {
     pub lock: crate::lock::Lock,
     pub screenshots: crate::screenshot::Screenshots,
     pub capture: crate::capture::CaptureState,
+    pub toplevel_handles:
+        HashMap<WinId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub idle: crate::idle::Idle,
     pub logind: Option<crate::logind::Logind>,
     /// Black behind lock surfaces, per output.
@@ -435,6 +439,7 @@ impl Comp {
             lock: crate::lock::Lock::default(),
             screenshots: Default::default(),
             capture,
+            toplevel_handles: HashMap::new(),
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,
             lock_backdrops: HashMap::new(),

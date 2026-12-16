@@ -324,6 +324,7 @@ impl Comp {
             ws.active_mut().add(id, float_rect, work, gap);
         }
         self.focus_window(Some(id));
+        self.announce_window(id);
         if let Some(info) = self.window_info(id) {
             self.last_info.insert(id, info.clone());
             self.ipc_broadcast(Event::WindowOpened { window: id, info });
@@ -364,6 +365,7 @@ impl Comp {
         let Some(info) = self.windows.remove(&id) else {
             return;
         };
+        self.window_gone(id);
         if self.logging_out && self.windows.is_empty() {
             info!("logout: all windows closed");
             self.signal.stop();
@@ -480,6 +482,7 @@ impl Comp {
             info.title = title;
             info.app_id = app_id;
             let output = info.output.clone();
+            self.window_renamed(id);
             self.relayout(&output);
         }
     }

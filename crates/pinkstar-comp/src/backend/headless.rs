@@ -23,17 +23,10 @@ use smithay::utils::{Physical, Size, Transform};
 use smithay::wayland::presentation::Refresh;
 use tracing::{info, warn};
 
+use super::Renderers;
 use super::{frame_duration, Backend, Rendered};
 use crate::render::{self, OutputElement};
 use crate::state::Comp;
-
-// Only one instance exists per process, so the size difference between the
-// variants does not matter.
-#[allow(clippy::large_enum_variant)]
-enum Renderers {
-    Gles(GlesRenderer),
-    Pixman(PixmanRenderer),
-}
 
 enum Target {
     Gles(GlesTexture),
@@ -47,7 +40,7 @@ struct Surface {
 }
 
 pub struct HeadlessData {
-    renderer: Option<Renderers>,
+    pub(super) renderer: Option<Renderers>,
     surfaces: HashMap<String, Surface>,
     /// Tests: a mode every virtual output announces but refuses to switch
     /// to, like a monitor that rejects a mode on real hardware. Taken from
@@ -57,7 +50,7 @@ pub struct HeadlessData {
     pub default_size: (i32, i32),
     pub default_scale: f64,
     /// Render node of the GPU used by the GLES renderer.
-    render_node: Option<libc::dev_t>,
+    pub(super) render_node: Option<libc::dev_t>,
 }
 
 fn gles() -> Result<(GlesRenderer, Option<libc::dev_t>), String> {

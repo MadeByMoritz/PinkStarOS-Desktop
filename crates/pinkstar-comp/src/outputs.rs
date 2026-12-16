@@ -614,6 +614,7 @@ impl Comp {
         };
         let head = self.heads.remove(index);
         info!(output = %output.name(), "screen disconnected");
+        self.stop_captures(&crate::capture::Shot::Output(output.clone()));
         // Indices in the roles are stale now; reconciling renews them
         // before anything looks at them.
         for h in &mut self.heads {

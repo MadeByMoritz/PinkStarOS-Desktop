@@ -20,6 +20,9 @@ use smithay::wayland::keyboard_shortcuts_inhibit::{
     KeyboardShortcutsInhibitorSeat,
 };
 use smithay::wayland::pointer_warp::{PointerWarpHandler, PointerWarpManager};
+use smithay::wayland::security_context::{
+    SecurityContext, SecurityContextHandler, SecurityContextListenerSource, SecurityContextState,
+};
 use smithay::wayland::selection::primary_selection::PrimarySelectionState;
 use smithay::wayland::selection::{ext_data_control, wlr_data_control};
 use smithay::wayland::shell::kde::decoration::{KdeDecorationHandler, KdeDecorationState};
@@ -31,7 +34,7 @@ use smithay::wayland::xwayland_keyboard_grab::{
 
 use crate::focus::KeyboardFocus;
 use crate::input::Under;
-use crate::state::Comp;
+use crate::state::{ClientState, Comp};
 
 pub struct Compat {
     ext_data_control: ext_data_control::DataControlState,
@@ -53,16 +56,17 @@ impl Compat {
         XdgToplevelTagManager::new::<Comp>(dh);
         PointerWarpManager::new::<Comp>(dh);
         XWaylandKeyboardGrabState::new::<Comp>(dh);
+        SecurityContextState::new::<Comp, _>(dh, crate::capture::trusted);
         Self {
             ext_data_control: ext_data_control::DataControlState::new::<Comp, _>(
                 dh,
                 Some(primary),
-                |_| true,
+                crate::capture::trusted,
             ),
             wlr_data_control: wlr_data_control::DataControlState::new::<Comp, _>(
                 dh,
                 Some(primary),
-                |_| true,
+                crate::capture::trusted,
             ),
             kde_decoration: KdeDecorationState::new::<Comp>(dh, KdeDefault::Server),
             shortcuts_inhibit: KeyboardShortcutsInhibitState::new::<Comp>(dh),
@@ -79,6 +83,24 @@ impl ext_data_control::DataControlHandler for Comp {
 impl wlr_data_control::DataControlHandler for Comp {
     fn data_control_state(&mut self) -> &mut wlr_data_control::DataControlState {
         &mut self.compat.wlr_data_control
+    }
+}
+
+impl SecurityContextHandler for Comp {
+    fn context_created(&mut self, source: SecurityContextListenerSource, context: SecurityContext) {
+        let added = self.lh.insert_source(source, |stream, _, comp| {
+            let data = ClientState {
+                sandboxed: true,
+                ..ClientState::default()
+            };
+            if let Err(e) = comp.dh.insert_client(stream, std::sync::Arc::new(data)) {
+                tracing::warn!("cannot add a client from a sandbox: {e}");
+            }
+        });
+        match added {
+            Ok(_) => tracing::debug!(app = ?context.app_id, "sandbox connected"),
+            Err(e) => tracing::warn!("cannot listen for a sandbox: {e}"),
+        }
     }
 }
 

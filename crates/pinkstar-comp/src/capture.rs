@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! ext-image-copy-capture-v1 with output sources: screen capture for other
-//! tools (screenshot programs, the desktop portal, recorders).
+//! ext-image-copy-capture-v1 with screens and windows as sources: capture
+//! for other tools (screenshot programs, screen sharing through the
+//! desktop portal, recorders).
 //!
-//! Only shm buffers in ARGB8888/XRGB8888 are offered: a frame is rendered
-//! offscreen on request and copied into the client's buffer. Nothing runs
-//! while no client asks for a frame. While the session is locked, captures
-//! show what the screen shows: the lock surface.
+//! The first frame of a session is taken at once. Later ones wait until
+//! the screen changed, so sharing a still picture costs nothing. Clients
+//! give a GPU buffer, which is rendered into directly, or shared memory,
+//! into which the picture is read back. While the session is locked,
+//! captures show what the screen shows: the lock surface.
+//!
+//! Windows are announced with ext-foreign-toplevel-list-v1. Programs in a
+//! sandbox see none of this, they have to ask the portal.
 
 use smithay::output::{Output, WeakOutput};
 use smithay::reexports::wayland_server::protocol::wl_shm;
-use smithay::utils::{Size, Transform};
+use smithay::reexports::wayland_server::{Client, DisplayHandle};
+use smithay::utils::{Physical, Size, Transform};
+use smithay::wayland::foreign_toplevel_list::{
+    ForeignToplevelHandle, ForeignToplevelListHandler, ForeignToplevelListState,
+};
 use smithay::wayland::image_capture_source::{
     ImageCaptureSource, ImageCaptureSourceHandler, OutputCaptureSourceHandler,
-    OutputCaptureSourceState,
+    OutputCaptureSourceState, ToplevelCaptureSourceHandler, ToplevelCaptureSourceState,
 };
 use smithay::wayland::image_copy_capture::{
     BufferConstraints, CaptureFailureReason, Frame, ImageCopyCaptureHandler, ImageCopyCaptureState,
@@ -20,7 +29,7 @@ use smithay::wayland::image_copy_capture::{
 };
 use tracing::debug;
 
-use crate::state::Comp;
+use crate::state::{ClientState, Comp, WinId};
 
 /// Copy RGBA8 pixels into a 32-bit little-endian ARGB/XRGB buffer
 /// (memory order B, G, R, A) with its own stride.
@@ -49,31 +58,107 @@ pub fn copy_rgba_to_argb(src: &[u8], width: usize, height: usize, dst: &mut [u8]
 /// Protocol state of screen capture.
 pub struct CaptureState {
     pub outputs: OutputCaptureSourceState,
+    pub toplevels: ToplevelCaptureSourceState,
+    pub list: ForeignToplevelListState,
     pub copy: ImageCopyCaptureState,
-    sessions: Vec<Session>,
+    sessions: Vec<Running>,
+}
+
+/// A client that captures.
+struct Running {
+    session: Session,
+    /// The client got a first frame.
+    started: bool,
+    /// Waits for the screen to change.
+    waiting: Option<Frame>,
+}
+
+/// What is captured.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Shot {
+    Output(Output),
+    Window(WinId),
+}
+
+impl Shot {
+    fn of(source: &ImageCaptureSource) -> Option<Self> {
+        let data = source.user_data();
+        match data.get::<WinId>() {
+            Some(id) => Some(Shot::Window(*id)),
+            None => Some(Shot::Output(data.get::<WeakOutput>()?.upgrade()?)),
+        }
+    }
+
+    /// Size in pixels and scale; `None` once the screen or window is gone.
+    pub fn size(&self, comp: &Comp) -> Option<(Size<i32, Physical>, f64)> {
+        match self {
+            Shot::Output(o) => {
+                let size = crate::render::output_physical_size(o);
+                (size.w > 0 && size.h > 0).then(|| (size, o.current_scale().fractional_scale()))
+            }
+            Shot::Window(id) => crate::render::window_size(comp, *id),
+        }
+    }
+}
+
+/// Clients in a sandbox may not look at or control other programs.
+pub fn trusted(client: &Client) -> bool {
+    client
+        .get_data::<ClientState>()
+        .is_none_or(|s| !s.sandboxed)
 }
 
 impl CaptureState {
-    pub fn new(dh: &smithay::reexports::wayland_server::DisplayHandle) -> Self {
+    pub fn new(dh: &DisplayHandle) -> Self {
         Self {
-            outputs: OutputCaptureSourceState::new::<Comp>(dh),
-            copy: ImageCopyCaptureState::new::<Comp>(dh),
+            outputs: OutputCaptureSourceState::new_with_filter::<Comp, _>(dh, trusted),
+            toplevels: ToplevelCaptureSourceState::new_with_filter::<Comp, _>(dh, trusted),
+            list: ForeignToplevelListState::new_with_filter::<Comp>(dh, trusted),
+            copy: ImageCopyCaptureState::new_with_filter::<Comp, _>(dh, trusted),
             sessions: Vec::new(),
         }
     }
 }
 
-fn source_output(source: &ImageCaptureSource) -> Option<Output> {
-    source.user_data().get::<WeakOutput>()?.upgrade()
-}
-
 impl Comp {
+    fn constraints(&self, shot: &Shot) -> Option<BufferConstraints> {
+        // A mirror shows its source.
+        let (size, _) = self.seen(shot).size(self)?;
+        Some(BufferConstraints {
+            size: Size::from((size.w, size.h)),
+            shm: vec![wl_shm::Format::Argb8888, wl_shm::Format::Xrgb8888],
+            dma: crate::backend::capture_formats(self),
+        })
+    }
+
+    fn seen(&self, shot: &Shot) -> Shot {
+        match shot {
+            Shot::Output(o) => Shot::Output(self.mirror_source(o).unwrap_or_else(|| o.clone())),
+            Shot::Window(_) => shot.clone(),
+        }
+    }
+
     fn capture_frame(&mut self, session: &SessionRef, frame: Frame) {
-        let Some(output) = source_output(&session.source()) else {
+        let Some(shot) = Shot::of(&session.source()).map(|s| self.seen(&s)) else {
             frame.fail(CaptureFailureReason::Stopped);
             return;
         };
-        let pixels = crate::backend::capture_with_cursor(self, &output, session.draw_cursor());
+        let cursor = session.draw_cursor();
+        if let Ok(dmabuf) = smithay::wayland::dmabuf::get_dmabuf(&frame.buffer()) {
+            let mut dmabuf = dmabuf.clone();
+            match crate::backend::capture_into(self, &shot, cursor, &mut dmabuf) {
+                Ok(()) => frame.success(Transform::Normal, None, self.clock.now()),
+                Err(e) => {
+                    debug!("capture failed: {e}");
+                    frame.fail(CaptureFailureReason::Unknown);
+                }
+            }
+            return;
+        }
+        let pixels = match &shot {
+            Shot::Output(o) => crate::backend::capture_with_cursor(self, o, cursor),
+            Shot::Window(id) => crate::backend::capture_window(self, *id),
+        };
         let (w, h, pixels) = match pixels {
             Ok(p) => p,
             Err(e) => {
@@ -113,6 +198,89 @@ impl Comp {
             _ => frame.fail(CaptureFailureReason::BufferConstraints),
         }
     }
+
+    /// The picture of `output` changed: whoever waits for that gets its
+    /// frame. The renderer is busy now, so that happens right after.
+    pub fn captures_after(&mut self, output: &Output) {
+        if !self.capture.sessions.iter().any(|s| s.waiting.is_some()) {
+            return;
+        }
+        let name = output.name();
+        self.lh.insert_idle(move |comp| comp.serve_captures(&name));
+    }
+
+    fn serve_captures(&mut self, output: &str) {
+        let mut due = Vec::new();
+        for i in 0..self.capture.sessions.len() {
+            let session = self.capture.sessions[i].session.as_ref();
+            let here = match Shot::of(&session.source()).map(|s| self.seen(&s)) {
+                Some(Shot::Output(o)) => o.name() == output,
+                Some(Shot::Window(id)) => self.windows.get(&id).is_some_and(|w| w.output == output),
+                None => true,
+            };
+            if here {
+                if let Some(frame) = self.capture.sessions[i].waiting.take() {
+                    due.push((session, frame));
+                }
+            }
+        }
+        for (session, frame) in due {
+            // The buffers have to fit; after a change of size the client
+            // asks again with new ones.
+            let wanted = Shot::of(&session.source()).and_then(|s| self.constraints(&s));
+            let had = session.current_constraints().map(|c| c.size);
+            match wanted {
+                None => frame.fail(CaptureFailureReason::Stopped),
+                Some(c) if Some(c.size) != had => {
+                    session.update_constraints(c);
+                    frame.fail(CaptureFailureReason::BufferConstraints);
+                }
+                Some(_) => self.capture_frame(&session, frame),
+            }
+        }
+    }
+
+    /// Ends the captures of a window or screen that is gone.
+    pub fn stop_captures(&mut self, gone: &Shot) {
+        let (over, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.capture.sessions)
+            .into_iter()
+            .partition(|s| Shot::of(&s.session.as_ref().source()).is_none_or(|shot| shot == *gone));
+        self.capture.sessions = rest;
+        for s in over {
+            if let Some(frame) = s.waiting {
+                frame.fail(CaptureFailureReason::Stopped);
+            }
+            s.session.stop();
+        }
+    }
+
+    pub fn announce_window(&mut self, id: WinId) {
+        let Some(info) = self.windows.get(&id) else {
+            return;
+        };
+        let handle = self
+            .capture
+            .list
+            .new_toplevel::<Comp>(&info.title, &info.app_id);
+        handle.user_data().insert_if_missing(|| id);
+        self.toplevel_handles.insert(id, handle);
+    }
+
+    pub fn window_renamed(&mut self, id: WinId) {
+        if let (Some(handle), Some(info)) = (self.toplevel_handles.get(&id), self.windows.get(&id))
+        {
+            handle.send_title(&info.title);
+            handle.send_app_id(&info.app_id);
+            handle.send_done();
+        }
+    }
+
+    pub fn window_gone(&mut self, id: WinId) {
+        self.stop_captures(&Shot::Window(id));
+        if let Some(handle) = self.toplevel_handles.remove(&id) {
+            self.capture.list.remove_toplevel(&handle);
+        }
+    }
 }
 
 impl ImageCaptureSourceHandler for Comp {}
@@ -127,31 +295,67 @@ impl OutputCaptureSourceHandler for Comp {
     }
 }
 
+impl ToplevelCaptureSourceHandler for Comp {
+    fn toplevel_capture_source_state(&mut self) -> &mut ToplevelCaptureSourceState {
+        &mut self.capture.toplevels
+    }
+
+    fn toplevel_source_created(
+        &mut self,
+        source: ImageCaptureSource,
+        toplevel: ForeignToplevelHandle,
+    ) {
+        if let Some(id) = toplevel.user_data().get::<WinId>() {
+            source.user_data().insert_if_missing(|| *id);
+        }
+    }
+}
+
+impl ForeignToplevelListHandler for Comp {
+    fn foreign_toplevel_list_state(&mut self) -> &mut ForeignToplevelListState {
+        &mut self.capture.list
+    }
+}
+
 impl ImageCopyCaptureHandler for Comp {
     fn image_copy_capture_state(&mut self) -> &mut ImageCopyCaptureState {
         &mut self.capture.copy
     }
 
     fn capture_constraints(&mut self, source: &ImageCaptureSource) -> Option<BufferConstraints> {
-        let output = source_output(source)?;
-        let size = crate::render::output_physical_size(&output);
-        Some(BufferConstraints {
-            size: Size::from((size.w, size.h)),
-            shm: vec![wl_shm::Format::Argb8888, wl_shm::Format::Xrgb8888],
-            dma: None,
-        })
+        self.constraints(&Shot::of(source)?)
     }
 
     fn new_session(&mut self, session: Session) {
-        self.capture.sessions.push(session);
+        self.capture.sessions.push(Running {
+            session,
+            started: false,
+            waiting: None,
+        });
     }
 
     fn frame(&mut self, session: &SessionRef, frame: Frame) {
-        self.capture_frame(session, frame);
+        let running = self
+            .capture
+            .sessions
+            .iter_mut()
+            .find(|s| s.session.as_ref() == *session);
+        match running {
+            Some(s) if s.started => {
+                s.waiting = Some(frame);
+            }
+            Some(s) => {
+                s.started = true;
+                self.capture_frame(session, frame);
+            }
+            None => frame.fail(CaptureFailureReason::Stopped),
+        }
     }
 
     fn session_destroyed(&mut self, session: SessionRef) {
-        self.capture.sessions.retain(|s| *s != session);
+        self.capture
+            .sessions
+            .retain(|s| s.session.as_ref() != session);
     }
 }
 

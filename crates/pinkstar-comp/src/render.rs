@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use crate::deco::theme::colors;
+use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
@@ -703,6 +704,7 @@ pub fn import_committed<R>(
 /// After rendering: frame callbacks, scan-out bookkeeping and preferred
 /// fractional scales for everything on `output`.
 pub fn post_repaint(comp: &mut Comp, output: &Output, states: Option<&RenderElementStates>) {
+    comp.captures_after(output);
     let time = comp.clock.now();
     let throttle = Some(Duration::from_secs(1));
     let scale = output.current_scale().fractional_scale();
@@ -853,25 +855,66 @@ where
     Ok(data.to_vec())
 }
 
-/// Read back a window with its frame as RGBA8 pixels.
-pub fn capture_window<R, T>(
-    comp: &mut Comp,
+/// Render `elements` into a GPU buffer of a client and wait until it is
+/// complete.
+pub fn paint_into<R>(
     renderer: &mut R,
-    id: crate::state::WinId,
-) -> Result<(u32, u32, Vec<u8>), String>
+    target: &mut Dmabuf,
+    size: Size<i32, Physical>,
+    scale: f64,
+    elements: &[OutputElement<R>],
+) -> Result<(), String>
 where
-    R: Renderer + ImportAll + ImportMem + Offscreen<T> + Bind<T> + ExportMem,
+    R: Renderer + ImportAll + ImportMem + Bind<Dmabuf>,
     R::TextureId: Send + Clone + Texture + 'static,
 {
-    let info = comp.windows.get(&id).ok_or("no such window")?;
-    let (rect, _, mode) = info.frame.ok_or("the window is not shown")?;
+    let mut framebuffer = renderer
+        .bind(target)
+        .map_err(|e| format!("cannot render into the buffer: {e}"))?;
+    let mut tracker = OutputDamageTracker::new(size, scale, Transform::Normal);
+    let result = tracker
+        .render_output(renderer, &mut framebuffer, 0, elements, clear_color())
+        .map_err(|e| format!("rendering failed: {e:?}"))?;
+    result
+        .sync
+        .wait()
+        .map_err(|_| "waiting for the GPU was interrupted".to_owned())
+}
+
+/// Size of a window with its frame in pixels of its screen, and the scale
+/// of that screen.
+pub fn window_size(comp: &Comp, id: crate::state::WinId) -> Option<(Size<i32, Physical>, f64)> {
+    let info = comp.windows.get(&id)?;
+    let (rect, _, mode) = info.frame?;
     let (frame, _) = info.display(rect, mode);
     let scale = comp
         .output_by_name(&info.output)
-        .map(|o| o.current_scale().fractional_scale())
-        .unwrap_or(1.0);
+        .map_or(1.0, |o| o.current_scale().fractional_scale());
     let size = Size::<i32, Logical>::from((frame.w, frame.h)).to_physical_precise_ceil(scale);
-    let mut elements: Vec<OutputElement<R>> = Vec::new();
+    (size.w > 0 && size.h > 0).then_some((size, scale))
+}
+
+/// A window with its frame alone, whatever lies over it.
+pub fn window_alone<R>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    id: crate::state::WinId,
+) -> Vec<OutputElement<R>>
+where
+    R: Renderer + ImportAll + ImportMem,
+    R::TextureId: Send + Clone + Texture + 'static,
+{
+    let mut elements = Vec::new();
+    let Some(info) = comp.windows.get(&id) else {
+        return elements;
+    };
+    let Some((rect, _, mode)) = info.frame else {
+        return elements;
+    };
+    let (frame, _) = info.display(rect, mode);
+    let scale = comp
+        .output_by_name(&info.output)
+        .map_or(1.0, |o| o.current_scale().fractional_scale());
     window_elements(
         comp,
         renderer,
@@ -883,6 +926,21 @@ where
         scale,
         &mut elements,
     );
+    elements
+}
+
+/// Read back a window with its frame as RGBA8 pixels.
+pub fn capture_window<R, T>(
+    comp: &mut Comp,
+    renderer: &mut R,
+    id: crate::state::WinId,
+) -> Result<(u32, u32, Vec<u8>), String>
+where
+    R: Renderer + ImportAll + ImportMem + Offscreen<T> + Bind<T> + ExportMem,
+    R::TextureId: Send + Clone + Texture + 'static,
+{
+    let (size, scale) = window_size(comp, id).ok_or("the window is not shown")?;
+    let elements = window_alone(comp, renderer, id);
     let pixels = capture(renderer, size, scale, &elements)?;
     Ok((size.w as u32, size.h as u32, pixels))
 }

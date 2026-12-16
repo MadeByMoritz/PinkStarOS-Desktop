@@ -41,6 +41,7 @@ use smithay::utils::{DeviceFd, Transform};
 use smithay::wayland::presentation::Refresh;
 use tracing::{debug, error, info, warn};
 
+use super::Renderers;
 use super::{frame_duration, Backend, Rendered};
 use crate::render::{self, OutputElement};
 use crate::state::Comp;
@@ -58,14 +59,6 @@ type Surface = DrmOutput<
     Option<OutputPresentationFeedback>,
     DrmDeviceFd,
 >;
-
-// Only one instance exists per process, so the size difference between the
-// variants does not matter.
-#[allow(clippy::large_enum_variant)]
-enum Renderers {
-    Gles(GlesRenderer),
-    Pixman(PixmanRenderer),
-}
 
 /// Which CRTC drives an output; stored in the output's user data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,12 +86,12 @@ pub struct UdevData {
     session: LibSeatSession,
     libinput: Libinput,
     input_devices: Vec<input::Device>,
-    renderer: Option<Renderers>,
+    pub(super) renderer: Option<Renderers>,
     gpu: Option<Gpu>,
     primary_path: Option<std::path::PathBuf>,
     /// What clients are told about GPU buffers: the formats the renderer
     /// samples and the device it runs on.
-    dmabuf: Option<(Vec<Format>, libc::dev_t)>,
+    pub(super) dmabuf: Option<(Vec<Format>, libc::dev_t)>,
 }
 
 impl UdevData {

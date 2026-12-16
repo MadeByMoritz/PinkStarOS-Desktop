@@ -16,7 +16,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
-use smithay::backend::allocator::Format;
+use smithay::backend::allocator::{Format, Fourcc, Modifier};
+use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::backend::renderer::pixman::PixmanRenderer;
 use smithay::output::Output;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
@@ -24,6 +26,14 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use tracing::{debug, info, warn};
 
 use crate::state::Comp;
+
+// Only one instance exists per process, so the size difference between the
+// variants does not matter.
+#[allow(clippy::large_enum_variant)]
+pub(crate) enum Renderers {
+    Gles(GlesRenderer),
+    Pixman(PixmanRenderer),
+}
 
 pub enum Backend {
     Udev(Box<udev::UdevData>),
@@ -328,6 +338,68 @@ pub fn capture_with_cursor(
         Backend::Udev(_) => udev::capture(comp, output, cursor),
         Backend::Headless(_) => headless::capture(comp, output, cursor),
     }
+}
+
+/// The formats a client may give a GPU buffer for a capture, and the node
+/// to allocate it on. `None` without a GPU.
+pub fn capture_formats(
+    comp: &Comp,
+) -> Option<smithay::wayland::image_copy_capture::DmabufConstraints> {
+    let (renderer, node) = match &comp.backend {
+        Backend::Udev(d) => (d.renderer.as_ref()?, d.dmabuf.as_ref()?.1),
+        Backend::Headless(d) => (d.renderer.as_ref()?, d.render_node?),
+    };
+    let Renderers::Gles(r) = renderer else {
+        return None;
+    };
+    let mut formats: Vec<(Fourcc, Vec<Modifier>)> = Vec::new();
+    for f in r.egl_context().dmabuf_render_formats().iter() {
+        if !matches!(f.code, Fourcc::Xrgb8888 | Fourcc::Argb8888) {
+            continue;
+        }
+        match formats.iter_mut().find(|(code, _)| *code == f.code) {
+            Some((_, modifiers)) => modifiers.push(f.modifier),
+            None => formats.push((f.code, vec![f.modifier])),
+        }
+    }
+    (!formats.is_empty()).then_some(())?;
+    Some(smithay::wayland::image_copy_capture::DmabufConstraints {
+        node: smithay::backend::drm::DrmNode::from_dev_id(node).ok()?,
+        formats,
+    })
+}
+
+/// Paints a screen or window into a GPU buffer of a client.
+pub fn capture_into(
+    comp: &mut Comp,
+    what: &crate::capture::Shot,
+    cursor: bool,
+    target: &mut smithay::backend::allocator::dmabuf::Dmabuf,
+) -> Result<(), String> {
+    use crate::capture::Shot;
+    let (size, scale) = what.size(comp).ok_or("nothing to show")?;
+    let taken = match &mut comp.backend {
+        Backend::Udev(d) => d.renderer.take(),
+        Backend::Headless(d) => d.renderer.take(),
+    };
+    let Some(mut renderer) = taken else {
+        return Err("no renderer".into());
+    };
+    let result = match &mut renderer {
+        Renderers::Gles(r) => {
+            let elements = match what {
+                Shot::Output(o) => crate::render::output_elements(comp, r, o, cursor),
+                Shot::Window(id) => crate::render::window_alone(comp, r, *id),
+            };
+            crate::render::paint_into(r, target, size, scale, &elements)
+        }
+        Renderers::Pixman(_) => Err("no GPU".into()),
+    };
+    match &mut comp.backend {
+        Backend::Udev(d) => d.renderer = Some(renderer),
+        Backend::Headless(d) => d.renderer = Some(renderer),
+    }
+    result
 }
 
 /// RGBA8 pixels of a window with its frame.
