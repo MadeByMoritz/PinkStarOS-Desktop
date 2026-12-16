@@ -48,6 +48,7 @@ impl Default for SessionConfig {
             parts: vec![
                 part("panel", "pinkstar-panel"),
                 part("notifications", "pinkstar-notifyd"),
+                part("passwords", "pinkstar-polkit-agent"),
             ],
             autostart: true,
         }

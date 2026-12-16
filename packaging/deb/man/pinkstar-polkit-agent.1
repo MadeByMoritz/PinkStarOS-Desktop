@@ -1,0 +1,14 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH PINKSTAR-POLKIT-AGENT 1 2026-12-16 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+pinkstar-polkit-agent \- password dialog of the PinkStarOS desktop
+.SH SYNOPSIS
+.B pinkstar-polkit-agent
+.SH DESCRIPTION
+Authentication agent for polkit. Started with the session, it asks for a
+password when a program such as
+.BR pkexec (1)
+needs administrator rights. The password goes to the helper of polkit and
+nowhere else.
+.SH OPTIONS
+None.

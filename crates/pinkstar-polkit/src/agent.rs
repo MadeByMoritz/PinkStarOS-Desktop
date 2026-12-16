@@ -274,7 +274,7 @@ fn subject_value(s: &Subject) -> Option<SubjectValue> {
 }
 
 async fn register(conn: &Connection, subject: &SubjectValue, locale: &str) -> zbus::Result<()> {
-    let path = zbus::ObjectPath::try_from(AGENT_PATH)?;
+    // polkit takes the path as a plain string.
     let options: HashMap<String, OwnedVariant> = HashMap::new();
     let with_options = conn
         .call_method(
@@ -282,7 +282,7 @@ async fn register(conn: &Connection, subject: &SubjectValue, locale: &str) -> zb
             AUTHORITY_PATH,
             Some(AUTHORITY_IFACE),
             "RegisterAuthenticationAgentWithOptions",
-            &(subject, locale, &path, options),
+            &(subject, locale, AGENT_PATH, options),
         )
         .await;
     if with_options.is_ok() {
@@ -293,23 +293,20 @@ async fn register(conn: &Connection, subject: &SubjectValue, locale: &str) -> zb
         AUTHORITY_PATH,
         Some(AUTHORITY_IFACE),
         "RegisterAuthenticationAgent",
-        &(subject, locale, &path),
+        &(subject, locale, AGENT_PATH),
     )
     .await
     .map(|_| ())
 }
 
 async fn unregister(conn: &Connection, subject: &SubjectValue) {
-    let Ok(path) = zbus::ObjectPath::try_from(AGENT_PATH) else {
-        return;
-    };
     if let Err(e) = conn
         .call_method(
             Some(AUTHORITY_NAME),
             AUTHORITY_PATH,
             Some(AUTHORITY_IFACE),
             "UnregisterAuthenticationAgent",
-            &(subject, &path),
+            &(subject, AGENT_PATH),
         )
         .await
     {

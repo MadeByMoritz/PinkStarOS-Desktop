@@ -131,7 +131,7 @@ impl MockAuthority {
         #[zbus(header)] header: zbus::message::Header<'_>,
         subject: SubjectArg,
         locale: String,
-        object_path: zbus::OwnedObjectPath,
+        object_path: String,
         _options: HashMap<String, OwnedVariant>,
     ) {
         let sender = header.sender().map(|s| s.to_string()).unwrap_or_default();
@@ -142,22 +142,18 @@ impl MockAuthority {
                 "register {} {} {} {sender}",
                 session_of(&subject),
                 locale,
-                object_path.as_str()
+                object_path
             ));
     }
 
-    fn unregister_authentication_agent(
-        &self,
-        subject: SubjectArg,
-        object_path: zbus::OwnedObjectPath,
-    ) {
+    fn unregister_authentication_agent(&self, subject: SubjectArg, object_path: String) {
         self.log
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .push(format!(
                 "unregister {} {}",
                 session_of(&subject),
-                object_path.as_str()
+                object_path
             ));
     }
 }

@@ -22,3 +22,8 @@ command = ["pinkstar-panel"]
 [[part]]
 name = "notifications"
 command = ["pinkstar-notifyd"]
+
+# Fragt nach dem Passwort, wenn ein Programm Administratorrechte braucht.
+[[part]]
+name = "passwords"
+command = ["pinkstar-polkit-agent"]

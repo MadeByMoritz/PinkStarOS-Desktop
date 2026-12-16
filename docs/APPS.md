@@ -300,16 +300,13 @@ API:
 - `channel_frontend()` liefert die Ereignisse als Warteschlange mit
   eventfd für calloop.
 
-Bewusst gibt es noch kein Programm: Ein Agent ohne Dialog würde jede
-Anfrage abbrechen, die sonst ein Text-Agent (pkexec im Terminal)
-beantworten könnte. Auf dem Entwicklungsrechner wurde kein Agent in der
-echten Sitzung angemeldet und keine echte Rechteabfrage ausgelöst.
-
-Was die Oberfläche tun muss: einen Prozess der Sitzung (die Shell) mit
-`Agent::start` und `channel_frontend()` starten, bei `Begin` den Dialog mit
-Nachricht, Symbol und Identitätsauswahl zeigen, Prompts beantworten
-(`echo` entscheidet über verdeckte Eingabe), `Info`/`Error`/`Retry`
-anzeigen und bei `End` schließen.
+Programm: `pinkstar-polkit-agent` (eigenes Crate), gestartet als Teil der
+Sitzung (`session.toml`, Teil `passwords`). Es zeigt eine Anfrage nach der
+anderen in einer Fläche über allem, die allein die Tastatur hat. Das
+Passwortfeld ist das der Bildschirmsperre. Texte fremder Programme werden von
+Steuerzeichen befreit und gekürzt. polkit nimmt den Agenten nur aus der
+eigenen Anmeldesitzung an; Bilder des Dialogs ohne polkit liefert
+`cargo run -p pinkstar-polkit-agent --example preview -- ORDNER`.
 
 Prüfung: Mock-Authority auf einem privaten `dbus-daemon`; das Testprogramm
 dient zugleich als falscher Helfer mit demselben Zeilenprotokoll

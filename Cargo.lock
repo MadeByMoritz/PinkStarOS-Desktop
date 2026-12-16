@@ -1269,6 +1269,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-polkit-agent"
+version = "0.1.0"
+dependencies = [
+ "pinkstar-auth",
+ "pinkstar-kit",
+ "pinkstar-lock",
+ "pinkstar-polkit",
+ "pinkstar-shell",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "pinkstar-portal"
 version = "0.1.0"
 dependencies = [

@@ -74,7 +74,11 @@ abgeschaltet.
 Abgegeben (Paket für ein anderes LLM in `~/Documents/chatgpt`): Dateidialog
 des Portals. Bis dahin öffnet das GTK-Backend.
 
-Offen, in dieser Reihenfolge: Rechteabfrage (polkit-Agent), `wip/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
+Rechteabfrage: `pinkstar-polkit-agent` läuft mit der Sitzung. Der Dialog ist
+als Bild mit eingespielter Eingabe geprüft, die Anmeldung bei polkit nur gegen
+eine Attrappe; eine echte Abfrage in der Sitzung steht noch aus.
+
+Offen, in dieser Reihenfolge: `wip/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
 zusammenführen, Arbeitsspeicher und Dauerlauf.
 
 ## Unfertiges in `wip/`-Zweigen
@@ -224,8 +228,6 @@ Die ausführliche, chronologische Liste mit allen Rückmeldungen:
 
 ## Bekannte Fehler
 
-- Bis zum eigenen polkit-Agenten erscheint keine grafische Rechteabfrage;
-  `sudo` im Terminal geht.
 - Bei stark gefärbter Ausgabe schafft der Terminal-Kern das Ziel von
   100 MiB/s noch nicht.
 
