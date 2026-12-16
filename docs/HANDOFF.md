@@ -55,8 +55,26 @@ entfernt, die Pakete aus `dev/deb` sind installiert, die Anmeldung kommt von
   Gesichtern.
 - Komet: farbige Emoji, 14 pt, Standard-Terminal der Pakete statt `foot`.
 
-Offen, in dieser Reihenfolge: Dialoge (Dateiauswahl, Rechteabfrage, WLAN),
-`wip/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
+- WLAN ohne NetworkManager: `pinkstar-netd` (Paket `pinkstaros-netd`)
+  übernimmt, was der Debian-Installer in `/etc/network/interfaces` einträgt,
+  und Konfigurationen von wpa_supplicant. iwd und ConnMan werden direkt
+  angesprochen. Firmen- und Schulnetze (802.1X) mit eigenem CA-Zertifikat.
+  Geprüft mit virtuellen Funkkarten gegen hostapd (WPA2, WPA3, PEAP, TTLS,
+  TLS) und echtes iwd; ConnMan nur gegen eine Attrappe.
+- DNS in den Einstellungen über systemd-resolved: dns.moritzlabs.de (nur DNS
+  over TLS), dahinter 1.1.1.1. Eine Wahl, die nicht antwortet, wird
+  zurückgenommen.
+- Bluetooth in der Leiste: suchen, koppeln, Codes bestätigen.
+- Popups der Leiste zeichnen sich selbst neu und nehmen Tastatureingaben an.
+
+Nie ConnMan auf dem Laptop starten, auch nicht in einem Namensraum:
+`/dev/rfkill` gilt für das ganze Gerät, der Versuch hat WLAN und Bluetooth
+abgeschaltet.
+
+Abgegeben (Paket für ein anderes LLM in `~/Documents/chatgpt`): Dateidialog
+des Portals. Bis dahin öffnet das GTK-Backend.
+
+Offen, in dieser Reihenfolge: Rechteabfrage (polkit-Agent), `wip/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
 zusammenführen, Arbeitsspeicher und Dauerlauf.
 
 ## Unfertiges in `wip/`-Zweigen

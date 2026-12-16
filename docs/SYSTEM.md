@@ -48,7 +48,7 @@ Systemeinstellungen bauen darauf auf.
 |---|---|---|---|
 | `power` | UPower, power-profiles-daemon (`org.freedesktop.UPower.PowerProfiles`, sonst `net.hadess.PowerProfiles`), logind | Akku (Prozent, Zustand, Restzeit, Warnstufe, Symbol), Netzteil, Deckel, Profile, `CanX`, Sitzung (aktiv, gesperrt, Leerlauf), Inhibitoren | Suspend, Hibernate, HybridSleep, SuspendThenHibernate, PowerOff, Reboot (polkit interaktiv), Sitzung sperren, Locked- und Idle-Hinweis, Profil wechseln, Inhibitor nehmen und freigeben, `refresh_capabilities` |
 | `backlight` | sysfs `/sys/class/backlight` (lesen), logind `Session.SetBrightness` (schreiben) | Geräte mit Typ, Wert, Maximum; `primary()` nach Kernel-Vorrang firmware > platform > raw | Wert oder Anteil setzen |
-| `network` | NetworkManager (ObjectManager, ein Match-Regel für alles) | Gesamtzustand, Konnektivität, primäre und aktive Verbindungen, VPN, Geräte mit IPv4/IPv6, Access Points (SSID, Stärke, Sicherheit, verbunden, bekannt), gespeicherte Profile, Funkschalter; `wifi_networks()` je SSID der stärkste AP | WLAN, WWAN, Flugmodus, Netzwerk an/aus, Scan, verbinden (bekanntes Profil oder neues mit Passwort), aktivieren, trennen, Profil löschen, Secret Agent registrieren und beantworten |
+| `network` | NetworkManager (ObjectManager, ein Match-Regel für alles); für WLAN, das er nicht verwaltet: `pinkstar-netd`, iwd, ConnMan; ohne ihn der Kernel (sysfs, rtnetlink) | Gesamtzustand, Konnektivität, primäre und aktive Verbindungen, VPN, Geräte mit IPv4/IPv6, Access Points (SSID, Stärke, Sicherheit, verbunden, bekannt), gespeicherte Profile, Funkschalter; `wifi_networks()` je SSID der stärkste AP | WLAN, WWAN, Flugmodus, Netzwerk an/aus, Scan, verbinden (bekanntes Profil oder neues mit Passwort), aktivieren, trennen, Profil löschen, Secret Agent registrieren und beantworten |
 | `bluetooth` | BlueZ (ObjectManager) | Adapter (an, sucht, sichtbar), Geräte (Name, Symbol, Art, gekoppelt, vertraut, verbunden, RSSI, Akku) | Adapter an/aus, sichtbar, Suche, koppeln, verbinden, trennen, vertrauen, entfernen, Pairing-Agent registrieren und beantworten (PIN, Passkey, Bestätigung, Autorisierung) |
 | `audio` | PulseAudio-Protokoll (pipewire-pulse oder PulseAudio) | Server, Standard-Aus- und Eingang, Geräte mit Lautstärke je Kanal, Stumm, Ports, Symbol; Wiedergabe- und Aufnahmeströme der Programme; `microphone_in_use()` | Lautstärke und Stumm für Geräte und Ströme, Standardgerät, Port, Strom verschieben |
 | `time` | timedated, localed, tzdata `zone1970.tab` | Zeitzone, NTP, synchronisiert, RTC, Locale, Tastaturlayout | Zeitzone, NTP, Uhrzeit, Locale, Tastaturlayout setzen; `time::timezones()` |
@@ -78,6 +78,25 @@ Benutzerkonten deckt `pinkstar-auth` ab; dieses Crate enthält dafür nichts.
   `wep-key0`, `password`). Antwort mit `provide_secrets(id, Some(map))` oder
   `None` (Abbruch, Fehler `UserCanceled` an NetworkManager). Geheimnisse
   speichert NetworkManager selbst.
+- Netzwerk ohne NetworkManager: `Device::manager` sagt, wer ein Gerät
+  verwaltet, Aktionen gehen dorthin. Ein anderer Dienst beschreibt nur
+  Geräte, die NetworkManager liegen lässt. Für WLAN, um das sich niemand
+  kümmert, startet das Modul `pinkstar-netd` über D-Bus.
+  `connect_enterprise` nimmt eine Anmeldung nach 802.1X (`Enterprise`);
+  `certificate::read` liest CA-Zertifikate in DER und PEM.
+- `pinkstar-netd` (root, `org.pinkstaros.Net`): spricht mit einem
+  wpa_supplicant, der für eine Schnittstelle allein läuft (ifupdown,
+  systemd-networkd, dhcpcd). Scheitert eine Verbindung, gilt wieder das alte
+  Netz und nichts wird gespeichert. Gespeichert wird dort, wo der Start die
+  Netze liest: in der Konfigurationsdatei, oder bei `wpa-ssid` in
+  `/etc/network/interfaces` einmalig in einer eigenen
+  (`/etc/wpa_supplicant/pinkstar-<Schnittstelle>.conf`); das Original bleibt
+  als `/etc/network/interfaces.before-pinkstar`. Erzeugte Konfigurationen
+  (netplan) bleiben unberührt, die Wahl gilt dann bis zum Neustart. Rechte
+  über polkit: `org.pinkstaros.net.control` und `.modify`.
+- DNS: `SetDns` schreibt
+  `/etc/systemd/resolved.conf.d/90-pinkstaros.conf`. Lösen Namen danach nicht
+  mehr auf, kommt die alte Datei zurück.
 - Bluetooth: Der Agent hat die Fähigkeit `KeyboardDisplay` und wird
   Standard-Agent. Antwort mit `agent_reply(id, AgentReply::...)`.
 - Audio: Verbindung über `PULSE_SERVER` oder `$XDG_RUNTIME_DIR/pulse/native`.

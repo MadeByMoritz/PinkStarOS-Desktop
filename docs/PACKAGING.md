@@ -86,6 +86,7 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 | `pinkstaros-defaults` | DNS, Zeit, Standard-Cursor | `path:assets/cursors` |
 | `pinkstaros-desktop` | Metapaket | immer |
 | `pinkstaros-session` | `pinkstar-session`, `/usr/share/wayland-sessions/pinkstaros.desktop`, `/etc/xdg/pinkstaros/session.toml` | `bin:pinkstar-session path:packaging/session` |
+| `pinkstaros-netd` | `/usr/libexec/pinkstar-netd`, D-Bus-Aktivierung und -Regeln, polkit-Aktionen, Unit (aus `packaging/netd`); zieht `systemd-resolved` nach | `bin:pinkstar-netd path:packaging/netd` |
 | `pinkstaros-polkit-agent` | `pinkstar-polkit-agent` | `bin:pinkstar-polkit-agent` |
 | `pinkstaros-files` | `pinkstar-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:pinkstar-files` |
 | `pinkstaros-settings` | `pinkstar-settings` | `bin:pinkstar-settings` |
