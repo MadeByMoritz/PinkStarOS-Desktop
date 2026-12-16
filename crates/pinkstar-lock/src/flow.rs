@@ -12,7 +12,6 @@ use std::path::PathBuf;
 
 use pinkstar_auth::protocol::{Reply, UserEntry};
 use pinkstar_auth::{FailureReason, Secret};
-use pinkstar_i18n::tr;
 
 use crate::messages::{self, failure_text, pam_message, prompt_label};
 
@@ -278,7 +277,7 @@ impl Flow {
             }
             Reply::PasswordExpired => {
                 self.expired = true;
-                self.notice = Some(Notice::Info(tr(messages::EXPIRED).into()));
+                self.notice = Some(Notice::Info(messages::EXPIRED.into()));
                 Vec::new()
             }
             Reply::AuthSucceeded { .. } => {
@@ -293,12 +292,12 @@ impl Flow {
             Reply::AuthFailed { reason, .. } => self.failed(reason),
             Reply::SessionStarting => {
                 self.stage = Stage::Done;
-                self.notice = Some(Notice::Info(tr(messages::SESSION_STARTING).into()));
+                self.notice = Some(Notice::Info(messages::SESSION_STARTING.into()));
                 Vec::new()
             }
             Reply::Failed { error } => {
                 tracing::warn!(%error, "the login service refused a request");
-                self.notice = Some(Notice::Error(tr(messages::REFUSED).into()));
+                self.notice = Some(Notice::Error(messages::REFUSED.into()));
                 self.stage = Stage::Retry;
                 Vec::new()
             }

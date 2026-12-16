@@ -129,10 +129,10 @@ fn screen_off() {
     }
 }
 
-fn theme() -> Theme {
+fn theme(layouts: &[String]) -> Theme {
     let store = Store::from_env();
     let desktop = store.load::<DesktopSettings>().value;
-    pinkstar_lock::messages::init(&desktop);
+    pinkstar_lock::messages::init(&desktop, layouts);
     let mut theme = Theme::default();
     theme.animation.enabled = desktop.appearance.animations;
     theme
@@ -152,7 +152,8 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
         rt.quit();
         return Ok(());
     };
-    rt.set_theme(theme());
+    let layouts = layouts();
+    rt.set_theme(theme(&layouts));
     let name = user.name.clone();
     let factory: Arc<dyn PamFactory> = if o.preview {
         Arc::new(MockPam::new(
@@ -206,7 +207,7 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
         Surface::Lock
     };
     let spec = Spec {
-        layouts: layouts(),
+        layouts,
         ..Spec::default()
     };
     let auth_fx = auth_cell.clone();

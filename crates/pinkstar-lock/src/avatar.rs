@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Round profile pictures: the user's own picture (AccountsService
+//! Square profile pictures: the user's own picture (AccountsService
 //! `IconFile`), otherwise the default avatar of the user.
 
 use std::path::Path;
@@ -45,12 +45,12 @@ const BUILTIN: [(&str, &str); 8] = [
 /// Pictures larger than this are scaled down on load.
 const MAX_SOURCE: u32 = 512;
 
-/// A decoded profile picture, square, before it is fitted to a size.
+/// A decoded profile picture, before it is fitted to a size.
 #[derive(Debug, Clone)]
 pub struct Picture(image::RgbaImage);
 
 impl Picture {
-    /// Decode a picture file, cropped to a centred square.
+    /// Decode a picture file, centred without cropping.
     pub fn load(path: &Path) -> Result<Self, String> {
         let mut reader = image::ImageReader::open(path)
             .and_then(|r| r.with_guessed_format())
@@ -68,24 +68,30 @@ impl Picture {
     }
 
     pub fn from_image(img: image::RgbaImage) -> Self {
-        let side = img.width().min(img.height()).max(1);
-        let x = (img.width() - side.min(img.width())) / 2;
-        let y = (img.height() - side.min(img.height())) / 2;
-        let square = imageops::crop_imm(&img, x, y, side, side).to_image();
-        if side > MAX_SOURCE {
-            Self(imageops::resize(
-                &square,
-                MAX_SOURCE,
-                MAX_SOURCE,
+        let side = img.width().max(img.height()).max(1);
+        let mut square = image::RgbaImage::new(side.min(MAX_SOURCE), side.min(MAX_SOURCE));
+        let scaled;
+        let source = if side > MAX_SOURCE {
+            let fit =
+                |n: u32| ((u64::from(n) * u64::from(MAX_SOURCE) / u64::from(side)) as u32).max(1);
+            scaled = imageops::resize(
+                &img,
+                fit(img.width()),
+                fit(img.height()),
                 FilterType::Triangle,
-            ))
+            );
+            &scaled
         } else {
-            Self(square)
-        }
+            &img
+        };
+        let x = (square.width() - source.width()) / 2;
+        let y = (square.height() - source.height()) / 2;
+        imageops::replace(&mut square, source, x.into(), y.into());
+        Self(square)
     }
 
-    /// The picture as a round pixmap of `size` device pixels.
-    pub fn round(&self, size: u32) -> Option<Pixmap> {
+    /// The entire picture, padded to a square of `size` device pixels.
+    pub fn square(&self, size: u32) -> Option<Pixmap> {
         let size = size.max(1);
         let scaled = imageops::resize(&self.0, size, size, FilterType::Triangle);
         let mut data = scaled.into_raw();
@@ -96,9 +102,7 @@ impl Picture {
                 *c = ((u16::from(*c) * a + 127) / 255) as u8;
             }
         }
-        let mut pm = Pixmap::from_vec(data, IntSize::from_wh(size, size)?)?;
-        mask_circle(&mut pm);
-        Some(pm)
+        Pixmap::from_vec(data, IntSize::from_wh(size, size)?)
     }
 }
 
@@ -114,7 +118,7 @@ fn icon_name(name: &str) -> String {
     format!("login_avatar_{name}")
 }
 
-/// The built-in default avatar as a round pixmap, rendered through the
+/// The built-in default avatar as a square pixmap, rendered through the
 /// window's icon cache.
 pub fn builtin(res: &mut Resources, name: &str, size: u32) -> Option<Pixmap> {
     let svg = BUILTIN
@@ -126,29 +130,7 @@ pub fn builtin(res: &mut Resources, name: &str, size: u32) -> Option<Pixmap> {
     if !res.icons.contains(&icon) {
         res.icons.register(&icon, svg);
     }
-    let mut pm = res.icons.get(&icon, size)?.clone();
-    mask_circle(&mut pm);
-    Some(pm)
-}
-
-/// Cut a premultiplied square pixmap to a circle with a soft one pixel
-/// edge.
-pub fn mask_circle(pm: &mut Pixmap) {
-    let (w, h) = (pm.width() as usize, pm.height() as usize);
-    let c = w.min(h) as f32 / 2.0;
-    for (i, px) in pm.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        let (x, y) = ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
-        if (i / w) >= h {
-            break;
-        }
-        let d = ((x - c).powi(2) + (y - c).powi(2)).sqrt();
-        let cover = (c - d + 0.5).clamp(0.0, 1.0);
-        if cover < 1.0 {
-            for v in px.iter_mut() {
-                *v = (f32::from(*v) * cover).round() as u8;
-            }
-        }
-    }
+    res.icons.get(&icon, size).cloned()
 }
 
 #[cfg(test)]
@@ -157,15 +139,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pictures_become_round_squares() {
+    fn wide_pictures_fit_without_cropping() {
         let img = image::RgbaImage::from_pixel(300, 200, image::Rgba([255, 0, 0, 255]));
         let pic = Picture::from_image(img);
-        let pm = pic.round(64).unwrap();
+        let pm = pic.square(64).unwrap();
         assert_eq!((pm.width(), pm.height()), (64, 64));
         let px = |x: usize, y: usize| pm.data()[(y * 64 + x) * 4 + 3];
         assert_eq!(px(32, 32), 255, "opaque centre");
         assert_eq!(px(0, 0), 0, "transparent corner");
-        assert!(px(32, 0) > 0, "edge midpoint is inside");
+        assert_eq!(px(32, 0), 0);
+        assert_eq!((px(0, 32), px(63, 32)), (255, 255));
+    }
+
+    #[test]
+    fn square_pictures_keep_all_four_corners() {
+        let img = image::RgbaImage::from_pixel(120, 120, image::Rgba([255, 0, 0, 255]));
+        let pm = Picture::from_image(img).square(64).unwrap();
+        assert!(pm.data().as_chunks::<4>().0.iter().all(|p| p[3] == 255));
     }
 
     #[test]
@@ -179,7 +169,6 @@ mod tests {
                 "duplicate avatar: {name}"
             );
             assert_eq!(pm.width(), 48);
-            assert_eq!(pm.data()[3], 0, "{name}: corner cut away");
         }
         assert!(builtin(&mut res, "unknown", 32).is_some(), "falls back");
     }

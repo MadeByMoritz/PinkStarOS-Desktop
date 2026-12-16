@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! The windows of a login view on every output, and what both programs do
-//! the same way: the clock that ticks once a minute, the backdrop loaded
-//! in the background, profile pictures, battery and network, and keys
+//! the same way: the clock that ticks once a minute, profile pictures, battery and network, and keys
 //! typed on a screen without card.
 //!
 //! The first output gets the card and the bar; the others show the
@@ -28,7 +27,7 @@ use crate::avatar::{self, Picture};
 use crate::screen::{self, Effect, Screen, Spec};
 use crate::status;
 use crate::view::Backdrop;
-use crate::{backdrop, clock, Flow};
+use crate::{clock, Flow};
 
 /// What kind of surfaces cover the outputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +136,7 @@ pub fn open(
     let s = shared.clone();
     let fx = effects.clone();
     rt.on_action(primary, move |rt, action| {
+        let language = pinkstar_i18n::language();
         let out = {
             let mut ui = s.borrow_mut();
             ui.last_action = Instant::now();
@@ -145,6 +145,13 @@ pub fn open(
             };
             ui.screen.action(app, &action)
         };
+        if pinkstar_i18n::language() != language {
+            for &(window, root) in &s.borrow().others {
+                if let Some(app) = rt.ui(window) {
+                    screen::update_clock(app, root);
+                }
+            }
+        }
         for e in out {
             fx(rt, &s, e);
         }
@@ -158,28 +165,6 @@ pub fn open(
             for k in keys {
                 rt.inject(primary, Event::Key(k));
             }
-        });
-    }
-    for (w, root) in
-        std::iter::once((primary, None)).chain(others.iter().map(|&(w, r)| (w, Some(r))))
-    {
-        let s = shared.clone();
-        let mut loaded: Option<(u32, u32)> = None;
-        rt.on_state(w, move |rt, state| {
-            let Some(app) = rt.ui(w) else {
-                return;
-            };
-            let scale = app.scale();
-            let px = (
-                (state.size.w * scale).round().max(1.0) as u32,
-                (state.size.h * scale).round().max(1.0) as u32,
-            );
-            if loaded == Some(px) {
-                return;
-            }
-            loaded = Some(px);
-            let root = root.unwrap_or_else(|| s.borrow().screen.root());
-            load_backdrop(rt, w, root, px);
         });
     }
     start_clock(rt, &shared)?;
@@ -206,27 +191,6 @@ pub fn with_screen<R>(
     let primary = ui.primary;
     let app = rt.ui(primary)?;
     Some(f(&mut ui.screen, app))
-}
-
-fn load_backdrop(rt: &mut Runtime, w: Window, root: WidgetId, px: (u32, u32)) {
-    let started = Instant::now();
-    let work = move || {
-        let aspect = f64::from(px.0) / f64::from(px.1.max(1));
-        let source = pinkstar_settings::background::current_background(aspect);
-        backdrop::load(&source, px)
-    };
-    let done = move |rt: &mut Runtime, result: Result<_, String>| match result {
-        Ok(image) => {
-            tracing::debug!(ms = started.elapsed().as_millis() as u64, "backdrop ready");
-            if let Some(app) = rt.ui(w) {
-                screen::set_backdrop(app, root, image);
-            }
-        }
-        Err(e) => tracing::warn!(error = %e, "no background, using the gradient"),
-    };
-    if let Err(e) = rt.spawn(work, done) {
-        tracing::warn!(error = %e, "cannot load the background");
-    }
 }
 
 fn start_clock(rt: &mut Runtime, shared: &Shared) -> Result<(), wayland::Error> {

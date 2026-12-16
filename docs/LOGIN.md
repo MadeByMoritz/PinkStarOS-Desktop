@@ -113,13 +113,11 @@ Benutzersitzung läuft.
 
 Greeter und Sperrbildschirm zeigen dieselbe Ansicht über das Widget-Kit:
 
-- Vollbild mit dem Hintergrund des Desktops (`current_background`, gleiche
-  Rotation), beim Laden einmal auf einem Worker-Thread in einem Viertel der
-  Ausgabegröße zusammengesetzt, mit drei Box-Durchgängen weichgezeichnet
-  und abgedunkelt; bis dahin der Verlauf Schwarz nach Graphit.
+- Anmeldung und Sperre zeigen auf allen Bildschirmen denselben Verlauf
+  von Schwarz nach Graphit. Das persönliche Hintergrundbild bleibt privat.
 - Oben große Uhr und Datum in Moritz Pulse, aktualisiert einmal pro Minute
   (ein Timer kurz nach der vollen Minute, sonst kein Wecken).
-- Mittig eine plastische dunkle Karte: Benutzerkacheln (rundes Profilbild
+- Mittig eine plastische dunkle Karte: Benutzerkacheln (quadratisches Profilbild
   aus AccountsService, sonst der Standard-Avatar, eingebettet als SVG),
   Pfeiltasten, Enter oder Klick wählen; dann Profilbild, Name und
   Passwortfeld mit pinkem Fokusring, Auge zum Anzeigen, Hinweis bei
@@ -130,11 +128,20 @@ Greeter und Sperrbildschirm zeigen dieselbe Ansicht über das Widget-Kit:
   erscheinen als Schritte in derselben Karte. Escape oder „Zurück“ führt
   zur Benutzerwahl. „Anderes Konto“ fragt über PAM nach dem Namen und
   funktioniert auch mit leerer Kontenliste. Ab fünf Kacheln blättert
-  „Weitere Konten“ durch die Seiten. Die Pfeiltasten wechseln auch über
+  „Weitere Konten“ durch die Seiten und zeigt die Seitenzahl an. Die Pfeiltasten wechseln auch über
   Seitengrenzen hinweg.
-- Unten eine Leiste: Sitzungswahl (nur bei mehr als einer Sitzung),
-  Tastaturbelegung, Netz und Akku (über `pinkstar-system`, nur wenn
-  vorhanden), im Greeter Neu starten und Herunterfahren mit Rückfrage.
+- Links unten wechselt die Sprache zwischen Deutsch und Englisch, auch
+  während der Passworteingabe. Die Wahl gilt für die aktuelle Ansicht.
+  Eine explizite Wahl unter `[locale] language` in der jeweiligen
+  `desktop.toml` hat beim Start Vorrang. Bei `system` mit deutscher
+  Tastatur starten beide Ansichten auf Deutsch,
+  sonst bestimmt die Prozesssprache die Anzeige. Das Tastatursymbol zeigt
+  die Belegung unabhängig von der Sprache an. Bei mehreren Sitzungen
+  erscheint daneben die Sitzungswahl.
+- Rechts stehen Netz und Akku, soweit verfügbar. Die Symbole sind auch
+  ohne das persönliche Icon-Theme verfügbar. Wenn NetworkManager keine
+  Geräte verwaltet, entfällt die Offline-Anzeige. Das Ein/Aus-Menü im
+  Greeter bietet „Ausschalten“ und „Neu starten“ mit Rückfrage.
 - Mehrere Bildschirme: Karte und Leiste auf dem ersten, die anderen zeigen
   Hintergrund und Uhr; dort getippte Tasten gehen an die Karte.
 
@@ -182,8 +189,6 @@ bei einer echten Sperre immer PAM.
   beendet sich auch der Compositor und der Dienst übernimmt den Neustart.
   Bei gesetztem `PINKSTAR_GREETER_SOCKET` erkennt der Compositor auch
   bestehende Konfigurationen mit `--spawn pinkstar-greeter`.
-- Beide Programme verwenden Deutsch oder Englisch gemäß `[locale] language`
-  in der jeweiligen `desktop.toml`, sonst die Systemsprache.
 - Läuft als `pinkstar-greeter` ohne Sonderrechte im Compositor, den der
   Dienst startet; Flächen sind Layer-Shell-Overlays über allen Ausgaben.
 - Socket aus `PINKSTAR_GREETER_SOCKET` oder `--socket`. Handshake, Benutzer

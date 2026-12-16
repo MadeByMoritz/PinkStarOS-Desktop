@@ -7,12 +7,11 @@
 //! - [`flow`]: the conversation as the card shows it, no drawing,
 //! - [`screen`]: builds the view and keeps it in step with the flow,
 //! - [`password`]: a password field on a wiped buffer,
-//! - [`view`]: the widgets, [`backdrop`], [`avatar`], [`clock`],
+//! - [`view`]: the widgets, [`avatar`], [`clock`],
 //! - [`messages`]: every visible text,
 //! - [`status`]: battery and network symbols from `pinkstar-system`.
 
 pub mod avatar;
-pub mod backdrop;
 pub mod clock;
 pub mod flow;
 pub mod greeter;
