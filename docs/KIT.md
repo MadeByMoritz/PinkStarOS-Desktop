@@ -112,4 +112,4 @@ fn main() -> Result<(), wayland::Error> {
 | `AboutDialog` (`AboutInfo`) | Über-Dialog mit Symbol, Name in Pulse, Version, Lizenz |
 | `Shortcuts` | Fensterweite Tastenkürzel als Befehle |
 | `Tooltip` | über `Props::tooltip`, als eigene Popup-Fläche |
-| `layout::Flex`, `Grid`, `Spacer` | Layout; `Surface` für Fenster-/Panel-Grund |
+| `layout::Flex`, `Wrap` (bricht um), `Grid`, `Spacer` | Layout; `Surface` für Fenster-/Panel-Grund |

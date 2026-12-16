@@ -109,7 +109,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Personalisierung | Schriftarten | fehlt | fontconfig; die Oberfläche nutzt fest die Moritz-Schriften |
 | Personalisierung | Textgröße | vorhanden | |
 | Apps | Standard-Apps | vorhanden | |
-| Apps | Installierte Apps, optionale Features, Autostart | fehlt | Autostart: `~/.config/autostart` nach XDG wäre klein und sinnvoll als Nächstes |
+| Apps | Installierte Apps, optionale Features, Autostart | fehlt | Autostart: lesen und schalten kann `pinkstar_xdg::autostart` schon, es fehlt die Seite |
 | Konten | Eigene Infos (Bild, Name), Kennwort | vorhanden | |
 | Konten | Weitere Benutzer, Anmeldeoptionen (PIN, Fingerabdruck), E-Mail-Konten, Sicherung | fehlt | AccountsService, fprintd; Online-Dienste bewusst nicht |
 | Zeit und Sprache | Datum und Uhrzeit, Sprache und Region | vorhanden | |
@@ -121,16 +121,12 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 ## Reihenfolge für die Lücken
 
-1. Anzeige: Hauptbildschirm, Drehung, danach Nachtmodus (alle zuerst im
-   Compositor).
-2. Maus und Tastfeld: Linkshänder, Beschleunigungsprofil,
-   Scrollarten (Felder in `input.toml`, Auswertung im Compositor).
-3. Netzwerk: IP/DNS von Hand, automatisch verbinden, verstecktes Netzwerk,
+1. Netzwerk: IP/DNS von Hand, automatisch verbinden, verstecktes Netzwerk,
    VPN-Import.
-4. Benutzer: Konten anlegen und löschen, automatische Anmeldung.
-5. Tastatur: eigene Tastenkürzel, Compose-Taste; Tastaturhilfen (AccessX).
-6. Ton: Geräteprofil, Balance, Pegelanzeige, Testton.
-7. Info: Gerätenamen ändern; Datum: Zeit von Hand; Autostart.
-8. Drucker über IPP.
-9. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit
+2. Benutzer: Konten anlegen und löschen, automatische Anmeldung.
+3. Tastatur: eigene Tastenkürzel, Compose-Taste; Tastaturhilfen (AccessX).
+4. Ton: Geräteprofil, Balance, Pegelanzeige, Testton.
+5. Info: Gerätenamen ändern; Datum: Zeit von Hand; Autostart.
+6. Drucker über IPP.
+7. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit
    und im Compositor).

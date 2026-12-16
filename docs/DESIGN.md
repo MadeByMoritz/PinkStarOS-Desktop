@@ -339,7 +339,7 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
 
 | Crate | Inhalt |
 |---|---|
-| `crates/pinkstar-sysmon` | Prozesse, CPU, Speicher, Datenträger, Netz, Sensoren aus `/proc` und `/sys`, Abtastung auf Abruf |
+| `crates/pinkstar-sysmon` | Taskmanager: Prozesse, CPU, Speicher, Datenträger, Netz, Sensoren aus `/proc` und `/sys`, Abtastung auf Abruf; Dienste über systemd |
 | `crates/pinkstar-calc` | Rechner: exakte Brüche, wissenschaftliche Funktionen, Programmierer-Modus, Tastenautomat |
 | `crates/pinkstar-imageview` | Bildbetrachter: Dekodieren mit Speichergrenze, EXIF, verlustfreies Drehen, Ordner, Vorausladen, Zoom-Mathematik |
 | `crates/pinkstar-portal` | xdg-desktop-portal-Backend (`pinkstar-portal`), Dialoge über das Trait `DialogFrontend` |

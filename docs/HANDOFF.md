@@ -1,6 +1,6 @@
 # Stand und Weiterarbeit
 
-Stand 16.12.2026, abends. Sagt, was da ist, was ungeprüft ist und was als
+Stand 17.12.2026, nachts. Sagt, was da ist, was ungeprüft ist und was als
 Nächstes kommt. Regeln für Code stehen in [AGENTS.md](../AGENTS.md),
 Architektur in [DESIGN.md](DESIGN.md).
 
@@ -8,6 +8,7 @@ Orbit ist der Desktop von PinkStarOS: eigener Compositor (Smithay), eigene
 Shell, eigener Login-Manager, eigene Programme, alles in Rust mit eigenem
 Widget-Kit, Basis Debian 13. Auf dem Entwicklungs-Laptop läuft er als einziger
 Desktop; die Pakete kommen aus `dev/deb` ([PACKAGING.md](PACKAGING.md)).
+Installiert sind dort alle 24 Pakete vom 17.12.2026.
 
 Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 
@@ -37,6 +38,8 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
   Bildrate, Touchscreen, Grafiktablett
 - Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
 - Drehung, Hauptbildschirm und Nachtmodus
+- Mindestgrößen beim Kacheln, Dienste starten und stoppen im Taskmanager
+  (Kennwortabfrage über polkit)
 - Scrollen im Kreis an einem runden Touchpad, Wischgesten
 - HFS+ an einem echten Datenträger
 - Schulnetz mit 802.1X (gegen hostapd geprüft, nicht gegen die Schule)
@@ -45,6 +48,18 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
   in einem Namensraum: `/dev/rfkill` gilt für das ganze Gerät, der Versuch hat
   WLAN und Bluetooth abgeschaltet
 - Bildbetrachter: Hardwaredekodierung, Wechsel der Tonspur
+
+## Bekannte Fehler
+
+- `mzed` (MoritzEdit, eigenes Repo) fängt SIGHUP und SIGTERM ab, beendet sich
+  aber nicht und läuft ohne Terminal mit voller Last weiter. Komet räumt solche
+  Programme inzwischen ab; der Fehler selbst gehört in `mzed` behoben.
+- Nach dem Abmelden bleibt `at-spi2-registryd` (`--use-gnome-session`) stehen.
+  Damit hält logind die alte Sitzung offen (`loginctl list-sessions`).
+- `komet::zsh_prompt` und
+  `pinkstar-files::errors_are_reported_and_job_continues` schlagen auf dem
+  Laptop fehl, wenn die Tests aus einer root-Sitzung über einen
+  Nutzerwechsel laufen.
 
 ## Als Nächstes
 

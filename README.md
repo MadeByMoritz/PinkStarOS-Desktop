@@ -8,12 +8,15 @@ Orbit ist für PinkStarOS gemacht, Basis ist Debian 13. Quelltext und
 [Lizenz](LICENSE) sind offen, er lässt sich also auch anderswo einsetzen;
 geprüft wird er nur dort.
 
-Orbit ist im Aufbau und läuft täglich auf einem Laptop. Architektur, Crate-Wahl und Designsprache stehen in
-[docs/DESIGN.md](docs/DESIGN.md), Messwerte in
-[docs/PERFORMANCE.md](docs/PERFORMANCE.md), alle Farben der Oberfläche in
-[docs/COLORS.md](docs/COLORS.md).
-Stand und offene Arbeit stehen in
-[docs/HANDOFF.md](docs/HANDOFF.md).
+Orbit ist im Aufbau und läuft täglich auf einem Laptop.
+
+| Thema | Dokument |
+|---|---|
+| Stand, Ungeprüftes und offene Arbeit | [docs/HANDOFF.md](docs/HANDOFF.md) |
+| Architektur, Crate-Wahl, Designsprache | [docs/DESIGN.md](docs/DESIGN.md) |
+| Einstellungen im Vergleich mit GNOME und Windows | [docs/SETTINGS-PARITY.md](docs/SETTINGS-PARITY.md) |
+| Messwerte | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+| Farben der Oberfläche | [docs/COLORS.md](docs/COLORS.md) |
 
 ## Programme
 
@@ -21,6 +24,10 @@ Dateimanager, Einstellungen, Komet (Terminal), Taskmanager, Rechner und
 Bildbetrachter, der auch Videos abspielt. Dazu Anmeldung, Sperrbildschirm,
 Dateidialog und Rechteabfrage. Alles auf Deutsch und Englisch, umschaltbar ohne
 Neustart. Programme für X11, GTK und Qt laufen mit passendem Aussehen.
+
+Die eigenen Programme passen sich kleinen Fenstern an. Jedes hat eine
+Mindestgröße, die auch im Kachelmodus gilt, ebenso die Mindestgrößen fremder
+Programme.
 
 ## Installieren
 
@@ -64,9 +71,9 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Mod+Druck` | Bildschirmfoto des aktiven Fensters mit Rahmen |
 | `Shift+Druck` | Bereich mit der Maus aufziehen (Größe wird angezeigt), loslassen macht das Foto, `Esc` oder rechte Taste bricht ab |
 | `Mod+L` | Sperren (startet das Sperrprogramm, Standard `pinkstar-lock`) |
-| `Mod+K` | Bildschirm oder Fenster auf ein Display übertragen (Google Cast) |
+| `Mod+K` | Bildschirm oder Fenster auf ein Display übertragen: gespiegelt oder als zweiter Bildschirm (Google Cast, Miracast im Netz) |
 | `Strg+Shift+Esc` | Taskmanager |
-| `Mod` allein | Startmenü |
+| `Mod` allein | Startmenü: tippen sucht, `Enter` startet auch Befehle |
 | `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
 
 ### Maus
@@ -92,9 +99,19 @@ In `input.toml`:
 | `[keyboard] repeat_delay`, `repeat_rate` | Tastenwiederholung (ms, pro Sekunde) |
 | `[pointer] speed = 0.0` | Zeigergeschwindigkeit, -1.0 bis 1.0 |
 | `[pointer] touchpad_scroll` | Scrollen mit zwei Fingern: `pinkstaros` (wie Windows 11) oder `classic` |
-| `[pointer] natural_scroll`, `tap_to_click` | Mausrad umkehren, Antippen klickt (Touchpad) |
+| `[pointer] natural_scroll`, `wheel_speed` | Mausrad umkehren, Tempo des Mausrads |
+| `[pointer] left_handed`, `acceleration`, `middle_emulation`, `double_click_ms` | Linkshänder, Beschleunigung, beide Tasten als mittlere, Zeit für den Doppelklick |
+| `[pointer] tap_to_click` | Antippen klickt (Touchpad) |
+| `[touchpad] enabled` | `always`, `without-mouse` (aus, solange eine Maus steckt) oder `never` |
+| `[touchpad] circle_scroll` | Scrollen im Kreis am Rand: `automatic` (runde Touchpads), `on`, `off` |
+| `[touchpad] edge_scroll`, `scroll_speed`, `speed`, `click`, `tap_drag`, `drag_lock`, `disable_while_typing` | Rand statt zwei Finger, Tempo, Klickart, Ziehen, Ruhe beim Tippen |
+| `[gestures] three_left` … `four_down` | Wischen mit drei oder vier Fingern: eine Aktion wie bei `[keys]` |
 
-In `desktop.toml`: `[appearance] animations = false` schaltet Animationen aus,
+Alles davon steht auch in den Einstellungen unter „Maus und Touchpad“.
+
+In `desktop.toml`: `[night]` wärmt abends die Farben (`mode` = `off`,
+`schedule` oder `always`, `from`, `until`, `temperature` in Kelvin).
+`[appearance] animations = false` schaltet Animationen aus,
 `[idle] lock_after_minutes` und `screen_off_after_minutes` sperren bzw.
 schalten den Bildschirm nach so vielen Minuten ohne Eingabe ab (0 = nie).
 Jede Eingabe schaltet ihn wieder ein. Programme, die eine Inaktivitätssperre
@@ -124,7 +141,7 @@ In `compositor.toml`:
 | `[terminal] command = ["komet"]` | Programm für `Mod+Enter` |
 | `[cursor] theme`, `size` | Zeiger-Thema und -Größe |
 | `[lock] command = ["pinkstar-lock"]` | Sperrprogramm |
-| `[[output]]` mit `name`, `scale`, `x`, `y` | Skalierung und Anordnung pro Bildschirm |
+| `[[output]]` mit `name`, `scale`, `x`, `y`, `rotation`, `primary` | Skalierung, Anordnung, Drehung (0, 90, 180, 270) und Hauptbildschirm |
 | `[keys]` | Tastenbelegung, eine Zeile pro Kombination |
 
 Eine ältere `compositor.toml` mit `[input]` und `[animations]` wird beim
@@ -139,7 +156,7 @@ Bildschirm. Der Hintergrund wird in `background.toml` eingestellt.
 Aktionen für `[keys]`: `terminal`, `spawn <befehl>`, `close`, `fullscreen`,
 `maximize`, `minimize`, `unminimize`, `toggle-floating`, `toggle-tiling`,
 `keep-above`, `opacity <up|down>`, `focus|move|swap|resize <left|right|up|down>`,
-`focus-output|move-to-output <richtung>`, `desktop <1-9>`,
+`focus-output|move-to-output <richtung>`, `desktop <1-9|next|previous>`,
 `move-to-desktop <1-9>`, `screenshot`, `screenshot-window`,
 `screenshot-area`, `lock`, `screen-off`, `emit <name>`,
 `reload-config`, `quit`.

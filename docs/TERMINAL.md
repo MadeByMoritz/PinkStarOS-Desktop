@@ -57,7 +57,10 @@ Der Master ist nicht blockierend; Eingaben landen in einem Puffer von höchstens
 8 MiB, darüber hinaus wird Einfügen abgelehnt (`Backpressure`). Pro Lesen
 werden höchstens 1 MiB verarbeitet, damit Zeichnen und Eingabe drankommen.
 Beim Schließen bekommt die Prozessgruppe SIGHUP; ein kleiner Thread räumt das
-Kind ab, damit keine Zombies bleiben.
+Kind ab, damit keine Zombies bleiben (`hangup.rs`). Wer das Auflegen abfängt und
+trotzdem weiterläuft, bekommt nach 3 Sekunden SIGTERM und nach weiteren 3
+SIGKILL, auch im Vordergrund einer Shell. Wer es ignoriert (`nohup`), darf
+bleiben. Komet wartet darauf, bevor es sich selbst beendet.
 
 ## Emulation
 
