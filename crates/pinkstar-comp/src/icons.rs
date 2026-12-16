@@ -39,6 +39,22 @@ fn data_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// The desktop file that names `app_id` as its `StartupWMClass`, for
+/// programs whose file is called differently.
+fn by_wm_class(apps: &Path, app_id: &str) -> Option<PathBuf> {
+    let names_it = |line: &str| {
+        line.trim()
+            .strip_prefix("StartupWMClass=")
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case(app_id))
+    };
+    std::fs::read_dir(apps)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "desktop"))
+        .find(|p| std::fs::read_to_string(p).is_ok_and(|t| t.lines().any(names_it)))
+}
+
 /// `Icon=` and `Categories=` of the desktop file of an app id.
 fn desktop_entry(app_id: &str, dirs: &[PathBuf]) -> (Option<String>, Vec<String>) {
     let suffix = format!(".{app_id}.desktop");
@@ -48,14 +64,17 @@ fn desktop_entry(app_id: &str, dirs: &[PathBuf]) -> (Option<String>, Vec<String>
         let file = if direct.is_file() {
             Some(direct)
         } else {
-            std::fs::read_dir(&apps).ok().and_then(|entries| {
-                entries.filter_map(Result::ok).map(|e| e.path()).find(|p| {
-                    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                        n.to_ascii_lowercase()
-                            .ends_with(&suffix.to_ascii_lowercase())
+            std::fs::read_dir(&apps)
+                .ok()
+                .and_then(|entries| {
+                    entries.filter_map(Result::ok).map(|e| e.path()).find(|p| {
+                        p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                            n.to_ascii_lowercase()
+                                .ends_with(&suffix.to_ascii_lowercase())
+                        })
                     })
                 })
-            })
+                .or_else(|| by_wm_class(&apps, app_id))
         };
         let Some(text) = file.and_then(|f| std::fs::read_to_string(f).ok()) else {
             continue;
@@ -193,7 +212,12 @@ impl IconCache {
             let (icon, categories) = if app_id.is_empty() {
                 (None, Vec::new())
             } else {
-                desktop_entry(app_id, &dirs)
+                // Windows of a program with an id of their own, such as
+                // `komet-settings`, show the icon of the program.
+                match (desktop_entry(app_id, &dirs), app_id.rsplit_once('-')) {
+                    ((None, _), Some((program, _))) => desktop_entry(program, &dirs),
+                    (found, _) => found,
+                }
             };
             let pixmap = candidates(app_id, icon.as_deref(), &categories)
                 .into_iter()
@@ -220,6 +244,22 @@ mod tests {
         assert_eq!(c[1], (THEME, "utilities-terminal".to_owned()));
         assert!(c.iter().any(|x| *x == ("hicolor", "foot".to_owned())));
         assert_eq!(c.last(), Some(&(THEME, FALLBACK.to_owned())));
+    }
+
+    #[test]
+    fn a_program_is_found_by_its_window_class() {
+        let base = std::env::temp_dir().join(format!("pinkstar-class-{}", std::process::id()));
+        let apps = base.join("applications");
+        let _ = std::fs::create_dir_all(&apps);
+        let text = "[Desktop Entry]\nIcon=utilities-terminal\nStartupWMClass=komet\n";
+        let _ = std::fs::write(apps.join("pinkstaros-komet.desktop"), text);
+        let dirs = std::slice::from_ref(&base);
+        assert_eq!(
+            desktop_entry("komet", dirs).0.as_deref(),
+            Some("utilities-terminal")
+        );
+        assert_eq!(desktop_entry("comet", dirs).0, None);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
