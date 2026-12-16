@@ -9,7 +9,7 @@ Depends:
  libegl1,
  xkb-data,
 Recommends:
- foot | x-terminal-emulator,
+ pinkstaros-komet | x-terminal-emulator,
  pinkstaros-backgrounds,
  pinkstaros-fonts,
  pinkstaros-theme-cursors,

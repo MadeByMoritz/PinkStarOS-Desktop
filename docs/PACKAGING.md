@@ -120,8 +120,9 @@ Debian-Dienste, die der Desktop über D-Bus anspricht: `network-manager`,
 (in trixie ein eigenes Paket), `xdg-desktop-portal`, `xwayland`,
 `dbus-user-session`, `libpam-systemd`, `xdg-user-dirs`, `shared-mime-info`,
 `hicolor-icon-theme`, `fontconfig`, `chrony`.
-`Recommends`: `bluez-obexd`, `foot` (Standard-Terminal von Super+Enter, bis
-`pinkstaros-komet` existiert), `iio-sensor-proxy`, `libspa-0.2-bluetooth`,
+`pinkstaros-komet` stellt sich als `x-terminal-emulator` ein.
+
+`Recommends`: `bluez-obexd`, `iio-sensor-proxy`, `libspa-0.2-bluetooth`,
 `pipewire-alsa`, `rtkit`, `switcheroo-control`, `systemd-resolved`,
 `xdg-desktop-portal-gtk` (Rückfall für Portale, die `pinkstaros-portal` nicht anbietet),
 `xdg-utils`. Alle Namen sind per `apt-cache policy` in trixie geprüft.

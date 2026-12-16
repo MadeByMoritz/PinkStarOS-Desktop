@@ -101,7 +101,7 @@ In `compositor.toml`:
 | `[layout] gaps = 8` | Abstand zwischen Kacheln in Pixeln |
 | `[terminal] opacity = 0.95` | Deckkraft neuer Terminal-Fenster (`1.0` = deckend) |
 | `[terminal] app_ids = [...]` | Programme, die als Terminal gelten |
-| `[terminal] command = ["foot"]` | Programm für `Mod+Enter` |
+| `[terminal] command = ["komet"]` | Programm für `Mod+Enter` |
 | `[cursor] theme`, `size` | Zeiger-Thema und -Größe |
 | `[lock] command = ["pinkstar-lock"]` | Sperrprogramm |
 | `[[output]]` mit `name`, `scale`, `x`, `y` | Skalierung und Anordnung pro Bildschirm |

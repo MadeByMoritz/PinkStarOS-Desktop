@@ -5,6 +5,8 @@ Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+Provides:
+ x-terminal-emulator,
 Description: terminal emulator Komet of the PinkStarOS desktop
  Komet is the terminal emulator of PinkStarOS with tabs, scrollback and the
  Moritz Code font.

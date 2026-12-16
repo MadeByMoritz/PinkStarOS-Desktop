@@ -33,7 +33,6 @@ Recommends:
  fonts-noto-color-emoji,
  fonts-noto-core,
  fonts-symbola,
- foot,
  iio-sensor-proxy,
  libspa-0.2-bluetooth,
  pipewire-alsa,
