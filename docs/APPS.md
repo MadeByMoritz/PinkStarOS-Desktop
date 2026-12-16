@@ -52,12 +52,19 @@ dem weichen `RLIMIT_NOFILE`. `status`, `cmdline` und `cgroup` werden nur
 bei neuen Prozessen oder nach `exec` (Namenswechsel) gelesen. Puffer,
 Prozesseinträge und deren Zeichenketten werden wiederverwendet.
 
-Was die Oberfläche tun muss: einen Timer (etwa 1 s) betreiben und
-`sample_sections` mit den Teilen der sichtbaren Seite aufrufen, am besten
-in einem Worker-Thread (der `Sampler` ist `Send`), weil manche
-Sensortreiber langsam antworten; `AppResolver` einmal bauen und bei
-Änderungen des App-Index neu; Spalten über `view` sortieren; Fehler von
-`control` anzeigen.
+Das Fenster bietet Gruppen, Prozessbaum und Liste. Die Kopfzeile sortiert,
+die Suche prüft Name, PID und Befehl. Entf sendet SIGTERM. Das Kontextmenü
+bietet auch SIGKILL mit Rückfrage, Anhalten, Fortsetzen, Priorität,
+Datei anzeigen und Kopieren. Aktionen prüfen PID und Startzeit erneut.
+Der Sampler läuft bei sichtbarem Fenster einmal pro Sekunde im Arbeitsthread.
+Die Reihenfolge bleibt unter dem Zeiger stabil. Strg+Umschalt+Esc öffnet das Fenster.
+
+Auf „Leistung“ wählen Klick oder Pfeiltasten eine Ressource aus. Die Leertaste
+oder „Je Kern“ schaltet die CPU-Darstellung um. Die Diagramme zeigen die letzten
+60 Messpunkte im Sekundentakt. Bei Datenträgern und Netz zeigt die Fläche
+Lesen bzw. Empfang, die Linie Schreiben bzw. Versand. Zusätzlich zu
+`Sections::RESOURCES` liest die Seite Prozesse für die Anzahl und Dateisysteme
+für die Belegung, aber keine E/A-Daten einzelner Prozesse.
 
 Messwerte (Release, ThinkPad mit 8 Threads unter Last durch parallele
 Builds, `cargo run --release -p pinkstar-sysmon --example sysmon-bench --
@@ -119,9 +126,12 @@ API:
   `ArgumentCount`, `InvalidInteger`; englischer Text über `Display`, die
   Oberfläche übersetzt anhand der Variante.
 
-Was die Oberfläche tun muss: Tasten auf `Key` abbilden (Tastatur und
-Maus), `display`/`formula` zeichnen, einen Moduswechsel anbieten, Verlauf
-und Speicheranzeige aus `Calculator` lesen, Fehlermeldungen übersetzen.
+Das Fenster nutzt den Ausdruckseditor mit Vorschau im Arbeitsthread. Strg+1,
+Strg+2 und Strg+3 wählen Standard, Wissenschaftlich und Programmierer.
+Strg+A wechselt das Winkelmaß, Strg+U das Vorzeichen. Strg+H zeigt den
+Verlauf (Klick übernimmt, Rechtsklick kopiert). Strg+C kopiert das Ergebnis,
+Strg+V fügt einen Ausdruck ein. Strg+S/R/M/D/L entsprechen MS/MR/M+/M−/MC.
+Ansicht, Winkelmaß und Fenstergröße stehen in `calc.toml` im Zustandsordner.
 
 Messwerte: Alle Auswertungen in den Tests (auch `3248!`, `(1/3)^30000`,
 100 000 öffnende Klammern) enden in Millisekunden; Schachtelung ist auf
@@ -159,7 +169,7 @@ API:
   `allow_lossy`, sonst `ImageError::NeedsConfirmation(grund)`.
   Animationen, ICO und SVG werden nicht verändert. Atomisches Ersetzen,
   Dateirechte bleiben.
-- `Folder::open(datei)`: Bilder des Ordners in natürlicher Sortierung
+- `Folder::open(datei)`: Bilder, Videos und Musik des Ordners in natürlicher Sortierung
   (`NaturalKey` aus `pinkstar-files`), `next`/`previous` (wahlweise
   umlaufend), `neighbours(n)` für das Vorausladen, `refresh`,
   `remove_current`.
@@ -175,10 +185,23 @@ API:
   Bild und Zeitpunkt des nächsten Wechsels; Pause, Fortsetzen, Springen,
   Wiederholungen.
 
-Was die Oberfläche tun muss: `Events` in calloop einhängen, das Bild aus
-der passenden Mipmap-Stufe zeichnen, für Animationen einen Timer auf
-`next_change` stellen, Rückfragen zu `NeedsConfirmation` stellen und nach
-`save_edit` den Cache mit `Loader::forget` leeren.
+Das Fenster öffnet Dateien per Argument, Portal (Strg+O) und Ziehen.
+Pfeile oder Umschalt+Mausrad blättern. Mausrad zoomt, Ziehen verschiebt,
+Doppelklick wechselt zwischen Einpassen und 100 %. F oder F11 schaltet das
+Vollbild um, Esc verlässt es. Leertaste pausiert Animationen, F5 startet
+die Diaschau, I zeigt Bilddaten. R dreht, M spiegelt, Strg+S fragt vor dem
+Überschreiben nach. Entf verschiebt in den Papierkorb, Strg+Z holt die letzte
+Datei zurück. Strg+C kopiert die Datei als URI-Liste und den Pfad als Text.
+Die Oberfläche begrenzt dekodierte Bilder auf 192 MiB, den Cache auf 256 MiB.
+
+Videos und Musik laufen über GStreamer (playbin3 und appsink). Leertaste
+pausiert, Links und Rechts springen fünf Sekunden, Hoch und Runter regeln
+die Lautstärke, M schaltet stumm. Die Leiste bietet Zeit, Tempo, Tonspur
+und Untertitel. Im Vollbild verschwinden Leiste und Zeiger nach zwei Sekunden.
+Das Kit stellt eine eigene Wayland-Unterfläche (VideoPlane) bereit. Lineare
+XRGB-Puffer können bei passender Ankündigung direkt als DMA-BUF ankommen.
+Sonst dienen bis zu drei wl_shm-Puffer als Ausgabe. Die laufende Wiedergabe
+eines Videos hemmt den Leerlauf. Beispiel im Kit unter examples/video_plane.rs.
 
 Messwerte (Release, gleicher Rechner, Last durch parallele Builds;
 `cargo run --release -p pinkstar-imageview --example imageview-bench`,

@@ -14,6 +14,14 @@ default = ["tiff"]
 tiff = ["image/tiff"]
 
 [dependencies]
+gstreamer = "=0.25.4"
+gstreamer-app = "=0.25.2"
+gstreamer-video = "=0.25.4"
+gstreamer-allocators = "=0.25.4"
+pinkstar-picker = { path = "../pinkstar-picker" }
+pinkstar-kit.workspace = true
+pinkstar-i18n = { path = "../pinkstar-i18n" }
+pinkstar-settings = { path = "../pinkstar-settings" }
 pinkstar-files = { path = "../pinkstar-files" }
 pinkstar-xdg = { path = "../pinkstar-xdg" }
 image = { workspace = true, features = ["gif", "webp", "bmp", "ico"] }

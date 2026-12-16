@@ -35,6 +35,11 @@ pub trait ListModel: Any {
         None
     }
 
+    /// Relative emphasis of a numeric cell, from zero to one.
+    fn emphasis(&self, _row: usize, _column: usize) -> f32 {
+        0.0
+    }
+
     /// Dimmed rows: hidden files, cut items.
     fn dimmed(&self, row: usize) -> bool {
         let _ = row;

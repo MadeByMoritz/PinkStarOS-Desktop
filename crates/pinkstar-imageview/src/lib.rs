@@ -34,7 +34,7 @@ pub use decode::{
 };
 pub use error::{ImageError, LossReason, Result};
 pub use exif::Metadata;
-pub use folder::Folder;
+pub use folder::{is_media, Folder};
 pub use format::{from_name as format_from_name, sniff as sniff_format, Format};
 pub use image::RgbaImage;
 pub use loader::{Loaded, Loader};
@@ -43,3 +43,14 @@ pub use queue::Events;
 pub use save::{edit_bytes, save_edit, SaveMethod};
 pub use transform::{Edit, Orientation};
 pub use viewport::{fit_zoom, Viewport, ZoomMode, MAX_ZOOM, MIN_ZOOM, ZOOM_STEPS};
+/// English texts; German is the source language.
+pub const CATALOG_EN: &str = include_str!("../i18n/en.toml");
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn english_catalog_is_complete() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        pinkstar_i18n::check::assert_complete(&src, super::CATALOG_EN);
+    }
+}

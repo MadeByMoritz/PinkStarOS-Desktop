@@ -38,3 +38,7 @@ required-features = ["wayland"]
 
 [lints]
 workspace = true
+
+[[example]]
+name = "video_plane"
+required-features = ["wayland"]

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Name[de]=Rechner
+Comment=Calculate expressions and edit bits
+Comment[de]=Ausdrücke berechnen und Bits bearbeiten
+Exec=pinkstar-calc
+Icon=accessories-calculator
+Categories=Utility;Calculator;

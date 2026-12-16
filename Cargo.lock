@@ -908,6 +908,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "gstreamer-allocators"
+version = "0.25.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "58945dc4d271f16e99fdea35cdbb1161c6cbfa0db9b8511d4e4ccf34bd4e8ef9"
+dependencies = [
+ "glib",
+ "gstreamer",
+ "gstreamer-allocators-sys",
+ "libc",
+]
+
+[[package]]
+name = "gstreamer-allocators-sys"
+version = "0.25.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c56f6a624f91b9cffbfcab33ce87743836ab36a1d14c1bb743c4fc3849bbe7c"
+dependencies = [
+ "glib-sys",
+ "gobject-sys",
+ "gstreamer-sys",
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
 name = "gstreamer-app"
 version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1596,6 +1621,12 @@ dependencies = [
  "num-bigint",
  "num-integer",
  "num-traits",
+ "pinkstar-i18n",
+ "pinkstar-kit",
+ "pinkstar-settings",
+ "pinkstar-xdg",
+ "serde",
+ "toml",
 ]
 
 [[package]]
@@ -1729,9 +1760,17 @@ dependencies = [
 name = "pinkstar-imageview"
 version = "0.1.0"
 dependencies = [
+ "gstreamer",
+ "gstreamer-allocators",
+ "gstreamer-app",
+ "gstreamer-video",
  "image",
  "jpeg-decoder",
  "pinkstar-files",
+ "pinkstar-i18n",
+ "pinkstar-kit",
+ "pinkstar-picker",
+ "pinkstar-settings",
  "pinkstar-xdg",
  "png",
  "resvg",
@@ -1793,6 +1832,16 @@ dependencies = [
  "tracing-subscriber",
  "zbus",
  "zruntime",
+]
+
+[[package]]
+name = "pinkstar-picker"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "pinkstar-xdg",
+ "tracing",
+ "zbus",
 ]
 
 [[package]]
@@ -1897,6 +1946,7 @@ dependencies = [
  "pinkstar-ipc",
  "pinkstar-kit",
  "pinkstar-netd",
+ "pinkstar-picker",
  "pinkstar-settings",
  "pinkstar-system",
  "pinkstar-xdg",
@@ -1939,6 +1989,9 @@ name = "pinkstar-sysmon"
 version = "0.1.0"
 dependencies = [
  "pinkstar-files",
+ "pinkstar-i18n",
+ "pinkstar-kit",
+ "pinkstar-settings",
  "pinkstar-xdg",
  "rustix 1.1.6",
  "tempfile",

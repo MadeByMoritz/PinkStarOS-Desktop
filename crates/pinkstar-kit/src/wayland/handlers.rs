@@ -83,6 +83,11 @@ macro_rules! ignore_events {
 }
 
 ignore_events!(
+    super::video::WlSubcompositor,
+    super::video::WlSubsurface,
+    super::video::ZwpIdleInhibitorV1,
+    super::video::ZwpIdleInhibitManagerV1,
+    super::video::params::ZwpLinuxBufferParamsV1,
     WpViewporter,
     WpViewport,
     WpFractionalScaleManagerV1,
@@ -318,12 +323,23 @@ impl Runtime {
             return;
         };
         let icon = input::cursor_icon(shape);
+        let hidden = self
+            .seat
+            .as_ref()
+            .and_then(|s| s.pointer_focus)
+            .is_some_and(|(w, p)| p.is_none() && self.g.video.hidden == Some(w));
         let Some(seat) = &mut self.seat else {
             return;
         };
         let Some(pointer) = &seat.pointer else {
             return;
         };
+        if hidden {
+            if seat.cursor.is_some() && pointer.hide_cursor().is_ok() {
+                seat.cursor = None;
+            }
+            return;
+        }
         if seat.cursor != Some(icon) && pointer.set_cursor(&self.conn, icon).is_ok() {
             seat.cursor = Some(icon);
         }

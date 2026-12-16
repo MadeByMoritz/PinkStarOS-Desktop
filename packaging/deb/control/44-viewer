@@ -5,5 +5,10 @@ Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+ gstreamer1.0-plugins-base,
+ gstreamer1.0-plugins-good,
+ gstreamer1.0-plugins-bad,
+ gstreamer1.0-libav,
+ gstreamer1.0-pipewire,
 Description: image viewer of the PinkStarOS desktop
  Shows pictures with zoom, rotation and a slide show.

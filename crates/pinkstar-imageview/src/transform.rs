@@ -41,6 +41,9 @@ pub enum Edit {
     FlipHorizontal,
     /// Mirror top to bottom.
     FlipVertical,
+    /// Combined rotation and reflection, saved in a single pass.
+    Transpose,
+    Transverse,
 }
 
 impl Orientation {
@@ -117,6 +120,8 @@ impl Orientation {
             Edit::Rotate180 => Self::Rotate180,
             Edit::FlipHorizontal => Self::FlipHorizontal,
             Edit::FlipVertical => Self::FlipVertical,
+            Edit::Transpose => Self::Transpose,
+            Edit::Transverse => Self::Transverse,
         })
     }
 
