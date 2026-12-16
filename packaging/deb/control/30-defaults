@@ -1,5 +1,5 @@
 # requires: path:assets/cursors
-Package: pinkstaros-defaults
+Package: orbit-defaults
 Section: misc
 Architecture: all
 Multi-Arch: foreign
@@ -7,14 +7,18 @@ Depends:
  ${misc:Depends},
  chrony,
  locales,
- pinkstaros-theme-cursors,
+ orbit-theme-cursors,
 Recommends:
  systemd-resolved,
-Description: default settings of the PinkStarOS desktop
+Conflicts:
+ pinkstaros-defaults,
+Replaces:
+ pinkstaros-defaults,
+Description: default settings of the Orbit desktop
  System wide defaults of PinkStarOS, each as a drop-in that the
  administrator can override:
   - DNS over TLS through dns.moritzlabs.de (systemd-resolved),
   - time from the MoritzLabs NTP and NTS servers (chrony),
   - PinkStarOS as default cursor theme (x-cursor-theme alternative),
   - the German and the English locale, between which the settings switch.
- The GSettings defaults (themes, fonts) come with pinkstaros-theme-gtk-qt.
+ The GSettings defaults (themes, fonts) come with orbit-theme-gtk-qt.

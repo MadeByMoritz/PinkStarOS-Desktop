@@ -1,5 +1,5 @@
 # requires: bin:pinkstar-cast
-Package: pinkstaros-cast
+Package: orbit-cast
 Section: video
 Architecture: any
 Depends:
@@ -11,8 +11,12 @@ Depends:
  gstreamer1.0-plugins-good,
  pipewire,
 Enhances:
- pinkstaros-shell,
-Description: wireless displays for the PinkStarOS desktop
+ orbit-shell,
+Conflicts:
+ pinkstaros-cast,
+Replaces:
+ pinkstaros-cast,
+Description: wireless displays for the Orbit desktop
  Shows the screen or a single window, with sound, on televisions and
  projectors in the network that speak Google Cast. The panel opens the list
  of displays with Super+K.

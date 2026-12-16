@@ -2,10 +2,15 @@
 # Paketierung für Debian 13 „trixie“
 
 Der Desktop wird als Satz von `.deb`-Paketen für Debian 13 (amd64) gebaut:
-ein Paket pro Komponente plus das Metapaket `pinkstaros-desktop`. Gebaut und
+ein Paket pro Komponente plus das Metapaket `orbit-desktop`. Gebaut und
 getestet wird in Debian-13-Containern (incus), nicht auf dem
 Entwicklungsrechner (Ubuntu 24.04), weil dessen Bibliotheken andere Versionen
 haben.
+
+Bis Dezember 2026 hießen die Pakete `pinkstaros-*`. Die neuen ersetzen sie
+beim Installieren (`Conflicts` und `Replaces`). Umbenannt sind nur die Pakete:
+Programme, Desktop-Dateien, `/etc/pinkstaros` und `~/.config/pinkstaros`
+heißen weiter so, damit Einstellungen und Zuordnungen erhalten bleiben.
 
 ## Kurzfassung
 
@@ -65,7 +70,7 @@ gebaut und in `missing-packages.txt` als „noch nicht vorhanden“ geführt; es
 gibt keine leeren Pakete. Ein Workspace-Binary ohne Paket wird dort ebenfalls
 gemeldet (`dh_missing --list-missing`, kein Abbruch). Für eine neue App reicht
 das Binary im Workspace, wenn sein Name mit der Tabelle unten übereinstimmt;
-sonst `control/4x-<name>` und `debian/pinkstaros-<name>.install` anpassen.
+sonst `control/4x-<name>` und `debian/orbit-<name>.install` anpassen.
 Zeilen `# optional: <Glob> <Zielordner>` im Abschnitt nehmen Dateien auf,
 sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 `usr/share/applications/` oder D-Bus-Dienste der Shell. Jedes Programm in
@@ -75,37 +80,37 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 
 | Paket | Inhalt | Bedingung |
 |---|---|---|
-| `pinkstaros-compositor` | `pinkstar-comp`, `pinkstarctl`, Manpages | `bin:pinkstar-comp bin:pinkstarctl` |
-| `pinkstaros-login` | `/usr/sbin/pinkstar-greeterd`, `pinkstar-greeter-cli`, `pinkstar-auth`, PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:pinkstar-greeterd bin:pinkstar-greeter-cli bin:pinkstar-auth path:packaging/login` |
-| `pinkstaros-theme-icons` | `/usr/share/icons/PinkStarOS` (aus `xtask-assets icons`), Avatare in `/usr/share/pinkstaros/avatars` | `bin:xtask-assets path:assets/icons` |
-| `pinkstaros-theme-cursors` | `/usr/share/icons/PinkStarOS/cursors`, `cursor.theme`, Alternative `x-cursor-theme` (Priorität 30) | `bin:xtask-assets path:assets/cursors` |
-| `pinkstaros-backgrounds` | `/usr/share/backgrounds/pinkstaros/*.jpg` | `path:assets/backgrounds` |
-| `pinkstaros-fonts` | `/usr/share/fonts/truetype/pinkstaros/*.ttf`, fontconfig-Regel | `path:assets/fonts` |
-| `pinkstaros-portal` | `/usr/libexec/pinkstar-portal`, `.portal`, `pinkstaros-portals.conf`, D-Bus-Aktivierung, systemd-User-Unit (aus `packaging/portal`) | `bin:pinkstar-portal path:packaging/portal` |
-| `pinkstaros-theme-gtk-qt` | GTK-3-/GTK-4-/Kvantum-Themen (`xtask-assets themes`), `/etc/xdg`-Einstellungen, GSettings-Override, `environment.d` (Liste aus `packaging/themes/install.list`) | `bin:xtask-assets path:packaging/themes/install.list` |
-| `pinkstaros-defaults` | DNS, Zeit, Standard-Cursor | `path:assets/cursors` |
-| `pinkstaros-desktop` | Metapaket | immer |
-| `pinkstaros-session` | `pinkstar-session`, `/usr/share/wayland-sessions/pinkstaros.desktop`, `/etc/xdg/pinkstaros/session.toml` | `bin:pinkstar-session path:packaging/session` |
-| `pinkstaros-netd` | `/usr/libexec/pinkstar-netd`, D-Bus-Aktivierung und -Regeln, polkit-Aktionen, Unit (aus `packaging/netd`); zieht `systemd-resolved` nach | `bin:pinkstar-netd path:packaging/netd` |
-| `pinkstaros-polkit-agent` | `pinkstar-polkit-agent` | `bin:pinkstar-polkit-agent` |
-| `pinkstaros-files` | `pinkstar-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:pinkstar-files` |
-| `pinkstaros-settings` | `pinkstar-settings` | `bin:pinkstar-settings` |
-| `pinkstaros-shell` | `pinkstar-panel`, `pinkstar-notifyd` | `bin:pinkstar-panel bin:pinkstar-notifyd` |
-| `pinkstaros-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-lock` |
+| `orbit-compositor` | `pinkstar-comp`, `pinkstarctl`, Manpages | `bin:pinkstar-comp bin:pinkstarctl` |
+| `orbit-login` | `/usr/sbin/pinkstar-greeterd`, `pinkstar-greeter-cli`, `pinkstar-auth`, PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:pinkstar-greeterd bin:pinkstar-greeter-cli bin:pinkstar-auth path:packaging/login` |
+| `orbit-theme-icons` | `/usr/share/icons/PinkStarOS` (aus `xtask-assets icons`), Avatare in `/usr/share/pinkstaros/avatars` | `bin:xtask-assets path:assets/icons` |
+| `orbit-theme-cursors` | `/usr/share/icons/PinkStarOS/cursors`, `cursor.theme`, Alternative `x-cursor-theme` (Priorität 30) | `bin:xtask-assets path:assets/cursors` |
+| `orbit-backgrounds` | `/usr/share/backgrounds/pinkstaros/*.jpg` | `path:assets/backgrounds` |
+| `orbit-fonts` | `/usr/share/fonts/truetype/pinkstaros/*.ttf`, fontconfig-Regel | `path:assets/fonts` |
+| `orbit-portal` | `/usr/libexec/pinkstar-portal`, `.portal`, `pinkstaros-portals.conf`, D-Bus-Aktivierung, systemd-User-Unit (aus `packaging/portal`) | `bin:pinkstar-portal path:packaging/portal` |
+| `orbit-theme-gtk-qt` | GTK-3-/GTK-4-/Kvantum-Themen (`xtask-assets themes`), `/etc/xdg`-Einstellungen, GSettings-Override, `environment.d` (Liste aus `packaging/themes/install.list`) | `bin:xtask-assets path:packaging/themes/install.list` |
+| `orbit-defaults` | DNS, Zeit, Standard-Cursor | `path:assets/cursors` |
+| `orbit-desktop` | Metapaket | immer |
+| `orbit-session` | `pinkstar-session`, `/usr/share/wayland-sessions/pinkstaros.desktop`, `/etc/xdg/pinkstaros/session.toml` | `bin:pinkstar-session path:packaging/session` |
+| `orbit-netd` | `/usr/libexec/pinkstar-netd`, D-Bus-Aktivierung und -Regeln, polkit-Aktionen, Unit (aus `packaging/netd`); zieht `systemd-resolved` nach | `bin:pinkstar-netd path:packaging/netd` |
+| `orbit-polkit-agent` | `pinkstar-polkit-agent` | `bin:pinkstar-polkit-agent` |
+| `orbit-files` | `pinkstar-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:pinkstar-files` |
+| `orbit-settings` | `pinkstar-settings` | `bin:pinkstar-settings` |
+| `orbit-shell` | `pinkstar-panel`, `pinkstar-notifyd` | `bin:pinkstar-panel bin:pinkstar-notifyd` |
+| `orbit-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-lock` |
 
-Die Session-Datei kommt aus `pinkstaros-session` und startet
-`pinkstar-session`. `pinkstaros-lock` bringt `/etc/pam.d/pinkstar-lock` mit.
+Die Session-Datei kommt aus `orbit-session` und startet
+`pinkstar-session`. `orbit-lock` bringt `/etc/pam.d/pinkstar-lock` mit.
 
 ### Anmeldedienst
 
-`pinkstaros-login` braucht AccountsService (Kontenliste) und
-`pinkstaros-session`. Es legt per `systemd-sysusers` den Benutzer
+`orbit-login` braucht AccountsService (Kontenliste) und
+`orbit-session`. Es legt per `systemd-sysusers` den Benutzer
 `pinkstar-greeter` an und per `systemd-tmpfiles` `/var/lib/pinkstar-greeter`.
 Die Unit wird installiert, aber nicht aktiviert (`dh_installsystemd
 --no-enable`); `deb-systemd-invoke` startet keine deaktivierte Unit. Ein
 Upgrade stoppt den Dienst nicht (`--no-stop-on-upgrade`), weil damit alle
 daraus gestarteten Sitzungen endeten; Entfernen stoppt ihn. Einschalten ist
-ein bewusster Schritt (`/usr/share/doc/pinkstaros-login/README.Debian`):
+ein bewusster Schritt (`/usr/share/doc/orbit-login/README.Debian`):
 
     sudo systemctl enable --now pinkstar-greeterd.service
 
@@ -114,18 +119,18 @@ Systembenutzer nie automatisch wieder ab).
 
 ### Metapaket
 
-`Depends`: alle gebauten `pinkstaros-*` (`>= ${source:Version}`) und die
+`Depends`: alle gebauten `orbit-*` (`>= ${source:Version}`) und die
 Debian-Dienste, die der Desktop über D-Bus anspricht: `network-manager`,
 `bluez`, `pipewire`, `pipewire-pulse`, `wireplumber`, `upower`,
 `power-profiles-daemon`, `udisks2`, `accountsservice`, `polkitd`, `pkexec`
 (in trixie ein eigenes Paket), `xdg-desktop-portal`, `xwayland`,
 `dbus-user-session`, `libpam-systemd`, `xdg-user-dirs`, `shared-mime-info`,
 `hicolor-icon-theme`, `fontconfig`, `chrony`.
-`pinkstaros-komet` stellt sich als `x-terminal-emulator` ein.
+`orbit-komet` stellt sich als `x-terminal-emulator` ein.
 
 `Recommends`: `bluez-obexd`, `iio-sensor-proxy`, `libspa-0.2-bluetooth`,
 `pipewire-alsa`, `rtkit`, `switcheroo-control`, `systemd-resolved`,
-`xdg-desktop-portal-gtk` (Rückfall für Portale, die `pinkstaros-portal` nicht anbietet),
+`xdg-desktop-portal-gtk` (Rückfall für Portale, die `orbit-portal` nicht anbietet),
 `xdg-utils`. Alle Namen sind per `apt-cache policy` in trixie geprüft.
 
 Seat: `seatd` ist nicht nötig. `libseat1` (0.9.1) hängt von `seatd | logind`
@@ -135,7 +140,7 @@ Der Compositor öffnet `libEGL.so.1` per `dlopen` (Smithay), `dpkg-shlibdeps`
 sieht das nicht; `libegl1` steht deshalb von Hand in `Depends` (zieht
 `libegl-mesa0` und Mesa nach).
 
-### Voreinstellungen (`pinkstaros-defaults`)
+### Voreinstellungen (`orbit-defaults`)
 
 Alles als Drop-in, überschreibbar:
 
@@ -148,11 +153,11 @@ Alles als Drop-in, überschreibbar:
 Kvantum: In trixie ist `qt-style-kvantum` (1.1.4-3) das eigentliche Paket
 und enthält den Stil für Qt 5 und Qt 6; `qt5-style-kvantum` und
 `qt6-style-kvantum` sind nur Übergangspakete, die darauf verweisen.
-`pinkstaros-theme-gtk-qt` hängt deshalb von `qt-style-kvantum`,
+`orbit-theme-gtk-qt` hängt deshalb von `qt-style-kvantum`,
 `qt5-gtk-platformtheme` und `qt6-gtk-platformtheme` ab.
 
 Die GSettings-Voreinstellungen (GTK-, Icon- und Cursor-Thema, Schriften,
-dunkles Farbschema) liefert `pinkstaros-theme-gtk-qt` mit
+dunkles Farbschema) liefert `orbit-theme-gtk-qt` mit
 `90_pinkstaros-theme.gschema.override` aus `packaging/themes`; eine zweite
 Override-Datei mit denselben Schlüsseln gibt es nicht.
 
@@ -210,8 +215,8 @@ Infos oder pedantischen Befunde. Zwei Infos sind mit Begründung überschrieben
 - `hardening-no-fortify-functions` (Compositor, Login, Portal): Rust erzeugt keine
   `*_chk`-Varianten der glibc-Funktionen; relro/now/PIE sind gesetzt
   (`RUSTFLAGS` aus `dpkg-buildflags`).
-- `font-in-non-font-package` (`pinkstaros-fonts`): der Name folgt dem
-  Schema `pinkstaros-*` statt `fonts-*`; das Paket liegt in Section `fonts`.
+- `font-in-non-font-package` (`orbit-fonts`): der Name folgt dem
+  Schema `orbit-*` statt `fonts-*`; das Paket liegt in Section `fonts`.
 
 Kein `-dbgsym`: Das Release-Profil entfernt die Debug-Infos schon
 (`strip = "debuginfo"`).
@@ -309,16 +314,16 @@ Testdateien des Testbenutzers.
 
 | Paket | .deb | installiert |
 |---|---|---|
-| `pinkstaros-compositor` (amd64) | 3,3 MiB | 11,6 MiB |
-| `pinkstaros-login` (amd64) | 1,1 MiB | 4,1 MiB |
-| `pinkstaros-portal` (amd64) | 1,0 MiB | 3,2 MiB |
-| `pinkstaros-theme-gtk-qt` | 64 KiB | 0,8 MiB |
-| `pinkstaros-theme-icons` | 17,4 MiB | 32,6 MiB |
-| `pinkstaros-theme-cursors` | 0,3 MiB | 4,6 MiB |
-| `pinkstaros-backgrounds` | 23,3 MiB | 28,9 MiB |
-| `pinkstaros-fonts` | 0,2 MiB | 0,9 MiB |
-| `pinkstaros-defaults` | 25 KiB | 56 KiB |
-| `pinkstaros-desktop` | 24 KiB | 41 KiB |
+| `orbit-compositor` (amd64) | 3,3 MiB | 11,6 MiB |
+| `orbit-login` (amd64) | 1,1 MiB | 4,1 MiB |
+| `orbit-portal` (amd64) | 1,0 MiB | 3,2 MiB |
+| `orbit-theme-gtk-qt` | 64 KiB | 0,8 MiB |
+| `orbit-theme-icons` | 17,4 MiB | 32,6 MiB |
+| `orbit-theme-cursors` | 0,3 MiB | 4,6 MiB |
+| `orbit-backgrounds` | 23,3 MiB | 28,9 MiB |
+| `orbit-fonts` | 0,2 MiB | 0,9 MiB |
+| `orbit-defaults` | 25 KiB | 56 KiB |
+| `orbit-desktop` | 24 KiB | 41 KiB |
 
-Ein frisches Debian 13 mit `pinkstaros-desktop` samt Empfehlungen belegt
+Ein frisches Debian 13 mit `orbit-desktop` samt Empfehlungen belegt
 1,25 GiB (alle installierten Pakete im Container).

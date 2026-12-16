@@ -1,12 +1,17 @@
 # requires: bin:pinkstar-files
+# optional: packaging/files/org.freedesktop.FileManager1.service usr/share/dbus-1/services/
 # optional: packaging/files/pinkstaros-files.desktop usr/share/applications/
 # optional: packaging/files/pinkstaros-mzed.desktop usr/share/applications/
 # optional: packaging/files/pinkstaros-mimeapps.list usr/share/applications/
-Package: pinkstaros-files
+Package: orbit-files
 Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
-Description: file manager of the PinkStarOS desktop
+Conflicts:
+ pinkstaros-files,
+Replaces:
+ pinkstaros-files,
+Description: file manager of the Orbit desktop
  File manager with tabs, trash, drives, search and thumbnails. It is the
- default handler for folders in the PinkStarOS session.
+ default handler for folders in the Orbit session.

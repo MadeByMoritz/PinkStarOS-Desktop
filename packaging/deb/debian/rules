@@ -25,11 +25,11 @@ STAGE = debian/tmp
 # Packages of this build; the generator leaves out those whose programs or
 # files do not exist yet.
 PACKAGES := $(shell dh_listpackages)
-LOGIN = $(filter pinkstaros-login,$(PACKAGES))
-LOCK = $(filter pinkstaros-lock,$(PACKAGES))
-NETD = $(filter pinkstaros-netd,$(PACKAGES))
-FONTS = $(filter pinkstaros-fonts,$(PACKAGES))
-GTKQT = $(filter pinkstaros-theme-gtk-qt,$(PACKAGES))
+LOGIN = $(filter orbit-login,$(PACKAGES))
+LOCK = $(filter orbit-lock,$(PACKAGES))
+NETD = $(filter orbit-netd,$(PACKAGES))
+FONTS = $(filter orbit-fonts,$(PACKAGES))
+GTKQT = $(filter orbit-theme-gtk-qt,$(PACKAGES))
 
 %:
 	dh $@
@@ -109,8 +109,8 @@ ifneq (,$(NETD))
 	# Started over D-Bus, never by the package.
 	dh_installsystemd -p$(NETD) --name=pinkstar-netd --no-enable --no-start --no-stop-on-upgrade
 endif
-ifneq (,$(filter pinkstaros-drives,$(PACKAGES)))
-	dh_installsystemd -ppinkstaros-drives --name=pinkstar-usb-links
+ifneq (,$(filter orbit-drives,$(PACKAGES)))
+	dh_installsystemd -porbit-drives --name=pinkstar-usb-links
 endif
 	dh_installsystemd --remaining-packages
 

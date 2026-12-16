@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-MOL-1.0
-# Generates the debian/ directory of the PinkStarOS desktop from the data in
+# Generates the debian/ directory of the Orbit desktop from the data in
 # packaging/deb/:
 #
 #   control/00-source       source stanza
@@ -95,7 +95,7 @@ for f in "$data"/control/[0-9]*-*; do
         find "$deb" -maxdepth 1 -name "$pkg.*" -exec rm -f {} +
         continue
     fi
-    [ "$pkg" = pinkstaros-desktop ] || built="$built $pkg"
+    [ "$pkg" = orbit-desktop ] || built="$built $pkg"
     { echo; stanza "$f"; } >>"$stanzas"
 done
 
@@ -138,7 +138,7 @@ done
 # dh_install keeps file names, so source and target must share them.
 themes_list=$src/packaging/themes/install.list
 case " $built " in
-    *" pinkstaros-theme-gtk-qt "*)
+    *" orbit-theme-gtk-qt "*)
         grep -v '^[[:space:]]*\(#\|$\)' "$themes_list" | while read -r from to; do
             from=${from%/}
             to=${to%/}
@@ -148,7 +148,7 @@ case " $built " in
                 exit 1
             fi
             echo "$from $(dirname "$to")/"
-        done >"$deb/pinkstaros-theme-gtk-qt.install"
+        done >"$deb/orbit-theme-gtk-qt.install"
         ;;
 esac
 
@@ -182,14 +182,14 @@ done
 
 date=${PINKSTAR_DEB_DATE:-$(date -R)}
 cat >"$deb/changelog" <<EOF
-pinkstaros-desktop ($version) trixie; urgency=medium
+orbit-desktop ($version) trixie; urgency=medium
 
-  * Build of the PinkStarOS desktop $workspace_version from the repository.
+  * Build of the Orbit desktop $workspace_version from the repository.
 
  -- $(sed -n 's/^Maintainer: *//p' "$data/control/00-source")  $date
 EOF
 
-echo "debian/ erzeugt: $(echo "$built pinkstaros-desktop" | wc -w) Pakete, Version $version"
+echo "debian/ erzeugt: $(echo "$built orbit-desktop" | wc -w) Pakete, Version $version"
 if [ -s "$missing_file" ]; then
     echo "Nicht gebaut:"
     sed 's/^/  /' "$missing_file"

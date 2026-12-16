@@ -1,9 +1,9 @@
 # requires: bin:pinkstar-sysmon
 # optional: packaging/sysmon/*.desktop usr/share/applications/
-Package: pinkstaros-sysmon
+Package: orbit-sysmon
 Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
-Description: system monitor of the PinkStarOS desktop
+Description: system monitor of the Orbit desktop
  Shows processes, processor, memory, disks, network and sensors.

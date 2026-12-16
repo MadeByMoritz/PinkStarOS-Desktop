@@ -1,7 +1,7 @@
 # requires: bin:pinkstar-comp bin:pinkstarctl
 # Smithay opens libEGL.so.1 with dlopen (GLES renderer), so dpkg-shlibdeps
 # cannot see it: libegl1 is listed by hand.
-Package: pinkstaros-compositor
+Package: orbit-compositor
 Architecture: any
 Depends:
  ${misc:Depends},
@@ -9,16 +9,20 @@ Depends:
  libegl1,
  xkb-data,
 Recommends:
- pinkstaros-komet | x-terminal-emulator,
- pinkstaros-backgrounds,
- pinkstaros-fonts,
- pinkstaros-theme-cursors,
- pinkstaros-theme-icons,
+ orbit-komet | x-terminal-emulator,
+ orbit-backgrounds,
+ orbit-fonts,
+ orbit-theme-cursors,
+ orbit-theme-icons,
  xwayland,
 Suggests:
- pinkstaros-desktop,
-Description: Wayland compositor of the PinkStarOS desktop
- pinkstar-comp is the Wayland compositor of PinkStarOS: outputs, input,
+ orbit-desktop,
+Conflicts:
+ pinkstaros-compositor,
+Replaces:
+ pinkstaros-compositor,
+Description: Wayland compositor of the Orbit desktop
+ pinkstar-comp is the Wayland compositor of the Orbit desktop: outputs, input,
  window management with free placement and tiling, server side decorations,
  backgrounds and an IPC socket. It runs on DRM/KMS through libseat (logind
  or seatd) and has a headless mode for tests and screenshots.

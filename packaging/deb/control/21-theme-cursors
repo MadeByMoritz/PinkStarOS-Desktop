@@ -1,5 +1,5 @@
 # requires: bin:xtask-assets path:assets/cursors
-Package: pinkstaros-theme-cursors
+Package: orbit-theme-cursors
 Section: graphics
 Architecture: all
 Multi-Arch: foreign
@@ -7,7 +7,11 @@ Depends:
  ${misc:Depends},
 Provides:
  x-cursor-theme,
-Description: mouse cursor theme of the PinkStarOS desktop
+Conflicts:
+ pinkstaros-theme-cursors,
+Replaces:
+ pinkstaros-theme-cursors,
+Description: mouse cursor theme of the Orbit desktop
  White and pink Xcursor theme of PinkStarOS in 24, 32, 48, 64 and 96 pixels,
  with the rotating PinkStar as busy cursor. The theme registers itself as an
  x-cursor-theme alternative.

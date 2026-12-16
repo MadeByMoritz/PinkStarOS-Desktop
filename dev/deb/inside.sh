@@ -111,20 +111,20 @@ package() {
     work=${WORK:-$HOME/deb-work}
     rm -rf "$work"
     mkdir -p "$work"
-    log "Quellbaum nach $work/pinkstaros-desktop"
+    log "Quellbaum nach $work/orbit-desktop"
     rsync -a --delete --exclude /target --exclude /dist --exclude /.git \
-        "$SRC/" "$work/pinkstaros-desktop/"
-    "$SRC/dev/deb/gen-debian.sh" "$work/pinkstaros-desktop" "$work/pinkstaros-desktop/debian"
+        "$SRC/" "$work/orbit-desktop/"
+    "$SRC/dev/deb/gen-debian.sh" "$work/orbit-desktop" "$work/orbit-desktop/debian"
     log "dpkg-buildpackage"
     # The source tree has no .git; cargo needs no network (fetch ran
     # before, debian/rules builds with --offline).
-    (cd "$work/pinkstaros-desktop" &&
+    (cd "$work/orbit-desktop" &&
         DEB_BUILD_OPTIONS="${DEB_BUILD_OPTIONS:-nocheck} parallel=$JOBS" \
             dpkg-buildpackage -us -uc -b)
     mkdir -p "$OUT"
     rm -f "$OUT"/*.deb "$OUT"/*.buildinfo "$OUT"/*.changes
     cp "$work"/*.deb "$work"/*.buildinfo "$work"/*.changes "$OUT/"
-    cp "$work/pinkstaros-desktop/debian/missing-packages.txt" "$OUT/"
+    cp "$work/orbit-desktop/debian/missing-packages.txt" "$OUT/"
     log "lintian"
     # lintian fails on errors only (default --fail-on error); warnings,
     # infos and pedantic tags are listed and explained in docs/PACKAGING.md.

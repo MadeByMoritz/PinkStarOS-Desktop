@@ -1,4 +1,4 @@
-# Time servers of the PinkStarOS desktop (package pinkstaros-defaults).
+# Time servers of the PinkStarOS desktop (package orbit-defaults).
 # chrony reads every *.sources file in /etc/chrony/sources.d/. Edit or
 # delete this file to change them, then `chronyc reload sources`.
 server 1.ntp.moritzlabs.de iburst

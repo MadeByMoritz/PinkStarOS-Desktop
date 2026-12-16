@@ -1,5 +1,5 @@
 # requires: bin:pinkstar-netd path:packaging/netd
-Package: pinkstaros-netd
+Package: orbit-netd
 Section: net
 Architecture: any
 Depends:
@@ -9,9 +9,13 @@ Depends:
  polkitd,
  systemd-resolved,
 Enhances:
- pinkstaros-settings,
- pinkstaros-shell,
-Description: Wi-Fi of the PinkStarOS desktop without NetworkManager
+ orbit-settings,
+ orbit-shell,
+Conflicts:
+ pinkstaros-netd,
+Replaces:
+ pinkstaros-netd,
+Description: Wi-Fi of the Orbit desktop without NetworkManager
  Lets the panel and the settings of PinkStarOS show and choose Wi-Fi networks
  when the interface is run by wpa_supplicant without NetworkManager: from
  /etc/network/interfaces as the Debian installer sets it up, from

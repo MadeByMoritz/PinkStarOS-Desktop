@@ -1,4 +1,4 @@
-# The package name follows the pinkstaros-* scheme of the desktop instead of
+# The package name follows the orbit-* scheme of the desktop instead of
 # fonts-*; it is in section fonts and only contains fonts and their
 # fontconfig rule.
 font-in-non-font-package [usr/share/fonts/truetype/pinkstaros/*]

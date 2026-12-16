@@ -1,11 +1,15 @@
 # requires: bin:pinkstar-lock path:packaging/login
 # optional: packaging/lock/*.desktop usr/share/applications/
-Package: pinkstaros-lock
+Package: orbit-lock
 Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  libpam-runtime,
- pinkstaros-compositor (= ${binary:Version}),
-Description: lock screen of the PinkStarOS desktop
+ orbit-compositor (= ${binary:Version}),
+Conflicts:
+ pinkstaros-lock,
+Replaces:
+ pinkstaros-lock,
+Description: lock screen of the Orbit desktop
  Locks the session and asks for the password through PAM before it unlocks.

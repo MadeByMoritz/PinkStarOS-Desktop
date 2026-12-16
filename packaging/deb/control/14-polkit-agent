@@ -1,10 +1,14 @@
 # requires: bin:pinkstar-polkit-agent
-Package: pinkstaros-polkit-agent
+Package: orbit-polkit-agent
 Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  polkitd,
-Description: polkit authentication agent of the PinkStarOS desktop
+Conflicts:
+ pinkstaros-polkit-agent,
+Replaces:
+ pinkstaros-polkit-agent,
+Description: polkit authentication agent of the Orbit desktop
  Asks for the password when a program needs administrator rights through
  polkit (for example pkexec).

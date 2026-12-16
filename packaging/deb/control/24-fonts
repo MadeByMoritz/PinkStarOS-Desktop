@@ -1,12 +1,16 @@
 # requires: path:assets/fonts
-Package: pinkstaros-fonts
+Package: orbit-fonts
 Section: fonts
 Architecture: all
 Multi-Arch: foreign
 Depends:
  ${misc:Depends},
  fontconfig,
-Description: Moritz fonts of the PinkStarOS desktop
+Conflicts:
+ pinkstaros-fonts,
+Replaces:
+ pinkstaros-fonts,
+Description: Moritz fonts of the Orbit desktop
  Moritz Beat (user interface), Moritz Pulse (headings) and Moritz Code
  (terminal and code) in TrueType format, with a fontconfig rule that makes
  Moritz Beat the preferred sans-serif and Moritz Code the preferred

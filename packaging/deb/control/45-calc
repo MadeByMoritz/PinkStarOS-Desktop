@@ -1,9 +1,9 @@
 # requires: bin:pinkstar-calc
 # optional: packaging/calc/*.desktop usr/share/applications/
-Package: pinkstaros-calc
+Package: orbit-calc
 Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
-Description: calculator of the PinkStarOS desktop
+Description: calculator of the Orbit desktop
  Desktop calculator.

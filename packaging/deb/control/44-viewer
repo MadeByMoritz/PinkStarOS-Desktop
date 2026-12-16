@@ -1,6 +1,6 @@
 # requires: bin:pinkstar-imageview
 # optional: packaging/imageview/*.desktop usr/share/applications/
-Package: pinkstaros-viewer
+Package: orbit-viewer
 Architecture: any
 Depends:
  ${misc:Depends},
@@ -10,5 +10,5 @@ Depends:
  gstreamer1.0-plugins-bad,
  gstreamer1.0-libav,
  gstreamer1.0-pipewire,
-Description: image viewer of the PinkStarOS desktop
+Description: image viewer of the Orbit desktop
  Shows pictures with zoom, rotation and a slide show.

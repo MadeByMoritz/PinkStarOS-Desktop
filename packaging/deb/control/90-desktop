@@ -1,6 +1,6 @@
-# The generator replaces @OWN_PACKAGES@ with every pinkstaros-* package of
+# The generator replaces @OWN_PACKAGES@ with every orbit-* package of
 # this build. Debian services the desktop talks to over D-Bus follow.
-Package: pinkstaros-desktop
+Package: orbit-desktop
 Section: metapackages
 Architecture: all
 Multi-Arch: foreign
@@ -41,8 +41,12 @@ Recommends:
  systemd-resolved,
  xdg-desktop-portal-gtk,
  xdg-utils,
-Description: PinkStarOS desktop (metapackage)
- Installs the complete PinkStarOS desktop: compositor, login, themes, fonts,
+Conflicts:
+ pinkstaros-desktop,
+Replaces:
+ pinkstaros-desktop,
+Description: Orbit desktop (metapackage)
+ Installs the complete Orbit desktop: compositor, login, themes, fonts,
  backgrounds, default settings and the applications, together with the
  Debian services the desktop uses over D-Bus (NetworkManager, BlueZ,
  PipeWire, UPower, power-profiles-daemon, UDisks2, AccountsService, polkit,
