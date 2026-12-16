@@ -26,6 +26,8 @@ const SWITCH_CELL: Size = Size::new(15.0, 24.0);
 const TASK_HEIGHT: f32 = 32.0;
 const TASK_MAX: f32 = 200.0;
 const TASK_MIN_LABEL: f32 = 96.0;
+/// Width of an entry without its title.
+const TASK_ICON_ONLY: f32 = 32.0;
 const TASK_GAP: f32 = 4.0;
 /// Width of the page indicator (arrow, dot, arrow).
 const PAGER: f32 = 18.0;
@@ -237,6 +239,8 @@ pub struct TaskList {
     pressed: Option<(usize, MouseButton)>,
     /// When each urgent window started pulsing.
     urgent_since: Vec<(u64, Instant)>,
+    /// Entries show their icon only.
+    icons_only: bool,
 }
 
 /// Slot of the page indicator in hit tests.
@@ -245,6 +249,16 @@ const PAGER_SLOT: usize = usize::MAX;
 impl TaskList {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Show window titles, or only the icons.
+    pub fn set_titles(&mut self, cx: &mut Cx<'_>, titles: bool) {
+        if self.icons_only == titles {
+            self.icons_only = !titles;
+            self.fit = None;
+            cx.request_layout();
+            cx.request_paint();
+        }
     }
 
     pub fn tasks(&self) -> &[TaskView] {
@@ -277,14 +291,12 @@ impl TaskList {
     }
 
     fn fit(&self, w: f32) -> TaskPages {
-        page_tasks(
-            self.tasks.len(),
-            w,
-            TASK_MAX,
-            TASK_MIN_LABEL,
-            PAGER,
-            TASK_GAP,
-        )
+        let (max, min) = if self.icons_only {
+            (TASK_ICON_ONLY, TASK_ICON_ONLY)
+        } else {
+            (TASK_MAX, TASK_MIN_LABEL)
+        };
+        page_tasks(self.tasks.len(), w, max, min, PAGER, TASK_GAP)
     }
 
     /// The page in view and how many there are.
@@ -419,7 +431,7 @@ impl TaskList {
             16.0,
         );
         draw_icon(p, icon, &t.icon, opacity);
-        {
+        if !self.icons_only {
             let tr = Rect::new(
                 icon.right() + 6.0,
                 r.y + shift,
@@ -921,6 +933,8 @@ impl Widget for PanelRoot {
         let [switcher, tasks, search, orb, right, strip] = kids[..] else {
             return;
         };
+        let search_shown = !cx.props(search).hidden;
+        let switcher_shown = !cx.props(switcher).hidden;
         let bar = Rect::new(rect.x, rect.bottom() - BAR_HEIGHT, rect.w, BAR_HEIGHT);
         let mid = |h: f32| bar.y + ((BAR_HEIGHT - h) / 2.0).round();
         let orb_r = Rect::new(
@@ -937,12 +951,18 @@ impl Widget for PanelRoot {
             SEARCH_HEIGHT,
         );
         cx.place(search, search_r);
-        self.search = Some(search_r);
+        self.search = search_shown.then_some(search_r);
         let strip_r = Rect::new(bar.right() - STRIP, bar.y, STRIP, BAR_HEIGHT);
         cx.place(strip, strip_r);
         let rs = cx.measure(right, Size::new(f32::INFINITY, BAR_HEIGHT));
         let ss = cx.measure(switcher, Size::new(f32::INFINITY, BAR_HEIGHT));
-        let sw_r = Rect::new(orb_r.right() + 10.0, mid(ss.h), ss.w, ss.h);
+        // A hidden switcher leaves no gap: the status area may come up to
+        // the start button.
+        let sw_r = if switcher_shown {
+            Rect::new(orb_r.right() + 10.0, mid(ss.h), ss.w, ss.h)
+        } else {
+            Rect::new(orb_r.right(), mid(0.0), 0.0, 0.0)
+        };
         cx.place(switcher, sw_r);
         let right_x = (strip_r.x - 4.0 - rs.w).max(sw_r.right() + 8.0);
         cx.place(
@@ -950,7 +970,9 @@ impl Widget for PanelRoot {
             Rect::new(right_x, bar.y, strip_r.x - 4.0 - right_x, BAR_HEIGHT),
         );
         let tx = bar.x + 6.0;
-        let tw = (search_r.x - 12.0 - tx).max(0.0);
+        // Without the search field the window list runs up to the button.
+        let tasks_end = if search_shown { search_r.x } else { orb_r.x };
+        let tw = (tasks_end - 12.0 - tx).max(0.0);
         cx.place(tasks, Rect::new(tx, bar.y, tw, BAR_HEIGHT));
     }
 

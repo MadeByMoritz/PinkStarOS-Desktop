@@ -124,7 +124,8 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
         start.env.clone(),
         terminal,
     );
-    let panel = start.panel(Box::new(backend), &start.base);
+    let mut panel = start.panel(Box::new(backend), &start.base);
+    panel.set_user_source(Box::new(pinkstar_shell::user::current_user));
     let store = Store::from_base(&start.base);
     let st: Shared = Rc::new(RefCell::new(State {
         panel,

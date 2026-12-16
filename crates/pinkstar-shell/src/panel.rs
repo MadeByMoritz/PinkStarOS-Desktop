@@ -53,12 +53,25 @@ pub struct UserInfo {
     pub avatar: Option<PathBuf>,
 }
 
+/// When the picture of `user` was last written; a new picture under the
+/// same path (`~/.face`) shows up as a new stamp.
+fn avatar_stamp(user: &UserInfo) -> Option<std::time::SystemTime> {
+    let path = user.avatar.as_deref()?;
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
 /// The settings the panel follows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PanelSettings {
     pub clock_24h: bool,
     pub clock_seconds: bool,
     pub clock_date: bool,
+    /// The search field next to the start button.
+    pub show_search: bool,
+    /// The desktop switcher next to the start button.
+    pub show_desktops: bool,
+    /// Titles in the window list.
+    pub task_titles: bool,
     pub animations: bool,
     pub keyboard_layouts: Vec<String>,
     pub terminal: String,
@@ -71,6 +84,9 @@ impl Default for PanelSettings {
             clock_24h: true,
             clock_seconds: false,
             clock_date: true,
+            show_search: true,
+            show_desktops: true,
+            task_titles: true,
             animations: true,
             keyboard_layouts: Vec::new(),
             terminal: String::new(),
@@ -164,6 +180,10 @@ pub struct Panel {
     base: BaseDirs,
     settings: PanelSettings,
     user: UserInfo,
+    user_stamp: Option<std::time::SystemTime>,
+    /// Reads the account again when the start menu opens; `None` keeps
+    /// the user given at start (tests, previews).
+    user_source: Option<Box<dyn Fn() -> UserInfo>>,
     tasks: TaskModel,
     start: StartModel,
     /// All desktop entries including hidden ones, for window icons.
@@ -266,6 +286,8 @@ impl Panel {
         Self {
             backend,
             settings,
+            user_stamp: avatar_stamp(&user),
+            user_source: None,
             user,
             tasks: TaskModel::new(output),
             start,
@@ -399,6 +421,7 @@ impl Panel {
             status: status_ids,
             clock,
         });
+        self.apply_bar_options(s);
         self.refresh_bar(s);
         self.refresh_clock(s, Instant::now());
     }
@@ -412,6 +435,25 @@ impl Panel {
         self.refresh_tasks(s);
         self.refresh_status(s);
         self.refresh_tray(s);
+    }
+
+    /// Shows or hides the optional parts of the bar as the settings say.
+    fn apply_bar_options(&mut self, s: &mut dyn Surfaces) {
+        let Some(bar) = &self.bar else {
+            return;
+        };
+        let parts = bar.parts;
+        let (search, desktops, titles) = (
+            self.settings.show_search,
+            self.settings.show_desktops,
+            self.settings.task_titles,
+        );
+        let Some(app) = self.bar_app(s) else {
+            return;
+        };
+        app.update_props(parts.search, |p| p.hidden = !search);
+        app.update_props(parts.switcher, |p| p.hidden = !desktops);
+        app.with_widget::<TaskList, _>(parts.tasks, |w, cx| w.set_titles(cx, titles));
     }
 
     fn refresh_tasks(&mut self, s: &mut dyn Surfaces) {
@@ -608,12 +650,19 @@ impl Panel {
         }
     }
 
+    /// Follow the account: `source` is asked whenever the start menu
+    /// opens, so a new name or picture shows without a restart.
+    pub fn set_user_source(&mut self, source: Box<dyn Fn() -> UserInfo>) {
+        self.user_source = Some(source);
+    }
+
     pub fn set_settings(&mut self, s: &mut dyn Surfaces, settings: PanelSettings) {
         let clock_changed = settings.clock_24h != self.settings.clock_24h
             || settings.clock_seconds != self.settings.clock_seconds
             || settings.clock_date != self.settings.clock_date;
         let anim = settings.animations != self.settings.animations;
         self.settings = settings;
+        self.apply_bar_options(s);
         if anim {
             let theme = crate::ui::common::shell_theme(self.settings.animations);
             for id in [SurfaceId::Panel, SurfaceId::StartMenu] {
@@ -1691,6 +1740,20 @@ impl Panel {
         let Some(app) = s.show(SurfaceId::StartMenu, spec) else {
             return;
         };
+        // The account may have a new name or picture since the menu was
+        // built; its header is cheap to build again.
+        if let Some(source) = &self.user_source {
+            let user = source();
+            let stamp = avatar_stamp(&user);
+            if user != self.user || stamp != self.user_stamp {
+                self.user = user;
+                self.user_stamp = stamp;
+                if let Some(root) = app.root() {
+                    app.remove(root);
+                }
+                self.start_ids = None;
+            }
+        }
         if self.start_ids.is_none() || app.root().is_none() {
             self.start_ids = Some(self.build_start(app));
         }

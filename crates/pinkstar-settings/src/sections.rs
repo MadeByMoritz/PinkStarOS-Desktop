@@ -215,6 +215,12 @@ pub struct Panel {
     pub clock_seconds: bool,
     /// Date below the time.
     pub clock_date: bool,
+    /// The search field next to the start button.
+    pub show_search: bool,
+    /// The desktop switcher next to the start button.
+    pub show_desktops: bool,
+    /// Window titles in the window list; off shows icons only.
+    pub task_titles: bool,
 }
 
 impl Default for Panel {
@@ -225,6 +231,9 @@ impl Default for Panel {
             clock_24h: true,
             clock_seconds: false,
             clock_date: true,
+            show_search: true,
+            show_desktops: true,
+            task_titles: true,
         }
     }
 }
@@ -244,6 +253,12 @@ const PANEL_DOCS: &[(&str, &str)] = &[
     ("clock_24h", "Uhr im 24-Stunden-Format."),
     ("clock_seconds", "Sekunden anzeigen."),
     ("clock_date", "Datum unter der Uhrzeit."),
+    ("show_search", "Suchfeld neben dem Startknopf."),
+    ("show_desktops", "Desktop-Umschalter neben dem Startknopf."),
+    (
+        "task_titles",
+        "Fenstertitel in der Fensterliste; false zeigt nur Symbole.",
+    ),
 ];
 
 /// Desktop notifications.
@@ -730,6 +745,8 @@ mod tests {
         d.locale.language = Language::En;
         d.panel.position = PanelPosition::Top;
         d.panel.clock_seconds = true;
+        d.panel.show_search = false;
+        d.panel.task_titles = false;
         d.idle.lock_after_minutes = 0;
         d.default_apps.editor = "org.example.Edit.desktop".into();
         round_trip(d);

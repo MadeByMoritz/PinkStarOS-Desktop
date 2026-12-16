@@ -48,6 +48,25 @@ pub fn default_avatar_path(dir: &Path, user_name: &str) -> PathBuf {
     dir.join(format!("{}.png", default_avatar(user_name)))
 }
 
+/// The picture a user put into the home directory, the fallback every
+/// desktop reads when AccountsService has none.
+pub const FACE_FILE: &str = ".face";
+
+/// `~/.face` of `home`, if it is a file.
+pub fn face_file(home: &Path) -> Option<PathBuf> {
+    let path = home.join(FACE_FILE);
+    (!home.as_os_str().is_empty() && path.is_file()).then_some(path)
+}
+
+/// The profile picture of a user: the one AccountsService names, then
+/// `~/.face`. `None` means the default avatar.
+pub fn avatar_file(account_icon: Option<&Path>, home: &Path) -> Option<PathBuf> {
+    account_icon
+        .filter(|p| p.is_file())
+        .map(Path::to_path_buf)
+        .or_else(|| face_file(home))
+}
+
 /// A user that may log in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UserAccount {
@@ -315,8 +334,9 @@ pub fn passwd_users(defs: &LoginDefs) -> Vec<UserAccount> {
             real_name: p.real_name().to_owned(),
             name: p.name,
             uid: p.uid,
-            // Without AccountsService there is no per-user picture setting.
-            icon_file: None,
+            // Without AccountsService the picture is `~/.face`. Other
+            // users' homes may be closed; then it is the default avatar.
+            icon_file: face_file(&p.home),
             // The shadow database is not readable without privileges; PAM
             // still refuses locked accounts at login.
             locked: false,
@@ -378,8 +398,10 @@ impl UserProperties {
         }
         let uid = u32::try_from(self.uid).ok()?;
         let icon = PathBuf::from(&self.icon_file);
+        let home = PathBuf::from(&self.home_directory);
         let icon_file = (!self.icon_file.is_empty() && icon.is_absolute() && icon_exists(&icon))
-            .then_some(icon);
+            .then_some(icon)
+            .or_else(|| face_file(&home));
         Some(UserAccount {
             name: self.user_name,
             uid,
@@ -666,6 +688,22 @@ mod tests {
             .unwrap()
             .icon_file
             .is_none());
+        // Without a picture at AccountsService, `~/.face` is the picture.
+        let home = tempfile::tempdir().unwrap();
+        std::fs::write(home.path().join(FACE_FILE), b"png").unwrap();
+        let with_home = UserProperties {
+            home_directory: home.path().to_string_lossy().into_owned(),
+            ..p.clone()
+        };
+        assert_eq!(
+            with_home.into_account(|_| false).unwrap().icon_file,
+            Some(home.path().join(FACE_FILE))
+        );
+        assert_eq!(
+            avatar_file(Some(Path::new("/gibt/es/nicht")), home.path()),
+            Some(home.path().join(FACE_FILE))
+        );
+        assert_eq!(face_file(Path::new("")), None);
         let bad = UserProperties {
             uid: u64::MAX,
             ..p.clone()

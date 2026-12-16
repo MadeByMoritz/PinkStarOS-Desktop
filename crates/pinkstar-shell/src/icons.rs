@@ -127,8 +127,9 @@ pub fn from_file(path: &Path) -> Option<IconRef> {
                 source: Arc::from(source),
             })
         }
-        Some("png") => load_png(path).map(|p| IconRef::Raster(Arc::new(p))),
-        _ => None,
+        // Profile pictures (`~/.face`, the files AccountsService keeps)
+        // have no extension: whatever decodes as PNG is one.
+        _ => load_png(path).map(|p| IconRef::Raster(Arc::new(p))),
     }
 }
 

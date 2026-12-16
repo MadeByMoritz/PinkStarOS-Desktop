@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! The logged-in user for the start menu header: name from
 //! AccountsService or the password database, profile picture from
-//! AccountsService or the default avatar of `pinkstar-auth`.
+//! AccountsService, then `~/.face`, then the default avatar of
+//! `pinkstar-auth`.
 
 use std::path::Path;
 
@@ -22,7 +23,9 @@ pub fn current_user() -> UserInfo {
         .or_else(|| pw.as_ref().map(|p| p.real_name().to_owned()))
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| login.clone());
-    let avatar = account.and_then(|a| a.icon_file).or_else(|| {
+    let home = pw.as_ref().map(|p| p.home.clone()).unwrap_or_default();
+    let chosen = users::avatar_file(account.and_then(|a| a.icon_file).as_deref(), &home);
+    let avatar = chosen.or_else(|| {
         let p = users::default_avatar_path(Path::new(users::AVATAR_DIR), &login);
         p.is_file().then_some(p)
     });
