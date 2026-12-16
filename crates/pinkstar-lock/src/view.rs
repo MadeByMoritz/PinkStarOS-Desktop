@@ -756,13 +756,9 @@ fn paint_battery(p: &mut Painter<'_>, rect: Rect, percent: u8, charging: bool) {
         p.icon(rect, &format!("login_level_{percent}"), 1.0);
     }
     let face = match percent {
-        _ if charging => "login_content",
-        0 => "login_exhausted",
-        10 => "login_sad",
-        20 | 30 => "login_worried",
-        40 | 50 => "login_neutral",
-        60..=80 => "login_smile",
-        _ => "login_radiant",
+        0..=20 => "login_sad",
+        21..=50 => "login_neutral",
+        _ => "login_smile",
     };
     p.icon(rect, face, 1.0);
     if charging {

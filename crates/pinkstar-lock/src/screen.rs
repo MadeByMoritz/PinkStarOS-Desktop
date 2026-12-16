@@ -136,13 +136,9 @@ fn register_icons(app: &mut App) {
     fallback!("login_offline", "status/badge-off.24");
     fallback!("login_battery", "status/battery-shell.24");
     fallback!("login_bolt", "parts/bolt.24");
-    fallback!("login_content", "battery/face-content.24");
-    fallback!("login_exhausted", "battery/face-exhausted.24");
     fallback!("login_sad", "battery/face-sad.24");
-    fallback!("login_worried", "battery/face-worried.24");
     fallback!("login_neutral", "battery/face-neutral.24");
     fallback!("login_smile", "battery/face-smile.24");
-    fallback!("login_radiant", "battery/face-radiant.24");
     fallback!("login_level_10", "battery/level-10.24");
     fallback!("login_level_20", "battery/level-20.24");
     fallback!("login_level_30", "battery/level-30.24");
