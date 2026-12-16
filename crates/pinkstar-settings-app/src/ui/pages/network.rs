@@ -8,13 +8,15 @@ use pinkstar_kit::widgets::{
 };
 use pinkstar_kit::{Action, ActionKind, App, WidgetId};
 use pinkstar_system::network::{
-    Device, DeviceKind, DeviceState, NetworkState, Security, WifiNetwork,
+    Device, DeviceKind, DeviceState, Manager, NetworkState, Security, WifiNetwork,
 };
 
+use super::wifi_login::LoginForm;
 use super::{
     ellipsize, list_current, list_height, select_row, set_disabled, set_hidden, set_on, set_rows,
     set_text, Ctx, Page,
 };
+use crate::backend::Done;
 use crate::ui::form::Builder;
 
 const ROWS_MIN: usize = 4;
@@ -114,7 +116,7 @@ pub fn wired_status(d: &Device) -> String {
         DeviceState::Disconnected => tr("Getrennt"),
         DeviceState::Connecting | DeviceState::NeedAuth => tr("Verbindet …"),
         DeviceState::Deactivating => tr("Trennt …"),
-        DeviceState::Unmanaged => tr("Nicht von NetworkManager verwaltet"),
+        DeviceState::Unmanaged => tr("Von einem anderen Dienst verwaltet"),
         DeviceState::Failed => tr("Verbindung fehlgeschlagen"),
         DeviceState::Unknown => tr("Unbekannt"),
     };
@@ -239,6 +241,11 @@ pub struct Network {
     ask: Option<Ask>,
     /// The network waiting for its password.
     asking: Option<WifiNetwork>,
+    login: LoginForm,
+    /// Looked for networks since the page was opened.
+    scanned: bool,
+    /// Enter another login for an enterprise network.
+    change: Option<WidgetId>,
     /// Status labels of wired devices by device path.
     wired: Vec<(String, WidgetId, WidgetId)>,
     /// Switches of the VPN profiles by profile path.
@@ -262,15 +269,16 @@ impl Network {
     fn update_buttons(&self, app: &mut App, n: &NetworkState) {
         let sel = self.selected(app).cloned();
         let connected = sel.as_ref().is_some_and(|w| w.access_point.connected);
-        let can_connect = sel.as_ref().is_some_and(|w| {
-            !w.access_point.connected
-                && (w.access_point.known || w.access_point.security != Security::Enterprise)
+        let can_connect = sel.as_ref().is_some_and(|w| !w.access_point.connected);
+        let enterprise = sel.as_ref().is_some_and(|w| {
+            w.access_point.security == Security::Enterprise && w.access_point.known
         });
         let saved = sel.as_ref().and_then(|w| Self::saved_path(n, w)).is_some();
         for (id, enabled) in [
             (self.connect, can_connect),
             (self.disconnect, connected),
             (self.forget, saved),
+            (self.change, enterprise),
             (self.scan, n.wireless_enabled),
         ] {
             if let Some(id) = id {
@@ -294,9 +302,8 @@ impl Network {
             return;
         }
         if ap.security == Security::Enterprise {
-            cx.note(tr(
-                "Netzwerke mit Firmenanmeldung (802.1X) lassen sich hier nicht einrichten.",
-            ));
+            self.close_ask(app);
+            self.login.open(app, w);
             return;
         }
         let Some(ask) = self.ask else {
@@ -308,6 +315,7 @@ impl Network {
             &tr!("Passwort für „{name}“", name = ap.ssid),
         );
         app.with_widget::<TextField, _>(ask.field, |f, c| f.set_text(c, ""));
+        self.login.close(app);
         set_hidden(app, ask.line, false);
         app.set_focus(Some(ask.field));
         self.asking = Some(w);
@@ -371,6 +379,7 @@ impl Network {
         self.connect = Some(b.add(line, Button::new(tr("Verbinden"))));
         self.disconnect = Some(b.add(line, Button::new(tr("Trennen"))));
         self.forget = Some(b.add(line, Button::new(tr("Vergessen"))));
+        self.change = Some(b.add(line, Button::new(tr("Anmeldung ändern"))));
         b.add(line, Spacer::flexible());
         self.scan = Some(b.add(line, Button::new(tr("Neu suchen"))));
 
@@ -387,6 +396,7 @@ impl Network {
             ok,
             cancel,
         });
+        self.login.build(b, s);
         self.update_buttons(b.app, n);
     }
 }
@@ -396,14 +406,12 @@ impl Page for Network {
         let n = &cx.backend.snap.network;
         *self = Network {
             shape: shape(n),
+            scanned: self.scanned,
             ..Network::default()
         };
         if !n.available.is_available() {
             let s = b.section(page, tr("Netzwerk"));
-            b.hint(
-                s,
-                tr("NetworkManager läuft nicht, deshalb lassen sich Verbindungen hier nicht verwalten."),
-            );
+            b.hint(s, tr("Kein Netzwerkgerät gefunden."));
             return;
         }
         let s = b.section(page, tr("Funk"));
@@ -419,6 +427,24 @@ impl Page for Network {
             }
             self.wifi = Some(wifi);
             self.build_wifi(b, page, n);
+        }
+        // Where nothing scans on its own; NetworkManager, iwd and ConnMan do.
+        let silent: Vec<String> = n
+            .devices
+            .iter()
+            .filter(|d| matches!(d.manager, Manager::Supplicant { .. }))
+            .map(|d| d.path.clone())
+            .collect();
+
+        let volatile = n
+            .devices
+            .iter()
+            .any(|d| d.manager == Manager::Supplicant { saves: false });
+        if volatile {
+            b.hint(
+                s,
+                tr("Dieses WLAN richtet ein anderes Programm ein. Was hier gewählt wird, gilt bis zum nächsten Start."),
+            );
         }
 
         let wired: Vec<&Device> = n
@@ -467,9 +493,22 @@ impl Page for Network {
                 }
             }
         }
+        if !std::mem::replace(&mut self.scanned, true) {
+            for device in silent {
+                let now = cx.backend.scan(&device);
+                cx.changed(now);
+            }
+        }
+    }
+
+    fn done(&mut self, app: &mut App, _cx: &mut Ctx<'_>, done: &Done) {
+        self.login.done(app, done);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        if self.login.action(app, cx, a) {
+            return true;
+        }
         let src = Some(a.source);
         let ask = self.ask;
         if let ActionKind::Toggled(on) = &a.kind {
@@ -500,6 +539,12 @@ impl Page for Network {
             ActionKind::Clicked if src == self.connect => {
                 if let Some(w) = self.selected(app).cloned() {
                     self.connect(app, cx, w);
+                }
+            }
+            ActionKind::Clicked if src == self.change => {
+                if let Some(w) = self.selected(app).cloned() {
+                    self.close_ask(app);
+                    self.login.open(app, w);
                 }
             }
             ActionKind::Clicked if src == self.disconnect => {
@@ -541,7 +586,8 @@ impl Page for Network {
 
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         let n = &cx.backend.snap.network;
-        if shape(n) != self.shape {
+        // A form someone fills in stays; closing it catches up.
+        if shape(n) != self.shape && !self.login.is_open() && self.asking.is_none() {
             cx.out.rebuild = true;
             return;
         }

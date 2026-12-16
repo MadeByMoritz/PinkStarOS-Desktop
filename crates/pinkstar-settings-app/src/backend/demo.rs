@@ -60,6 +60,7 @@ fn network() -> NetworkState {
         ap(2, "Café Komet", 64, Security::Open, false),
         ap(3, "Funkhaus 5G", 48, Security::Wpa3Personal, false),
         ap(4, "Gartenlaube", 30, Security::WpaPersonal, true),
+        ap(5, "EDU@PinkStar", 72, Security::Enterprise, false),
     ];
     aps[0].connected = true;
     let wifi = Device {

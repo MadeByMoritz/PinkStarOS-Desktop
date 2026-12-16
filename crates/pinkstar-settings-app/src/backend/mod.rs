@@ -17,6 +17,7 @@ pub mod demo;
 pub mod locale;
 pub mod logind;
 pub mod password;
+mod pick;
 pub mod thumbs;
 
 use std::collections::HashMap;
@@ -31,7 +32,7 @@ use pinkstar_settings::background::{self, Catalog};
 use pinkstar_settings::Store;
 use pinkstar_system::audio::{AudioState, Direction};
 use pinkstar_system::bluetooth::{BluetoothEvent, BluetoothState};
-use pinkstar_system::network::{NetworkEvent, NetworkState};
+use pinkstar_system::network::{Enterprise, NetworkEvent, NetworkState};
 use pinkstar_system::power::{PowerEvent, PowerProfile, PowerState};
 use pinkstar_system::time::{self, TimeState, TimeZone};
 use pinkstar_system::{ActionId, Config, Event, EventReceiver, System};
@@ -44,6 +45,7 @@ use crate::model::display::Output;
 use crate::model::password::Outcome;
 use crate::model::shortcuts::Edit;
 use crate::model::xkb::{self, Layout};
+use crate::ui::pages::wifi_login::Pick;
 use about::About;
 use accounts::User;
 use apps::Apps;
@@ -429,6 +431,20 @@ impl Backend {
         )
     }
 
+    pub fn connect_enterprise(
+        &mut self,
+        device: &str,
+        access_point: &str,
+        login: Enterprise,
+    ) -> Option<Category> {
+        self.act(
+            Category::Network,
+            mark("Verbinden"),
+            |s| s.network().connect_enterprise(device, access_point, login),
+            |snap| demo::connect(snap, access_point),
+        )
+    }
+
     pub fn disconnect(&mut self, device: &str) -> Option<Category> {
         self.act(
             Category::Network,
@@ -642,9 +658,9 @@ impl Backend {
                 };
                 return Update {
                     category: None,
-                    message: result
-                        .err()
-                        .map(|e| format!("{}: {e}", tr(label.unwrap_or(mark("Aktion"))))),
+                    message: result.err().map(|e| {
+                        format!("{}: {}", tr(label.unwrap_or(mark("Aktion"))), problem(&e))
+                    }),
                 };
             }
             _ => return Update::default(),
@@ -726,11 +742,31 @@ impl Backend {
     }
 }
 
+/// What went wrong, in the language of the user where the service leaves no
+/// doubt.
+fn problem(e: &pinkstar_system::Error) -> String {
+    use pinkstar_system::Error as E;
+    match e {
+        E::Unavailable => tr("Der zuständige Dienst läuft nicht.").into(),
+        E::Denied(_) => tr("Dafür fehlt die Berechtigung.").into(),
+        E::WrongPassword => tr("Das Passwort stimmt nicht.").into(),
+        E::LoginRefused => tr("Anmeldung oder Zertifikat abgelehnt.").into(),
+        E::Certificate(reason) => tr!(
+            "Das Zertifikat des Netzes passt nicht ({grund}).",
+            grund = reason
+        ),
+        E::Cancelled => tr("Abgebrochen.").into(),
+        E::InvalidArgument(_) | E::Failed(_) => e.to_string(),
+    }
+}
+
 /// Blocking work for the worker thread.
 #[derive(Debug, Clone)]
 pub enum Job {
     /// Background previews, one result per picture.
     Thumbnails(Vec<PathBuf>),
+    /// Let the user pick a certificate or key.
+    PickFile(Pick),
     /// Square previews of the user picture candidates.
     Squares(Vec<PathBuf>),
     /// A picture to crop.
@@ -765,6 +801,8 @@ pub enum Done {
     Thumbnail(PathBuf, Result<RgbaImage, String>),
     Square(PathBuf, Result<RgbaImage, String>),
     CropSource(PathBuf, Result<RgbaImage, String>),
+    /// The picked file, `None` if the dialog was closed.
+    Picked(Pick, Result<Option<PathBuf>, String>),
     User(User),
     Users(Vec<User>),
     Locale(LocaleState),
@@ -809,6 +847,21 @@ impl Runner {
                     let thumb = thumbs::background(&p, self.cache.as_deref());
                     emit(Done::Thumbnail(p, thumb));
                 }
+            }
+            Job::PickFile(pick) => {
+                let (title, filter, patterns): (_, _, &[&str]) = match pick {
+                    Pick::Certificate => (
+                        tr("CA-Zertifikat auswählen"),
+                        tr("Zertifikate"),
+                        &["*.cer", "*.crt", "*.der", "*.pem"],
+                    ),
+                    Pick::Key => (
+                        tr("Eigenes Zertifikat auswählen"),
+                        tr("Zertifikate mit Schlüssel"),
+                        &["*.p12", "*.pfx"],
+                    ),
+                };
+                emit(Done::Picked(pick, pick::file(title, filter, patterns)));
             }
             Job::Squares(paths) => {
                 for p in paths {

@@ -1320,6 +1320,7 @@ dependencies = [
 name = "pinkstar-settings-app"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "image",
  "libc",
  "pinkstar-auth",

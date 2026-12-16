@@ -22,6 +22,7 @@ mod panel;
 mod power;
 mod sound;
 pub mod users;
+pub mod wifi_login;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
