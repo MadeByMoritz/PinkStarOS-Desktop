@@ -8,8 +8,8 @@ Depends:
  libpam-runtime,
  libpam-systemd,
  pinkstaros-compositor (= ${binary:Version}),
-Recommends:
  accountsservice,
+ @LOGIN_SESSION@
 Description: login daemon of the PinkStarOS desktop
  pinkstar-greeterd runs the graphical login screen of PinkStarOS on a
  virtual terminal, authenticates users with PAM and starts their sessions.

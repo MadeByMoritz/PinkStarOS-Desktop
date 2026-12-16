@@ -76,7 +76,7 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 | Paket | Inhalt | Bedingung |
 |---|---|---|
 | `pinkstaros-compositor` | `pinkstar-comp`, `pinkstarctl`, `/usr/share/wayland-sessions/pinkstaros.desktop`, Manpages | `bin:pinkstar-comp bin:pinkstarctl` |
-| `pinkstaros-login` | `/usr/sbin/pinkstar-greeterd`, `pinkstar-greeter-cli`, PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:pinkstar-greeterd bin:pinkstar-greeter-cli path:packaging/login` |
+| `pinkstaros-login` | `/usr/sbin/pinkstar-greeterd`, `pinkstar-greeter-cli`, `pinkstar-auth` (wenn gebaut), PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:pinkstar-greeterd bin:pinkstar-greeter-cli path:packaging/login` |
 | `pinkstaros-theme-icons` | `/usr/share/icons/PinkStarOS` (aus `xtask-assets icons`), Avatare in `/usr/share/pinkstaros/avatars` | `bin:xtask-assets path:assets/icons` |
 | `pinkstaros-theme-cursors` | `/usr/share/icons/PinkStarOS/cursors`, `cursor.theme`, Alternative `x-cursor-theme` (Priorität 30) | `bin:xtask-assets path:assets/cursors` |
 | `pinkstaros-backgrounds` | `/usr/share/backgrounds/pinkstaros/*.jpg` | `path:assets/backgrounds` |
@@ -92,13 +92,15 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 | `pinkstaros-shell` | `pinkstar-panel`, `pinkstar-notifyd` | `bin:pinkstar-panel bin:pinkstar-notifyd` |
 | `pinkstaros-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-lock` |
 
-Die Session-Datei startet vorerst `pinkstar-comp` direkt. Sobald
-`pinkstaros-session` gebaut wird, gehört sie dorthin (`Exec=pinkstar-session`,
-wie `session_command` in `greeter.toml`).
+Wenn `pinkstaros-session` gebaut wird, installiert es die Session-Datei
+mit `Exec=pinkstar-session`. Ältere Quellstände liefern den direkten
+Start von `pinkstar-comp` im Compositor-Paket aus.
+`pinkstaros-lock` installiert zusätzlich `/etc/pam.d/pinkstar-lock`.
 
 ### Anmeldedienst
 
-`pinkstaros-login` legt per `systemd-sysusers` den Benutzer
+`pinkstaros-login` benötigt AccountsService und bei vorhandenem
+Sitzungspaket auch `pinkstaros-session`. Das Paket legt per `systemd-sysusers` den Benutzer
 `pinkstar-greeter` an und per `systemd-tmpfiles` `/var/lib/pinkstar-greeter`.
 Die Unit wird installiert, aber nicht aktiviert (`dh_installsystemd
 --no-enable`); `deb-systemd-invoke` startet keine deaktivierte Unit. Ein

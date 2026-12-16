@@ -85,8 +85,12 @@ check "dpkg --audit sauber" 'test -z "$(dpkg --audit)"'
 
 say "== Dateien"
 check "Compositor und pinkstarctl in /usr/bin" 'test -x /usr/bin/pinkstar-comp && test -x /usr/bin/pinkstarctl'
-check "Session-Datei" 'grep -q "^Exec=pinkstar-comp" /usr/share/wayland-sessions/pinkstaros.desktop'
+check "Session-Datei" 'program=pinkstar-comp; if test -x /usr/bin/pinkstar-session; then program=pinkstar-session; fi; grep -Fxq "Exec=$program" /usr/share/wayland-sessions/pinkstaros.desktop'
 check "greeterd in /usr/sbin, CLI in /usr/bin" 'test -x /usr/sbin/pinkstar-greeterd && test -x /usr/bin/pinkstar-greeter-cli'
+check "AccountsService" 'test -x /usr/libexec/accounts-daemon'
+if [ -f "$REPO/crates/pinkstar-lock/src/bin/pinkstar-auth.rs" ]; then
+    check "Grafische Anmeldung und Sperrbildschirm" 'test -x /usr/bin/pinkstar-auth && test -x /usr/bin/pinkstar-lock && test -f /etc/pam.d/pinkstar-lock'
+fi
 check "PAM-Dienste" 'test -f /etc/pam.d/pinkstar-login && test -f /etc/pam.d/pinkstar-greeter'
 check "greeter.toml als Conffile" 'test -f /etc/pinkstaros/greeter.toml && dpkg-query -W -f="\${Conffiles}" pinkstaros-login | grep -q /etc/pinkstaros/greeter.toml'
 check "systemd-Unit, sysusers, tmpfiles" 'test -f /usr/lib/systemd/system/pinkstar-greeterd.service && test -f /usr/lib/sysusers.d/pinkstar-greeter.conf && test -f /usr/lib/tmpfiles.d/pinkstar-greeter.conf'

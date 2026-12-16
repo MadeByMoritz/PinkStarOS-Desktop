@@ -1,1 +1,2 @@
 usr/bin/pinkstar-lock
+packaging/login/pam.d/pinkstar-lock etc/pam.d/

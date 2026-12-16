@@ -8,6 +8,11 @@ aktiviert noch gestartet und ist kein Alias für display-manager.service:
 Ein vorhandener Display-Manager bleibt unverändert, tty1 behält den
 Text-Login.
 
+Die Kontenliste kommt von AccountsService. Das Paket zieht den Dienst und
+bei neueren Quellständen auch pinkstaros-session nach. Vor dem Einschalten prüfen, ob
+/usr/bin/pinkstar-auth im Paket enthalten ist. Ältere Quellstände bauen
+nur den Dienst und den Text-Client.
+
 Als Anmeldebildschirm einschalten (bewusster Schritt):
 
     sudo systemctl enable --now pinkstar-greeterd.service

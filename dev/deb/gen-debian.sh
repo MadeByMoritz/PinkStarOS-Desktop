@@ -47,7 +47,7 @@ if $control_only; then
         for f in "$data"/control/[0-9]*-*; do
             [ "$f" = "$data/control/00-source" ] && continue
             echo
-            stanza "$f" | sed '/@OWN_PACKAGES@/d'
+            stanza "$f" | sed '/@OWN_PACKAGES@/d; /@LOGIN_SESSION@/d'
         done
     } >"$deb/control"
     exit 0
@@ -104,12 +104,29 @@ for pkg in $built; do
     own="$own $pkg (>= \${source:Version}),\n"
 done
 
+login_session=""
+if [ -f "$deb/pinkstaros-session.install" ]; then
+    login_session=' pinkstaros-session (= ${binary:Version}),'
+elif [ -f "$deb/pinkstaros-compositor.install" ]; then
+    # Older trees only ship a compositor-only desktop entry.
+    echo 'packaging/deb/files/pinkstaros.desktop usr/share/wayland-sessions/' >>"$deb/pinkstaros-compositor.install"
+fi
+
 {
     stanza "$data/control/00-source"
     # The metapackage is arch:all; (>= source version) stays installable
     # after a binNMU of the arch:any packages.
-    awk -v own="$own" '$0 == " @OWN_PACKAGES@" { printf "%s", own; next } { print }' "$stanzas"
+    awk -v own="$own" -v session="$login_session" '
+        $0 == " @OWN_PACKAGES@" { printf "%s", own; next }
+        $0 == " @LOGIN_SESSION@" { if (session != "") print session; next }
+        { print }
+    ' "$stanzas"
 } >"$deb/control"
+
+# Older source trees only ship the daemon and the text client.
+if grep -qx pinkstar-auth "$deb/pinkstar-bins" && [ -f "$deb/pinkstaros-login.install" ]; then
+    echo 'usr/bin/pinkstar-auth' >>"$deb/pinkstaros-login.install"
+fi
 
 # Files owned by other parts of the repo, under debhelper names.
 while read -r pkg path name; do

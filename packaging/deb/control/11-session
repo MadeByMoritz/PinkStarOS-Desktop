@@ -1,6 +1,7 @@
-# requires: bin:pinkstar-session path:packaging/session
+# requires: bin:pinkstar-session path:packaging/session/pinkstaros.desktop
 Package: pinkstaros-session
 Architecture: any
+Replaces: pinkstaros-compositor (<< ${binary:Version})
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
