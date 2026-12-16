@@ -8,10 +8,11 @@
 //! connect, disconnect and forget on the system bus (checked by polkit like
 //! NetworkManager does) and writes a network that worked to the place it is
 //! started from next time. Interfaces of NetworkManager, iwd and ConnMan are
-//! left alone.
+//! left alone. It also sets the name servers, through systemd-resolved.
 
 pub mod config;
 pub mod ctrl;
+pub mod dns;
 pub mod enterprise;
 pub mod link;
 pub mod parse;

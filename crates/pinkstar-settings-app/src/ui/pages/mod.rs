@@ -14,6 +14,7 @@ mod bluetooth;
 mod datetime;
 mod defaults;
 mod display;
+mod dns;
 mod keyboard;
 mod mouse;
 mod network;

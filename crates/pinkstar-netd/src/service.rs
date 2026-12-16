@@ -19,6 +19,7 @@ use zbus::{interface, message::Header, Connection, Variant};
 use crate::{
     config::{Network, Source},
     ctrl::Ctrl,
+    dns,
     enterprise::{self, Enterprise},
     link,
     state::{Interface, Security, State},
@@ -435,6 +436,24 @@ impl Net {
                 provision(&c.paths, &manager, &network)
             })
             .await
+    }
+
+    /// The name servers as JSON, see [`crate::dns::Dns`], and whether they
+    /// can be changed.
+    async fn get_dns(&self) -> (String, bool) {
+        let dns = dns::read(&self.core.paths);
+        let text = serde_json::to_string(&dns).unwrap_or_default();
+        (text, dns::available(&self.core.conn).await)
+    }
+
+    async fn set_dns(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        dns: String,
+    ) -> std::result::Result<(), NetError> {
+        let dns = serde_json::from_str(&dns).map_err(|e| NetError::Invalid(e.to_string()))?;
+        self.core.allow(&header, MODIFY).await?;
+        Ok(dns::set(&self.core.conn, &self.core.paths, &dns).await?)
     }
 
     async fn disconnect(

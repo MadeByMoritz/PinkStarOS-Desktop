@@ -244,6 +244,7 @@ pub const SETTINGS: &[Setting] = settings![
     "net.wifi", Network, mark("WLAN"), mark("wifi drahtlos");
     "net.networks", Network, mark("Netzwerke"), mark("wlan ssid verbinden");
     "net.wired", Network, mark("Kabelgebunden"), mark("ethernet lan");
+    "net.dns", Network, mark("DNS-Server"), mark("nameserver dns over tls moritzlabs");
     "net.vpn", Network, mark("VPN"), mark("tunnel wireguard");
     "net.details", Network, mark("Verbindungsdetails"), mark("ip adresse gateway dns");
     "bt.power", Bluetooth, mark("Bluetooth"), mark("funk");

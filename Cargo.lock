@@ -1327,6 +1327,7 @@ dependencies = [
  "pinkstar-i18n",
  "pinkstar-ipc",
  "pinkstar-kit",
+ "pinkstar-netd",
  "pinkstar-settings",
  "pinkstar-system",
  "pinkstar-xdg",

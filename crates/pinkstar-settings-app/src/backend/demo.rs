@@ -450,6 +450,14 @@ pub fn apps() -> Apps {
     )
 }
 
+pub fn dns() -> super::dns::DnsState {
+    super::dns::DnsState {
+        dns: pinkstar_netd::dns::Dns::default(),
+        available: true,
+        current: Some("85.121.53.68".into()),
+    }
+}
+
 pub fn set_wifi(snap: &mut Snapshot, on: bool) {
     snap.network.wireless_enabled = on;
     for d in &mut snap.network.devices {

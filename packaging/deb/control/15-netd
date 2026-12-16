@@ -7,6 +7,7 @@ Depends:
  ${shlibs:Depends},
  default-dbus-system-bus | dbus-system-bus,
  polkitd,
+ systemd-resolved,
 Enhances:
  pinkstaros-settings,
  pinkstaros-shell,
@@ -15,4 +16,5 @@ Description: Wi-Fi of the PinkStarOS desktop without NetworkManager
  when the interface is run by wpa_supplicant without NetworkManager: from
  /etc/network/interfaces as the Debian installer sets it up, from
  systemd-networkd or from dhcpcd. NetworkManager, iwd and ConnMan are left
- alone. The service is started over D-Bus when it is needed.
+ alone. It also changes the name servers of systemd-resolved for the
+ settings. The service is started over D-Bus when it is needed.

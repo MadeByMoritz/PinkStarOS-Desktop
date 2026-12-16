@@ -11,6 +11,7 @@ use pinkstar_system::network::{
     Device, DeviceKind, DeviceState, Manager, NetworkState, Security, WifiNetwork,
 };
 
+use super::dns::DnsForm;
 use super::wifi_login::LoginForm;
 use super::{
     ellipsize, list_current, list_height, select_row, set_disabled, set_hidden, set_on, set_rows,
@@ -242,6 +243,7 @@ pub struct Network {
     /// The network waiting for its password.
     asking: Option<WifiNetwork>,
     login: LoginForm,
+    dns: DnsForm,
     /// Looked for networks since the page was opened.
     scanned: bool,
     /// Enter another login for an enterprise network.
@@ -407,6 +409,7 @@ impl Page for Network {
         *self = Network {
             shape: shape(n),
             scanned: self.scanned,
+            dns: std::mem::take(&mut self.dns),
             ..Network::default()
         };
         if !n.available.is_available() {
@@ -467,6 +470,8 @@ impl Page for Network {
             }
         }
 
+        self.dns.build(b, page, cx);
+
         let s = b.section(page, tr("VPN"));
         if self.shape.vpns.is_empty() {
             let row = b.row(s, "net.vpn");
@@ -501,12 +506,13 @@ impl Page for Network {
         }
     }
 
-    fn done(&mut self, app: &mut App, _cx: &mut Ctx<'_>, done: &Done) {
+    fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
         self.login.done(app, done);
+        self.dns.done(app, cx, done);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
-        if self.login.action(app, cx, a) {
+        if self.login.action(app, cx, a) || self.dns.action(app, cx, a) {
             return true;
         }
         let src = Some(a.source);

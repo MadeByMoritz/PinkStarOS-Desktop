@@ -16,10 +16,10 @@
     </defaults>
   </action>
   <action id="org.pinkstaros.net.modify">
-    <description>Add and remove Wi-Fi networks</description>
-    <description xml:lang="de">WLAN-Netze hinzufügen und entfernen</description>
-    <message>Authentication is required to change Wi-Fi networks</message>
-    <message xml:lang="de">Das Ändern der WLAN-Netze erfordert eine Anmeldung</message>
+    <description>Change Wi-Fi networks and name servers</description>
+    <description xml:lang="de">WLAN-Netze und DNS-Server ändern</description>
+    <message>Authentication is required to change the network</message>
+    <message xml:lang="de">Das Ändern des Netzwerks erfordert eine Anmeldung</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

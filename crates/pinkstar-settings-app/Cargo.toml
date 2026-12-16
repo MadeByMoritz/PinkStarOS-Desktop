@@ -21,6 +21,7 @@ pinkstar-ipc.workspace = true
 pinkstar-i18n = { path = "../pinkstar-i18n" }
 pinkstar-settings = { path = "../pinkstar-settings" }
 pinkstar-system = { path = "../pinkstar-system" }
+pinkstar-netd = { path = "../pinkstar-netd" }
 pinkstar-auth = { path = "../pinkstar-auth", default-features = false, features = ["accounts", "pam"] }
 pinkstar-xdg = { path = "../pinkstar-xdg" }
 toml.workspace = true

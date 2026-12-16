@@ -14,6 +14,7 @@ pub mod apps;
 pub mod clock;
 pub mod compositor;
 pub mod demo;
+pub mod dns;
 pub mod locale;
 pub mod logind;
 pub mod password;
@@ -765,6 +766,9 @@ fn problem(e: &pinkstar_system::Error) -> String {
 pub enum Job {
     /// Background previews, one result per picture.
     Thumbnails(Vec<PathBuf>),
+    LoadDns,
+    /// Change the name servers; waits whether they answer.
+    SetDns(pinkstar_netd::dns::Dns),
     /// Let the user pick a certificate or key.
     PickFile(Pick),
     /// Square previews of the user picture candidates.
@@ -801,6 +805,8 @@ pub enum Done {
     Thumbnail(PathBuf, Result<RgbaImage, String>),
     Square(PathBuf, Result<RgbaImage, String>),
     CropSource(PathBuf, Result<RgbaImage, String>),
+    Dns(dns::DnsState),
+    DnsSet(Result<(), String>),
     /// The picked file, `None` if the dialog was closed.
     Picked(Pick, Result<Option<PathBuf>, String>),
     User(User),
@@ -848,6 +854,10 @@ impl Runner {
                     emit(Done::Thumbnail(p, thumb));
                 }
             }
+            Job::LoadDns if self.demo => emit(Done::Dns(demo::dns())),
+            Job::LoadDns => emit(Done::Dns(dns::load())),
+            Job::SetDns(_) if self.demo => emit(Done::DnsSet(Ok(()))),
+            Job::SetDns(dns) => emit(Done::DnsSet(dns::set(&dns))),
             Job::PickFile(pick) => {
                 let (title, filter, patterns): (_, _, &[&str]) = match pick {
                     Pick::Certificate => (
