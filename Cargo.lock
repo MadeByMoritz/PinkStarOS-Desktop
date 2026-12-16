@@ -1267,6 +1267,12 @@ dependencies = [
  "num-bigint",
  "num-integer",
  "num-traits",
+ "pinkstar-i18n",
+ "pinkstar-kit",
+ "pinkstar-settings",
+ "pinkstar-xdg",
+ "serde",
+ "toml",
 ]
 
 [[package]]

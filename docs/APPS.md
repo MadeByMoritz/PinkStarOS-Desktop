@@ -119,9 +119,12 @@ API:
   `ArgumentCount`, `InvalidInteger`; englischer Text über `Display`, die
   Oberfläche übersetzt anhand der Variante.
 
-Was die Oberfläche tun muss: Tasten auf `Key` abbilden (Tastatur und
-Maus), `display`/`formula` zeichnen, einen Moduswechsel anbieten, Verlauf
-und Speicheranzeige aus `Calculator` lesen, Fehlermeldungen übersetzen.
+Das Fenster nutzt den Ausdruckseditor mit Vorschau im Arbeitsthread. Strg+1,
+Strg+2 und Strg+3 wählen Standard, Wissenschaftlich und Programmierer.
+Strg+A wechselt das Winkelmaß, Strg+U das Vorzeichen. Strg+H zeigt den
+Verlauf (Klick übernimmt, Rechtsklick kopiert). Strg+C kopiert das Ergebnis,
+Strg+V fügt einen Ausdruck ein. Strg+S/R/M/D/L entsprechen MS/MR/M+/M−/MC.
+Ansicht, Winkelmaß und Fenstergröße stehen in `calc.toml` im Zustandsordner.
 
 Messwerte: Alle Auswertungen in den Tests (auch `3248!`, `(1/3)^30000`,
 100 000 öffnende Klammern) enden in Millisekunden; Schachtelung ist auf
