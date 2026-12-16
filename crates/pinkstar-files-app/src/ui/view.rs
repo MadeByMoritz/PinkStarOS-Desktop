@@ -49,6 +49,10 @@ const ICON_PAD: f32 = 4.0;
 const SORT_ARROW: f32 = 16.0;
 /// A header edge can be grabbed this far to either side.
 const RESIZE_GRAB: f32 = 4.0;
+/// Room right of the rows that belongs to no entry: a place to click that
+/// clears the selection, opens the menu of the folder or starts a rubber
+/// band, even when the rows fill the view.
+const GUTTER: f32 = 28.0;
 /// Room around the icon grid.
 const PAD: f32 = 4.0;
 /// Room above an icon and between it and its name.
@@ -221,10 +225,31 @@ enum HeaderPress {
 struct Press {
     pos: Point,
     item: usize,
-    /// The item was selected already: a click selects only it on release,
-    /// a drag takes the whole selection along.
-    deferred: bool,
+    /// What a click does on release, when the button did not move. An entry
+    /// that was selected already only changes then, so a drag can take the
+    /// whole selection along.
+    on_click: OnClick,
+    drag: PressDrag,
     dragged: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OnClick {
+    Nothing,
+    SelectOnly,
+    Toggle,
+}
+
+/// What moving the pointer with the button held does.
+#[derive(Debug, Clone, PartialEq)]
+enum PressDrag {
+    /// Take the selected files along.
+    Files,
+    /// Draw a rubber band from this content position, keeping `base`.
+    Band {
+        start: Point,
+        base: Option<Vec<bool>>,
+    },
 }
 
 /// A rubber band drawn from empty space, in content coordinates so it
@@ -478,12 +503,9 @@ impl FileView {
     /// The whole room of an item in content coordinates.
     fn item_box(&self, pos: usize) -> Rect {
         match self.mode {
-            ViewMode::Details => Rect::new(
-                0.0,
-                pos as f32 * self.row_h,
-                self.columns_total().max(self.scroller.view().w),
-                self.row_h,
-            ),
+            ViewMode::Details => {
+                Rect::new(0.0, pos as f32 * self.row_h, self.rows_width(), self.row_h)
+            }
             ViewMode::Icons => self.cell_rect(pos),
         }
     }
@@ -492,17 +514,45 @@ impl FileView {
         self.columns.iter().sum()
     }
 
+    /// The part of the view the rows are seen in: all but the strip at the
+    /// right, which stays in place however far the columns are scrolled.
+    fn rows_view(&self) -> Rect {
+        let view = self.scroller.view();
+        Rect::new(view.x, view.y, (view.w - GUTTER).max(0.0), view.h)
+    }
+
+    /// Width of the rows, which end before the free strip at the right.
+    fn rows_width(&self) -> f32 {
+        self.columns_total().max(self.rows_view().w)
+    }
+
+    /// Whether a window position lies on the icon or the name of an entry,
+    /// the parts of it that can be dragged. In the icon view an entry is
+    /// nothing else.
+    fn on_name(&self, cx: &mut Cx<'_>, item: usize, pos: Point, off: Point) -> bool {
+        if self.mode == ViewMode::Icons {
+            return true;
+        }
+        let Some(e) = self.model.get(item) else {
+            return false;
+        };
+        let font = cx.theme().fonts.ui;
+        let (x, w) = self.spans(off.x)[0];
+        let name = x + 2.0 * ICON_PAD + self.icon_small + cx.text_width(&e.name, font);
+        pos.x >= x && pos.x <= (name + ICON_PAD).min(x + w)
+    }
+
     /// Left edges and widths of the columns in window coordinates; the
     /// last one takes what room is left.
     fn spans(&self, off_x: f32) -> [(f32, f32); COLUMN_COUNT] {
         let view = self.scroller.view();
         let mut out = [(0.0, 0.0); COLUMN_COUNT];
         let mut x = view.x - off_x;
-        let total = self.columns_total();
+        let rest = self.rows_width() - self.columns_total();
         for (i, w) in self.columns.iter().enumerate() {
             let mut w = *w;
-            if i + 1 == COLUMN_COUNT && total < view.w {
-                w += view.w - total;
+            if i + 1 == COLUMN_COUNT {
+                w += rest;
             }
             out[i] = (x, w);
             x += w;
@@ -576,7 +626,8 @@ impl FileView {
     }
 
     /// The entry under a window position. In the icon view only the icon
-    /// and the name count, so the space between starts a rubber band.
+    /// and the name count, so the space between starts a rubber band; rows
+    /// leave a strip free at the right.
     fn item_at(&self, pos: Point, off: Point) -> Option<usize> {
         if !self.scroller.view().contains(pos) {
             return None;
@@ -586,7 +637,8 @@ impl FileView {
         match self.mode {
             ViewMode::Details => {
                 let row = (c.y / self.row_h).floor();
-                (row >= 0.0 && (row as usize) < len).then_some(row as usize)
+                let hit = row >= 0.0 && self.rows_view().contains(pos);
+                (hit && (row as usize) < len).then_some(row as usize)
             }
             ViewMode::Icons => {
                 let col = ((c.x - PAD) / self.cell.w).floor();
@@ -611,6 +663,9 @@ impl FileView {
         }
         match self.mode {
             ViewMode::Details => {
+                if r.x >= self.scroller.target().x + self.rows_view().w {
+                    return Vec::new();
+                }
                 let first = (r.y / self.row_h).floor().max(0.0) as usize;
                 let last = ((r.bottom() / self.row_h).ceil().max(0.0) as usize).min(len);
                 (first..last).collect()
@@ -777,15 +832,22 @@ impl FileView {
             }
             return Response::Capture;
         };
-        let deferred = self.model.is_selected(item) && !mods.ctrl && !mods.shift;
-        if mods.ctrl && !mods.shift {
-            self.model.toggle(item);
-        } else if mods.shift {
+        let was_selected = self.model.is_selected(item);
+        let base = mods.ctrl.then(|| self.model.selection_snapshot());
+        let mut on_click = OnClick::Nothing;
+        if mods.shift {
             self.model.extend_to(item, mods.ctrl);
-        } else if !deferred {
-            self.model.select_only(item);
-        } else {
+        } else if was_selected {
+            on_click = if mods.ctrl {
+                OnClick::Toggle
+            } else {
+                OnClick::SelectOnly
+            };
             self.model.set_current(Some(item));
+        } else if mods.ctrl {
+            self.model.toggle(item);
+        } else {
+            self.model.select_only(item);
         }
         self.report(cx);
         if clicks == 2 && !mods.ctrl && !mods.shift {
@@ -793,10 +855,22 @@ impl FileView {
             cx.emit(ActionKind::Activated(item));
             return Response::Handled;
         }
+        // What is selected can be dragged anywhere. Of other entries only the
+        // icon and the name; the rest of the row draws a band, and with Ctrl,
+        // which collects entries, all of it does.
+        let files = was_selected || (!mods.ctrl && self.on_name(cx, item, pos, off));
         self.press = Some(Press {
             pos,
             item,
-            deferred,
+            on_click,
+            drag: if files {
+                PressDrag::Files
+            } else {
+                PressDrag::Band {
+                    start: self.to_content(pos, off),
+                    base,
+                }
+            },
             dragged: false,
         });
         Response::Capture
@@ -860,6 +934,28 @@ impl FileView {
             }
             return Response::Handled;
         }
+        let threshold = cx.theme().metrics.drag_threshold;
+        let moved = self.press.as_ref().is_some_and(|p| {
+            let (dx, dy) = (pos.x - p.pos.x, pos.y - p.pos.y);
+            !p.dragged && dx * dx + dy * dy > threshold * threshold
+        });
+        if moved {
+            match self.press.as_mut().map(|p| (&p.drag, &mut p.dragged)) {
+                Some((PressDrag::Files, dragged)) => {
+                    *dragged = true;
+                    self.start_drag(cx);
+                }
+                Some((PressDrag::Band { start, base }, _)) => {
+                    self.band = Some(Band {
+                        start: *start,
+                        end: *start,
+                        base: base.clone(),
+                    });
+                    self.press = None;
+                }
+                None => {}
+            }
+        }
         if let Some(band) = &mut self.band {
             let view = self.scroller.view();
             band.end = Point::new(pos.x - view.x + off.x, pos.y - view.y + off.y);
@@ -880,13 +976,7 @@ impl FileView {
             self.report(cx);
             return Response::Handled;
         }
-        if let Some(press) = &mut self.press {
-            let threshold = cx.theme().metrics.drag_threshold;
-            let (dx, dy) = (pos.x - press.pos.x, pos.y - press.pos.y);
-            if !press.dragged && dx * dx + dy * dy > threshold * threshold {
-                press.dragged = true;
-                self.start_drag(cx);
-            }
+        if self.press.is_some() {
             return Response::Handled;
         }
         let header = self.header_part(pos, off.x);
@@ -923,8 +1013,11 @@ impl FileView {
             cx.request_paint();
         }
         if let Some(p) = self.press.take() {
-            if p.deferred && !p.dragged {
-                self.model.select_only(p.item);
+            if !p.dragged && p.on_click != OnClick::Nothing {
+                match p.on_click {
+                    OnClick::Toggle => self.model.toggle(p.item),
+                    _ => self.model.select_only(p.item),
+                }
                 self.report(cx);
             }
         }
@@ -1112,7 +1205,7 @@ fn cx_dragging_own(press: Option<&Press>) -> bool {
 impl Widget for FileView {
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let m = &cx.theme().metrics;
-        let w = self.columns_total() + m.scrollbar + 2.0;
+        let w = self.columns_total() + GUTTER + m.scrollbar + 2.0;
         let h = 9.0 * m.row_height + 2.0;
         Size::new(w.min(avail.w), h.min(avail.h))
     }
@@ -1135,7 +1228,10 @@ impl Widget for FileView {
                 let hh = self.row_h.min(inner.h.max(0.0));
                 self.header = Rect::new(inner.x, inner.y, inner.w, hh);
                 let body = Rect::new(inner.x, inner.y + hh, inner.w, (inner.h - hh).max(0.0));
-                let content = Size::new(self.columns_total(), len as f32 * self.row_h);
+                // One free row at the end, so there is room to click below
+                // the last entry of a full folder too.
+                let content =
+                    Size::new(self.columns_total() + GUTTER, (len + 1) as f32 * self.row_h);
                 self.scroller.set_geometry(cx, body, content);
             }
             ViewMode::Icons => {

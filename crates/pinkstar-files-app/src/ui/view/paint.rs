@@ -155,11 +155,18 @@ impl FileView {
         let look = theme.row_selection(cx.focused, cx.window_active);
         let now = format::local(SystemTime::now());
         let range = self.visible(off);
+        let rows = self.rows_view();
+        p.push_clip(rows);
         for i in range {
             let Some(e) = self.model.get(i) else {
                 continue;
             };
-            let row = Rect::new(view.x, view.y + i as f32 * rh - off.y, view.w, rh);
+            let row = Rect::new(
+                view.x - off.x,
+                view.y + i as f32 * rh - off.y,
+                self.rows_width().min(rows.w + off.x),
+                rh,
+            );
             let selected = self.model.is_selected(i);
             if selected {
                 // Neighbouring selected rows join into one pane.
@@ -216,6 +223,7 @@ impl FileView {
                 p.outline(row.inset(Insets::xy(1.0, 0.0)), m.radius - 2.0, ring);
             }
         }
+        p.pop_clip();
         p.pop_clip();
     }
 

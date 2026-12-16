@@ -505,3 +505,107 @@ fn ctrl_wheel_asks_for_zoom() {
     );
     assert!(rig.actions().contains(&ActionKind::Menu("zoom-in".into())));
 }
+
+/// Press at `from`, move to `to`, release there.
+fn sweep(rig: &mut Rig, from: Point, to: Point, mods: Modifiers) {
+    let now = rig.tick();
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: MouseButton::Left,
+        pressed,
+    };
+    rig.app.handle(Event::Modifiers(mods), now);
+    rig.app.handle(Event::PointerMove(from), now);
+    rig.app.handle(button(from, true), now);
+    rig.app.handle(Event::PointerMove(to), now);
+    rig.app.handle(button(to, false), now);
+    rig.app.handle(Event::Modifiers(Modifiers::NONE), now);
+    rig.app.render();
+}
+
+/// A point of a row beside the name.
+fn beside(rig: &Rig, pos: usize) -> Point {
+    let (x, w) = rig.view().spans(0.0)[2];
+    Point::new(x + w / 2.0, rig.at(pos).y)
+}
+
+#[test]
+fn a_full_folder_still_has_room_for_a_band() {
+    let mut rig = Rig::new(0, 60);
+    rig.app.set_native_dnd(true);
+    // Beside the name a click selects the row, a drag draws a band.
+    rig.click(beside(&rig, 1), Modifiers::NONE);
+    assert_eq!(rig.selected(), [1]);
+    let (from, to) = (beside(&rig, 2), beside(&rig, 5));
+    sweep(&mut rig, from, to, Modifiers::NONE);
+    assert_eq!(rig.selected(), [2, 3, 4, 5]);
+    assert!(rig.app.take_drag_start().is_none());
+    // The strip at the right belongs to no entry.
+    let view = rig.view().scroller.view();
+    let free = Point::new(view.right() - 10.0, rig.at(3).y);
+    rig.click(free, Modifiers::NONE);
+    assert!(rig.selected().is_empty());
+    let to = rig.at(4);
+    sweep(&mut rig, free, to, Modifiers::NONE);
+    assert_eq!(rig.selected(), [3, 4]);
+    // Scrolled to the end, so does the space below the last row.
+    rig.key(Keysym::END, Modifiers::NONE);
+    rig.with(|v, cx| v.set_scroll(cx, f32::MAX));
+    let below = Point::new(view.x + 60.0, view.bottom() - 6.0);
+    let off = rig.view().scroller.target();
+    assert_eq!(rig.view().item_at(below, off), None);
+}
+
+#[test]
+fn ctrl_sweeps_add_to_the_selection() {
+    let mut rig = Rig::new(0, 60);
+    rig.app.set_native_dnd(true);
+    rig.click(rig.at(0), Modifiers::NONE);
+    // Even from a name: with Ctrl entries are collected, not dragged.
+    let (from, to) = (rig.at(3), rig.at(5));
+    sweep(&mut rig, from, to, CTRL);
+    assert_eq!(rig.selected(), [0, 3, 4, 5]);
+    let (from, to) = (beside(&rig, 7), beside(&rig, 8));
+    sweep(&mut rig, from, to, CTRL);
+    assert_eq!(rig.selected(), [0, 3, 4, 5, 7, 8]);
+    assert!(rig.app.take_drag_start().is_none());
+}
+
+#[test]
+fn the_whole_selection_is_dragged() {
+    let mut rig = Rig::new(0, 8);
+    rig.app.set_native_dnd(true);
+    rig.click(rig.at(1), Modifiers::NONE);
+    rig.click(rig.at(3), CTRL);
+    for mods in [Modifiers::NONE, CTRL] {
+        let (from, to) = (rig.at(3), rig.at(6));
+        let now = rig.tick();
+        rig.app.handle(Event::Modifiers(mods), now);
+        rig.app.handle(Event::PointerMove(from), now);
+        rig.app.handle(
+            Event::PointerButton {
+                pos: from,
+                button: MouseButton::Left,
+                pressed: true,
+            },
+            now,
+        );
+        rig.app.handle(Event::PointerMove(to), now);
+        assert_eq!(rig.selected(), [1, 3]);
+        let payload = rig.app.take_drag_start();
+        assert_eq!(
+            payload.map(|p| p.data.lines().count()),
+            Some(2),
+            "both files go along"
+        );
+        rig.app.handle(Event::DragEnd, now);
+        rig.app.handle(
+            Event::PointerButton {
+                pos: to,
+                button: MouseButton::Left,
+                pressed: false,
+            },
+            now,
+        );
+    }
+}
