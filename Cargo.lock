@@ -1391,6 +1391,10 @@ dependencies = [
  "image",
  "jpeg-decoder",
  "pinkstar-files",
+ "pinkstar-i18n",
+ "pinkstar-kit",
+ "pinkstar-picker",
+ "pinkstar-settings",
  "pinkstar-xdg",
  "png",
  "resvg",
@@ -1452,6 +1456,16 @@ dependencies = [
  "tracing-subscriber",
  "zbus",
  "zruntime",
+]
+
+[[package]]
+name = "pinkstar-picker"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "pinkstar-xdg",
+ "tracing",
+ "zbus",
 ]
 
 [[package]]
@@ -1556,6 +1570,7 @@ dependencies = [
  "pinkstar-ipc",
  "pinkstar-kit",
  "pinkstar-netd",
+ "pinkstar-picker",
  "pinkstar-settings",
  "pinkstar-system",
  "pinkstar-xdg",

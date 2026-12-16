@@ -14,6 +14,10 @@ default = ["tiff"]
 tiff = ["image/tiff"]
 
 [dependencies]
+pinkstar-picker = { path = "../pinkstar-picker" }
+pinkstar-kit.workspace = true
+pinkstar-i18n = { path = "../pinkstar-i18n" }
+pinkstar-settings = { path = "../pinkstar-settings" }
 pinkstar-files = { path = "../pinkstar-files" }
 pinkstar-xdg = { path = "../pinkstar-xdg" }
 image = { workspace = true, features = ["gif", "webp", "bmp", "ico"] }
