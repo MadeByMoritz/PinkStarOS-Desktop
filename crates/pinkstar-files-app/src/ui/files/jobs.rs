@@ -362,6 +362,10 @@ impl Files {
             }
             self.message(rt, "dialog-error", &text::job_incomplete(job.title), &text);
         }
+        // The trash of a drive, or the first one at all, may be new; nobody
+        // watched it while this ran.
+        self.watch_trash();
+        self.reload_where(rt, |l| l.is_trash());
         let was_full = self.trash_full;
         self.trash_full = !self.trash.is_empty();
         for wi in 0..self.wins.len() {

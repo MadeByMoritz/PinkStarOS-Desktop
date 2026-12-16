@@ -549,7 +549,7 @@ impl Files {
         }
     }
 
-    fn reload_where(&mut self, rt: &mut Runtime, shows: impl Fn(&Location) -> bool) {
+    pub(crate) fn reload_where(&mut self, rt: &mut Runtime, shows: impl Fn(&Location) -> bool) {
         for wi in 0..self.wins.len() {
             for ti in 0..self.wins[wi].tabs.len() {
                 let hit = self.wins[wi]

@@ -369,18 +369,27 @@ impl Files {
         }
     }
 
+    /// Watches every trash there is by now; they are created on first use,
+    /// each drive has its own.
+    pub(crate) fn watch_trash(&mut self) {
+        let paths = self.trash.watch_paths();
+        if let Some(watcher) = &mut self.watcher {
+            for p in paths {
+                if !watcher.watched().any(|w| w == p) {
+                    let _ = watcher.watch(&p);
+                }
+            }
+        }
+    }
+
     fn install_watcher(&mut self, rt: &mut Runtime) {
-        let mut watcher = match Watcher::new() {
+        let watcher = match Watcher::new() {
             Ok(w) => w,
             Err(e) => {
                 tracing::warn!("folders are not watched: {e}");
                 return;
             }
         };
-        for p in self.trash.watch_paths() {
-            // A trash that does not exist yet is created on first use.
-            let _ = watcher.watch(&p);
-        }
         let fd = match watcher.loop_fd() {
             Ok(fd) => fd,
             Err(e) => {
@@ -397,6 +406,7 @@ impl Files {
             return;
         }
         self.watcher = Some(watcher);
+        self.watch_trash();
     }
 
     /// Measurements for `--stats` and the exit for `--quit-after`.
