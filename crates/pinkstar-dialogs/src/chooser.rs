@@ -49,6 +49,7 @@ use pinkstar_portal::{
 use pinkstar_xdg::{BaseDirs, MimeDb, UserDir, UserDirs};
 
 use crate::model::{self, Kind};
+use crate::share;
 use crate::shell::{Shell, ACCEPT};
 
 const SIZE: Size = Size::new(944.0, 560.0);
@@ -199,8 +200,20 @@ pub fn install(rt: &mut Runtime) -> Result<(), Error> {
 
 /// A request of the portal, or its end.
 pub fn handle(rt: &mut Runtime, event: FrontendEvent) {
+    if let FrontendEvent::Close(id) = &event {
+        if share::close(rt, *id) {
+            return;
+        }
+    }
     with(|c| match event {
-        FrontendEvent::Present { request, reply } => c.present(rt, *request, reply),
+        FrontendEvent::Present { request, reply } => match *request {
+            DialogRequest::ScreenCast {
+                info,
+                screens,
+                windows,
+            } => share::present(rt, &info, screens, windows, reply),
+            request => c.present(rt, request, reply),
+        },
         FrontendEvent::Close(id) => {
             if let Some(i) = c.open.iter().position(|d| d.request == id) {
                 c.finish(rt, i, None);

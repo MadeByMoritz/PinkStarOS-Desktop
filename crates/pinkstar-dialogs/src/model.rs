@@ -80,6 +80,7 @@ impl Kind {
             ),
             DialogRequest::Screenshot { .. }
             | DialogRequest::PickColor { .. }
+            | DialogRequest::ScreenCast { .. }
             | DialogRequest::Access { .. }
             | DialogRequest::Account { .. } => return None,
         })

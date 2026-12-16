@@ -185,6 +185,15 @@ pub enum DialogRequest {
         /// Extra choices.
         choices: Vec<Choice>,
     },
+    /// Choose the screen or window a program gets to see.
+    ScreenCast {
+        /// Common request data.
+        info: RequestInfo,
+        /// Screens may be chosen.
+        screens: bool,
+        /// Windows may be chosen.
+        windows: bool,
+    },
     /// Ask whether to share the user's name and picture.
     Account {
         /// Common request data.
@@ -206,6 +215,7 @@ impl DialogRequest {
             Self::Screenshot { info, .. }
             | Self::PickColor { info }
             | Self::Access { info, .. }
+            | Self::ScreenCast { info, .. }
             | Self::Account { info, .. } => info,
         }
     }
@@ -236,6 +246,15 @@ pub struct FileSelection {
     pub writable: bool,
 }
 
+/// A screen or window to share.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShareTarget {
+    /// A screen by its connector.
+    Screen(String),
+    /// A window by its number in the compositor.
+    Window(u64),
+}
+
 /// The answer of a frontend.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DialogResponse {
@@ -251,6 +270,8 @@ pub enum DialogResponse {
     Granted(Vec<(String, String)>),
     /// Sharing the account information allowed.
     AccountShared,
+    /// What to share of the screen.
+    Share(ShareTarget),
 }
 
 /// Shows dialogs. Implementations must not block: answer later through the

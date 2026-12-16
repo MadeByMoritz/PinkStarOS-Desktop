@@ -23,6 +23,7 @@ use crate::{
         UserInfo,
     },
     oneshot::{self, Canceller},
+    screencast::{Casts, ScreenCast, ScreenCastSource},
     screenshot::ScreenshotSource,
     settings::{self, SettingsTable},
     values::{bool_of, opt, put, str_of, Options, Results},
@@ -33,9 +34,9 @@ pub const BUS_NAME: &str = "org.freedesktop.impl.portal.desktop.pinkstaros";
 /// Object path of all interfaces.
 pub const PATH: &str = "/org/freedesktop/portal/desktop";
 
-const SUCCESS: u32 = 0;
-const CANCELLED: u32 = 1;
-const OTHER: u32 = 2;
+pub(crate) const SUCCESS: u32 = 0;
+pub(crate) const CANCELLED: u32 = 1;
+pub(crate) const OTHER: u32 = 2;
 
 /// Which bus to serve on.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,15 +61,18 @@ pub struct ServiceConfig {
     pub settings_dir: Option<PathBuf>,
     /// Takes screenshots.
     pub screenshot: Arc<dyn ScreenshotSource>,
+    /// Shares screens and windows; `None` offers no such sources.
+    pub screencast: Option<Arc<dyn ScreenCastSource>>,
     /// Bus with AccountsService for the account picture; `None` skips it.
     pub accounts_bus: Option<Bus>,
 }
 
-struct Core {
+pub(crate) struct Core {
     frontend: Option<Arc<dyn DialogFrontend>>,
     next_id: AtomicU64,
     settings: Mutex<SettingsTable>,
     screenshot: Arc<dyn ScreenshotSource>,
+    pub(crate) casts: Casts,
     accounts_bus: Option<Bus>,
 }
 
@@ -85,7 +89,7 @@ async fn connect(bus: &Bus) -> zbus::Result<Connection> {
 }
 
 impl Core {
-    fn info(&self, app_id: String, parent_window: &str, modal: bool) -> RequestInfo {
+    pub(crate) fn info(&self, app_id: String, parent_window: &str, modal: bool) -> RequestInfo {
         RequestInfo {
             id: RequestId(self.next_id.fetch_add(1, Ordering::Relaxed)),
             app_id,
@@ -96,7 +100,7 @@ impl Core {
 
     /// Shows a dialog and waits for its answer. `None` means response 2:
     /// no frontend, the frontend gave up, or the request was closed.
-    async fn ask(
+    pub(crate) async fn ask(
         &self,
         server: &ObjectServer,
         handle: &OwnedObjectPath,
@@ -142,7 +146,7 @@ impl RequestObject {
     }
 }
 
-fn empty() -> (u32, Results) {
+pub(crate) fn empty() -> (u32, Results) {
     (OTHER, Results::new())
 }
 
@@ -273,7 +277,7 @@ impl Settings {
             .ok_or_else(|| PortalError::NotFound(format!("{namespace} {key}")))
     }
 
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         2
     }
@@ -372,7 +376,7 @@ impl Screenshot {
         }
     }
 
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         2
     }
@@ -602,6 +606,7 @@ impl Service {
             next_id: AtomicU64::new(1),
             settings: Mutex::new(settings::table(&load_settings(&settings_dir))),
             screenshot: config.screenshot.clone(),
+            casts: Casts::new(config.screencast.clone()),
             accounts_bus: config.accounts_bus.clone(),
         });
         let stop = Arc::new(zruntime::Event::new());
@@ -620,6 +625,7 @@ impl Service {
                         server.at(PATH, FileChooser { core: core.clone() }).await?;
                         server.at(PATH, Settings { core: core.clone() }).await?;
                         server.at(PATH, Screenshot { core: core.clone() }).await?;
+                        server.at(PATH, ScreenCast { core: core.clone() }).await?;
                         server.at(PATH, Access { core: core.clone() }).await?;
                         server.at(PATH, Account { core: core.clone() }).await?;
                         if request_name {

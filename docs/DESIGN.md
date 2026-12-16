@@ -174,7 +174,7 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `idle` | ext-idle-notify-v1, idle-inhibit (nur sichtbare Flächen zählen), Sperren und Bildschirm aus nach `[idle]` aus `desktop.toml`. Ein einziger Timer auf die nächste Frist, kein periodischer Takt; nach der letzten Frist ist kein Timer mehr aktiv. DPMS über das Leeren der CRTC (`DrmCompositor::clear`), das erste Bild nach einer Eingabe schaltet sie wieder ein. Startet das Sperrprogramm aus `[lock] command`; fehlt es, gibt es eine Warnung und das IPC-Ereignis `lock-failed`, aber nie einen vorgetäuschten Sperrzustand |
 | `logind` | Über `pinkstar-system` (nur Power-Modul, Systembus): `Lock`-Signal der Sitzung startet das Sperrprogramm; eine `sleep`-Sperre im Modus `delay` wird bei `PrepareForSleep(true)` erst freigegeben, wenn gesperrt ist (fehlt das Sperrprogramm, sofort), und nach dem Aufwachen neu genommen |
 | `screenshot` | Bildschirmfotos (Bildschirm, Fenster, Bereichsauswahl als Modus des Compositors). Auslesen auf dem Compositor-Thread, PNG-Kodieren und Schreiben im Worker-Thread, dann `image/png` als Datenquelle des Compositors in der Zwischenablage und IPC-Ereignis `screenshot-saved` mit Pfad |
-| `capture` | ext-image-copy-capture-v1 mit Ausgaben als Quelle (für fremde Werkzeuge und das Portal): shm-Puffer ARGB/XRGB8888, gerendert nur auf Anfrage; wlr-screencopy gibt es im gepinnten Smithay nicht |
+| `capture` | ext-image-copy-capture-v1 mit Ausgaben und Fenstern als Quelle: GPU-Puffer oder shm, das erste Bild sofort, weitere erst nach einer Änderung. Programme aus einer Sandbox (Security-Context) sehen weder diese Protokolle noch die Zwischenablage-Verwaltung |
 | `activation` | xdg-activation: den Fokus bekommt ein Fenster nur mit einem frischen Token (unter 10 s) des Clients, der gerade die Tastatur hat; sonst wird es „dringend“ (IPC `urgent`), bis es den Fokus bekommt |
 | `ime` | Grundlage für Eingabemethoden: text-input-v3 und input-method-v2, Kandidaten-Popup neben dem Fenster |
 | Zeiger (in `input`) | pointer-constraints (Sperren und Einschließen, aktiv sobald der Zeiger über der Fläche ist) und relative-pointer (Rohbewegung für Spiele) |
@@ -343,6 +343,7 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
 | `crates/pinkstar-calc` | Rechner: exakte Brüche, wissenschaftliche Funktionen, Programmierer-Modus, Tastenautomat |
 | `crates/pinkstar-imageview` | Bildbetrachter: Dekodieren mit Speichergrenze, EXIF, verlustfreies Drehen, Ordner, Vorausladen, Zoom-Mathematik |
 | `crates/pinkstar-portal` | xdg-desktop-portal-Backend (`pinkstar-portal`), Dialoge über das Trait `DialogFrontend` |
+| `crates/pinkstar-screencast` | Bildschirme und Fenster als PipeWire-Strom |
 | `crates/pinkstar-dialogs` | Programm `pinkstar-portal` mit den Dateidialogen |
 | `crates/pinkstar-polkit` | polkit-Agent über `polkit-agent-helper-1`, Dialog über das Trait `AuthFrontend` |
 

@@ -5,6 +5,8 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  xdg-desktop-portal,
+ pipewire,
+ wireplumber,
 Recommends:
  xdg-desktop-portal-gtk,
 Suggests:

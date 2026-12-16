@@ -9,7 +9,8 @@ use std::sync::Arc;
 use pinkstar_dialogs::chooser;
 use pinkstar_kit::wayland;
 use pinkstar_portal::{
-    channel_frontend, Bus, CompositorScreenshot, DialogFrontend, Service, ServiceConfig,
+    channel_frontend, Bus, CastInfo, CompositorScreenshot, DialogFrontend, RunningCast,
+    ScreenCastSource, Service, ServiceConfig, ShareTarget,
 };
 
 fn init_logging() {
@@ -27,6 +28,38 @@ fn init_logging() {
         .init();
 }
 
+/// Shares screens and windows over PipeWire.
+struct Screens;
+
+struct Running(pinkstar_screencast::Cast);
+
+impl RunningCast for Running {
+    fn info(&self) -> CastInfo {
+        CastInfo {
+            node: self.0.info.node,
+            width: self.0.info.width,
+            height: self.0.info.height,
+        }
+    }
+}
+
+impl ScreenCastSource for Screens {
+    fn start(
+        &self,
+        target: &ShareTarget,
+        pointer: bool,
+        ended: Box<dyn FnOnce() + Send>,
+    ) -> Result<Box<dyn RunningCast>, String> {
+        let source = match target {
+            ShareTarget::Screen(name) => pinkstar_screencast::Source::Screen(name.clone()),
+            ShareTarget::Window(id) => pinkstar_screencast::Source::Window(*id),
+        };
+        let cast = pinkstar_screencast::start(source, pointer, ended)?;
+        tracing::info!(?target, node = cast.info.node, "screen sharing started");
+        Ok(Box::new(Running(cast)))
+    }
+}
+
 fn start(frontend: Option<Arc<dyn DialogFrontend>>) -> Result<Service, String> {
     let service = Service::start(ServiceConfig {
         bus: Bus::Session,
@@ -34,6 +67,7 @@ fn start(frontend: Option<Arc<dyn DialogFrontend>>) -> Result<Service, String> {
         frontend,
         settings_dir: None,
         screenshot: Arc::new(CompositorScreenshot::from_env()),
+        screencast: Some(Arc::new(Screens)),
         accounts_bus: Some(Bus::System),
     })
     .map_err(|e| e.to_string())?;

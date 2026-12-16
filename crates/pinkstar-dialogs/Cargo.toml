@@ -18,9 +18,12 @@ pinkstar-files = { path = "../pinkstar-files" }
 pinkstar-files-app = { path = "../pinkstar-files-app" }
 pinkstar-i18n = { path = "../pinkstar-i18n" }
 pinkstar-kit.workspace = true
+pinkstar-ipc.workspace = true
 pinkstar-portal = { path = "../pinkstar-portal" }
+pinkstar-screencast = { path = "../pinkstar-screencast" }
 pinkstar-settings = { path = "../pinkstar-settings" }
 pinkstar-xdg = { path = "../pinkstar-xdg" }
+serde_json.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true

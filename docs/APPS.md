@@ -204,7 +204,7 @@ xdg-desktop-portal, damit Programme (auch Flatpaks) Dateidialoge,
 Einstellungen und Bildschirmfotos des Desktops nutzen.
 
 `packaging/portal/pinkstaros.portal` meldet `FileChooser`, `Settings` und
-`Screenshot` an. `Access` und `Account` übernimmt das GTK-Backend, bis es
+`Screenshot` an, dazu `ScreenCast`. `Access` und `Account` übernimmt das GTK-Backend, bis es
 eigene Dialoge gibt; ohne Dialog bricht das Programm sonst sofort ab.
 
 Schnittstellen unter `/org/freedesktop/portal/desktop`:
@@ -227,6 +227,11 @@ Schnittstellen unter `/org/freedesktop/portal/desktop`:
   bei `interactive` entscheidet der Benutzer im Dialog. Aufnahme über den
   IPC-Socket des Compositors nach `$XDG_PICTURES_DIR/Screenshots`, wie die
   Druck-Taste (erste Ausgabe). `PickColor` über den Dialog.
+- `ScreenCast` (Version 4): der Benutzer wählt einen Bildschirm oder ein
+  Fenster (`share`), vorausgewählt ist nichts. Auf Wunsch des Programms merkt
+  sich das Portal die Wahl (`persist_mode`, `restore_data`); ein gemerktes
+  Fenster gilt nur bis zur Abmeldung. Den Strom liefert
+  `pinkstar-screencast`.
 - `Access` (`AccessDialog`) und `Account` (`GetUserInformation`; Name aus
   der Benutzerdatenbank, Bild aus AccountsService), beide nur mit
   Zustimmung im Dialog.
@@ -255,6 +260,14 @@ Das Programm `pinkstar-portal` steht in `crates/pinkstar-dialogs`:
 - Ohne Wayland laufen Einstellungen und Bildschirmfotos weiter.
 
 Geprüft mit echtem xdg-desktop-portal und Chromium über Wayland und X11.
+
+`pinkstar-screencast` nimmt über ext-image-copy-capture auf und gibt das Bild
+als PipeWire-Strom weiter. Der Compositor zeichnet direkt in GPU-Puffer, wenn
+das empfangende Programm sie annimmt, sonst in geteilten Speicher (dort etwa
+halbe Bildrate, weil zurückgelesen wird). Ohne Änderung entsteht kein Bild. Der
+Strom endet mit dem Fenster oder Bildschirm. Zum Ausprobieren:
+`examples/cast.rs` und `examples/receive.rs`. Geprüft mit Chromium auf einem
+eigenen PipeWire (`wireplumber -p video-only`).
 
 Packaging (`packaging/portal/`): `pinkstaros.portal` nach
 `/usr/share/xdg-desktop-portal/portals/`, `pinkstaros-portals.conf`

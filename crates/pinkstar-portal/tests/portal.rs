@@ -7,13 +7,17 @@ use std::{
     io::{BufRead, BufReader},
     path::PathBuf,
     process::{Child, Command, Stdio},
-    sync::{mpsc, Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc, Mutex,
+    },
     time::Duration,
 };
 
 use pinkstar_portal::{
-    Bus, DialogFrontend, DialogRequest, DialogResponse, FileSelection, FilterRule, ParentWindow,
-    Reply, RequestId, ScreenshotSource, Service, ServiceConfig, BUS_NAME, PATH,
+    Bus, CastInfo, DialogFrontend, DialogRequest, DialogResponse, FileSelection, FilterRule,
+    ParentWindow, Reply, RequestId, RunningCast, ScreenCastSource, ScreenshotSource, Service,
+    ServiceConfig, ShareTarget, BUS_NAME, PATH,
 };
 use zbus::{ObjectPath, OwnedVariant, Variant};
 
@@ -112,6 +116,9 @@ impl DialogFrontend for TestFrontend {
                 "true".into(),
             )])),
             (DialogRequest::Account { .. }, _) => Some(DialogResponse::AccountShared),
+            (DialogRequest::ScreenCast { .. }, _) => {
+                Some(DialogResponse::Share(ShareTarget::Window(7)))
+            }
         };
         let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
         seen.requests.push(request);
@@ -146,7 +153,48 @@ impl ScreenshotSource for FakeShot {
     }
 }
 
+/// Remembers what was shared and whether it ended.
+#[derive(Default)]
+struct FakeCasts {
+    started: Mutex<Vec<(ShareTarget, bool)>>,
+    ended: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    dropped: Arc<AtomicBool>,
+}
+
+struct FakeCast(Arc<AtomicBool>);
+
+impl RunningCast for FakeCast {
+    fn info(&self) -> CastInfo {
+        CastInfo {
+            node: 42,
+            width: 800,
+            height: 600,
+        }
+    }
+}
+
+impl Drop for FakeCast {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+impl ScreenCastSource for FakeCasts {
+    fn start(
+        &self,
+        target: &ShareTarget,
+        pointer: bool,
+        ended: Box<dyn FnOnce() + Send>,
+    ) -> Result<Box<dyn RunningCast>, String> {
+        let mut started = self.started.lock().unwrap_or_else(|e| e.into_inner());
+        started.push((target.clone(), pointer));
+        *self.ended.lock().unwrap_or_else(|e| e.into_inner()) = Some(ended);
+        Ok(Box::new(FakeCast(Arc::clone(&self.dropped))))
+    }
+}
+
 struct Setup {
+    casts: Arc<FakeCasts>,
     bus: TestBus,
     _service: Service,
     frontend: Option<Arc<TestFrontend>>,
@@ -165,16 +213,19 @@ fn setup(with_frontend: bool) -> Option<Setup> {
             notify: Mutex::new(tx),
         })
     });
+    let casts = Arc::new(FakeCasts::default());
     let service = Service::start(ServiceConfig {
         bus: Bus::Address(bus.address.clone()),
         request_name: true,
         frontend: frontend.clone().map(|f| f as Arc<dyn DialogFrontend>),
         settings_dir: Some(settings_dir.path().to_path_buf()),
         screenshot: Arc::new(FakeShot(settings_dir.path().join("shot.png"))),
+        screencast: Some(Arc::clone(&casts) as Arc<dyn ScreenCastSource>),
         accounts_bus: None,
     })
     .unwrap_or_else(|e| panic!("service: {e}"));
     Some(Setup {
+        casts,
         bus,
         _service: service,
         frontend,
@@ -635,4 +686,80 @@ fn screenshot_color_access_account() {
         })
         .collect();
     assert_eq!(kinds, ["screenshot", "color", "access", "account"]);
+}
+
+#[test]
+fn a_window_is_shared_until_the_session_ends() {
+    let Some(s) = setup(true) else {
+        eprintln!("dbus-daemon not found, skipped");
+        return;
+    };
+    let conn = connect(&s.bus.address);
+    let iface = "org.freedesktop.impl.portal.ScreenCast";
+    let path = |p: &str| ObjectPath::try_from(p.to_owned()).unwrap_or_else(|e| panic!("{e}"));
+    let request = path("/org/freedesktop/portal/desktop/request/t/1");
+    let session = path("/org/freedesktop/portal/desktop/session/t/s");
+    let none = opts(Vec::new());
+    let app = "org.example.Meeting";
+
+    let source_types: u32 = zbus::block_on(async {
+        let proxy = zbus::Proxy::new(&conn, BUS_NAME, PATH, iface)
+            .await
+            .unwrap_or_else(|e| panic!("{e}"));
+        proxy
+            .get_property("AvailableSourceTypes")
+            .await
+            .unwrap_or_else(|e| panic!("{e}"))
+    });
+    assert_eq!(source_types, 3);
+
+    // Without a session nothing is shared.
+    let (code, _) = call(&conn, iface, "Start", &(&request, &session, app, "", &none));
+    assert_eq!(code, 2);
+
+    let (code, _) = call(
+        &conn,
+        iface,
+        "CreateSession",
+        &(&request, &session, app, &none),
+    );
+    assert_eq!(code, 0);
+    let wish = opts(vec![
+        ("types", Variant::from(3u32)),
+        ("cursor_mode", Variant::from(2u32)),
+    ]);
+    let (code, _) = call(
+        &conn,
+        iface,
+        "SelectSources",
+        &(&request, &session, app, &wish),
+    );
+    assert_eq!(code, 0);
+    let (code, results) = call(&conn, iface, "Start", &(&request, &session, app, "", &none));
+    assert_eq!(code, 0);
+    let streams = results
+        .get("streams")
+        .and_then(|v| Vec::<(u32, Results)>::try_from(v.clone()).ok())
+        .unwrap_or_else(|| panic!("{results:?}"));
+    assert_eq!(streams.len(), 1);
+    assert_eq!(streams[0].0, 42);
+    assert!(streams[0].1.contains_key("size") && streams[0].1.contains_key("source_type"));
+    assert_eq!(
+        *s.casts.started.lock().unwrap_or_else(|e| e.into_inner()),
+        [(ShareTarget::Window(7), true)]
+    );
+    assert!(!s.casts.dropped.load(Ordering::SeqCst));
+
+    zbus::block_on(async {
+        conn.call_method(
+            Some(BUS_NAME),
+            session.as_str(),
+            Some("org.freedesktop.impl.portal.Session"),
+            "Close",
+            &(),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("Close: {e}"));
+    });
+    assert!(s.casts.dropped.load(Ordering::SeqCst), "stream still runs");
 }

@@ -258,10 +258,12 @@ impl Comp {
         let Some(info) = self.windows.get(&id) else {
             return;
         };
-        let handle = self
-            .capture
-            .list
-            .new_toplevel::<Comp>(&info.title, &info.app_id);
+        let handle = self.capture.list.new_toplevel_with_identifier::<Comp>(
+            &info.title,
+            &info.app_id,
+            // Our own programs find a window of the IPC by the end.
+            format!("ps-{}-{id}", std::process::id()),
+        );
         handle.user_data().insert_if_missing(|| id);
         self.toplevel_handles.insert(id, handle);
     }

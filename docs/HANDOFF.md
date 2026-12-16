@@ -96,8 +96,9 @@ Touchpad-Gesten, Tastenkürzel für virtuelle Maschinen, KDE-Rahmen für GTK 3,
 xdg-foreign und weitere), `touch.rs` Touchscreens (nie an einem Gerät
 geprüft). Es fehlen: Grafiktabletts, explizite GPU-Synchronisation
 (`linux-drm-syncobj`, wichtig für NVIDIA), `fifo` und `commit-timing`,
-VRR, HDR, Bildschirmfreigabe über das Portal, XWayland bei
-gebrochener Skalierung.
+VRR, HDR, XWayland bei gebrochener Skalierung. Bildschirm teilen geht über
+das Portal (Chromium geprüft), eine Anzeige in der Leiste, dass geteilt wird,
+fehlt noch.
 
 Offen, in dieser Reihenfolge: `work/outputs`, `wip/apps`, Übersetzungen, SETTINGS-PARITY, deco und kit
 zusammenführen, Arbeitsspeicher und Dauerlauf.
