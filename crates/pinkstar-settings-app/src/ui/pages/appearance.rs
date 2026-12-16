@@ -315,7 +315,7 @@ impl Page for Appearance {
         b.add(
             row,
             WindowPreview::new(
-                tr("Fenstertitel"),
+                tr("Beispielfenster"),
                 tr("Text in der gewählten Schriftgröße"),
                 tr("Ausgewählter Eintrag"),
                 tr("OK"),

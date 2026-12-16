@@ -71,7 +71,7 @@ impl Category {
     pub fn description(self) -> &'static str {
         match self {
             Category::Appearance => tr("Hintergrund, Akzentfarbe, Schriftgröße und Animationen."),
-            Category::Panel => tr("Lage und Höhe der Leiste, Darstellung der Uhr."),
+            Category::Panel => tr("Bestandteile der Leiste und Darstellung der Uhr."),
             Category::Keyboard => tr("Belegungen, Tastenwiederholung und Tastenkürzel."),
             Category::Display => tr("Anordnung, Auflösung und Skalierung der Bildschirme."),
             Category::Users => tr("Bild, Name und Passwort des Benutzerkontos."),
@@ -204,8 +204,9 @@ pub const SETTINGS: &[Setting] = settings![
     "look.animations", Appearance, mark("Animationen"), mark("bewegung übergänge effekte");
     "look.font_scale", Appearance, mark("Schriftgröße"), mark("schrift text größe skalierung");
     "look.preview", Appearance, mark("Vorschau"), mark("fenster titelleiste");
-    "panel.position", Panel, mark("Lage"), mark("oben unten position");
-    "panel.height", Panel, mark("Höhe"), mark("größe leiste");
+    "panel.search", Panel, mark("Suchfeld"), mark("suche leiste");
+    "panel.desktops", Panel, mark("Desktop-Umschalter"), mark("arbeitsflächen wechseln leiste");
+    "panel.titles", Panel, mark("Fenstertitel"), mark("fensterliste symbole titel");
     "clock.24h", Panel, mark("24-Stunden-Format"), mark("uhr am pm");
     "clock.seconds", Panel, mark("Sekunden anzeigen"), mark("uhr");
     "clock.date", Panel, mark("Datum anzeigen"), mark("uhr kalender");

@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use image::RgbaImage;
-use pinkstar_auth::users::{self, accounts::AccountsService};
+use pinkstar_auth::users::{self, accounts::AccountsError, accounts::AccountsService};
 use pinkstar_i18n::tr;
 
 use super::thumbs;
@@ -59,12 +59,27 @@ pub fn from_passwd() -> User {
 /// `user` completed from AccountsService, when it answers.
 pub fn complete(mut user: User) -> User {
     let Ok(account) = AccountsService::connect().and_then(|a| a.find_user(&user.login)) else {
-        return user;
+        return with_face(user);
     };
     if !account.real_name.trim().is_empty() {
         user.real_name = account.real_name;
     }
     if let Some(img) = account.icon_file.and_then(|p| thumbs::avatar(&p).ok()) {
+        user.avatar = Avatar::Picture(Arc::new(img));
+    }
+    user
+}
+
+/// The home directory of `login` from the password database.
+fn home_of(login: &str) -> Option<std::path::PathBuf> {
+    users::lookup_user(login).map(|p| p.home)
+}
+
+/// `user` with the picture from `~/.face`, the fallback every desktop
+/// reads when AccountsService is missing or has none.
+fn with_face(mut user: User) -> User {
+    let face = home_of(&user.login).and_then(|h| users::face_file(&h));
+    if let Some(img) = face.and_then(|p| thumbs::avatar(&p).ok()) {
         user.avatar = Avatar::Picture(Arc::new(img));
     }
     user
@@ -121,9 +136,23 @@ pub fn set_picture(login: &str, png: &[u8], cache: &Path) -> Result<(), String> 
     std::fs::create_dir_all(cache)
         .and_then(|()| std::fs::write(&file, png))
         .map_err(|e| e.to_string())?;
-    AccountsService::connect()
-        .and_then(|a| a.set_icon_file(login, &file))
-        .map_err(|e| explain(&e.to_string()))
+    match AccountsService::connect().and_then(|a| a.set_icon_file(login, &file)) {
+        Ok(()) => Ok(()),
+        // No account service on this system: the picture goes to
+        // `~/.face`, where the start menu and the login screen look next.
+        Err(AccountsError::Unavailable(_)) => {
+            let home =
+                home_of(login).ok_or_else(|| tr("Der Benutzerordner ist unbekannt.").to_owned())?;
+            write_face(&home, png)
+        }
+        Err(e) => Err(explain(&e.to_string())),
+    }
+}
+
+/// Writes `png` as `~/.face` of `home`, replacing it in one step.
+pub fn write_face(home: &Path, png: &[u8]) -> Result<(), String> {
+    pinkstar_settings::atomic::write_atomic(&home.join(users::FACE_FILE), png)
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -140,6 +169,15 @@ mod tests {
         assert_eq!(u.display_name(), "kim");
         u.real_name = "Kim Beispiel".into();
         assert_eq!(u.display_name(), "Kim Beispiel");
+    }
+
+    #[test]
+    fn the_face_file_is_written_whole() {
+        let home = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        write_face(home.path(), b"eins").unwrap_or_else(|e| panic!("{e}"));
+        write_face(home.path(), b"zwei").unwrap_or_else(|e| panic!("{e}"));
+        let face = users::face_file(home.path()).unwrap_or_else(|| panic!("no face"));
+        assert_eq!(std::fs::read(face).unwrap_or_default(), b"zwei");
     }
 
     #[test]
