@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
-<!-- Battery face: sad, with a tear. Master 256. -->
+<!-- Battery face: sad. Master 256. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<ellipse cx="88" cy="122" rx="12" ry="15" fill="#FFFFFF" stroke="#0B0B0F" stroke-width="3"/><ellipse cx="90" cy="125" rx="6" ry="8" fill="#16161C"/><circle cx="92" cy="121" r="2.6" fill="#FFFFFF"/><ellipse cx="132" cy="122" rx="12" ry="15" fill="#FFFFFF" stroke="#0B0B0F" stroke-width="3"/><ellipse cx="134" cy="125" rx="6" ry="8" fill="#16161C"/><circle cx="136" cy="121" r="2.6" fill="#FFFFFF"/><path d="M92,166 Q110,148 128,166" fill="none" stroke="#0B0B0F" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M92,166 Q110,148 128,166" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M140,136 C136,146 136,154 141,156 C146,154 146,146 140,136 Z" fill="#9FD0FF" stroke="#1D56B0" stroke-width="2"/>
+<g fill="#FFFFFF" stroke="#0B0B0F" stroke-width="4"><ellipse cx="86" cy="122" rx="11" ry="15"/><ellipse cx="134" cy="122" rx="11" ry="15"/></g><path d="M84,168 Q110,144 136,168" fill="none" stroke="#0B0B0F" stroke-width="15" stroke-linecap="round"/><path d="M84,168 Q110,144 136,168" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"/>
 </svg>

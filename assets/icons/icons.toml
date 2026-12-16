@@ -939,13 +939,13 @@ aliases = ["lock"]
 [[icon]]
 name = "battery-level-0"
 context = "status"
-layers = ["status/battery-shell", "battery/face-exhausted"]
+layers = ["status/battery-shell", "battery/face-sad"]
 aliases = ["battery-level-0-symbolic", "battery-000", "battery-empty", "battery-empty-symbolic"]
 
 [[icon]]
 name = "battery-level-0-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/face-sad", "parts/bolt"]
 aliases = ["battery-level-0-charging-symbolic", "battery-charging-000", "battery-000-charging", "battery-empty-charging", "battery-empty-charging-symbolic"]
 
 [[icon]]
@@ -957,31 +957,31 @@ aliases = ["battery-level-10-symbolic", "battery-010", "battery-caution", "batte
 [[icon]]
 name = "battery-level-10-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-10", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-10", "battery/face-sad", "parts/bolt"]
 aliases = ["battery-level-10-charging-symbolic", "battery-charging-010", "battery-010-charging", "battery-caution-charging", "battery-caution-charging-symbolic"]
 
 [[icon]]
 name = "battery-level-20"
 context = "status"
-layers = ["status/battery-shell", "battery/level-20", "battery/face-worried"]
+layers = ["status/battery-shell", "battery/level-20", "battery/face-sad"]
 aliases = ["battery-level-20-symbolic", "battery-020"]
 
 [[icon]]
 name = "battery-level-20-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-20", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-20", "battery/face-sad", "parts/bolt"]
 aliases = ["battery-level-20-charging-symbolic", "battery-charging-020", "battery-020-charging"]
 
 [[icon]]
 name = "battery-level-30"
 context = "status"
-layers = ["status/battery-shell", "battery/level-30", "battery/face-worried"]
+layers = ["status/battery-shell", "battery/level-30", "battery/face-neutral"]
 aliases = ["battery-level-30-symbolic", "battery-030", "battery-low", "battery-low-symbolic"]
 
 [[icon]]
 name = "battery-level-30-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-30", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-30", "battery/face-neutral", "parts/bolt"]
 aliases = ["battery-level-30-charging-symbolic", "battery-charging-030", "battery-030-charging", "battery-low-charging", "battery-low-charging-symbolic"]
 
 [[icon]]
@@ -993,7 +993,7 @@ aliases = ["battery-level-40-symbolic", "battery-040"]
 [[icon]]
 name = "battery-level-40-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-40", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-40", "battery/face-neutral", "parts/bolt"]
 aliases = ["battery-level-40-charging-symbolic", "battery-charging-040", "battery-040-charging"]
 
 [[icon]]
@@ -1005,7 +1005,7 @@ aliases = ["battery-level-50-symbolic", "battery-050"]
 [[icon]]
 name = "battery-level-50-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-50", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-50", "battery/face-neutral", "parts/bolt"]
 aliases = ["battery-level-50-charging-symbolic", "battery-charging-050", "battery-050-charging"]
 
 [[icon]]
@@ -1017,7 +1017,7 @@ aliases = ["battery-level-60-symbolic", "battery-060"]
 [[icon]]
 name = "battery-level-60-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-60", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-60", "battery/face-smile", "parts/bolt"]
 aliases = ["battery-level-60-charging-symbolic", "battery-charging-060", "battery-060-charging"]
 
 [[icon]]
@@ -1029,7 +1029,7 @@ aliases = ["battery-level-70-symbolic", "battery-070", "battery-good", "battery-
 [[icon]]
 name = "battery-level-70-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-70", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-70", "battery/face-smile", "parts/bolt"]
 aliases = ["battery-level-70-charging-symbolic", "battery-charging-070", "battery-070-charging", "battery-good-charging", "battery-good-charging-symbolic"]
 
 [[icon]]
@@ -1041,31 +1041,31 @@ aliases = ["battery-level-80-symbolic", "battery-080"]
 [[icon]]
 name = "battery-level-80-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-80", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-80", "battery/face-smile", "parts/bolt"]
 aliases = ["battery-level-80-charging-symbolic", "battery-charging-080", "battery-080-charging"]
 
 [[icon]]
 name = "battery-level-90"
 context = "status"
-layers = ["status/battery-shell", "battery/level-90", "battery/face-radiant"]
+layers = ["status/battery-shell", "battery/level-90", "battery/face-smile"]
 aliases = ["battery-level-90-symbolic", "battery-090"]
 
 [[icon]]
 name = "battery-level-90-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-90", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-90", "battery/face-smile", "parts/bolt"]
 aliases = ["battery-level-90-charging-symbolic", "battery-charging-090", "battery-090-charging"]
 
 [[icon]]
 name = "battery-level-100"
 context = "status"
-layers = ["status/battery-shell", "battery/level-100", "battery/face-radiant"]
+layers = ["status/battery-shell", "battery/level-100", "battery/face-smile"]
 aliases = ["battery-level-100-symbolic", "battery-100", "battery-full", "battery-full-symbolic", "battery-full-charged", "battery-full-charged-symbolic", "battery-level-100-charged-symbolic"]
 
 [[icon]]
 name = "battery-level-100-charging"
 context = "status"
-layers = ["status/battery-shell", "battery/level-100", "battery/face-content", "parts/bolt"]
+layers = ["status/battery-shell", "battery/level-100", "battery/face-smile", "parts/bolt"]
 aliases = ["battery-level-100-charging-symbolic", "battery-charging-100", "battery-100-charging", "battery-full-charging", "battery-full-charging-symbolic"]
 
 [[icon]]
