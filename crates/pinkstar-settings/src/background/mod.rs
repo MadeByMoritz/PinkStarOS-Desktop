@@ -82,6 +82,9 @@ pub struct Background {
     pub color: Rgb,
     /// Bottom of the gradient.
     pub color2: Rgb,
+    /// A plain picture while the desktop is on a wireless display, so that a
+    /// private one is not shown to everybody.
+    pub neutral_on_display: bool,
 }
 
 impl Default for Background {
@@ -92,6 +95,7 @@ impl Default for Background {
             fit: Fit::Cover,
             color: Rgb::new(0x0B, 0x0B, 0x0F),
             color2: Rgb::new(0x3A, 0x3A, 0x44),
+            neutral_on_display: true,
         }
     }
 }
@@ -125,6 +129,10 @@ pub(crate) const BACKGROUND_DOCS: &[(&str, &str)] = &[
     ),
     ("color", mark("Farbe für \"color\", oberes Ende des Verlaufs und Ränder bei \"fit\"/\"center\".")),
     ("color2", mark("Unteres Ende des Verlaufs.")),
+    (
+        "neutral_on_display",
+        mark("Beim Übertragen auf ein Display ein neutrales Bild statt des eigenen zeigen."),
+    ),
 ];
 
 /// One picture file with its pixel size.
@@ -299,6 +307,9 @@ pub struct RotationState {
     /// Motif chosen by the last rotation.
     pub last: Option<String>,
 }
+
+/// Motif for [`Background::neutral_on_display`].
+pub const NEUTRAL_GROUP: &str = "pinkstaros-retro-spiegelboden";
 
 /// Decided background, independent of the output.
 #[derive(Debug, Clone, PartialEq, Eq)]

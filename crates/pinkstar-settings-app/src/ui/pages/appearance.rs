@@ -96,6 +96,7 @@ pub struct Appearance {
     paths: Vec<PathBuf>,
     kind: Option<WidgetId>,
     rotate: Option<WidgetId>,
+    neutral: Option<WidgetId>,
     grid: Option<WidgetId>,
     custom: Option<WidgetId>,
     custom_apply: Option<WidgetId>,
@@ -146,6 +147,9 @@ impl Appearance {
         if let Some(id) = self.rotate {
             set_on(app, id, bg.mode == Mode::Rotate);
             set_disabled(app, id, kind != Kind::Picture);
+        }
+        if let Some(id) = self.neutral {
+            set_on(app, id, bg.neutral_on_display);
         }
         if let Some(id) = self.grid {
             let cell = (bg.mode == Mode::Image)
@@ -230,6 +234,16 @@ impl Page for Appearance {
         b.hint(
             row,
             tr("Zeigt bei jeder Anmeldung ein anderes Motiv. Die Auswahl eines Bildes schaltet den Wechsel aus."),
+        );
+
+        let row = b.row(s, "bg.neutral");
+        self.neutral = Some(b.add(
+            row,
+            Switch::new(tr("Neutrales Bild zeigen")).on(bg.neutral_on_display),
+        ));
+        b.hint(
+            row,
+            tr("Andere sehen dann nicht das eigene Hintergrundbild. Nach dem Trennen ist es wieder da."),
         );
 
         let row = b.row(s, "bg.images");
@@ -345,6 +359,10 @@ impl Page for Appearance {
                 if let Some(saved) = saved {
                     self.show(app, &saved.background);
                 }
+            }
+            ActionKind::Toggled(on) if src == self.neutral => {
+                let on = *on;
+                cx.save::<BackgroundSettings>(|s| s.background.neutral_on_display = on);
             }
             ActionKind::Toggled(on) if src == self.rotate => {
                 let first = self.paths.first().cloned();

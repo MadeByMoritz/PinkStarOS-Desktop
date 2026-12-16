@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 const GROUP: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(224, 0, 0, 251), 5353);
 const SERVICE: &str = "_googlecast._tcp.local";
+const SERVICES: [&str; 2] = [SERVICE, crate::mice::SERVICE];
 
 const TYPE_A: u16 = 1;
 const TYPE_PTR: u16 = 12;
@@ -19,9 +20,17 @@ const TYPE_SRV: u16 = 33;
 /// Names refer back into the packet; nobody needs more steps than this.
 const MAX_JUMPS: usize = 32;
 
+/// How a display takes pictures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    Cast,
+    Miracast,
+}
+
 /// A display in the network.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Display {
+    pub way: Way,
     /// Stays the same when the display is renamed or gets a new address.
     pub id: String,
     /// The name its owner gave it.
@@ -37,15 +46,17 @@ const CAN_SHOW: u32 = 1;
 
 /// The question for all displays.
 pub fn question() -> Vec<u8> {
-    let mut out = vec![0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
-    for label in SERVICE.split('.') {
-        out.push(label.len() as u8);
-        out.extend_from_slice(label.as_bytes());
+    let mut out = vec![0, 0, 0, 0, 0, SERVICES.len() as u8, 0, 0, 0, 0, 0, 0];
+    for service in SERVICES {
+        for label in service.split('.') {
+            out.push(label.len() as u8);
+            out.extend_from_slice(label.as_bytes());
+        }
+        out.push(0);
+        out.extend_from_slice(&TYPE_PTR.to_be_bytes());
+        // Class IN with the wish for an answer to us alone.
+        out.extend_from_slice(&0x8001u16.to_be_bytes());
     }
-    out.push(0);
-    out.extend_from_slice(&TYPE_PTR.to_be_bytes());
-    // Class IN with the wish for an answer to us alone.
-    out.extend_from_slice(&0x8001u16.to_be_bytes());
     out
 }
 
@@ -123,24 +134,38 @@ fn read(p: &[u8], from: SocketAddr) -> Option<Vec<Display>> {
         }
     }
     let mut out = Vec::new();
-    for (name, text) in texts {
-        if !name.ends_with(SERVICE) {
-            continue;
-        }
-        let Some((port, host)) = services.get(&name) else {
-            continue;
-        };
+    for (name, (port, host)) in &services {
+        let text = texts.get(name).cloned().unwrap_or_default();
         let get = |key: &str| text.get(key).cloned().unwrap_or_default();
         let address = hosts
             .get(host)
             .map_or(from.ip(), |ip| std::net::IpAddr::V4(*ip));
+        let address = SocketAddr::new(address, *port);
+        let instance = |service: &str| name.strip_suffix(service)?.strip_suffix('.');
+        if let Some(called) = instance(crate::mice::SERVICE) {
+            let id = get("container_id");
+            out.push(Display {
+                way: Way::Miracast,
+                id: if id.is_empty() { name.clone() } else { id },
+                name: called.to_owned(),
+                model: "Miracast".into(),
+                address,
+                video: true,
+            });
+            continue;
+        }
+        // Without its description nobody knows what a Cast device can do.
+        if instance(SERVICE).is_none() || !texts.contains_key(name) {
+            continue;
+        }
         let flags: u32 = get("ca").parse().unwrap_or(0);
         let shown = get("fn");
         out.push(Display {
+            way: Way::Cast,
             id: get("id"),
             name: if shown.is_empty() { get("md") } else { shown },
             model: get("md"),
-            address: SocketAddr::new(address, *port),
+            address,
             video: flags & CAN_SHOW != 0,
         });
     }
@@ -251,6 +276,7 @@ mod tests {
         let from = "10.0.0.1:5353".parse().unwrap_or(GROUP.into());
         let p = answer();
         let want = Display {
+            way: Way::Cast,
             id: "abc".into(),
             name: "Wohnzimmer".into(),
             model: "Google TV Streamer".into(),
@@ -262,6 +288,23 @@ mod tests {
         for n in 0..p.len() {
             assert!(displays(&p[..n], from).is_empty());
         }
+    }
+
+    #[test]
+    fn miracast_displays_are_called_by_their_name() {
+        let mut p = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        p.extend(labels("Beamer Aula"));
+        p.extend(labels(crate::mice::SERVICE));
+        p.extend([0, 0, TYPE_SRV as u8, 0x80, 1, 0, 0, 0, 120, 0, 8]);
+        p.extend([0, 0, 0, 0, 0x1C, 0x52, 0, 0]);
+        let from = SocketAddr::from(([10, 0, 0, 5], 5353));
+        let found = displays(&p, from);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            (found[0].way, found[0].name.as_str()),
+            (Way::Miracast, "Beamer Aula")
+        );
+        assert_eq!(found[0].address, SocketAddr::from(([10, 0, 0, 5], 7250)));
     }
 
     #[test]

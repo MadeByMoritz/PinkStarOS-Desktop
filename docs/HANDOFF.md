@@ -22,7 +22,7 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 | Programme | `pinkstar-files-app`, `pinkstar-settings-app`, `pinkstar-term` (Komet), `pinkstar-calc`, `pinkstar-imageview`, `pinkstar-sysmon` | [APPS.md](APPS.md), [TERMINAL.md](TERMINAL.md), [SETTINGS-PARITY.md](SETTINGS-PARITY.md) |
 | Dialoge | `pinkstar-dialogs`, `pinkstar-picker`, `pinkstar-portal`, `pinkstar-polkit-agent` | Dateiauswahl, Rechteabfrage, Portal |
 | Bildschirm teilen | `pinkstar-portal`, `pinkstar-screencast` | Symbol in der Leiste nur, solange geteilt wird; Beenden dort. Das Hinweisfenster von Chromium blendet der Compositor aus (`capture.rs`, `is_sharing_notice`) |
-| Auf ein Display übertragen | `pinkstar-cast`, `pinkstar-shell/src/cast.rs` | Mod+K, Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Gespiegelt, einzelnes Fenster oder zweiter Bildschirm (`virt.rs` im Compositor, lebt so lange wie die IPC-Verbindung). Ohne Fernseher: `cargo run -p pinkstar-cast --example display` |
+| Auf ein Display übertragen | `pinkstar-cast`, `pinkstar-shell/src/cast.rs` | Mod+K. Solange der Desktop zu sehen ist, zeigt er ein neutrales Hintergrundbild (`[background] neutral_on_display`). Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Gespiegelt, einzelnes Fenster oder zweiter Bildschirm (`virt.rs` im Compositor, lebt so lange wie die IPC-Verbindung). Miracast über das Netz (MS-MICE: Windows-PCs, viele Beamer): `mice.rs` klopft an, `wfd.rs` spricht RTSP, H.264 und AAC als MPEG-TS. Ohne Fernseher: `cargo run -p pinkstar-cast --example display` und `--example miracast_display` |
 | Laufwerke | `pinkstar-automount` | Einbinden beim Einstecken, `/usb1`, `/usb2` … über `pinkstar-usb-links`. NTFS, exFAT, FAT, HFS+, APFS (nur lesen), Linux-Formate. Ohne Stick: `modprobe dummy_hcd; modprobe g_mass_storage file=abbild.img removable=1` |
 | Netz | `pinkstar-system`, `pinkstar-netd` | NetworkManager, iwd, ConnMan oder `pinkstar-netd` für das, was der Debian-Installer einrichtet. Firmen- und Schulnetze (802.1X) mit eigener CA. DNS über systemd-resolved |
 | Sprache | `pinkstar-i18n` | [I18N.md](I18N.md) |
@@ -34,6 +34,7 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 
 - zweiter Bildschirm (Moduswechsel, Spiegeln, Ein- und Ausstecken), variable
   Bildrate, Touchscreen, Grafiktablett
+- Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
 - HFS+ an einem echten Datenträger
 - Schulnetz mit 802.1X (gegen hostapd geprüft, nicht gegen die Schule)
 - Drucken, abgelaufenes Passwort beim Anmelden
@@ -44,8 +45,10 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 
 ## Als Nächstes
 
-1. Miracast (Wi-Fi Direct über wpa_supplicant, RTSP, MPEG-TS). Braucht einen
-   Empfänger zum Testen; vor Versuchen mit der echten Funkkarte fragen.
+1. Miracast ohne gemeinsames Netz: Wi-Fi Direct über wpa_supplicant
+   (`pinkstar-netd`) oder NetworkManager. Der Rest (`wfd.rs`) steht. Braucht
+   einen Empfänger zum Testen; vor Versuchen mit der echten Funkkarte fragen.
+   Displays, die über das Netz eine PIN verlangen, gehen noch nicht.
 2. Runde Touchpads der Panasonic-Let's-Note-Reihe: Scrollen durch Kreisen am
    Rand. libinput kann das nicht, es gehört in den Compositor.
 3. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): eigene Tastenkürzel,

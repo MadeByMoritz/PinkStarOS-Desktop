@@ -34,6 +34,8 @@ struct Conn {
     subscribed: bool,
     /// Asked for the screens to stay on.
     awake: bool,
+    /// Shows the desktop to others.
+    presents: bool,
     dead: bool,
 }
 
@@ -160,6 +162,11 @@ impl IpcServer {
         self.conns.values().any(|c| c.awake && !c.dead)
     }
 
+    /// A program shows the desktop to others.
+    pub fn presents(&self) -> bool {
+        self.conns.values().any(|c| c.presents && !c.dead)
+    }
+
     pub fn broadcast(&mut self, event: &Event) {
         for conn in self.conns.values_mut().filter(|c| c.subscribed && !c.dead) {
             conn.send(event);
@@ -185,6 +192,7 @@ impl Comp {
                 output: Vec::new(),
                 subscribed: false,
                 awake: false,
+                presents: false,
                 dead: false,
             },
         );
@@ -202,6 +210,7 @@ impl Comp {
                     if conn.dead {
                         comp.ipc.conns.remove(&id);
                         comp.remove_virtuals(id);
+                        comp.update_presenting();
                         return Ok(PostAction::Remove);
                     }
                     return Ok(PostAction::Continue);
@@ -277,11 +286,13 @@ impl Comp {
                 }
                 Response::ok(None)
             }
-            Request::KeepAwake => {
+            Request::Present { desktop } => {
                 if let Some(conn) = self.ipc.conns.get_mut(&id) {
                     conn.awake = true;
+                    conn.presents |= desktop;
                 }
                 self.activity();
+                self.update_presenting();
                 Response::ok(None)
             }
             Request::VirtualOutput {

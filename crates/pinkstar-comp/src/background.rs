@@ -85,6 +85,8 @@ pub struct Background {
     /// rotation state but never advance it.
     persist: bool,
     choice: Choice,
+    /// The desktop is shown on a wireless display.
+    presenting: bool,
     slots: HashMap<String, Slot>,
     jobs: Option<mpsc::Sender<Job>>,
     next_ticket: u64,
@@ -229,6 +231,7 @@ impl Background {
             state_path,
             persist,
             choice,
+            presenting: false,
             slots: HashMap::new(),
             jobs: None,
             next_ticket: 1,
@@ -273,7 +276,24 @@ impl Background {
     }
 
     fn source(&self, aspect: f64) -> Source {
+        if self.presenting && self.settings.neutral_on_display {
+            let neutral = Choice::Rotation(bg::NEUTRAL_GROUP.into());
+            return neutral.source(&self.settings, &self.catalog, aspect);
+        }
         self.choice.source(&self.settings, &self.catalog, aspect)
+    }
+
+    /// Whether the desktop is shown to others. The own picture leaves at
+    /// once: not even its fading out may be seen there.
+    fn set_presenting(&mut self, on: bool) -> bool {
+        if self.presenting == on {
+            return false;
+        }
+        self.presenting = on;
+        if on && self.settings.neutral_on_display {
+            self.slots.clear();
+        }
+        true
     }
 
     fn submit(&mut self, job: Job) {
@@ -476,6 +496,14 @@ impl Comp {
         let _ = self
             .background
             .buffer(&output.name(), (size.w.max(0) as u32, size.h.max(0) as u32));
+    }
+
+    /// Follows the IPC connections that show the desktop elsewhere.
+    pub fn update_presenting(&mut self) {
+        let on = self.ipc.presents();
+        if self.background.set_presenting(on) {
+            crate::backend::queue_redraw_all(self);
+        }
     }
 
     /// IPC and key binding action `background-next`.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Picture and sound: from PipeWire through the encoders to the network.
 
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender as Channel;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -9,6 +11,7 @@ use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app::{AppSink, AppSinkCallbacks, AppSrc};
 use pinkstar_cast::sender::{picture_limit, Encoded, Feedback};
+use pinkstar_cast::wfd;
 
 use crate::speaker::{self, Speaker};
 
@@ -26,6 +29,9 @@ const OUTPUT: &str = "pinkstar-cast";
 /// A still picture is sent this often, so a display that lost something has
 /// the chance to ask for it.
 const REPEAT_MS: u32 = 200;
+
+/// Key frames only when the display asks, as Cast wants it.
+const ON_REQUEST: u32 = 1024;
 
 /// Encoders by preference: the graphics card, then the processor.
 const ENCODERS: [&str; 4] = ["vah264lpenc", "vah264enc", "openh264enc", "vp8enc"];
@@ -63,14 +69,33 @@ pub fn encoders() -> Vec<Encoder> {
         .collect()
 }
 
+/// AAC, which is what Miracast displays play.
+const SOUND_ENCODERS: [&str; 2] = ["avenc_aac", "voaacenc"];
+
+/// Without a way to ask for lost packets, this many seconds may pass until
+/// the picture is whole again.
+const KEY_SECONDS: u32 = 2;
+
+fn sound_encoder() -> Option<&'static str> {
+    SOUND_ENCODERS
+        .into_iter()
+        .find(|e| gst::ElementFactory::find(e).is_some())
+}
+
+/// Whether there can be sound on a Miracast display.
+pub fn has_transport_sound() -> bool {
+    sound_encoder().is_some()
+}
+
 pub fn has_sound() -> bool {
     gst::ElementFactory::find("opusenc").is_some()
 }
 
 impl Encoder {
     /// The description of the encoder with settings for little delay: no
-    /// frames that refer ahead, one picture back at most.
-    fn describe(self) -> String {
+    /// frames that refer ahead, one picture back at most. A key frame comes
+    /// every `keys` frames at the latest.
+    fn describe(self, keys: u32) -> String {
         let kbit = BIT_RATE / 1000;
         match self.element {
             // Some graphics only offer constant quality in this mode.
@@ -81,16 +106,25 @@ impl Encoder {
                     "rate-control=cqp qpi=24 qpp=26".to_owned()
                 };
                 format!(
-                    "{} name=encoder {control} b-frames=0 ref-frames=1 key-int-max=1024 target-usage=6",
+                    "{} name=encoder {control} b-frames=0 ref-frames=1 key-int-max={keys} target-usage=6",
                     self.element
                 )
             }
             "openh264enc" => format!(
-                "openh264enc name=encoder bitrate={BIT_RATE} rate-control=bitrate complexity=low gop-size=0 multi-thread=4 usage-type=screen"
+                "openh264enc name=encoder bitrate={BIT_RATE} rate-control=bitrate complexity=low gop-size={keys} multi-thread=4 usage-type=screen"
             ),
             _ => format!(
-                "vp8enc name=encoder deadline=1 cpu-used=8 threads=4 lag-in-frames=0 keyframe-max-dist=100000 error-resilient=default target-bitrate={BIT_RATE}"
+                "vp8enc name=encoder deadline=1 cpu-used=8 threads=4 lag-in-frames=0 keyframe-max-dist={keys} error-resilient=default target-bitrate={BIT_RATE}"
             ),
+        }
+    }
+
+    /// The layout of raw pictures it takes.
+    fn raw(self) -> &'static str {
+        if self.element.starts_with("va") {
+            "NV12"
+        } else {
+            "I420"
         }
     }
 
@@ -163,6 +197,51 @@ fn deliver(
     Ok(())
 }
 
+/// The sound of our output as raw samples.
+fn sound_source() -> String {
+    format!(
+        "appsrc name=sound is-live=true format=time block=false max-bytes=0 \
+         caps=audio/x-raw,format=S16LE,rate={},channels={},layout=interleaved",
+        speaker::FREQUENCY,
+        speaker::CHANNELS
+    )
+}
+
+/// Leaves out pictures before the encoder, which keeps the chain of frames
+/// whole, when they come faster than `rate`. `ready` is asked before each:
+/// `None` leaves it out, true makes it a key frame.
+fn pace(
+    pipeline: &gst::Pipeline,
+    rate: u32,
+    ready: impl Fn() -> Option<bool> + Send + Sync + 'static,
+) -> Result<(), String> {
+    let gate = pipeline
+        .by_name("gate")
+        .and_then(|g| g.static_pad("src"))
+        .ok_or("no gate")?;
+    let last: Mutex<Option<Instant>> = Mutex::new(None);
+    let pause = Duration::from_micros(950_000 / u64::from(rate));
+    gate.add_probe(gst::PadProbeType::BUFFER, move |pad, _| {
+        let now = Instant::now();
+        let mut last = last.lock().unwrap_or_else(PoisonError::into_inner);
+        if last.is_some_and(|t| now.duration_since(t) < pause) {
+            return gst::PadProbeReturn::Drop;
+        }
+        let Some(key) = ready() else {
+            return gst::PadProbeReturn::Drop;
+        };
+        *last = Some(now);
+        if key {
+            let event = gstreamer_video::DownstreamForceKeyUnitEvent::builder()
+                .all_headers(true)
+                .build();
+            pad.push_event(event);
+        }
+        gst::PadProbeReturn::Ok
+    });
+    Ok(())
+}
+
 impl Media {
     /// Encodes the picture of a PipeWire node as stream `stream`.
     pub fn picture(
@@ -186,35 +265,15 @@ impl Media {
              video/x-raw,format={},width={WIDTH},height={HEIGHT},pixel-aspect-ratio=1/1 ! \
              {} ! {finish} \
              appsink name=out sync=false max-buffers=8",
-            if encoder.element.starts_with("va") { "NV12" } else { "I420" },
-            encoder.describe()
+            encoder.raw(),
+            encoder.describe(ON_REQUEST)
         ))?;
         deliver(&pipeline, stream, start, out)?;
-        let gate = pipeline
-            .by_name("gate")
-            .and_then(|g| g.static_pad("src"))
-            .ok_or("no gate")?;
         let feedback = Arc::clone(feedback);
-        let last: Mutex<Option<Instant>> = Mutex::new(None);
-        let pause = Duration::from_micros(950_000 / u64::from(RATE));
-        gate.add_probe(gst::PadProbeType::BUFFER, move |pad, _| {
-            // Leaving out pictures before the encoder keeps the chain of
-            // frames whole, when they come too fast for rate or network.
-            let now = Instant::now();
-            let mut last = last.lock().unwrap_or_else(PoisonError::into_inner);
+        pace(&pipeline, RATE, move || {
             let full = feedback.flying(stream) >= picture_limit(RATE);
-            if full || last.is_some_and(|t| now.duration_since(t) < pause) {
-                return gst::PadProbeReturn::Drop;
-            }
-            *last = Some(now);
-            if feedback.take_key_wanted() {
-                let event = gstreamer_video::DownstreamForceKeyUnitEvent::builder()
-                    .all_headers(true)
-                    .build();
-                pad.push_event(event);
-            }
-            gst::PadProbeReturn::Ok
-        });
+            (!full).then(|| feedback.take_key_wanted())
+        })?;
         Self::run(pipeline)
     }
 
@@ -227,23 +286,27 @@ impl Media {
         out: Channel<Encoded>,
     ) -> Result<Self, String> {
         let pipeline = parse(&format!(
-            "appsrc name=sound is-live=true format=time block=false max-bytes=0 \
-             caps=audio/x-raw,format=S16LE,rate={},channels={},layout=interleaved ! \
-             opusenc bitrate={SOUND_RATE} frame-size=10 audio-type=generic ! \
+            "{} ! opusenc bitrate={SOUND_RATE} frame-size=10 audio-type=generic ! \
              appsink name=out sync=false max-buffers=32",
-            speaker::FREQUENCY,
-            speaker::CHANNELS
+            sound_source()
         ))?;
-        let input = pipeline
+        deliver(&pipeline, stream, start, out)?;
+        let mut me = Self::run(pipeline)?;
+        me.listen(name)?;
+        Ok(me)
+    }
+
+    /// Adds the sound output `name` and feeds the pipeline from it.
+    fn listen(&mut self, name: &str) -> Result<(), String> {
+        let input = self
+            .pipeline
             .by_name("sound")
             .and_then(|e| e.downcast::<AppSrc>().ok())
             .ok_or("no input")?;
-        deliver(&pipeline, stream, start, out)?;
-        let mut me = Self::run(pipeline)?;
-        let clocked = me.pipeline.downgrade();
+        let clocked = self.pipeline.downgrade();
         let length = gst::ClockTime::from_mseconds(speaker::PIECE.as_millis() as u64);
         let mut at = None;
-        me.speaker = Some(Speaker::start(OUTPUT, name, move |data| {
+        self.speaker = Some(Speaker::start(OUTPUT, name, move |data| {
             let Some(now) = clocked.upgrade().and_then(|p| p.current_running_time()) else {
                 return false;
             };
@@ -256,6 +319,61 @@ impl Media {
             }
             input.push_buffer(buffer).is_ok()
         })?);
+        Ok(())
+    }
+
+    /// Picture and, with a name for the output, sound as one MPEG transport
+    /// stream over RTP, as Miracast wants it. `key` is set when the display
+    /// needs a key frame.
+    pub fn transport(
+        node: u32,
+        encoder: Encoder,
+        format: wfd::Format,
+        sound: Option<&str>,
+        to: SocketAddr,
+        from: u16,
+        key: Arc<AtomicBool>,
+    ) -> Result<Self, String> {
+        let wfd::Format {
+            width,
+            height,
+            rate,
+            ..
+        } = format;
+        let mut text = format!(
+            "mpegtsmux name=mux alignment=7 ! rtpmp2tpay mtu=1400 ! \
+             udpsink host={} port={} bind-port={from} sync=false async=false \
+             pipewiresrc path={node} do-timestamp=true keepalive-time={REPEAT_MS} always-copy=true ! \
+             queue leaky=downstream max-size-buffers=2 max-size-bytes=0 max-size-time=0 ! \
+             identity name=gate ! \
+             videoconvertscale add-borders=true n-threads=4 ! \
+             video/x-raw,format={},width={width},height={height},pixel-aspect-ratio=1/1 ! \
+             {} ! video/x-h264,profile=constrained-baseline ! h264parse config-interval=-1 ! \
+             video/x-h264,stream-format=byte-stream,alignment=au ! queue ! mux. ",
+            to.ip(),
+            to.port(),
+            encoder.raw(),
+            encoder.describe(rate * KEY_SECONDS),
+        );
+        if sound.is_some() {
+            text.push_str(&format!(
+                "{} ! audioconvert ! {} bitrate={SOUND_RATE} ! aacparse ! \
+                 audio/mpeg,mpegversion=4,stream-format=adts ! queue ! mux.",
+                sound_source(),
+                sound_encoder().ok_or("no encoder for sound")?
+            ));
+        }
+        let pipeline = parse(&text)?;
+        pace(&pipeline, rate, move || {
+            Some(key.swap(false, Ordering::Relaxed))
+        })?;
+        let mut me = Self::run(pipeline)?;
+        if let Some(name) = sound {
+            if let Err(e) = me.listen(name) {
+                // The stream would wait for sound that never comes.
+                return Err(format!("sound output: {e}"));
+            }
+        }
         Ok(me)
     }
 

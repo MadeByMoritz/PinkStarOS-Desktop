@@ -205,6 +205,7 @@ macro_rules! settings {
 pub const SETTINGS: &[Setting] = settings![
     "bg.mode", Appearance, mark("Füllung"), mark("hintergrund bild farbe verlauf einfarbig");
     "bg.rotate", Appearance, mark("Motivwechsel"), mark("wechseln rotation anmeldung login");
+    "bg.neutral", Appearance, mark("Beim Übertragen"), mark("beamer fernseher display datenschutz präsentation neutral");
     "bg.images", Appearance, mark("Hintergrundbild"), mark("motiv bild");
     "bg.custom", Appearance, mark("Eigenes Bild"), mark("datei pfad foto");
     "bg.fit", Appearance, mark("Anpassung"), mark("füllen einpassen strecken kacheln");

@@ -41,9 +41,10 @@ pub enum Request {
     Outputs,
     /// Keep the connection open and receive events.
     Subscribe,
-    /// Keep the screens on and unlocked while this connection is open, for
-    /// programs that show them somewhere else.
-    KeepAwake,
+    /// This program shows something on a display elsewhere: keep the screens
+    /// on and unlocked while the connection is open. With `desktop` others
+    /// see the desktop, so it gets a plain background.
+    Present { desktop: bool },
     /// Add a screen of this size while this connection is open. The answer
     /// is its name; its picture is captured like that of any screen.
     VirtualOutput {
