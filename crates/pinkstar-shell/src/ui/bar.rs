@@ -10,13 +10,14 @@ use pinkstar_kit::geom::{IRect, Point, Rect, Size};
 use pinkstar_kit::painter::{Align, Painter};
 use pinkstar_kit::text::FontSpec;
 use pinkstar_kit::theme::{PlasticKind, VisualState};
-use pinkstar_kit::widget::{CursorShape, PaintCx, Response, WidgetEvent};
+use pinkstar_kit::widget::{CursorShape, DragPayload, PaintCx, Response, WidgetEvent};
 use pinkstar_kit::{ActionKind, Cx, Widget, WidgetId};
 
 use super::common::{
     badge, bar_surface, centered, draw_icon, faded_plastic, tool_face, IconRef, Press, Pressed,
     BAR_HEIGHT, ORB,
 };
+use super::tray;
 use crate::model::tasks::{page_tasks, DesktopCell, TaskPages};
 
 /// Width of the search field left of the orb.
@@ -605,6 +606,12 @@ impl BarButton {
         }
     }
 
+    /// Narrower, for an arrow.
+    pub fn small(mut self) -> Self {
+        self.width = 20.0;
+        self
+    }
+
     pub fn text(text: &str) -> Self {
         Self {
             icon: None,
@@ -985,6 +992,25 @@ impl Widget for PanelRoot {
         if let Some(s) = self.search {
             let icon = Rect::new(s.right() - 22.0, s.y + (s.h - 16.0) / 2.0, 16.0, 16.0);
             p.icon(icon, "system-search", 0.7);
+        }
+    }
+
+    // A symbol let go anywhere on the bar belongs to it; the gap between
+    // the others is a small target.
+    fn accepts_drop(&self, payload: &DragPayload) -> bool {
+        tray::is_symbol(payload)
+    }
+
+    fn event(&mut self, cx: &mut Cx<'_>, event: WidgetEvent) -> Response {
+        match event {
+            WidgetEvent::DragEnter(_) | WidgetEvent::DragMove(_) | WidgetEvent::DragLeave => {
+                Response::Handled
+            }
+            WidgetEvent::Drop { payload, .. } => {
+                cx.emit(tray::drop_command(usize::MAX, &payload.data));
+                Response::Handled
+            }
+            _ => Response::Ignored,
         }
     }
 }

@@ -52,6 +52,7 @@ use crate::ui::orb::StartOrb;
 use crate::ui::rows::{CalendarView, ListRow, PopupFrame, RowStyle, POPUP_MARGIN};
 use crate::ui::scroll::ScrollColumn;
 use crate::ui::start::{Footer, StartMenu, UserHeader, MENU_HEIGHT, MENU_MARGIN, MENU_WIDTH};
+use crate::ui::tray::{self, TrayBox, TrayButton};
 
 /// Who is logged in, for the start menu header.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,6 +81,8 @@ pub struct PanelSettings {
     pub show_desktops: bool,
     /// Titles in the window list.
     pub task_titles: bool,
+    /// Programs whose symbols are always visible.
+    pub tray: Vec<String>,
     pub animations: bool,
     pub keyboard_layouts: Vec<String>,
     pub terminal: String,
@@ -95,6 +98,7 @@ impl Default for PanelSettings {
             show_search: true,
             show_desktops: true,
             task_titles: true,
+            tray: Vec::new(),
             animations: true,
             keyboard_layouts: Vec::new(),
             terminal: String::new(),
@@ -117,6 +121,8 @@ pub enum PopupKind {
     Layout,
     Bell,
     Clock,
+    /// Symbols of programs that are not always visible.
+    Tray,
 }
 
 /// What a widget inside a popup does.
@@ -179,6 +185,8 @@ struct OpenPopup {
 struct Filled {
     cmds: HashMap<WidgetId, Cmd>,
     levels: Vec<Level>,
+    /// Where the symbols behind the arrow are, and their buttons.
+    tray: Option<(WidgetId, Vec<(WidgetId, String)>)>,
 }
 
 /// A slider row that follows its value without being built again: the
@@ -225,6 +233,9 @@ fn nearby(b: &BluetoothState) -> Vec<&BtDevice> {
 /// Widgets of the bar.
 struct BarIds {
     parts: PanelParts,
+    /// Opens the field with the other symbols, and what it sits in.
+    tray_arrow: WidgetId,
+    tray_arrow_box: WidgetId,
     tray: WidgetId,
     tray_buttons: Vec<(WidgetId, String)>,
     status: Vec<(PopupKind, WidgetId)>,
@@ -265,6 +276,57 @@ struct Cast {
     problem: Option<String>,
 }
 
+/// Symbols next to each other in the field behind the arrow.
+const TRAY_COLUMNS: usize = 5;
+
+/// The name settings know a program's symbol by. The key changes with every
+/// start, and so do the numbers Chromium and Electron give their symbols.
+fn symbol_name(item: &TrayItem) -> String {
+    if item.id.is_empty() || item.id.starts_with("chrome_status_icon") {
+        let tip = item.tooltip.as_ref().map_or("", |t| t.title.as_str());
+        let name = [item.title.as_str(), tip]
+            .into_iter()
+            .find(|t| !t.is_empty());
+        if let Some(name) = name {
+            return name.to_owned();
+        }
+    }
+    item.id.clone()
+}
+
+/// What a symbol looks like.
+struct Symbol {
+    key: String,
+    icon: IconRef,
+    tip: String,
+}
+
+/// Brings the buttons of one place in line with its symbols.
+fn fill_tray(
+    app: &mut App,
+    parent: WidgetId,
+    buttons: &mut Vec<(WidgetId, String)>,
+    items: Vec<Symbol>,
+) {
+    if !buttons
+        .iter()
+        .map(|b| &b.1)
+        .eq(items.iter().map(|i| &i.key))
+    {
+        for (id, _) in buttons.drain(..) {
+            app.remove(id);
+        }
+        for i in &items {
+            let id = app.add_child(parent, TrayButton::new(&i.key));
+            buttons.push((id, i.key.clone()));
+        }
+    }
+    for ((id, _), i) in buttons.iter().zip(items) {
+        app.with_widget::<TrayButton, _>(*id, |w, cx| w.set(cx, i.icon, &i.tip));
+        app.update_props(*id, |p| p.tooltip = (!i.tip.is_empty()).then_some(i.tip));
+    }
+}
+
 /// Volume step of the mouse wheel over the speaker icon.
 const WHEEL_STEP: f64 = 0.05;
 
@@ -289,6 +351,8 @@ pub struct Panel {
     bluetooth: BluetoothState,
     backlight: BacklightState,
     tray: TrayState,
+    /// A symbol is on its way between bar and field.
+    tray_drag: bool,
     /// Screens and windows programs watch live.
     sharing: Vec<Shared>,
     cast: Cast,
@@ -405,6 +469,7 @@ impl Panel {
             bluetooth: BluetoothState::default(),
             backlight: BacklightState::default(),
             tray: TrayState::default(),
+            tray_drag: false,
             sharing: Vec::new(),
             cast: Cast::default(),
             outputs: Vec::new(),
@@ -498,7 +563,15 @@ impl Panel {
         let orb = app.add_child(root, StartOrb::new());
         app.update_props(orb, |p| p.tooltip = Some(tr("Startmenü").into()));
         let right = app.add_child(root, Flex::row().spacing(2.0).cross(CrossAlign::Center));
-        let tray = app.add_child(right, Flex::row().spacing(2.0).cross(CrossAlign::Center));
+        let tray_arrow_box = app.add_child(right, TrayBox::row());
+        let tray_arrow = app.add_child(
+            tray_arrow_box,
+            BarButton::icon(IconRef::named("pan-up")).small(),
+        );
+        app.update_props(tray_arrow, |p| {
+            p.tooltip = Some(tr("Weitere Symbole").into());
+        });
+        let tray = app.add_child(right, TrayBox::row());
         let mut status_ids = Vec::new();
         for kind in [
             PopupKind::Cast,
@@ -533,6 +606,8 @@ impl Panel {
                 right,
                 strip,
             },
+            tray_arrow,
+            tray_arrow_box,
             tray,
             tray_buttons: Vec::new(),
             status: status_ids,
@@ -622,7 +697,7 @@ impl Panel {
                 self.notes.history.len(),
                 self.notes.do_not_disturb,
             )),
-            PopupKind::Clock => None,
+            PopupKind::Clock | PopupKind::Tray => None,
         }
     }
 
@@ -662,7 +737,7 @@ impl Panel {
         }
     }
 
-    fn tray_icon(item: &TrayItem) -> IconRef {
+    fn tray_icon(icons: &mut IconResolver, item: &TrayItem) -> IconRef {
         let icon = if item.status == pinkstar_system::tray::ItemStatus::NeedsAttention
             && !item.attention_icon.is_empty()
         {
@@ -684,7 +759,9 @@ impl Panel {
                     }
                 }
             }
-            return IconRef::Named(icon.name.clone());
+            if let Some(i) = icons.find(&icon.name) {
+                return i;
+            }
         }
         if let Some(px) = icon.best_pixmap(48) {
             let mut rgba = px.to_rgba();
@@ -706,47 +783,98 @@ impl Panel {
         IconRef::named(FALLBACK_APP)
     }
 
-    fn refresh_tray(&mut self, s: &mut dyn Surfaces) {
-        let items: Vec<(String, IconRef, String)> = self
+    fn tray_tip(i: &TrayItem) -> String {
+        i.tooltip
+            .as_ref()
+            .map(|t| t.title.clone())
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| i.title.clone())
+    }
+
+    /// The symbols in the bar and those behind the arrow. One that wants
+    /// attention comes to the bar until it has it.
+    fn tray_symbols(&self) -> (Vec<&TrayItem>, Vec<&TrayItem>) {
+        use pinkstar_system::tray::ItemStatus;
+        let place = |i: &TrayItem| {
+            let name = symbol_name(i);
+            self.settings.tray.iter().position(|t| *t == name)
+        };
+        let (mut shown, hidden): (Vec<&TrayItem>, Vec<&TrayItem>) = self
             .tray
             .items
             .iter()
-            .filter(|i| i.status != pinkstar_system::tray::ItemStatus::Passive)
-            .map(|i| {
-                let tip = i
-                    .tooltip
-                    .as_ref()
-                    .map(|t| t.title.clone())
-                    .filter(|t| !t.is_empty())
-                    .unwrap_or_else(|| i.title.clone());
-                (i.key.clone(), Self::tray_icon(i), tip)
+            .filter(|i| i.status != ItemStatus::Passive)
+            .partition(|i| i.status == ItemStatus::NeedsAttention || place(i).is_some());
+        // Those only visiting stand in front.
+        shown.sort_by_key(|i| place(i));
+        (shown, hidden)
+    }
+
+    fn pictures(&mut self, items: Vec<TrayItem>) -> Vec<Symbol> {
+        items
+            .into_iter()
+            .map(|i| Symbol {
+                icon: Self::tray_icon(&mut self.icons, &i),
+                tip: Self::tray_tip(&i),
+                key: i.key,
             })
-            .collect();
-        let Some(bar) = &mut self.bar else {
+            .collect()
+    }
+
+    fn refresh_tray(&mut self, s: &mut dyn Surfaces) {
+        let (shown, hidden) = self.tray_symbols();
+        let arrow = !hidden.is_empty() || self.tray_drag;
+        let shown = shown.into_iter().cloned().collect();
+        let shown = self.pictures(shown);
+        let (Some(bar), Some(app)) = (&self.bar, s.app(SurfaceId::Panel)) else {
             return;
         };
-        let Some(app) = s.app(SurfaceId::Panel) else {
-            return;
-        };
-        let same = bar.tray_buttons.len() == items.len()
-            && bar
-                .tray_buttons
-                .iter()
-                .zip(&items)
-                .all(|((_, k), (key, _, _))| k == key);
-        if !same {
-            for (id, _) in bar.tray_buttons.drain(..) {
-                app.remove(id);
-            }
-            for (key, _, _) in &items {
-                let id = app.add_child(bar.tray, BarButton::icon(IconRef::named(FALLBACK_APP)));
-                bar.tray_buttons.push((id, key.clone()));
+        let mut buttons = bar.tray_buttons.clone();
+        fill_tray(app, bar.tray, &mut buttons, shown);
+        app.update_props(bar.tray_arrow_box, |p| p.hidden = !arrow);
+        app.with_widget::<TrayBox, _>(bar.tray, |w, cx| w.set_open(cx, self.tray_drag));
+        if let Some(bar) = &mut self.bar {
+            bar.tray_buttons = buttons;
+        }
+        if self.popup_kind() == Some(PopupKind::Tray) {
+            if arrow {
+                self.update_popup(s);
+            } else {
+                self.close_popup(s);
             }
         }
-        for ((id, _), (_, icon, tip)) in bar.tray_buttons.iter().zip(items) {
-            app.update_props(*id, |p| p.tooltip = (!tip.is_empty()).then_some(tip));
-            app.with_widget::<BarButton, _>(*id, |w, cx| w.set_icon(cx, icon));
+    }
+
+    /// A symbol was dropped: to a place in the bar, or behind the arrow.
+    fn move_symbol(&mut self, s: &mut dyn Surfaces, key: &str, place: Option<usize>) {
+        self.tray_drag = false;
+        let name = self.tray.items.iter().find(|i| i.key == key);
+        if let Some(name) = name.map(symbol_name) {
+            let (shown, _) = self.tray_symbols();
+            // The symbol it goes in front of; programs that are not running
+            // keep their places.
+            let next = place
+                .and_then(|p| shown.get(p..))
+                .into_iter()
+                .flatten()
+                .map(|i| symbol_name(i))
+                .find(|n| *n != name);
+            let list = &mut self.settings.tray;
+            list.retain(|t| *t != name);
+            if place.is_some() {
+                let at = next
+                    .and_then(|n| list.iter().position(|t| *t == n))
+                    .unwrap_or(list.len());
+                list.insert(at, name);
+            }
+            let list = list.clone();
+            let saved = pinkstar_settings::Store::from_base(&self.base)
+                .update::<pinkstar_settings::DesktopSettings>(|d| d.panel.tray = list);
+            if let Err(e) = saved {
+                tracing::warn!(error = %e, "places of the symbols not saved");
+            }
         }
+        self.refresh_tray(s);
     }
 
     // --- clock ----------------------------------------------------------
@@ -815,6 +943,7 @@ impl Panel {
             self.refresh_clock(s, Instant::now());
         }
         self.refresh_status(s);
+        self.refresh_tray(s);
     }
 
     // --- incoming events --------------------------------------------------
@@ -1090,7 +1219,18 @@ impl Panel {
         let parts = bar.parts;
         let status = bar.status.clone();
         let clock = bar.clock;
-        let tray = bar.tray_buttons.clone();
+        let mut tray = bar.tray_buttons.clone();
+        if let Some((_, hidden)) = self.popup.as_ref().and_then(|p| p.filled.tray.as_ref()) {
+            tray.extend(hidden.iter().cloned());
+        }
+        let arrow = bar.tray_arrow;
+        // Dropped here, a symbol goes behind the arrow.
+        let field = self.popup.as_ref();
+        let hiding = [
+            Some(bar.tray_arrow_box),
+            field.map(|p| p.root),
+            field.and_then(|p| p.filled.tray.as_ref()).map(|t| t.0),
+        ];
         if let Some(popup) = &self.popup {
             if let Some(cmd) = popup.filled.cmds.get(&a.source).cloned() {
                 self.popup_command(s, cmd, a.kind);
@@ -1104,7 +1244,23 @@ impl Panel {
                 return;
             }
         }
-        if a.source == parts.switcher {
+        if let ActionKind::Menu(cmd) = &a.kind {
+            if let Some((place, key)) = tray::dropped(cmd) {
+                let place = (!hiding.contains(&Some(a.source))).then_some(place);
+                self.move_symbol(s, key, place);
+                return;
+            }
+            if cmd == tray::DRAG || cmd == tray::DRAG_END {
+                self.tray_drag = cmd == tray::DRAG;
+                self.refresh_tray(s);
+                return;
+            }
+        }
+        if a.source == arrow {
+            if let ActionKind::Clicked = a.kind {
+                self.toggle_popup(s, PopupKind::Tray);
+            }
+        } else if a.source == parts.switcher {
             match a.kind {
                 ActionKind::Activated(i) => {
                     let d = u8::try_from(i + 1).unwrap_or(1);
@@ -1212,6 +1368,9 @@ impl Panel {
             .unwrap_or(Rect::ZERO);
         match kind {
             ActionKind::Clicked if !item.item_is_menu => {
+                if self.popup_kind() == Some(PopupKind::Tray) {
+                    self.close_popup(s);
+                }
                 self.backend.system(SystemCommand::TrayActivate {
                     key: key.to_owned(),
                     x: pos.x as i32,
@@ -1287,6 +1446,15 @@ impl Panel {
         }
     }
 
+    fn set_arrow_open(&mut self, s: &mut dyn Surfaces, open: bool) {
+        let Some(id) = self.bar.as_ref().map(|b| b.tray_arrow) else {
+            return;
+        };
+        if let Some(app) = s.app(SurfaceId::Panel) {
+            app.with_widget::<BarButton, _>(id, |w, cx| w.set_open(cx, open));
+        }
+    }
+
     fn popup_widget(&self, want: impl Fn(&Cmd) -> bool) -> Option<WidgetId> {
         let cmds = &self.popup.as_ref()?.filled.cmds;
         cmds.iter().find(|(_, c)| want(c)).map(|(id, _)| *id)
@@ -1351,6 +1519,7 @@ impl Panel {
         self.cast.problem = None;
         self.refresh_status(s);
         self.set_clock_open(s, false);
+        self.set_arrow_open(s, false);
     }
 
     fn popup_title(kind: PopupKind) -> (&'static str, f32) {
@@ -1364,6 +1533,7 @@ impl Panel {
             PopupKind::Layout => (tr("Tastaturbelegung"), 260.0),
             PopupKind::Bell => (tr("Benachrichtigungen"), 360.0),
             PopupKind::Clock => ("", 292.0),
+            PopupKind::Tray => (tr("Weitere Symbole"), 174.0),
         }
     }
 
@@ -1375,6 +1545,8 @@ impl Panel {
         let anchor = self.bar.as_ref().and_then(|b| {
             if kind == PopupKind::Clock {
                 Some(b.clock)
+            } else if kind == PopupKind::Tray {
+                Some(b.tray_arrow)
             } else {
                 b.status.iter().find(|(k, _)| *k == kind).map(|(_, id)| *id)
             }
@@ -1419,6 +1591,7 @@ impl Panel {
         if kind == PopupKind::Clock {
             self.set_clock_open(s, true);
         }
+        self.set_arrow_open(s, kind == PopupKind::Tray);
         self.refresh_status(s);
     }
 
@@ -1503,6 +1676,18 @@ impl Panel {
                 ))
             }
             PopupKind::Cast => Some(format!("{:?} {:?}", self.cast, self.cast_choices())),
+            PopupKind::Tray => {
+                let items: Vec<_> = self
+                    .tray_symbols()
+                    .1
+                    .into_iter()
+                    .map(|i| {
+                        let picture = i.icon.pixmaps.first().map(|p| p.argb.as_ptr());
+                        (&i.key, &i.icon.name, picture, Self::tray_tip(i), i.status)
+                    })
+                    .collect();
+                Some(format!("{items:?}"))
+            }
             PopupKind::Sharing | PopupKind::Layout | PopupKind::Bell | PopupKind::Clock => None,
         }
     }
@@ -1755,6 +1940,12 @@ impl Panel {
             return;
         };
         let mut filled = Filled::default();
+        let hidden = if kind == PopupKind::Tray {
+            let items = self.tray_symbols().1.into_iter().cloned().collect();
+            self.pictures(items)
+        } else {
+            Vec::new()
+        };
         let Some(app) = s.app(SurfaceId::Panel) else {
             return;
         };
@@ -1768,6 +1959,12 @@ impl Panel {
             PopupKind::Layout => self.fill_layout(app, content),
             PopupKind::Bell => self.fill_bell(app, content, &mut filled.cmds),
             PopupKind::Clock => self.fill_clock(app, content, &mut filled.cmds),
+            PopupKind::Tray => {
+                let id = app.add_child(content, TrayBox::grid(TRAY_COLUMNS));
+                let mut buttons = Vec::new();
+                fill_tray(app, id, &mut buttons, hidden);
+                filled.tray = Some((id, buttons));
+            }
         }
         let shape = self.popup_shape(kind);
         if let Some(p) = &mut self.popup {
@@ -3299,6 +3496,27 @@ impl Panel {
     /// Widgets of the bar, for hosts that drive it (tests, previews).
     pub fn bar_parts(&self) -> Option<PanelParts> {
         self.bar.as_ref().map(|b| b.parts)
+    }
+
+    /// The arrow to the symbols that are not always visible, while there
+    /// are any.
+    pub fn tray_arrow(&self) -> Option<WidgetId> {
+        let bar = self.bar.as_ref()?;
+        (self.tray_drag || !self.tray_symbols().1.is_empty()).then_some(bar.tray_arrow)
+    }
+
+    /// Where a program's symbol is, in the bar or behind the arrow.
+    pub fn symbol(&self, key: &str) -> Option<WidgetId> {
+        let hidden = self.popup.as_ref().and_then(|p| p.filled.tray.as_ref());
+        let bar = &self.bar.as_ref()?.tray_buttons;
+        bar.iter()
+            .chain(hidden.into_iter().flat_map(|(_, b)| b))
+            .find_map(|(id, k)| (k == key).then_some(*id))
+    }
+
+    /// Names of the programs whose symbols are in the bar.
+    pub fn visible_symbols(&self) -> Vec<String> {
+        self.tray_symbols().0.into_iter().map(symbol_name).collect()
     }
 
     /// The row of a wireless display in the open list.

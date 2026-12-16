@@ -65,6 +65,10 @@ Strg+Umschalt+Esc öffnet den Taskmanager oder holt das vorhandene Fenster nach 
   verbunden, wenn sie Adresse und Gateway haben. Mausrad über dem
   Lautsprecher ändert die Lautstärke in 5-%-Schritten, Mittelklick schaltet
   stumm.
+- Symbole anderer Programme stehen hinter dem Pfeil. Ziehen legt sie in die
+  Leiste oder zurück; die Auswahl steht unter `[panel] tray` in `desktop.toml`.
+  Verlangt ein Programm Aufmerksamkeit, steht sein Symbol so lange in der
+  Leiste. Ohne versteckte Symbole gibt es keinen Pfeil.
 - Uhr: Format aus `[panel]` (24 h, Sekunden, Datum). Ein Zeitgeber auf die
   nächste volle Minute, mit Sekundenanzeige auf die nächste Sekunde; sonst
   keine Weckrufe.

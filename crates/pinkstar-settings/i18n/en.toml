@@ -14,6 +14,7 @@
 "Suchfeld neben dem Startknopf." = "Search field next to the start button."
 "Desktop-Umschalter neben dem Startknopf." = "Desktop switcher next to the start button."
 "Fenstertitel in der Fensterliste; false zeigt nur Symbole." = "Window titles in the window list; false shows icons only."
+"Programme, deren Symbole immer sichtbar sind; die anderen stehen hinter dem Pfeil." = "Programs whose icons are always visible; the others are behind the arrow."
 "Nicht stören: nur kritische Meldungen erscheinen." = "Do not disturb: only critical notifications appear."
 "Anzeigedauer normaler Meldungen in Sekunden, 1 bis 120." = "How long normal notifications stay, in seconds, 1 to 120."
 "Sperren nach so vielen Minuten ohne Eingabe, 0 = nie." = "Lock after this many minutes without input, 0 = never."

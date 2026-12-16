@@ -19,6 +19,7 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         show_search: desktop.panel.show_search,
         show_desktops: desktop.panel.show_desktops,
         task_titles: desktop.panel.task_titles,
+        tray: desktop.panel.tray.clone(),
         animations: desktop.appearance.animations,
         keyboard_layouts: input.keyboard.layouts.clone(),
         terminal: desktop.default_apps.terminal.clone(),

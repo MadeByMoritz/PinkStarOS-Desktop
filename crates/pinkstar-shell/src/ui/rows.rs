@@ -9,10 +9,11 @@ use pinkstar_kit::event::{Keysym, MouseButton};
 use pinkstar_kit::geom::{Insets, Point, Rect, Size};
 use pinkstar_kit::painter::{Align, Direction, Fill, Painter};
 use pinkstar_kit::text::FontSpec;
-use pinkstar_kit::widget::{CursorShape, PaintCx, Response, WidgetEvent};
+use pinkstar_kit::widget::{CursorShape, DragPayload, PaintCx, Response, WidgetEvent};
 use pinkstar_kit::{ActionKind, Cx, Widget};
 
 use super::common::{draw_icon, faded_plastic, popup_surface, IconRef, Press, Pressed};
+use super::tray;
 use crate::model::calendar::{MonthGrid, WEEKDAY_SHORT};
 
 /// How a row looks.
@@ -384,9 +385,17 @@ impl Widget for PopupFrame {
         }
     }
 
-    fn event(&mut self, _cx: &mut Cx<'_>, event: WidgetEvent) -> Response {
+    fn accepts_drop(&self, payload: &DragPayload) -> bool {
+        tray::is_symbol(payload)
+    }
+
+    fn event(&mut self, cx: &mut Cx<'_>, event: WidgetEvent) -> Response {
         // Clicks on the face stay in the popup.
         match event {
+            WidgetEvent::Drop { payload, .. } => {
+                cx.emit(tray::drop_command(usize::MAX, &payload.data));
+                Response::Handled
+            }
             WidgetEvent::Press { .. } | WidgetEvent::Release { .. } => Response::Handled,
             _ => Response::Ignored,
         }

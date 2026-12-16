@@ -194,6 +194,38 @@ impl Rig {
         self.h.widget_center(s, w.unwrap()).unwrap()
     }
 
+    /// Picks something up at `from` and lets it go at `to`, which may only
+    /// be there once the drag runs.
+    fn drag(&mut self, from: Point, to: impl Fn(&Rig) -> Point) {
+        let send = |r: &mut Rig, e: Event| {
+            let t = r.later();
+            r.h.event(SurfaceId::Panel, e, t);
+            r.p.process(&mut r.h);
+            r.h.render_all();
+        };
+        let button = MouseButton::Left;
+        send(self, Event::PointerMove(from));
+        send(
+            self,
+            Event::PointerButton {
+                pos: from,
+                button,
+                pressed: true,
+            },
+        );
+        send(self, Event::PointerMove(Point::new(from.x + 8.0, from.y)));
+        let pos = to(self);
+        send(self, Event::PointerMove(pos));
+        send(
+            self,
+            Event::PointerButton {
+                pos,
+                button,
+                pressed: false,
+            },
+        );
+    }
+
     fn key(&mut self, s: SurfaceId, k: KeyEvent) {
         let t = self.later();
         self.h.event(s, Event::Key(k), t);
@@ -676,4 +708,66 @@ fn a_wireless_display_is_found_used_and_left() {
     assert!(symbol(&mut r), "stays while the display is in use");
     r.p.cast_event(&mut r.h, CastEvent::Ended(Reason::Display));
     assert!(!symbol(&mut r));
+}
+
+fn symbol(key: &str, id: &str, title: &str) -> pinkstar_system::tray::TrayItem {
+    pinkstar_system::tray::TrayItem {
+        key: key.into(),
+        id: id.into(),
+        title: title.into(),
+        icon: pinkstar_system::tray::Icon {
+            name: "mail-unread".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+#[test]
+fn symbols_hide_behind_the_arrow_and_can_be_dragged() {
+    use pinkstar_system::{tray::ItemStatus, Event as Sys};
+    let mut r = rig();
+    let items = vec![
+        symbol(":1.1", "chat", "Chat"),
+        symbol(":1.2", "chrome_status_icon_1", "Notizen"),
+    ];
+    let tray = pinkstar_system::tray::TrayState {
+        items,
+        ..Default::default()
+    };
+    assert_eq!(r.p.tray_arrow(), None);
+    r.p.system_event(&mut r.h, Sys::Tray(tray.clone()));
+    r.h.render_all();
+    assert_eq!(r.p.visible_symbols(), Vec::<String>::new());
+    let arrow = r.center(SurfaceId::Panel, r.p.tray_arrow());
+    r.click(arrow, MouseButton::Left);
+    assert_eq!(r.p.popup_kind(), Some(PopupKind::Tray));
+
+    // Out of the field into the bar, right of the arrow.
+    let from = r.center(SurfaceId::Panel, r.p.symbol(":1.2"));
+    r.drag(from, |r| {
+        let arrow = r.center(SurfaceId::Panel, r.p.tray_arrow());
+        Point::new(arrow.x + 20.0, arrow.y)
+    });
+    assert_eq!(r.p.visible_symbols(), ["Notizen"]);
+    let file = r._dir.path().join("c/pinkstaros/desktop.toml");
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert!(saved.contains("tray = [\"Notizen\"]"), "{saved}");
+
+    // One that needs attention shows up by itself.
+    let mut urgent = tray;
+    urgent.items[0].status = ItemStatus::NeedsAttention;
+    r.p.system_event(&mut r.h, Sys::Tray(urgent.clone()));
+    assert_eq!(r.p.visible_symbols(), ["chat", "Notizen"]);
+    assert_eq!(r.p.popup_kind(), None, "nothing left behind the arrow");
+    assert_eq!(r.p.tray_arrow(), None);
+
+    // And back: the arrow comes out while something is dragged.
+    urgent.items.remove(0);
+    r.p.system_event(&mut r.h, Sys::Tray(urgent));
+    r.h.render_all();
+    let from = r.center(SurfaceId::Panel, r.p.symbol(":1.2"));
+    r.drag(from, |r| r.center(SurfaceId::Panel, r.p.tray_arrow()));
+    assert_eq!(r.p.visible_symbols(), Vec::<String>::new());
+    assert!(r.p.tray_arrow().is_some());
 }

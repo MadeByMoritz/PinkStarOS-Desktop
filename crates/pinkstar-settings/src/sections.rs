@@ -229,6 +229,9 @@ pub struct Panel {
     pub show_desktops: bool,
     /// Window titles in the window list; off shows icons only.
     pub task_titles: bool,
+    /// Programs whose symbols are always visible, in this order. The others
+    /// are behind the arrow.
+    pub tray: Vec<String>,
 }
 
 impl Default for Panel {
@@ -242,6 +245,7 @@ impl Default for Panel {
             show_search: true,
             show_desktops: true,
             task_titles: true,
+            tray: Vec::new(),
         }
     }
 }
@@ -269,6 +273,10 @@ const PANEL_DOCS: &[(&str, &str)] = &[
     (
         "task_titles",
         mark("Fenstertitel in der Fensterliste; false zeigt nur Symbole."),
+    ),
+    (
+        "tray",
+        mark("Programme, deren Symbole immer sichtbar sind; die anderen stehen hinter dem Pfeil."),
     ),
 ];
 

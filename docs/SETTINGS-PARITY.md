@@ -102,7 +102,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Personalisierung | Hintergrund, Farben (Akzent), Sperrbildschirm-Hintergrund | teilweise | Sperrbildschirm nutzt den Hintergrund des Desktops |
 | Personalisierung | Designs, Hell/Dunkel | bewusst nicht | ein Design |
 | Personalisierung | Taskleiste: Suchfeld, Desktop-Umschalter, Fenstertitel, Uhr (24 h, Sekunden, Datum) | vorhanden | genau das, was die Leiste auswertet; wirkt sofort |
-| Personalisierung | Taskleiste: Ausrichtung, automatisch ausblenden, Symbole der Ecke | fehlt | Leiste hat eine feste Anordnung |
+| Personalisierung | Taskleiste: Symbole der Ecke | vorhanden | hinter dem Pfeil, Auswahl durch Ziehen |
+| Personalisierung | Taskleiste: Ausrichtung, automatisch ausblenden | fehlt | Leiste hat eine feste Anordnung |
 | Personalisierung | Start: angeheftete und zuletzt benutzte Programme | fehlt | das Startmenü verwaltet sie selbst (Kontextmenü) |
 | Personalisierung | Schriftarten | fehlt | fontconfig; die Oberfläche nutzt fest die Moritz-Schriften |
 | Personalisierung | Textgröße | vorhanden | |

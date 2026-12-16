@@ -88,7 +88,8 @@ impl IconResolver {
         icon
     }
 
-    fn find(&mut self, name: &str) -> Option<IconRef> {
+    /// The icon of that name, if there is one.
+    pub fn find(&mut self, name: &str) -> Option<IconRef> {
         if !name.starts_with('/') && self.theme.contains(name) {
             return Some(IconRef::named(name));
         }
