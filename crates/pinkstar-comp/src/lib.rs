@@ -16,6 +16,7 @@ pub mod deco;
 pub mod decoration;
 pub mod dmabuf;
 pub mod drag;
+pub mod focus;
 pub mod handlers;
 pub mod icons;
 pub mod idle;

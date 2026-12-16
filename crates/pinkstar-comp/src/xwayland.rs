@@ -17,6 +17,7 @@ use smithay::xwayland::{X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler};
 use tracing::{info, warn};
 
 use crate::drag::Edges;
+use crate::focus::KeyboardFocus;
 use crate::state::{Comp, WinId};
 
 impl Comp {
@@ -292,16 +293,7 @@ impl XwmHandler for Comp {
         // Only the X11 program with the keyboard may read the selection,
         // like on Wayland, where only the focused client gets offers.
         let focus = self.seat.get_keyboard().and_then(|k| k.current_focus());
-        focus
-            .and_then(|surface| {
-                use smithay::reexports::wayland_server::Resource;
-                self.dh.get_client(surface.id()).ok()
-            })
-            .is_some_and(|client| {
-                client
-                    .get_data::<smithay::xwayland::XWaylandClientData>()
-                    .is_some()
-            })
+        matches!(focus, Some(KeyboardFocus::X11(..)))
     }
 
     fn send_selection(

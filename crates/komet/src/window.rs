@@ -856,7 +856,11 @@ impl Komet {
                         self.end_confirm(rt);
                         self.close_now(rt, what);
                     }
-                    ActionKind::Activated(_) | ActionKind::Cancelled => self.end_confirm(rt),
+                    // A click next to the question closes it without an
+                    // answer, which means no.
+                    ActionKind::Activated(_) | ActionKind::Cancelled | ActionKind::PopupClosed => {
+                        self.end_confirm(rt)
+                    }
                     _ => {}
                 }
                 return;
@@ -868,7 +872,9 @@ impl Komet {
                     let style = PromptStyle::ALL.get(i).copied().unwrap_or_default();
                     self.prompt_chosen(rt, style);
                 }
-                ActionKind::Cancelled => self.prompt_chosen(rt, PromptStyle::default()),
+                ActionKind::Cancelled | ActionKind::PopupClosed => {
+                    self.prompt_chosen(rt, PromptStyle::default());
+                }
                 _ => {}
             }
             return;

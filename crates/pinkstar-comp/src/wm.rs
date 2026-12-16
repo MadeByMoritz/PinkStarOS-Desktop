@@ -21,6 +21,7 @@ pub const LOGOUT_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 /// How long a configure may wait for the client to catch up.
 const CONFIGURE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(150);
 use crate::decoration::{client_rect, frame_size_for_client, Decoration};
+use crate::focus::KeyboardFocus;
 use crate::layout::{Mode, Rect, Workspace};
 use crate::state::{Comp, WinId, WinInfo};
 use crate::window::{Configure, WindowExt};
@@ -602,11 +603,12 @@ impl Comp {
         let target = self
             .exclusive_layer()
             .or_else(|| self.layer_focus.clone())
+            .map(KeyboardFocus::from)
             .or_else(|| {
                 self.focused
                     .and_then(|id| self.windows.get(&id))
                     .filter(|i| i.mapped)
-                    .and_then(|i| i.window.toplevel().map(|t| t.wl_surface().clone()))
+                    .and_then(|i| KeyboardFocus::of_window(&i.window))
             });
         if let Some(keyboard) = self.seat.get_keyboard() {
             if keyboard.current_focus() != target {

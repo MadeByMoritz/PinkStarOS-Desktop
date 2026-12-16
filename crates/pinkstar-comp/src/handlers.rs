@@ -43,6 +43,7 @@ use smithay::input::pointer::Focus;
 use smithay::input::tablet::TabletSeatHandler;
 use tracing::{debug, warn};
 
+use crate::focus::KeyboardFocus;
 use crate::state::{ClientState, Comp};
 
 impl CompositorHandler for Comp {
@@ -270,7 +271,7 @@ impl XdgShellHandler for Comp {
         let Ok(root) = find_popup_root_surface(&kind) else {
             return;
         };
-        let Ok(mut grab) = self.popups.grab_popup(root, kind, &seat, serial) else {
+        let Ok(mut grab) = self.popups.grab_popup(root.into(), kind, &seat, serial) else {
             return;
         };
         if let Some(keyboard) = seat.get_keyboard() {
@@ -521,7 +522,7 @@ impl WlrLayerShellHandler for Comp {
 }
 
 impl SeatHandler for Comp {
-    type KeyboardFocus = WlSurface;
+    type KeyboardFocus = KeyboardFocus;
     type PointerFocus = WlSurface;
     type TouchFocus = WlSurface;
 
@@ -529,8 +530,8 @@ impl SeatHandler for Comp {
         &mut self.seat_state
     }
 
-    fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
-        let client = focused.and_then(|s| self.dh.get_client(s.id()).ok());
+    fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&KeyboardFocus>) {
+        let client = focused.and_then(|f| self.dh.get_client(f.surface().id()).ok());
         set_data_device_focus(&self.dh, seat, client.clone());
         set_primary_focus(&self.dh, seat, client);
     }

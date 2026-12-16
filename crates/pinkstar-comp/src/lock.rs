@@ -29,6 +29,7 @@ use tracing::{info, warn};
 
 use pinkstar_ipc::Event;
 
+use crate::focus::KeyboardFocus;
 use crate::state::Comp;
 
 /// What to do with a new lock request.
@@ -144,13 +145,13 @@ impl Comp {
 
     /// Keyboard focus while locked: the lock surface of the active output,
     /// otherwise any lock surface.
-    pub fn lock_focus(&self) -> Option<WlSurface> {
+    pub fn lock_focus(&self) -> Option<KeyboardFocus> {
         let active = self.current_output().map(|o| o.name());
         active
             .as_deref()
             .and_then(|n| self.lock.surface(n))
             .or_else(|| self.lock.surfaces.values().find(|s| s.alive()))
-            .map(|s| s.wl_surface().clone())
+            .map(|s| s.wl_surface().clone().into())
     }
 
     fn focus_lock_surface(&mut self) {

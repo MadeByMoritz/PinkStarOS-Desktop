@@ -46,7 +46,7 @@ impl XdgActivationHandler for Comp {
             .seat
             .get_keyboard()
             .and_then(|k| k.current_focus())
-            .and_then(|s| self.dh.get_client(s.id()).ok())
+            .and_then(|f| self.dh.get_client(f.surface().id()).ok())
             .map(|c| c.id());
         let from_focused = token_data.client_id.is_some() && token_data.client_id == focused_client;
         if may_focus(token_data.timestamp.elapsed(), from_focused) && !self.lock.is_locked() {

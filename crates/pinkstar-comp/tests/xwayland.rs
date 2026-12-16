@@ -229,3 +229,92 @@ fn x11_clipboard_reaches_wayland_clients() {
     let data = w.read_clipboard(&mime);
     assert_eq!(String::from_utf8_lossy(&data), text);
 }
+
+/// Only the X11 window with the input focus gets keys from the X server.
+#[test]
+fn keys_reach_the_focused_x11_window() {
+    use x11rb::protocol::xproto::EventMask;
+    use x11rb::protocol::Event;
+    if !std::path::Path::new("/usr/bin/Xwayland").exists() {
+        eprintln!("Xwayland not installed, skipped");
+        return;
+    }
+    let comp = start("x11-keys");
+    let display = x_display(&comp);
+    let (conn, screen) = RustConnection::connect(Some(&format!(":{display}")))
+        .unwrap_or_else(|e| panic!("cannot connect to :{display}: {e}"));
+    let root = conn.setup().roots[screen].root;
+    let open = || {
+        let id = conn.generate_id().unwrap_or_else(|e| panic!("{e}"));
+        conn.create_window(
+            x11rb::COPY_DEPTH_FROM_PARENT,
+            id,
+            root,
+            0,
+            0,
+            300,
+            200,
+            0,
+            WindowClass::INPUT_OUTPUT,
+            x11rb::COPY_FROM_PARENT,
+            &CreateWindowAux::new()
+                .background_pixel(0x0000_ff00)
+                .event_mask(EventMask::KEY_PRESS | EventMask::FOCUS_CHANGE),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        conn.map_window(id).unwrap_or_else(|e| panic!("{e}"));
+        conn.flush().unwrap_or_else(|e| panic!("{e}"));
+        id
+    };
+    let wait = |what: &str, done: &dyn Fn(&Event) -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            while let Some(event) = conn.poll_for_event().unwrap_or_else(|e| panic!("{e}")) {
+                if done(&event) {
+                    return;
+                }
+            }
+            assert!(Instant::now() < deadline, "{what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    let first = open();
+    wait(
+        "focus on the first window",
+        &|e| matches!(e, Event::FocusIn(f) if f.event == first),
+    );
+    key(&comp, "a");
+    wait(
+        "key in the first window",
+        &|e| matches!(e, Event::KeyPress(k) if k.event == first),
+    );
+    let second = open();
+    wait(
+        "focus on the second window",
+        &|e| matches!(e, Event::FocusIn(f) if f.event == second),
+    );
+    key(&comp, "b");
+    wait(
+        "key in the second window",
+        &|e| matches!(e, Event::KeyPress(k) if k.event == second),
+    );
+
+    // A Wayland window takes the keyboard away and gives it back.
+    let mut wayland = open_window(&comp, "wayland");
+    wayland.draw([10, 10, 10, 255]);
+    wayland.wait_for("focus on the Wayland window", |a| a.keyboard_focus);
+    wait(
+        "X11 focus gone",
+        &|e| matches!(e, Event::FocusOut(f) if f.event == second),
+    );
+    drop(wayland);
+    wait(
+        "focus back",
+        &|e| matches!(e, Event::FocusIn(f) if f.event == second),
+    );
+    key(&comp, "c");
+    wait(
+        "key after coming back",
+        &|e| matches!(e, Event::KeyPress(k) if k.event == second),
+    );
+}
