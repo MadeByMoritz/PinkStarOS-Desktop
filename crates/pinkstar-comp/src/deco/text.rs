@@ -9,7 +9,7 @@ use tiny_skia::Pixmap;
 
 use super::theme::Rgba;
 
-const BEAT_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/MoritzBeat-Regular.ttf");
+const BEAT_MEDIUM: &[u8] = include_bytes!("../../../../assets/fonts/MoritzBeat-Medium.ttf");
 const BEAT_SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/MoritzBeat-SemiBold.ttf");
 
 /// Family name of the UI font.
@@ -49,7 +49,7 @@ impl Default for TextRenderer {
 impl TextRenderer {
     pub fn new() -> Self {
         let mut db = fontdb::Database::new();
-        for data in [BEAT_REGULAR, BEAT_SEMIBOLD] {
+        for data in [BEAT_MEDIUM, BEAT_SEMIBOLD] {
             db.load_font_data(data.to_vec());
         }
         db.set_sans_serif_family(UI_FAMILY);

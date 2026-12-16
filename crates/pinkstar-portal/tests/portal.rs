@@ -545,7 +545,7 @@ fn settings_read_and_change() {
         .deserialize()
         .unwrap_or_else(|e| panic!("Read body: {e}"))
     });
-    assert!(format!("{:?}", *one).contains("Moritz Beat 10"));
+    assert!(format!("{:?}", *one).contains("Moritz Beat 10.5"));
     let missing = zbus::block_on(async {
         conn.call_method(Some(BUS_NAME), PATH, Some(SI), "Read", &("x.y", "z"))
             .await

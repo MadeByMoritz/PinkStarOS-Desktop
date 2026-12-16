@@ -101,8 +101,8 @@ pub mod metrics {
     /// Pink accent line at the bottom of the active title bar.
     pub const ACCENT_LINE: i32 = 2;
     pub const GAP: i32 = 8;
-    /// 10 pt at 96 dpi.
-    pub const UI_FONT_PX: f32 = 13.0;
+    /// 10.5 pt at 96 dpi.
+    pub const UI_FONT_PX: f32 = 14.0;
 }
 
 #[cfg(test)]

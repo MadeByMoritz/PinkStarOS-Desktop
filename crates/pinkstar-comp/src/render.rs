@@ -423,7 +423,7 @@ fn selection_elements<R>(
             (f64::from(a.w) * scale).round() as i32,
             (f64::from(a.h) * scale).round() as i32
         );
-        let font = FontSpec::semibold(13.0);
+        let font = FontSpec::semibold(14.0);
         let stale = comp
             .screenshots
             .label

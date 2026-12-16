@@ -301,13 +301,13 @@ pub struct Fonts {
 
 impl Default for Fonts {
     fn default() -> Self {
-        // 10 pt at 96 dpi, like the window titles.
-        let size = 13.0;
+        // 10.5 pt at 96 dpi, like the window titles.
+        let size = 14.0;
         Self {
             ui: FontSpec::ui(size),
             ui_bold: FontSpec::ui_semibold(size),
-            small: FontSpec::ui(11.0),
-            heading: FontSpec::display(16.0, true),
+            small: FontSpec::ui(12.0),
+            heading: FontSpec::display(17.0, true),
             mono: FontSpec {
                 mono: true,
                 weight: 400,

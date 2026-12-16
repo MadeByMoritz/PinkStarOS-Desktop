@@ -1,7 +1,7 @@
 # Komet, das Terminal von PinkStarOS.
 # Diese Datei liegt unter ~/.config/pinkstaros/komet.toml. Änderungen gelten
 # sofort, ohne Neustart. Ist die Datei fehlerhaft, gelten die Standardwerte.
-version = 1
+version = 2
 
 [font]
 # Schriftfamilie. Moritz Code ist eingebaut; jede andere installierte
@@ -9,7 +9,7 @@ version = 1
 family = "Moritz Code"
 # Größe in Punkt (6 bis 72). Strg+Plus, Strg+Minus und Strg+0 ändern sie
 # nur für das laufende Fenster.
-size = 14.0
+# size = 15.0
 
 [scrollback]
 # Zeilen, die im Verlauf bleiben (höchstens 1000000).

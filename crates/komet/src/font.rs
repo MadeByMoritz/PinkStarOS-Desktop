@@ -18,7 +18,7 @@ use cosmic_text::{
 
 use crate::boxdraw;
 
-const CODE_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzCode-Regular.ttf");
+const CODE_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/MoritzCode-Medium.ttf");
 const CODE_BOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzCode-Bold.ttf");
 
 /// The embedded family.
@@ -117,7 +117,7 @@ impl SystemFonts {
 
 fn embedded_database() -> fontdb::Database {
     let mut db = fontdb::Database::new();
-    db.load_font_data(CODE_REGULAR.to_vec());
+    db.load_font_data(CODE_MEDIUM.to_vec());
     db.load_font_data(CODE_BOLD.to_vec());
     db.set_monospace_family(EMBEDDED_FAMILY);
     db

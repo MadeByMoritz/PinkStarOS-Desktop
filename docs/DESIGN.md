@@ -467,7 +467,7 @@ daraus abgeleiteten Grautöne:
   Deckkraft), Kontur 1 px Tinte, unten 2 px pinke Akzentlinie `#FF3D81`.
 - Inaktiv: dieselbe schwarze Titelleiste ohne pinke Linie (unten 1 px
   Tinte), Glanz etwas schwächer, Titeltext in Hellgrau statt Weiß.
-- Titel: Moritz Beat SemiBold, 10 pt (13 px bei Scale 1), aktiv Weiß mit 1 px
+- Titel: Moritz Beat SemiBold, 10,5 pt (14 px bei Scale 1), aktiv Weiß mit 1 px
   Schatten in Tinte, inaktiv Hellgrau. Links ausgerichtet mit 8 px Einzug, bei
   Platzmangel mit „…“ gekürzt. Links davor das App-Symbol aus dem Icon-Thema
   PinkStarOS (Name aus der Desktop-Datei der App, sonst eine passende
@@ -498,8 +498,8 @@ Pfeil: weißes Glas (Weiß → Hellgrau) mit Kontur in Tinte.
 
 | Zweck | Schrift |
 |---|---|
-| Oberfläche | Moritz Beat Regular, 10 pt |
-| Fenstertitel | Moritz Beat SemiBold, 10 pt |
+| Oberfläche | Moritz Beat Medium, 10,5 pt |
+| Fenstertitel | Moritz Beat SemiBold, 10,5 pt |
 | Überschriften | Moritz Pulse |
 | Terminal, Code | Moritz Code |
 

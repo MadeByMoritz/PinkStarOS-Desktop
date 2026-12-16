@@ -14,7 +14,10 @@ use serde::{Deserialize, Serialize};
 /// File name inside the PinkStarOS configuration directory.
 pub const FILE_NAME: &str = "komet.toml";
 /// Version of the file format.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
+/// Font sizes that files of version 1 got written in as the default. They
+/// say nothing about what the user wants.
+const OLD_DEFAULT_SIZES: [f32; 2] = [11.0, 14.0];
 /// Embedded default family.
 pub const DEFAULT_FAMILY: &str = "Moritz Code";
 /// Allowed font sizes in points.
@@ -39,7 +42,7 @@ impl Default for FontConfig {
     fn default() -> Self {
         Self {
             family: DEFAULT_FAMILY.into(),
-            size: 14.0,
+            size: 15.0,
         }
     }
 }
@@ -267,11 +270,14 @@ impl Config {
                 config.version
             ));
         }
+        if config.version < 2 && OLD_DEFAULT_SIZES.contains(&config.font.size) {
+            config.font.size = FontConfig::default().size;
+        }
         config.version = VERSION;
         let size = config.font.size;
         if !size.is_finite() || !(FONT_SIZE_RANGE.0..=FONT_SIZE_RANGE.1).contains(&size) {
             warnings.push(format!(
-                "[font] size = {size} is out of range 6..=72, using 14"
+                "[font] size = {size} is out of range 6..=72, using 15"
             ));
             config.font.size = FontConfig::default().size;
         }
@@ -388,7 +394,12 @@ impl Config {
                 ("font", "family") => {
                     Some(toml::Value::String(self.font.family.clone()).to_string())
                 }
-                ("font", "size") => Some(format_float(self.font.size)),
+                // Only a size of one's own is written, so that a better
+                // default still arrives.
+                ("font", "# size") if self.font.size != FontConfig::default().size => {
+                    out.push_str(&format!("size = {}\n", format_float(self.font.size)));
+                    continue;
+                }
                 ("scrollback", "lines") => Some(self.scrollback.lines.to_string()),
                 ("cursor", "shape") => Some(
                     match self.cursor.shape {
@@ -514,6 +525,18 @@ mod tests {
     }
 
     #[test]
+    fn old_default_sizes_give_way_to_the_new_one() {
+        let size = |text: &str| Config::parse(text).0.font.size;
+        let now = FontConfig::default().size;
+        assert_eq!(size("version = 1\n[font]\nsize = 11.0\n"), now);
+        assert_eq!(size("version = 1\n[font]\nsize = 12.0\n"), 12.0);
+        assert_eq!(size("version = 2\n[font]\nsize = 11.0\n"), 11.0);
+        // Not written down either, unless it was chosen.
+        let text = Config::default().to_text();
+        assert!(text.contains("\n# size =") && !text.contains("\nsize ="));
+    }
+
+    #[test]
     fn out_of_range_values_are_replaced() {
         let (config, warnings) = Config::parse(
             "version = 1\n[font]\nsize = 500.0\nfamily = \" \"\n[scrollback]\nlines = 99999999\n[window]\nopacity = 0.0\n",
@@ -597,7 +620,7 @@ mod tests {
         let path = dir.path().join("pinkstaros").join(FILE_NAME);
         assert_eq!(Config::load(&path), (Config::default(), Vec::new()));
         let mut config = Config::default();
-        config.font.size = 14.0;
+        config.font.size = 15.0;
         save(&path, &config).unwrap();
         assert_eq!(Config::load(&path).0, config);
         std::fs::write(&path, "kaputt").unwrap();

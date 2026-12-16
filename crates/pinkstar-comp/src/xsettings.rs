@@ -58,8 +58,8 @@ pub fn settings(
             "Gtk/CursorThemeSize".into(),
             Value::Int((f64::from(cursor_size) * scale).round() as i32),
         ),
-        ("Gtk/FontName".into(), s("Moritz Beat 10")),
-        ("Gtk/MonospaceFontName".into(), s("Moritz Code 10")),
+        ("Gtk/FontName".into(), s("Moritz Beat 10.5")),
+        ("Gtk/MonospaceFontName".into(), s("Moritz Code 10.5")),
         ("Gtk/DecorationLayout".into(), s(":minimize,maximize,close")),
         ("Gtk/OverlayScrolling".into(), Value::Int(0)),
         (

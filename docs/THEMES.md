@@ -135,8 +135,8 @@ Alles in `packaging/themes/`, Zielpfade in `install.list`:
 
 - `90_pinkstaros-theme.gschema.override` (`/usr/share/glib-2.0/schemas/`):
   `gtk-theme`, `icon-theme`, `cursor-theme`, `cursor-size`, `font-name`
-  (Moritz Beat 10), `document-font-name`, `monospace-font-name`
-  (Moritz Code 10), `color-scheme='prefer-dark'`, `accent-color='pink'`,
+  (Moritz Beat 10.5), `document-font-name`, `monospace-font-name`
+  (Moritz Code 10.5), `color-scheme='prefer-dark'`, `accent-color='pink'`,
   `overlay-scrolling=false` (sichtbare Rollbalken wie im Kit), dazu
   `org.gnome.desktop.wm.preferences` (`button-layout`, `titlebar-font`).
   Gegen die Schemas von Debian 13 mit `glib-compile-schemas --strict`
@@ -170,7 +170,7 @@ nennen wie die Tokens und dass `install.list` jede Datei aufführt.
    - `Net/ThemeName` = `PinkStarOS`
    - `Net/IconThemeName` = `PinkStarOS`
    - `Gtk/CursorThemeName` = `PinkStarOS`, `Gtk/CursorThemeSize` = 24
-   - `Gtk/FontName` = `Moritz Beat 10`, `Gtk/MonospaceFontName` = `Moritz Code 10`
+   - `Gtk/FontName` = `Moritz Beat 10.5`, `Gtk/MonospaceFontName` = `Moritz Code 10.5`
    - `Gtk/DecorationLayout` = `:minimize,maximize,close`
    - `Gtk/OverlayScrolling` = 0, `Gtk/EnableAnimations` = 1
    - `Xft/DPI` = 96 × 1024 × Skalierung, `Xft/Antialias` = 1,

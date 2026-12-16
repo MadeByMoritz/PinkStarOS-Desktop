@@ -25,8 +25,8 @@ pub const APPEARANCE: &str = "org.freedesktop.appearance";
 pub const GNOME_INTERFACE: &str = "org.gnome.desktop.interface";
 
 /// Fonts and themes fixed by the design (docs/DESIGN.md).
-const UI_FONT: &str = "Moritz Beat 10";
-const MONO_FONT: &str = "Moritz Code 10";
+const UI_FONT: &str = "Moritz Beat 10.5";
+const MONO_FONT: &str = "Moritz Code 10.5";
 const CURSOR_THEME: &str = "PinkStarOS";
 const CURSOR_SIZE: i32 = 24;
 const ICON_THEME: &str = "PinkStarOS";
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(t[APPEARANCE]["reduced-motion"], SettingValue::U32(0));
         assert_eq!(
             t[GNOME_INTERFACE]["font-name"],
-            SettingValue::Str("Moritz Beat 10".into())
+            SettingValue::Str("Moritz Beat 10.5".into())
         );
         assert!(t
             .values()

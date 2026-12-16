@@ -16,10 +16,10 @@ use tiny_skia::Pixmap;
 use crate::geom::IRect;
 use crate::theme::Rgba;
 
-const BEAT_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-Regular.ttf");
+const BEAT_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-Medium.ttf");
 const BEAT_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-SemiBold.ttf");
 const BEAT_BOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzBeat-Bold.ttf");
-const CODE_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzCode-Regular.ttf");
+const CODE_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/MoritzCode-Medium.ttf");
 const PULSE_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/MoritzPulse-Regular.ttf");
 const PULSE_BOLD: &[u8] = include_bytes!("../../../assets/fonts/MoritzPulse-Bold.ttf");
 
@@ -137,10 +137,10 @@ impl Default for TextRenderer {
 fn embedded_database() -> fontdb::Database {
     let mut db = fontdb::Database::new();
     for data in [
-        BEAT_REGULAR,
+        BEAT_MEDIUM,
         BEAT_SEMIBOLD,
         BEAT_BOLD,
-        CODE_REGULAR,
+        CODE_MEDIUM,
         PULSE_REGULAR,
         PULSE_BOLD,
     ] {

@@ -132,7 +132,7 @@ fn xsettings_are_published() {
     let text = String::from_utf8_lossy(&reply.value).into_owned();
     assert!(text.contains("Net/ThemeName"), "{text}");
     assert!(text.contains("PinkStarOS"), "{text}");
-    assert!(text.contains("Moritz Beat 10"), "{text}");
+    assert!(text.contains("Moritz Beat 10.5"), "{text}");
 }
 
 #[test]
