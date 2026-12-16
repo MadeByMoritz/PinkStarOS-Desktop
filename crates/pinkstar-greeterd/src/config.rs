@@ -37,11 +37,7 @@ impl Default for Config {
         Self {
             vt: 7,
             greeter_user: "pinkstar-greeter".into(),
-            greeter_command: vec![
-                "pinkstar-comp".into(),
-                "--spawn".into(),
-                "pinkstar-greeter".into(),
-            ],
+            greeter_command: vec!["pinkstar-comp".into(), "--greeter".into()],
             session_command: vec!["pinkstar-session".into()],
             login_service: "pinkstar-login".into(),
             greeter_service: "pinkstar-greeter".into(),
@@ -184,6 +180,14 @@ mod tests {
         let (c, w) = Config::parse("");
         assert_eq!(c, Config::default());
         assert_eq!(w.len(), 1);
+    }
+
+    #[test]
+    fn packaged_greeter_uses_the_restricted_compositor() {
+        let (cfg, warnings) = Config::parse(include_str!("../../../packaging/login/greeter.toml"));
+        assert!(warnings.is_empty());
+        assert_eq!(cfg, Config::default());
+        assert_eq!(cfg.greeter_command, ["pinkstar-comp", "--greeter"]);
     }
 
     #[test]

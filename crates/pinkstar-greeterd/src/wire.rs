@@ -130,7 +130,11 @@ pub enum FromWorker {
 /// Writes a message as one line; the buffer is wiped (it may hold an
 /// answer).
 pub fn send<W: Write, T: Serialize>(w: &mut W, msg: &T) -> std::io::Result<()> {
-    let mut buf = Zeroizing::new(Vec::with_capacity(256));
+    // Reserve for the largest escaped answer up front. Vec growth
+    // would free an unwiped allocation containing a password prefix.
+    let mut buf = Zeroizing::new(Vec::with_capacity(
+        256 + 4 * pinkstar_auth::secret::MAX_SECRET_LEN,
+    ));
     serde_json::to_writer(&mut *buf, msg).map_err(std::io::Error::other)?;
     buf.push(b'\n');
     w.write_all(&buf)

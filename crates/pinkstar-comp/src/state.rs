@@ -152,6 +152,7 @@ impl ClientData for ClientState {
 
 /// What the compositor reads before it starts.
 pub struct Setup {
+    pub greeter: bool,
     /// Length of one idle minute (shorter in tests).
     pub idle_minute: std::time::Duration,
     pub config: Config,
@@ -161,6 +162,7 @@ pub struct Setup {
 }
 
 pub struct Comp {
+    pub greeter: bool,
     pub dh: DisplayHandle,
     pub lh: LoopHandle<'static, Comp>,
     pub signal: LoopSignal,
@@ -277,6 +279,7 @@ impl Comp {
         start: Instant,
     ) -> Result<Comp, String> {
         let Setup {
+            greeter,
             idle_minute,
             config,
             config_path,
@@ -376,12 +379,13 @@ impl Comp {
         }
         seat.add_pointer();
 
-        let ipc = IpcServer::new(&lh);
+        let ipc = IpcServer::new(&lh, greeter);
         let cursor = CursorManager::new(&config.cursor);
         // A headless run (tests, screenshots) is no login of the rotation.
         let background = Background::new(&lh, !matches!(backend, Backend::Headless(_)));
 
         Ok(Comp {
+            greeter,
             dh,
             lh,
             signal,

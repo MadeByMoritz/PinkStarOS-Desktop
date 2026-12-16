@@ -1,16 +1,16 @@
 # Anmeldung und Sperrbildschirm
 
-Der UI-unabhängige Teil von Login-Manager und Sperrbildschirm besteht aus zwei
-Crates:
+Anmeldung und Sperrbildschirm teilen sich drei Crates.
 
 | Crate | Inhalt |
 |---|---|
 | `crates/pinkstar-auth` | Bibliothek: PAM-Bindung, Konversation als Zustandsautomat, Passwort-Typ, Benutzerliste, Greeter-Protokoll. Genutzt vom Dienst, vom grafischen Greeter, vom Sperrbildschirm und später vom polkit-Agenten |
 | `crates/pinkstar-greeterd` | Dienst `pinkstar-greeterd` (läuft als root) und Text-Client `pinkstar-greeter-cli` |
+| `crates/pinkstar-lock` | Gemeinsame Anmelde-Ansicht (Bibliothek) und die Programme `pinkstar-lock` (Sperrbildschirm) und `pinkstar-auth` (grafischer Anmeldebildschirm) |
 
 Paketierungsdateien liegen in `packaging/login/` und werden nur dort gepflegt.
 
-## pinkstar-auth
+## Bibliothek pinkstar-auth
 
 - `pam`: eigene schlanke FFI-Bindung an die System-libpam (`pam_start`,
   `pam_start_confdir`, `pam_authenticate`, `pam_acct_mgmt`, `pam_chauthtok`,
@@ -83,7 +83,7 @@ Ablauf:
    ergeben Standard plus Warnung, VT 1 wird abgelehnt).
 2. Socket anlegen, VT aktivieren, Greeter-Worker starten: PAM-Dienst
    `pinkstar-greeter`, Benutzer `pinkstar-greeter`, Klasse `greeter`, dann
-   das Greeter-Kommando (Standard `pinkstar-comp --spawn pinkstar-greeter`).
+   das Greeter-Kommando (Standard `pinkstar-comp --greeter`).
 3. Für jedes `begin` ein eigener Worker mit PAM-Dienst `pinkstar-login`.
    Die Konversation läuft über den Dienst zum Greeter.
 4. `start-session`: Greeter beenden (SIGTERM, nach 5 s SIGKILL), dann im
@@ -108,6 +108,89 @@ nie belegt.
 Herunterfahren und Neustart nur auf Anfrage des Greeters über
 `org.freedesktop.login1.Manager.PowerOff`/`Reboot`, nicht während eine
 Benutzersitzung läuft.
+
+## Anmelde-Ansicht (`pinkstar-lock`)
+
+Greeter und Sperrbildschirm zeigen dieselbe Ansicht über das Widget-Kit:
+
+- Vollbild mit dem Hintergrund des Desktops (`current_background`, gleiche
+  Rotation), beim Laden einmal auf einem Worker-Thread in einem Viertel der
+  Ausgabegröße zusammengesetzt, mit drei Box-Durchgängen weichgezeichnet
+  und abgedunkelt; bis dahin der Verlauf Schwarz nach Graphit.
+- Oben große Uhr und Datum in Moritz Pulse, aktualisiert einmal pro Minute
+  (ein Timer kurz nach der vollen Minute, sonst kein Wecken).
+- Mittig eine plastische dunkle Karte: Benutzerkacheln (rundes Profilbild
+  aus AccountsService, sonst der Standard-Avatar, eingebettet als SVG),
+  Pfeiltasten, Enter oder Klick wählen; dann Profilbild, Name und
+  Passwortfeld mit pinkem Fokusring, Auge zum Anzeigen, Hinweis bei
+  Feststelltaste, Meldungen von PAM. Falsches Passwort: Meldung, die Karte
+  schüttelt kurz (aus, wenn `[appearance] animations = false`), das Feld
+  bleibt gesperrt, bis PAM nach seiner Wartezeit die nächste Frage stellt.
+  Weitere Fragen (abgelaufenes Passwort: neues Passwort, Wiederholung)
+  erscheinen als Schritte in derselben Karte. Escape oder „Zurück“ führt
+  zur Benutzerwahl. „Anderes Konto“ fragt über PAM nach dem Namen und
+  funktioniert auch mit leerer Kontenliste. Ab fünf Kacheln blättert
+  „Weitere Konten“ durch die Seiten. Die Pfeiltasten wechseln auch über
+  Seitengrenzen hinweg.
+- Unten eine Leiste: Sitzungswahl (nur bei mehr als einer Sitzung),
+  Tastaturbelegung, Netz und Akku (über `pinkstar-system`, nur wenn
+  vorhanden), im Greeter Neu starten und Herunterfahren mit Rückfrage.
+- Mehrere Bildschirme: Karte und Leiste auf dem ersten, die anderen zeigen
+  Hintergrund und Uhr; dort getippte Tasten gehen an die Karte.
+
+Bausteine der Bibliothek: `flow` (Zustandsautomat der Konversation auf den
+Nachrichten des Greeter-Protokolls, ohne Zeichnen), `screen` (baut die
+Ansicht und hält sie mit dem Ablauf im Takt, liefert `Effect`s), `ui`
+(Fenster auf allen Ausgaben, Uhr, Hintergrund, Bilder, Systemsymbole,
+Leerlauf), `lockauth` (PAM-Transaktion im Prozess), `greeter` (Verbindung
+zum Dienst), `password`, `view`, `messages` (alle sichtbaren Texte).
+
+Passwörter: Das Textfeld des Kits legt Undo-Schnappschüsse an und meldet
+jeden Tastendruck als `String`; beides lässt sich nicht löschen. Die
+Ansicht nutzt daher ein eigenes `PasswordField`: Bytes gehen direkt in ein
+`Secret` (wird beim Freigeben überschrieben), kein Undo, keine Auswahl,
+keine Zwischenablage, keine Eingabemethode, Übergabe mit `take`.
+Verdeckt zeichnet es Punkte; angezeigt setzt es jedes Zeichen einzeln,
+sodass der Textcache des Kits höchstens die vorkommenden Zeichen kennt.
+Die Taste selbst liefert das Kit als kurzen `String` je Tastendruck; diese
+Ein-Zeichen-Kopien liegen außerhalb unserer Kontrolle.
+
+### `pinkstar-lock`
+
+- Sperrt über ext-session-lock (eine Fläche pro Ausgabe), authentifiziert
+  den eigenen Benutzer mit PAM-Dienst `pinkstar-lock` (Ablauf
+  `FlowOptions::unlock`, danach `pam_setcred(REINITIALIZE)`), entsperrt
+  erst nach Erfolg. Kein Tastenkürzel beendet es; stirbt es, bleibt der
+  Compositor gesperrt. Verweigert der Compositor die Sperre, endet es mit
+  Fehlercode.
+- Nach 60 s ohne Eingabe auf dem Sperrbildschirm: Compositor-Aktion
+  `screen-off` über den IPC-Socket; die nächste Eingabe schaltet ein.
+- Gestartet vom Compositor (Aktion `lock`, Mod+L, Leerlauf, logind) über
+  `[lock] command` in `compositor.toml`, Standard `pinkstar-lock` im PATH.
+- `--preview`: dieselbe Ansicht als Overlay ohne Sperre, Testkonto mit
+  Passwort `vorschau`. `--stats`: Zeit bis zum ersten Bild, Speicher.
+
+Die Dienstdatei `packaging/login/pam.d/pinkstar-lock` bindet
+`common-auth` und `common-account` ein. Auch Debug-Builds verwenden
+bei einer echten Sperre immer PAM.
+
+### Grafische Anmeldung mit `pinkstar-auth`
+
+- Der Compositor startet mit `--greeter` ausschließlich `pinkstar-auth`.
+  Er öffnet keinen Desktop-IPC-Socket, startet kein XWayland und übernimmt
+  keine Desktop-Kürzel. Der VT-Wechsel bleibt möglich. Endet die Oberfläche,
+  beendet sich auch der Compositor und der Dienst übernimmt den Neustart.
+  Bei gesetztem `PINKSTAR_GREETER_SOCKET` erkennt der Compositor auch
+  bestehende Konfigurationen mit `--spawn pinkstar-greeter`.
+- Beide Programme verwenden Deutsch oder Englisch gemäß `[locale] language`
+  in der jeweiligen `desktop.toml`, sonst die Systemsprache.
+- Läuft als `pinkstar-greeter` ohne Sonderrechte im Compositor, den der
+  Dienst startet; Flächen sind Layer-Shell-Overlays über allen Ausgaben.
+- Socket aus `PINKSTAR_GREETER_SOCKET` oder `--socket`. Handshake, Benutzer
+  und Sitzungen werden beim Start gelesen, danach liest ein Thread die
+  Antworten, die Schleife schreibt die Anfragen.
+- Ist der Dienst nicht erreichbar, endet der Greeter mit Fehlercode; der
+  Dienst startet ihn mit Wartezeit neu.
 
 ## Sicherheit
 
@@ -142,25 +225,41 @@ Benutzersitzung läuft.
 | Datei | Ziel |
 |---|---|
 | `pinkstar-greeterd.service` | `/usr/lib/systemd/system/` (kein `display-manager.service`-Alias) |
-| `pam.d/pinkstar-login`, `pam.d/pinkstar-greeter` | `/etc/pam.d/` |
+| `pam.d/pinkstar-login`, `pam.d/pinkstar-greeter`, `pam.d/pinkstar-lock` | `/etc/pam.d/` |
 | `sysusers.d/pinkstar-greeter.conf` | `/usr/lib/sysusers.d/` |
 | `tmpfiles.d/pinkstar-greeter.conf` | `/usr/lib/tmpfiles.d/` |
 | `greeter.toml` | `/etc/pinkstaros/greeter.toml` |
 
-Binärdatei `pinkstar-greeterd` nach `/usr/sbin/`. Ändert man die VT, müssen
+Debian 13 benötigt `accountsservice` für die Kontenliste sowie
+`libpam-runtime` und `libpam-systemd`. Die Programme `pinkstar-auth`,
+`pinkstar-lock` und `pinkstar-greeter-cli` gehören nach `/usr/bin/`,
+die Binärdatei `pinkstar-greeterd` nach `/usr/sbin/`. Ändert man die VT, müssen
 die `getty@tty7`-Verweise der Unit per Drop-in folgen.
 
 ## Testen
 
-    cargo test -p pinkstar-auth -p pinkstar-greeterd
+    cargo test -p pinkstar-auth -p pinkstar-greeterd -p pinkstar-lock -p pinkstar-comp
 
 Die PAM-Tests nutzen eigene Dienstdateien in einem temporären Verzeichnis
 (`pam_start_confdir`) mit `pam_permit`, `pam_deny`, `pam_echo` und
-`pam_exec`, kein echtes Konto. Von Hand:
+`pam_exec`, kein echtes Konto.
 
-    pinkstar-greeterd --test-mode --socket /tmp/g.sock &
-    pinkstar-greeter-cli --socket /tmp/g.sock users
-    pinkstar-greeter-cli --socket /tmp/g.sock login alice
+Grafische Vorschau ohne VT oder echte Sitzung aus dem Projektordner
+mit einem unprivilegierten Benutzer starten. Der Compositor beendet sich
+nach dem Screenshot. Die Datei enthält ausschließlich Testkonten.
+
+    cargo build -p pinkstar-lock -p pinkstar-comp -p pinkstar-greeterd
+    (
+        export PATH="$PWD/target/debug:$PATH"
+        export XDG_RUNTIME_DIR="$(mktemp -d)"
+        export PINKSTAR_GREETER_SOCKET="$XDG_RUNTIME_DIR/greeter.sock"
+        pinkstar-greeterd --test-mode --socket "$PINKSTAR_GREETER_SOCKET" &
+        pid=$!
+        trap 'kill "$pid" 2>/dev/null || true' EXIT
+        sleep 1
+        pinkstar-comp --headless --software --greeter --size 1024x680 \
+            --screenshot login.png --screenshot-delay 3500
+    )
 
 Nicht automatisch geprüft (braucht root und eine echte VT): Start als root,
 VT-Wechsel, `pam_systemd`-Registrierung, `initgroups`/`setuid`, Start des

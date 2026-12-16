@@ -240,7 +240,7 @@ impl Comp {
     /// Start the lock program from `[lock] command`. Fails loudly when it
     /// is missing; the session is never shown as locked without it.
     pub fn start_lock_program(&mut self) {
-        if self.lock.is_locked() {
+        if self.greeter || self.lock.is_locked() {
             return;
         }
         let command = self.config.lock.command.clone();

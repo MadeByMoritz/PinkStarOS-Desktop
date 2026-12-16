@@ -907,6 +907,9 @@ impl Comp {
     }
 
     fn run_action_inner(&mut self, action: &Action) -> Result<(), String> {
+        if self.greeter && !matches!(action, Action::Vt(_) | Action::ScreenOff) {
+            return Err("desktop actions are unavailable during login".into());
+        }
         self.check_lock_client();
         let allowed_while_locked = matches!(
             action,
@@ -1104,12 +1107,27 @@ impl Comp {
         if let Some(path) = crate::ipc::socket_path_string() {
             command.env(pinkstar_ipc::SOCKET_ENV, path);
         }
+        // A ping remains queued even when the child exits before run().
+        let exited = if self.greeter {
+            let (ping, source) =
+                smithay::reexports::calloop::ping::make_ping().map_err(|e| e.to_string())?;
+            self.lh
+                .insert_source(source, |_, _, comp| comp.signal.stop())
+                .map_err(|e| e.to_string())?;
+            Some(ping)
+        } else {
+            None
+        };
         match command.spawn() {
             Ok(mut child) => {
                 info!(program = %program, pid = child.id(), "started");
-                // Reap the child so it does not stay a zombie.
+                // The daemon supervises the compositor. Notify it even when
+                // only the login UI exits, so it can restart or fall back.
                 std::thread::spawn(move || {
                     let _ = child.wait();
+                    if let Some(ping) = exited {
+                        ping.ping();
+                    }
                 });
                 Ok(())
             }

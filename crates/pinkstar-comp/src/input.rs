@@ -143,7 +143,7 @@ impl Comp {
                 }
 
                 // Locked: every other key belongs to the lock program.
-                if comp.lock.is_locked() {
+                if comp.greeter || comp.lock.is_locked() {
                     comp.logo_tap = false;
                     return FilterResult::Forward;
                 }
