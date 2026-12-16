@@ -1170,6 +1170,16 @@ impl Comp {
                 }
                 Ok(())
             }
+            Action::DesktopStep(forward) => {
+                if let Some((output, ..)) = self.active_context() {
+                    let here = self.workspace(&output).active_index() as u8 + 1;
+                    let there = if *forward { here + 1 } else { here - 1 };
+                    if (1..=9).contains(&there) {
+                        return self.run_action(&Action::Desktop(there));
+                    }
+                }
+                Ok(())
+            }
             Action::Desktop(n) => {
                 if let Some((output, ..)) = self.active_context() {
                     let from = self.workspace(&output).active_index();

@@ -26,6 +26,7 @@ pub mod document;
 pub mod language;
 pub mod sections;
 mod store;
+pub mod touchpad;
 pub mod watch;
 
 pub use color::Rgb;
@@ -36,6 +37,7 @@ pub use sections::{
     TouchpadScroll,
 };
 pub use store::{Loaded, Store};
+pub use touchpad::{CircleScroll, ClickMethod, Gestures, Side, Touchpad, TouchpadUse};
 pub use watch::{Change, Watcher};
 
 /// English texts; German is the source language. [`language::apply`]

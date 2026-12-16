@@ -143,6 +143,8 @@ pub struct App {
     pub keys: Vec<(u32, bool)>,
     /// Pointer focus is on this client's surface.
     pub pointer_focus: bool,
+    /// Everything scrolled so far, in pixels.
+    pub scrolled: f64,
     /// Every global as (name, interface).
     pub globals: Vec<(u32, String)>,
     /// Mime types of the current clipboard offer.
@@ -224,6 +226,7 @@ impl Dispatch<wl_pointer::WlPointer, ()> for App {
         match event {
             wl_pointer::Event::Enter { .. } => app.pointer_focus = true,
             wl_pointer::Event::Leave { .. } => app.pointer_focus = false,
+            wl_pointer::Event::Axis { value, .. } => app.scrolled += value,
             _ => {}
         }
     }

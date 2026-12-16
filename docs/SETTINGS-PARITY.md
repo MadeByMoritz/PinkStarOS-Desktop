@@ -49,8 +49,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Suche | Suchorte, Suchanbieter | fehlt | die Suche des Startmenüs kennt nur Programme |
 | Online-Konten | alle | bewusst nicht | nicht Teil dieses Auftrags |
 | Freigabe | Dateifreigabe, Medienfreigabe, Fernanmeldung | fehlt | SSH: systemd-Unit `ssh.service` über systemd1 (braucht polkit); Dateien: Samba/WebDAV wären neue Dienste |
-| Maus und Tastfeld | Zeigergeschwindigkeit, natürliches Scrollen, Tippen zum Klicken, Testfeld | vorhanden | `input.toml` |
-| Maus und Tastfeld | Primäre Taste (Linkshänder), Beschleunigungsprofil, Zweifinger-/Randscrollen, Tastfeld beim Tippen aus | fehlt | libinput kann es; `[pointer]` in `input.toml` und der Compositor müssen die Felder bekommen |
+| Maus und Tastfeld | Zeigergeschwindigkeit (Maus und Tastfeld getrennt), Scrolltempo und -richtung, Linkshänder, Beschleunigung, mittlere Taste, Doppelklick, Testfeld | vorhanden | `input.toml` |
+| Maus und Tastfeld | Tippen, Ziehen, Klickarten, Zweifinger-, Rand- und Kreisscrollen, beim Tippen aus, mit Maus aus, Wischgesten | vorhanden | `[touchpad]`, `[gestures]` in `input.toml` |
 | Maus und Tastfeld | Zeigergröße | vorhanden | `[cursor] size` |
 | Tastatur | Eingabequellen: hinzufügen, entfernen, Reihenfolge, Variante | vorhanden | XKB-Regelliste |
 | Tastatur | Tastenwiederholung mit Testfeld | vorhanden | |
@@ -94,7 +94,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System | Remotedesktop, Projizieren | fehlt | siehe Fernzugriff |
 | System | Info, Umbenennen des PCs | teilweise | Umbenennen fehlt (hostname1) |
 | Bluetooth und Geräte | Bluetooth | vorhanden | |
-| Bluetooth und Geräte | Maus, Touchpad | teilweise | siehe Maus und Tastfeld |
+| Bluetooth und Geräte | Maus, Touchpad, Gesten | vorhanden | siehe Maus und Tastfeld |
 | Bluetooth und Geräte | Drucker und Scanner | fehlt | CUPS, SANE |
 | Bluetooth und Geräte | Kameras, Stift, Automatische Wiedergabe, USB | fehlt | UDisks2 für Wechselmedien; Rest ohne Debian-Standarddienst |
 | Netzwerk und Internet | WLAN, Ethernet, VPN, Flugmodus | vorhanden | VPN nur ein/aus |

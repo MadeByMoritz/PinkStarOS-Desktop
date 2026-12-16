@@ -1,0 +1,14 @@
+# requires: bin:pinkstar-touchpadd path:packaging/touchpad
+Package: orbit-touchpad
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: scrolling in circles on the touchpad for the Orbit desktop
+ Round touchpads, as on the laptops of the Let's Note series, are made for
+ scrolling with one finger in circles along the rim. This small service
+ recognises that and tells the compositor. It can be switched on for other
+ touchpads in the settings.
+ .
+ The service is started when the desktop asks for it and only reads the
+ touchpad.

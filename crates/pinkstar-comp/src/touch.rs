@@ -26,6 +26,18 @@ impl Comp {
             return;
         };
         let serial = SERIAL_COUNTER.next_serial();
+        let ours = match &event {
+            InputEvent::GestureSwipeBegin { event } => self.swipe_begins(event.fingers()),
+            InputEvent::GestureSwipeUpdate { event } => {
+                let delta = event.delta();
+                self.swipe_moves(delta.x, delta.y)
+            }
+            InputEvent::GestureSwipeEnd { .. } => self.swipe_ends(),
+            _ => false,
+        };
+        if ours {
+            return;
+        }
         match event {
             InputEvent::GestureSwipeBegin { event } => pointer.gesture_swipe_begin(
                 self,

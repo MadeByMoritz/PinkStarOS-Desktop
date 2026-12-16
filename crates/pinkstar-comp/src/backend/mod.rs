@@ -8,6 +8,7 @@
 //! so clients that redraw without damage do not spin. With nothing to do,
 //! no timer is armed and the event loop sleeps.
 
+mod devices;
 pub mod headless;
 pub mod udev;
 
@@ -537,10 +538,11 @@ pub fn set_output_power(comp: &mut Comp, output: &Output, on: bool) {
 }
 
 pub fn apply_input_config(comp: &mut Comp) {
-    let input = comp.pointer_settings().clone();
+    let input = comp.input_settings();
     if let Backend::Udev(data) = &mut comp.backend {
         data.apply_input_config(&input);
     }
+    comp.follow_touchpad();
 }
 
 #[cfg(test)]

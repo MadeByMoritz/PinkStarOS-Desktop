@@ -24,6 +24,7 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 | Bildschirm teilen | `pinkstar-portal`, `pinkstar-screencast` | Symbol in der Leiste nur, solange geteilt wird; Beenden dort. Das Hinweisfenster von Chromium blendet der Compositor aus (`capture.rs`, `is_sharing_notice`) |
 | Auf ein Display übertragen | `pinkstar-cast`, `pinkstar-shell/src/cast.rs` | Mod+K. Solange der Desktop zu sehen ist, zeigt er ein neutrales Hintergrundbild (`[background] neutral_on_display`). Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Gespiegelt, einzelnes Fenster oder zweiter Bildschirm (`virt.rs` im Compositor, lebt so lange wie die IPC-Verbindung). Miracast über das Netz (MS-MICE: Windows-PCs, viele Beamer): `mice.rs` klopft an, `wfd.rs` spricht RTSP, H.264 und AAC als MPEG-TS. Ohne Fernseher: `cargo run -p pinkstar-cast --example display` und `--example miracast_display` |
 | Laufwerke | `pinkstar-automount` | Einbinden beim Einstecken, `/usb1`, `/usb2` … über `pinkstar-usb-links`. NTFS, exFAT, FAT, HFS+, APFS (nur lesen), Linux-Formate. Ohne Stick: `modprobe dummy_hcd; modprobe g_mass_storage file=abbild.img removable=1` |
+| Touchpad | `pinkstar-touchpad`, `pinkstar-comp/src/{rim,swipe}.rs` | Scrollen im Kreis am Rand (Dienst `pinkstar-touchpadd`, gestartet über seinen Socket, liest nur mit), Wischen mit drei und vier Fingern. Alles Übrige macht libinput (`backend/devices.rs`) |
 | Netz | `pinkstar-system`, `pinkstar-netd` | NetworkManager, iwd, ConnMan oder `pinkstar-netd` für das, was der Debian-Installer einrichtet. Firmen- und Schulnetze (802.1X) mit eigener CA. DNS über systemd-resolved |
 | Sprache | `pinkstar-i18n` | [I18N.md](I18N.md) |
 | Themen, Icons, Schriften | `assets/`, `xtask-assets` | [THEMES.md](THEMES.md), [COLORS.md](COLORS.md) |
@@ -35,6 +36,7 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 - zweiter Bildschirm (Moduswechsel, Spiegeln, Ein- und Ausstecken), variable
   Bildrate, Touchscreen, Grafiktablett
 - Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
+- Scrollen im Kreis an einem runden Touchpad, Wischgesten
 - HFS+ an einem echten Datenträger
 - Schulnetz mit 802.1X (gegen hostapd geprüft, nicht gegen die Schule)
 - Drucken, abgelaufenes Passwort beim Anmelden
@@ -49,21 +51,19 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
    (`pinkstar-netd`) oder NetworkManager. Der Rest (`wfd.rs`) steht. Braucht
    einen Empfänger zum Testen; vor Versuchen mit der echten Funkkarte fragen.
    Displays, die über das Netz eine PIN verlangen, gehen noch nicht.
-2. Runde Touchpads der Panasonic-Let's-Note-Reihe: Scrollen durch Kreisen am
-   Rand. libinput kann das nicht, es gehört in den Compositor.
-3. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): eigene Tastenkürzel,
+2. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): eigene Tastenkürzel,
    Nachtmodus, Drehung, Drucker, Konten anlegen, VPN anlegen, Hotspot,
    Bedienungshilfen, Autostart.
-4. Verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone).
-5. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
-6. HDR, explizite GPU-Synchronisation, Farbprofile.
-7. Arbeitsspeicher (Ziel: Compositor und Shell unter 150 MB), Dauerlauf über
+3. Verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone).
+4. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
+5. HDR, explizite GPU-Synchronisation, Farbprofile.
+6. Arbeitsspeicher (Ziel: Compositor und Shell unter 150 MB), Dauerlauf über
    24 Stunden.
-8. Distribution: apt-Repo, Update-Programm, ISO mit Installer, Boot-Optik.
-   Danach ein eigener Code-Editor.
 
 ## Entscheidungen von Moritz, die gelten
 
+- **Umfang:** Update-Repo, ISO und Installer entstehen woanders; hier geht es
+  nur um den Desktop.
 - **Namen:** Desktop **Orbit** (Orbit DE), Terminal **Komet**, Pakete
   `orbit-*`. Sichtbare Texte im Desktop behalten PinkStarOS, ebenso Programme,
   Ordner und Desktop-Dateien. Das Repo wird erst umbenannt, wenn Orbit fertig

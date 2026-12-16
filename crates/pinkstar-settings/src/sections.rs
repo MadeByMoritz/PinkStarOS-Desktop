@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::background::{Background, BACKGROUND_DOCS};
 use crate::color::Rgb;
 use crate::document::{take_section, Schema};
+use crate::touchpad::{Gestures, Touchpad, GESTURES_DOCS, TOUCHPAD_DOCS};
 
 /// A settings file with typed sections.
 pub trait SettingsFile: Sized + Default + Clone + PartialEq {
@@ -95,7 +96,7 @@ fn clamp_u32(
     }
 }
 
-fn clamp_f64(
+pub(crate) fn clamp_f64(
     value: &mut f64,
     range: std::ops::RangeInclusive<f64>,
     default: f64,
@@ -569,6 +570,17 @@ pub struct Pointer {
     pub touchpad_scroll: TouchpadScroll,
     /// Tapping the touchpad clicks.
     pub tap_to_click: bool,
+    /// Left and right button change places.
+    pub left_handed: bool,
+    /// Faster movements go further; off, the pointer follows the hand one to
+    /// one, as players like it.
+    pub acceleration: bool,
+    /// Factor for the mouse wheel.
+    pub wheel_speed: f64,
+    /// Left and right together are the middle button.
+    pub middle_emulation: bool,
+    /// Two clicks within this time are a double click, in milliseconds.
+    pub double_click_ms: u32,
 }
 
 impl Default for Pointer {
@@ -578,6 +590,11 @@ impl Default for Pointer {
             natural_scroll: false,
             touchpad_scroll: TouchpadScroll::default(),
             tap_to_click: true,
+            left_handed: false,
+            acceleration: true,
+            wheel_speed: 1.0,
+            middle_emulation: false,
+            double_click_ms: 400,
         }
     }
 }
@@ -585,6 +602,19 @@ impl Default for Pointer {
 impl Pointer {
     fn validate(&mut self, notes: &mut Vec<String>) {
         clamp_f64(&mut self.speed, -1.0..=1.0, 0.0, "[pointer] speed", notes);
+        clamp_f64(
+            &mut self.wheel_speed,
+            crate::touchpad::SCROLL_SPEED,
+            1.0,
+            "[pointer] wheel_speed",
+            notes,
+        );
+        clamp_u32(
+            &mut self.double_click_ms,
+            150..=1500,
+            "[pointer] double_click_ms",
+            notes,
+        );
     }
 }
 
@@ -602,6 +632,20 @@ const POINTER_DOCS: &[(&str, &str)] = &[
         mark("Zwei Finger nach oben: \"pinkstaros\" geht auf der Seite nach unten (wie Windows), \"classic\" nach oben."),
     ),
     ("tap_to_click", mark("Touchpad: Antippen klickt.")),
+    ("left_handed", mark("Linke und rechte Taste vertauschen.")),
+    (
+        "acceleration",
+        mark("Schnelle Bewegungen gehen weiter; false: eins zu eins."),
+    ),
+    ("wheel_speed", mark("Faktor für das Mausrad, 0.2 bis 5.0.")),
+    (
+        "middle_emulation",
+        mark("Linke und rechte Taste zusammen sind die mittlere."),
+    ),
+    (
+        "double_click_ms",
+        mark("Höchste Zeit zwischen zwei Klicks eines Doppelklicks in Millisekunden."),
+    ),
 ];
 
 /// `desktop.toml`: look, panel, notifications, idle and default apps.
@@ -691,6 +735,8 @@ impl SettingsFile for DesktopSettings {
 pub struct InputSettings {
     pub keyboard: Keyboard,
     pub pointer: Pointer,
+    pub touchpad: Touchpad,
+    pub gestures: Gestures,
 }
 
 impl SettingsFile for InputSettings {
@@ -703,9 +749,12 @@ impl SettingsFile for InputSettings {
         let mut s = InputSettings {
             keyboard: take_section(doc, "keyboard", notes),
             pointer: take_section(doc, "pointer", notes),
+            touchpad: take_section(doc, "touchpad", notes),
+            gestures: take_section(doc, "gestures", notes),
         };
         s.keyboard.validate(notes);
         s.pointer.validate(notes);
+        s.touchpad.validate(notes);
         warn_unknown(doc, notes);
         s
     }
@@ -714,6 +763,8 @@ impl SettingsFile for InputSettings {
         let mut out = file_header(tr("Tastatur und Zeiger"), Self::SCHEMA.current_version());
         write_section(&mut out, "keyboard", &self.keyboard, KEYBOARD_DOCS)?;
         write_section(&mut out, "pointer", &self.pointer, POINTER_DOCS)?;
+        write_section(&mut out, "touchpad", &self.touchpad, TOUCHPAD_DOCS)?;
+        write_section(&mut out, "gestures", &self.gestures, GESTURES_DOCS)?;
         Ok(out)
     }
 }

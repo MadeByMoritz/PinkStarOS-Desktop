@@ -9,3 +9,5 @@ orbit-login packaging/login/tmpfiles.d/pinkstar-greeter.conf orbit-login.pinksta
 orbit-lock packaging/login/pam.d/pinkstar-lock orbit-lock.pinkstar-lock.pam
 orbit-netd packaging/netd/pinkstar-netd.service orbit-netd.pinkstar-netd.service
 orbit-drives packaging/drives/pinkstar-usb-links.service orbit-drives.pinkstar-usb-links.service
+orbit-touchpad packaging/touchpad/pinkstar-touchpadd.service orbit-touchpad.pinkstar-touchpadd.service
+orbit-touchpad packaging/touchpad/pinkstar-touchpadd.socket orbit-touchpad.pinkstar-touchpadd.socket

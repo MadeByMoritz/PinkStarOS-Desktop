@@ -28,8 +28,6 @@ use crate::window::WindowExt;
 pub(crate) const BTN_LEFT: u32 = 0x110;
 pub(crate) const BTN_RIGHT: u32 = 0x111;
 pub(crate) const BTN_MIDDLE: u32 = 0x112;
-/// Two clicks on a title bar within this time maximise the window.
-const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(400);
 
 /// What lies under the pointer.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +38,12 @@ pub enum Under {
 }
 
 impl Comp {
+    /// Two clicks within this time belong together.
+    fn double_click(&self) -> std::time::Duration {
+        let ms = self.pointer_settings().double_click_ms;
+        std::time::Duration::from_millis(u64::from(ms))
+    }
+
     pub fn process_input<B: InputBackend>(&mut self, event: InputEvent<B>) {
         if !matches!(
             event,
@@ -53,6 +57,7 @@ impl Comp {
         self.check_lock_client();
         match event {
             InputEvent::Keyboard { event } => self.on_key::<B>(event),
+            InputEvent::PointerMotion { .. } if self.rim.turning => {}
             InputEvent::PointerMotion { event } => {
                 self.pointer_relative(
                     event.delta(),
@@ -765,8 +770,9 @@ impl Comp {
                             FrameHit::Titlebar if edges.top => self.start_resize(id, edges, pos),
                             FrameHit::Titlebar => {
                                 let now = std::time::Instant::now();
+                                let double_click = self.double_click();
                                 let double = self.last_title_click.is_some_and(|(w, t)| {
-                                    w == id && now.duration_since(t) < DOUBLE_CLICK
+                                    w == id && now.duration_since(t) < double_click
                                 });
                                 if double {
                                     self.last_title_click = None;
@@ -831,11 +837,17 @@ impl Comp {
         // Natural scrolling is a libinput option of the device (see
         // backend::udev), so the values arrive already turned around.
         let source = event.source();
+        let input = &self.settings.input;
+        let factor = match source {
+            AxisSource::Finger | AxisSource::Continuous => input.touchpad.scroll_speed,
+            _ => self.pointer_settings().wheel_speed,
+        };
         let mut frame = AxisFrame::new(Event::<B>::time(&event)).source(source);
         for axis in [Axis::Horizontal, Axis::Vertical] {
-            let v120 = event.amount_v120(axis);
+            let v120 = event.amount_v120(axis).map(|v| v * factor);
             let amount = event
                 .amount(axis)
+                .map(|a| a * factor)
                 .or_else(|| v120.map(|v| v * 15.0 / 120.0))
                 .unwrap_or(0.0);
             if amount != 0.0 {

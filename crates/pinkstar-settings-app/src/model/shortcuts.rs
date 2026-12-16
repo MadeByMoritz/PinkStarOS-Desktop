@@ -263,6 +263,8 @@ pub fn action_label(action: &str) -> String {
         ["move-to-output", d] => {
             direction(d).map(|r| tr!("Fenster auf den Bildschirm {richtung}", richtung = r))
         }
+        ["desktop", "next"] => Some(tr("Nächste Arbeitsfläche").to_owned()),
+        ["desktop", "previous"] => Some(tr("Vorige Arbeitsfläche").to_owned()),
         ["desktop", n] => Some(tr!("Arbeitsfläche {n}", n = n)),
         ["move-to-desktop", n] => Some(tr!("Fenster auf Arbeitsfläche {n}", n = n)),
         ["vt", n] => Some(tr!("Konsole {n}", n = n)),

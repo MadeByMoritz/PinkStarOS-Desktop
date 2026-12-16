@@ -177,6 +177,8 @@ pub enum Action {
     Resize(Direction),
     /// Show desktop 1..=9 on the focused output.
     Desktop(u8),
+    /// The next (`true`) or previous desktop, without going around.
+    DesktopStep(bool),
     /// Send the focused window to desktop 1..=9.
     MoveToDesktop(u8),
     /// Switch the current desktop between the free layout and tiling.
@@ -354,7 +356,11 @@ impl FromStr for Action {
             "move" => Ok(Action::Move(rest.parse()?)),
             "swap" => Ok(Action::Swap(rest.parse()?)),
             "resize" => Ok(Action::Resize(rest.parse()?)),
-            "desktop" => Ok(Action::Desktop(parse_index(arg, 9, "desktop")?)),
+            "desktop" => match arg {
+                Some("next") => Ok(Action::DesktopStep(true)),
+                Some("previous") => Ok(Action::DesktopStep(false)),
+                arg => Ok(Action::Desktop(parse_index(arg, 9, "desktop")?)),
+            },
             "move-to-desktop" => Ok(Action::MoveToDesktop(parse_index(
                 arg,
                 9,
@@ -446,6 +452,8 @@ impl fmt::Display for Action {
             Action::Swap(d) => write!(f, "swap {}", d.name()),
             Action::Resize(d) => write!(f, "resize {}", d.name()),
             Action::Desktop(n) => write!(f, "desktop {n}"),
+            Action::DesktopStep(true) => f.write_str("desktop next"),
+            Action::DesktopStep(false) => f.write_str("desktop previous"),
             Action::MoveToDesktop(n) => write!(f, "move-to-desktop {n}"),
             Action::Vt(n) => write!(f, "vt {n}"),
             Action::Screenshot => f.write_str("screenshot"),
@@ -487,6 +495,8 @@ mod tests {
         assert_eq!(parse("focus left"), Some(Action::Focus(Direction::Left)));
         assert_eq!(parse("move   down"), Some(Action::Move(Direction::Down)));
         assert_eq!(parse("desktop 9"), Some(Action::Desktop(9)));
+        assert_eq!(parse("desktop next"), Some(Action::DesktopStep(true)));
+        assert_eq!(Action::DesktopStep(false).to_string(), "desktop previous");
         assert_eq!(parse("move-to-desktop 1"), Some(Action::MoveToDesktop(1)));
         assert_eq!(parse("vt 12"), Some(Action::Vt(12)));
         assert_eq!(

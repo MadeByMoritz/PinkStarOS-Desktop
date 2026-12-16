@@ -203,6 +203,8 @@ pub struct Comp {
     pub screenshots: crate::screenshot::Screenshots,
     pub capture: crate::capture::CaptureState,
     pub virtuals: Vec<crate::virt::Virtual>,
+    pub swipe: Option<crate::swipe::Swipe>,
+    pub rim: crate::rim::Rim,
     pub toplevel_handles:
         HashMap<WinId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub idle: crate::idle::Idle,
@@ -447,6 +449,8 @@ impl Comp {
             screenshots: Default::default(),
             capture,
             virtuals: Vec::new(),
+            swipe: None,
+            rim: crate::rim::Rim::default(),
             toplevel_handles: HashMap::new(),
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,

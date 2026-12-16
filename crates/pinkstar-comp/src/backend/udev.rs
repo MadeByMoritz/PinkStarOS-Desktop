@@ -46,7 +46,7 @@ use super::Renderers;
 use super::{frame_duration, Backend, Rendered};
 use crate::render::{self, OutputElement};
 use crate::state::Comp;
-use pinkstar_settings::{Pointer, TouchpadScroll};
+use pinkstar_settings::InputSettings;
 use smithay::input::tablet::{TabletDescriptor, TabletSeatTrait};
 
 type Manager = DrmOutputManager<
@@ -133,40 +133,10 @@ impl UdevData {
         }
     }
 
-    pub fn apply_input_config(&mut self, config: &Pointer) {
+    pub fn apply_input_config(&mut self, settings: &InputSettings) {
         for device in &mut self.input_devices {
-            configure_device(device, config);
+            super::devices::configure(device, settings);
         }
-    }
-}
-
-fn configure_device(device: &mut input::Device, config: &Pointer) {
-    // Each option exists only on some devices; libinput refuses the others.
-    let mut applied = Vec::new();
-    if device.config_tap_finger_count() > 0
-        && device.config_tap_set_enabled(config.tap_to_click).is_ok()
-    {
-        applied.push("tap");
-    }
-    // Only touchpads know taps of fingers.
-    let touchpad = device.config_tap_finger_count() > 0;
-    let natural = if touchpad {
-        config.touchpad_scroll == TouchpadScroll::PinkStarOS
-    } else {
-        config.natural_scroll
-    };
-    if device.config_scroll_has_natural_scroll()
-        && device
-            .config_scroll_set_natural_scroll_enabled(natural)
-            .is_ok()
-    {
-        applied.push("natural-scroll");
-    }
-    if device.config_accel_is_available() && device.config_accel_set_speed(config.speed).is_ok() {
-        applied.push("speed");
-    }
-    if !applied.is_empty() {
-        debug!(device = %device.name(), ?applied, "pointer settings applied");
     }
 }
 
@@ -200,8 +170,7 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
             LibinputInputBackend::new(libinput.clone()),
             |mut event, _, comp| {
                 if let InputEvent::DeviceAdded { device } = &mut event {
-                    let config = comp.pointer_settings().clone();
-                    configure_device(device, &config);
+                    super::devices::configure(device, &comp.input_settings());
                     if let Backend::Udev(data) = &mut comp.backend {
                         data.input_devices.push(device.clone());
                     }

@@ -112,6 +112,9 @@ endif
 ifneq (,$(filter orbit-drives,$(PACKAGES)))
 	dh_installsystemd -porbit-drives --name=pinkstar-usb-links
 endif
+ifneq (,$(filter orbit-touchpad,$(PACKAGES)))
+	dh_installsystemd -porbit-touchpad --name=pinkstar-touchpadd
+endif
 	dh_installsystemd --remaining-packages
 
 override_dh_installpam:

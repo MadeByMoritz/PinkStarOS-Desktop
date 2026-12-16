@@ -13,6 +13,7 @@ publish.workspace = true
 pinkstar-i18n = { path = "../pinkstar-i18n" }
 cosmic-text.workspace = true
 pinkstar-ipc.workspace = true
+pinkstar-touchpad = { path = "../pinkstar-touchpad" }
 pinkstar-settings = { path = "../pinkstar-settings" }
 pinkstar-system = { path = "../pinkstar-system" }
 pinkstar-xdg = { path = "../pinkstar-xdg" }

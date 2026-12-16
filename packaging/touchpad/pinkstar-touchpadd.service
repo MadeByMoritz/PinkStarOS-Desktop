@@ -1,0 +1,31 @@
+# Watches touchpads for circles along the rim and tells the compositor the
+# angle, nothing else. Reads the devices, never grabs or changes them.
+
+[Unit]
+Description=PinkStarOS touchpad gestures
+Requires=pinkstar-touchpadd.socket
+
+[Service]
+ExecStart=/usr/libexec/pinkstar-touchpadd
+DevicePolicy=closed
+DeviceAllow=char-input r
+CapabilityBoundingSet=
+NoNewPrivileges=true
+PrivateNetwork=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

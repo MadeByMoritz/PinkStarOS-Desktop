@@ -106,6 +106,14 @@ impl Comp {
             .unwrap_or(&self.settings.input.pointer)
     }
 
+    /// Everything about mice and touchpads.
+    pub fn input_settings(&self) -> InputSettings {
+        InputSettings {
+            pointer: self.pointer_settings().clone(),
+            ..self.settings.input.clone()
+        }
+    }
+
     pub fn animations_enabled(&self) -> bool {
         self.config
             .legacy
@@ -149,7 +157,8 @@ impl Comp {
                     if old.keyboard != self.settings.input.keyboard {
                         self.apply_keyboard_settings();
                     }
-                    if old.pointer != self.settings.input.pointer {
+                    let new = &self.settings.input;
+                    if old.pointer != new.pointer || old.touchpad != new.touchpad {
                         crate::backend::apply_input_config(self);
                     }
                 }
