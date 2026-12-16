@@ -128,26 +128,21 @@ pub enum PromptStyle {
     /// `user:~$` in the colours of PinkStarOS.
     #[default]
     PinkStar,
-    /// `user@host:~$`.
+    /// Komet changes nothing: the prompt of the distribution, on Debian
+    /// `user@host:path$`. Files written while a third style "system"
+    /// existed mean the same.
+    #[serde(alias = "system")]
     Classic,
-    /// Whatever the distribution and the user set up; Komet changes
-    /// nothing.
-    System,
 }
 
 impl PromptStyle {
-    pub const ALL: [PromptStyle; 3] = [
-        PromptStyle::PinkStar,
-        PromptStyle::Classic,
-        PromptStyle::System,
-    ];
+    pub const ALL: [PromptStyle; 2] = [PromptStyle::PinkStar, PromptStyle::Classic];
 
-    /// Name in the settings file and in `KOMET_PROMPT`.
+    /// Name in the settings file.
     pub fn id(self) -> &'static str {
         match self {
             PromptStyle::PinkStar => "pinkstar",
             PromptStyle::Classic => "classic",
-            PromptStyle::System => "system",
         }
     }
 }
@@ -586,6 +581,11 @@ mod tests {
             assert!(warnings.is_empty());
             assert_eq!(config.shell.prompt, Some(style));
         }
+        let (old, warnings) = Config::parse("[shell]\nprompt = \"system\"\n");
+        assert_eq!(
+            (old.shell.prompt, warnings.len()),
+            (Some(PromptStyle::Classic), 0)
+        );
         let (config, warnings) = Config::parse("[shell]\nprompt = \"bunt\"\n");
         assert_eq!((config.shell.prompt, warnings.len()), (None, 1));
         assert!(!Config::default().to_text().contains("\nprompt ="));

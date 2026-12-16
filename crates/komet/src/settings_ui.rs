@@ -150,7 +150,7 @@ fn build(app: &mut App, config: &Config, hint: &str) -> Ids {
         .suffix(" %"),
     );
     app.add_child(grid, Label::new(t.settings_prompt));
-    let styles = [t.prompt_pinkstar, t.prompt_classic, t.prompt_system];
+    let styles = [t.prompt_pinkstar, t.prompt_classic];
     let style = PromptStyle::ALL
         .iter()
         .position(|s| *s == config.shell.style())
@@ -256,13 +256,13 @@ mod tests {
         app.with_widget::<SpinBox, _>(ids.size, |s, cx| s.set_value(cx, 16.0));
         app.with_widget::<ComboBox, _>(ids.shape, |c, cx| c.set_selected(cx, Some(1)));
         app.with_widget::<CheckBox, _>(ids.bell, |c, cx| c.set_checked(cx, false));
-        app.with_widget::<ComboBox, _>(ids.prompt, |c, cx| c.set_selected(cx, Some(2)));
+        app.with_widget::<ComboBox, _>(ids.prompt, |c, cx| c.set_selected(cx, Some(1)));
         app.with_widget::<TextField, _>(ids.family, |f, cx| f.set_text(cx, "  "));
         let new = read(&app, &ids, &config);
         assert_eq!(new.font.size, 16.0);
         assert_eq!(new.cursor.shape, Shape::Underline);
         assert!(!new.bell.visual);
-        assert_eq!(new.shell.prompt, Some(PromptStyle::System));
+        assert_eq!(new.shell.prompt, Some(PromptStyle::Classic));
         assert_eq!(
             new.font.family, config.font.family,
             "an empty family is ignored"

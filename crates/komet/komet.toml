@@ -37,8 +37,8 @@ scrollbar = true
 # Prompt der Shells, die Komet startet:
 #   "pinkstar"  benutzer:~$ in den Farben von PinkStarOS, dazu passende
 #               Farben für ls
-#   "classic"   benutzer@rechner:~$
-#   "system"    Komet ändert nichts; es gilt der Prompt der Distribution
+#   "classic"   Komet ändert nichts; es gilt der Prompt der Distribution
+#               (unter Debian benutzer@rechner:pfad$)
 # Komet fragt beim ersten Start einmal und trägt die Wahl hier ein. Die
 # eigenen Startdateien (~/.bashrc und andere) bleiben unverändert.
 # prompt = "pinkstar"

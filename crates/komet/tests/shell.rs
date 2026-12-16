@@ -53,11 +53,11 @@ struct Run {
     _home: tempfile::TempDir,
 }
 
-fn start(shell: &Path, style: PromptStyle) -> Run {
+fn start(shell: &Path) -> Run {
     let home = tempfile::tempdir().unwrap();
     let dir = home.path().join("komet-shell");
     install(&dir).unwrap();
-    let mut cmd = command_with(style, shell, &dir, None);
+    let mut cmd = command_with(PromptStyle::PinkStar, shell, &dir, None);
     cmd.cwd = Some(home.path().to_owned());
     cmd.env.push(("HOME".into(), home.path().into()));
     cmd.env
@@ -98,7 +98,7 @@ fn check(shell_name: &str) {
     let user = user();
     let wait = Duration::from_secs(20);
 
-    let mut run = start(&shell, PromptStyle::PinkStar);
+    let mut run = start(&shell);
     let home_prompt = format!("{user}:~$");
     assert!(
         pump(&mut run.session, wait, |s| last_line(s)
@@ -163,17 +163,6 @@ fn check(shell_name: &str) {
             .contains("farben=rs=0:di=1")),
         "{shell_name}: LS_COLORS missing in\n{}",
         screen(&run.session)
-    );
-
-    let mut classic = start(&shell, PromptStyle::Classic);
-    let prefix = format!("{user}@");
-    assert!(
-        pump(&mut classic.session, wait, |s| {
-            let l = last_line(s);
-            l.starts_with(&prefix) && l.contains(":~")
-        }),
-        "{shell_name}: no classic prompt in\n{}",
-        screen(&classic.session)
     );
 }
 

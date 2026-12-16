@@ -2,8 +2,8 @@
 #
 # Komet starts zsh with ZDOTDIR pointing to a directory whose .zshenv and
 # .zshrc source this file's helpers; the user's own files are loaded
-# from KOMET_USER_ZDOTDIR first and are not changed. See komet.bash for
-# the prompt styles.
+# from KOMET_USER_ZDOTDIR first and are not changed. Sets the PinkStarOS
+# prompt like komet.bash.
 
 __komet_urlencode() {
     emulate -L zsh
@@ -39,25 +39,20 @@ setopt prompt_subst
     local start=$'%{\e]133;A\e\\%}' end=$'%{\e]133;B\e\\%}'
     local sign='%(?.%{'$'\e[0;2m''%}.%{'$'\e[0;1;31m''%})%(!.#.\$)%{'$'\e[0m''%}'
     local dim=$'%{\e[0;2m%}' path=$'%{\e[0;97m%}'
-    case ${KOMET_PROMPT-pinkstar} in
-        classic) PROMPT="${start}${user}%n@%m%b%f%k${dim}:${path}%~${sign} ${end}" ;;
-        *) PROMPT="${start}${user}%n%b%f%k${dim}:${path}%~${sign} ${end}" ;;
-    esac
+    PROMPT="${start}${user}%n%b%f%k${dim}:${path}%~${sign} ${end}"
 }
 
-if [[ ${KOMET_PROMPT-pinkstar} == pinkstar ]]; then
-    LS_COLORS='rs=0:di=1;34:ln=36:mh=0:pi=33:so=35:do=35:bd=33;1:cd=33;1:or=1;31:mi=1;31:su=97;41:sg=30;43:ca=0:tw=30;42:ow=34;42:st=97;44:ex=1;32'
-    for __komet_e in tar tgz gz bz2 xz zst zip 7z rar deb rpm iso jar lz lzma tbz2 txz; do
-        LS_COLORS+=":*.$__komet_e=33"
-    done
-    for __komet_e in png jpg jpeg gif bmp webp svg tif tiff ico avif heic xcf mp4 mkv webm mov avi; do
-        LS_COLORS+=":*.$__komet_e=35"
-    done
-    for __komet_e in mp3 flac ogg opus wav m4a; do
-        LS_COLORS+=":*.$__komet_e=36"
-    done
-    unset __komet_e
-    export LS_COLORS
-    (( ${+aliases[ls]} )) || alias ls='ls --color=auto'
-    (( ${+aliases[grep]} )) || alias grep='grep --color=auto'
-fi
+LS_COLORS='rs=0:di=1;34:ln=36:mh=0:pi=33:so=35:do=35:bd=33;1:cd=33;1:or=1;31:mi=1;31:su=97;41:sg=30;43:ca=0:tw=30;42:ow=34;42:st=97;44:ex=1;32'
+for __komet_e in tar tgz gz bz2 xz zst zip 7z rar deb rpm iso jar lz lzma tbz2 txz; do
+    LS_COLORS+=":*.$__komet_e=33"
+done
+for __komet_e in png jpg jpeg gif bmp webp svg tif tiff ico avif heic xcf mp4 mkv webm mov avi; do
+    LS_COLORS+=":*.$__komet_e=35"
+done
+for __komet_e in mp3 flac ogg opus wav m4a; do
+    LS_COLORS+=":*.$__komet_e=36"
+done
+unset __komet_e
+export LS_COLORS
+(( ${+aliases[ls]} )) || alias ls='ls --color=auto'
+(( ${+aliases[grep]} )) || alias grep='grep --color=auto'

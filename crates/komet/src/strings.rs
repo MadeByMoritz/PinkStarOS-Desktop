@@ -48,7 +48,6 @@ pub struct Texts {
     pub settings_prompt: &'static str,
     pub prompt_pinkstar: &'static str,
     pub prompt_classic: &'static str,
-    pub prompt_system: &'static str,
     pub prompt_title: &'static str,
     pub prompt_text: &'static str,
     pub settings_file_hint: &'static str,
@@ -103,11 +102,10 @@ const DE: Texts = Texts {
     settings_prompt: "Prompt neuer Tabs",
     prompt_pinkstar: "PinkStarOS",
     prompt_classic: "Klassisch",
-    prompt_system: "System",
     prompt_title: "Welchen Prompt soll die Shell zeigen?",
     prompt_text: "PinkStarOS: benutzer:~$ in den Farben des Desktops. \
-                  Klassisch: benutzer@rechner:~$. \
-                  System: Komet ändert nichts, es gilt der Prompt der Distribution. \
+                  Klassisch: Komet ändert nichts, es gilt der Prompt des Systems \
+                  (benutzer@rechner:~$). \
                   Die Wahl lässt sich später in den Einstellungen ändern; \
                   die eigenen Startdateien der Shell bleiben unberührt.",
     settings_file_hint: "Farben und weitere Werte stehen in {}.",

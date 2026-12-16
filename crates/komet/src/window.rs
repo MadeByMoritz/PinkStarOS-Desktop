@@ -783,7 +783,7 @@ impl Komet {
     fn ask_prompt_style(&mut self, rt: &mut Runtime) {
         let t = texts();
         let dialog = MessageDialog::new(MessageKind::Question, t.prompt_title, t.prompt_text)
-            .buttons(&[t.prompt_pinkstar, t.prompt_classic, t.prompt_system])
+            .buttons(&[t.prompt_pinkstar, t.prompt_classic])
             .default_button(0);
         if let Some(app) = rt.ui(self.win) {
             let popup = app.open_popup(dialog, Placement::Center);

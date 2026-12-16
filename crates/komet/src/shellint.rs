@@ -4,8 +4,9 @@
 //! The scripts live in `packaging/komet/shell/` and are compiled in. At
 //! run time they are written to a private directory and handed to the
 //! shell on its command line or through its environment; no start file
-//! of the user is touched. With the style "system", or a shell Komet has
-//! no script for, the plain login shell starts.
+//! of the user is touched. With the classic style, or a shell Komet has
+//! no script for, the plain login shell starts and keeps the prompt of
+//! the distribution.
 
 use std::ffi::OsString;
 use std::io;
@@ -20,9 +21,6 @@ const BASH: &str = include_str!("../../../packaging/komet/shell/komet.bash");
 const ZSH: &str = include_str!("../../../packaging/komet/shell/komet.zsh");
 const ZSHENV: &str = include_str!("../../../packaging/komet/shell/zshenv");
 const FISH: &str = include_str!("../../../packaging/komet/shell/komet.fish");
-
-/// Environment variable the scripts read the style from.
-pub const STYLE_ENV: &str = "KOMET_PROMPT";
 
 /// Shells with an integration script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,14 +96,13 @@ pub fn command_with(
     zdotdir: Option<OsString>,
 ) -> PtyCommand {
     let kind = match (style, Kind::of(shell)) {
-        (PromptStyle::System, _) | (_, None) => return PtyCommand::login_shell(),
+        (PromptStyle::Classic, _) | (_, None) => return PtyCommand::login_shell(),
         (_, Some(kind)) => kind,
     };
     let mut cmd = PtyCommand {
         program: Some(shell.to_owned()),
         ..PtyCommand::default()
     };
-    cmd.env.push((STYLE_ENV.into(), style.id().into()));
     match kind {
         Kind::Bash => {
             cmd.args = vec!["--rcfile".into(), dir.join("komet.bash").into_os_string()];
@@ -131,7 +128,7 @@ pub fn command_with(
 /// The command of a new shell tab in the chosen style. Falls back to the
 /// plain login shell when the scripts cannot be written.
 pub fn command(style: PromptStyle) -> PtyCommand {
-    if style == PromptStyle::System {
+    if style == PromptStyle::Classic {
         return PtyCommand::login_shell();
     }
     let shell = pinkstar_term::pty::user_shell();
@@ -161,10 +158,10 @@ mod tests {
     }
 
     #[test]
-    fn system_style_and_unknown_shells_start_the_plain_login_shell() {
+    fn classic_style_and_unknown_shells_start_the_plain_login_shell() {
         let dir = Path::new("/x");
         assert!(
-            command_with(PromptStyle::System, Path::new("/bin/bash"), dir, None)
+            command_with(PromptStyle::Classic, Path::new("/bin/bash"), dir, None)
                 .program
                 .is_none()
         );
@@ -183,11 +180,9 @@ mod tests {
             bash.args,
             ["--rcfile", "/run/k/komet.bash"].map(OsString::from)
         );
-        assert!(bash
-            .env
-            .contains(&("KOMET_PROMPT".into(), "pinkstar".into())));
+        assert!(bash.env.is_empty());
         let zsh = command_with(
-            PromptStyle::Classic,
+            PromptStyle::PinkStar,
             Path::new("/bin/zsh"),
             dir,
             Some("/home/a/.z".into()),
@@ -196,7 +191,6 @@ mod tests {
         assert!(zsh
             .env
             .contains(&("KOMET_USER_ZDOTDIR".into(), "/home/a/.z".into())));
-        assert!(zsh.env.contains(&("KOMET_PROMPT".into(), "classic".into())));
         let fish = command_with(
             PromptStyle::PinkStar,
             Path::new("/bin/fish"),
