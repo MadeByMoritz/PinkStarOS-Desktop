@@ -5,7 +5,7 @@ auch aus einer SSH- oder tmux-Sitzung heraus.
 
 | Skript | Zweck |
 |---|---|
-| `dev/show.sh` | Release bauen, laufende Dev-Instanz beenden, Compositor auf VT 7 des eingebauten Bildschirms starten und drei foot-Fenster öffnen. Kehrt sofort zurück |
+| `dev/show.sh` | Release bauen, laufende Dev-Instanz beenden, Compositor auf VT 7 des eingebauten Bildschirms starten und drei Komet-Fenster öffnen (foot nur, wenn Komet nicht gebaut ist). Kehrt sofort zurück |
 | `dev/stop.sh` | Dev-Instanz beenden (zuerst über IPC, dann über die gespeicherte PID) und zurück auf VT 1 schalten. `--keep-vt` bleibt auf der VT |
 | `dev/shot.sh [name] [WxH] [scale]` | Headless mit Testfenstern starten und `dist/shots/<name>.png` schreiben |
 | `dev/measure.sh` | Messwerte der laufenden Dev-Instanz (RSS, Leerlauf-CPU über 30 s, Startzeit) |
@@ -46,7 +46,7 @@ gespeichert.
 
 - Strg+Alt+F1 bis F12: Konsole wechseln, zurück zur Oberfläche mit
   Strg+Alt+F7.
-- Super+Enter öffnet foot, Super+Q schließt, Super+T schaltet Kacheln an und
+- Super+Enter öffnet Komet (ohne Komet foot), Super+Q schließt, Super+T schaltet Kacheln an und
   aus; die vollständige Liste steht in docs/DESIGN.md und in
   `~/.config/pinkstaros/compositor.toml`.
 
@@ -70,7 +70,8 @@ Headless mit zwei Ausgaben (Multi-Monitor ohne zweiten Bildschirm):
 `dev/show.sh` und `dev/shot.sh` kopieren die Moritz-Schriften aus
 `assets/fonts/` nach `~/.local/share/fonts/pinkstaros` und die
 fontconfig-Datei nach `~/.config/fontconfig/conf.d/60-moritz-fonts.conf`.
-Die Testfenster starten foot mit `dev/foot.ini` (Moritz Code); die eigene
+Die Testfenster laufen in Komet, das Moritz Code eingebaut hat. Nur als
+Rückfall startet foot mit `dev/foot.ini` (Moritz Code); die eigene
 foot-Konfiguration bleibt unberührt.
 
 ## Eigene Programme im Startmenü

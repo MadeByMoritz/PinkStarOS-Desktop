@@ -5,7 +5,7 @@ set -eu
 . "$(dirname -- "$0")/env.sh"
 
 cd "$REPO"
-cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd --bin pinkstar-files --bin pinkstar-settings
+cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd --bin pinkstar-files --bin pinkstar-settings --bin komet
 
 install_dev_fonts
 install_dev_desktop_files
@@ -20,7 +20,7 @@ mkdir -p "$RUN_DIR"
 # replaces itself with the compositor, so the PID file names the compositor.
 sudo openvt -c "$DEV_VT" -s -f -- runuser -u "$(id -un)" -- env -i \
     HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" \
-    PATH="/usr/local/bin:/usr/bin:/bin" LANG="${LANG:-C.UTF-8}" \
+    PATH="$REPO/target/release:/usr/local/bin:/usr/bin:/bin" LANG="${LANG:-C.UTF-8}" \
     XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" XDG_SESSION_TYPE=wayland \
     DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
     XDG_CURRENT_DESKTOP=PinkStarOS XDG_SESSION_DESKTOP=PinkStarOS \
@@ -52,9 +52,21 @@ for part in pinkstar-notifyd pinkstar-panel; do
         ctl action spawn sh -c "while kill -0 $(dev_pid) 2>/dev/null; do '$bin'; sleep 1; done"
     fi
 done
-ctl action spawn foot -c "$FOOT_CONFIG" --title "Willkommen" -e sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+T      Kacheln an/aus\n  Super+Pfeile Fokus\n  Titelleiste ziehen: verschieben\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
+# Test windows in Komet, the desktop's own terminal; foot only stands in
+# when Komet was not built.
+KOMET="$REPO/target/release/komet"
+term() {
+    title=$1
+    shift
+    if [ -x "$KOMET" ]; then
+        ctl action spawn "$KOMET" --title "$title" -e "$@"
+    else
+        ctl action spawn foot -c "$FOOT_CONFIG" --title "$title" -e "$@"
+    fi
+}
+term "Willkommen" sh -c "printf '\n  PinkStarOS Desktop\n\n  Super+Enter  Terminal\n  Super+T      Kacheln an/aus\n  Super+Pfeile Fokus\n  Titelleiste ziehen: verschieben\n  Strg+Alt+F1  Textkonsole\n\n'; exec sh"
 sleep 0.3
-ctl action spawn foot -c "$FOOT_CONFIG" --title "System" -e sh -c "uname -sr; echo; date; echo; exec sh"
+term "System" sh -c "uname -sr; echo; date; echo; exec sh"
 sleep 0.3
-ctl action spawn foot -c "$FOOT_CONFIG" --title "Speicher" -e sh -c "free -h; echo; df -h /; exec sh"
+term "Speicher" sh -c "free -h; echo; df -h /; exec sh"
 echo "pinkstar-comp läuft auf VT $DEV_VT (PID $(dev_pid)), Log: $LOG_FILE"
