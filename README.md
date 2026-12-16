@@ -8,12 +8,24 @@ Orbit ist für PinkStarOS gemacht, Basis ist Debian 13. Quelltext und
 [Lizenz](LICENSE) sind offen, er lässt sich also auch anderswo einsetzen;
 geprüft wird er nur dort.
 
-Das Projekt ist im Aufbau. Architektur, Crate-Wahl und Designsprache stehen in
+Orbit ist im Aufbau und läuft täglich auf einem Laptop. Architektur, Crate-Wahl und Designsprache stehen in
 [docs/DESIGN.md](docs/DESIGN.md), Messwerte in
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md), alle Farben der Oberfläche in
 [docs/COLORS.md](docs/COLORS.md).
-Stand, offene Arbeit und Arbeitsweise für die Weiterarbeit stehen in
+Stand und offene Arbeit stehen in
 [docs/HANDOFF.md](docs/HANDOFF.md).
+
+## Programme
+
+Dateimanager, Einstellungen, Komet (Terminal), Taskmanager, Rechner und
+Bildbetrachter, der auch Videos abspielt. Dazu Anmeldung, Sperrbildschirm,
+Dateidialog und Rechteabfrage. Alles auf Deutsch und Englisch, umschaltbar ohne
+Neustart. Programme für X11, GTK und Qt laufen mit passendem Aussehen.
+
+## Installieren
+
+Für Debian 13 (amd64) als `.deb`-Pakete, `orbit-desktop` zieht alles andere
+nach. Bauen und Einrichten: [docs/PACKAGING.md](docs/PACKAGING.md).
 
 ## Bedienung
 
@@ -52,7 +64,9 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Mod+Druck` | Bildschirmfoto des aktiven Fensters mit Rahmen |
 | `Shift+Druck` | Bereich mit der Maus aufziehen (Größe wird angezeigt), loslassen macht das Foto, `Esc` oder rechte Taste bricht ab |
 | `Mod+L` | Sperren (startet das Sperrprogramm, Standard `pinkstar-lock`) |
-| `Mod` allein | Startmenü (sendet das Signal; das Menü selbst ist in Arbeit) |
+| `Mod+K` | Bildschirm oder Fenster auf ein Display übertragen (Google Cast) |
+| `Strg+Shift+Esc` | Taskmanager |
+| `Mod` allein | Startmenü |
 | `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
 
 ### Maus
@@ -77,7 +91,8 @@ In `input.toml`:
 | `[keyboard] options = "caps:escape"` | XKB-Optionen, z. B. `grp:alt_shift_toggle` zum Umschalten |
 | `[keyboard] repeat_delay`, `repeat_rate` | Tastenwiederholung (ms, pro Sekunde) |
 | `[pointer] speed = 0.0` | Zeigergeschwindigkeit, -1.0 bis 1.0 |
-| `[pointer] natural_scroll`, `tap_to_click` | Natürliches Scrollen, Antippen klickt (Touchpad) |
+| `[pointer] touchpad_scroll` | Scrollen mit zwei Fingern: `pinkstaros` (wie Windows 11) oder `classic` |
+| `[pointer] natural_scroll`, `tap_to_click` | Mausrad umkehren, Antippen klickt (Touchpad) |
 
 In `desktop.toml`: `[appearance] animations = false` schaltet Animationen aus,
 `[idle] lock_after_minutes` und `screen_off_after_minutes` sperren bzw.

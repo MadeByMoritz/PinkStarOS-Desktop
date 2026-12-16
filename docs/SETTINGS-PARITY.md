@@ -16,7 +16,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 |---|---|---|---|
 | WLAN | Ein/Aus, Netzwerke mit Signal und Sicherheit, verbinden mit Passwort, trennen, vergessen, neu suchen | vorhanden | NetworkManager über `pinkstar-system` |
 | WLAN | Flugmodus | vorhanden | schaltet WLAN und Mobilfunk |
-| WLAN | Firmennetzwerke (802.1X), verstecktes Netzwerk, Hotspot, QR-Code | fehlt | NetworkManager `AddAndActivateConnection` mit 802-1x- bzw. AP-Einstellungen |
+| WLAN | Firmennetzwerke (802.1X) mit eigenem CA-Zertifikat | vorhanden | alle Netzdienste |
+| WLAN | Verstecktes Netzwerk, Hotspot, QR-Code | fehlt | NetworkManager `AddAndActivateConnection` mit AP-Einstellungen |
 | Netzwerk | Kabelverbindung: Zustand, Geschwindigkeit, Adresse | vorhanden | nur Anzeige |
 | Netzwerk | IP, Gateway, DNS je Verbindung ansehen | vorhanden | Abschnitt „Verbindungsdetails“ |
 | Netzwerk | IP/DNS von Hand setzen, automatisch verbinden, getaktet | fehlt | NetworkManager `Settings.Connection.Update` |
@@ -42,7 +43,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |
 | Apps | Standardprogramme (Browser, E-Mail, Dateien, Editor, Terminal, Bilder, Musik, Video) | vorhanden | `mimeapps.list`, `[default-apps]` |
 | Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | fehlt | Dateitypen: `mimeapps.list`; Berechtigungen: Portal-Berechtigungsspeicher |
-| Apps | Wechselmedien (Aktion beim Einstecken) | fehlt | UDisks2-Ereignisse im Dateimanager |
+| Apps | Wechselmedien (Aktion beim Einstecken) | teilweise | Einbinden und Hinweis mit Öffnen und Auswerfen (`pinkstar-automount`), keine Auswahl je Medium |
 | Benachrichtigungen | Nicht stören, Anzeigedauer, je Programm an/aus | vorhanden | `desktop.toml`, `notifications-apps.toml` |
 | Benachrichtigungen | Auf dem Sperrbildschirm zeigen | fehlt | Sperrbildschirm zeigt noch keine |
 | Suche | Suchorte, Suchanbieter | fehlt | die Suche des Startmenüs kennt nur Programme |
