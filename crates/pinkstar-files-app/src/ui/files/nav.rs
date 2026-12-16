@@ -107,14 +107,22 @@ impl Files {
             generation: tab.generation,
         };
         let (location, cancel) = (tab.location.clone(), tab.cancel.clone());
+        let reveal_hidden = tab
+            .select
+            .iter()
+            .any(|name| name.as_encoded_bytes().starts_with(b"."));
         if !active {
+            let mut fresh = fresh;
+            if reveal_hidden {
+                fresh.set_show_hidden(true)
+            }
             tab.stash = Some(fresh);
         }
         if active {
             let dir = location.dir().map(Path::to_path_buf);
             let trash = location.is_trash();
             let sort = self.state.sort();
-            let hidden = self.state.view.show_hidden;
+            let hidden = self.state.view.show_hidden || reveal_hidden;
             self.view(rt, wi, |v, cx| {
                 // Keep sort and filter, drop entries and selection.
                 let m = v.model_mut();
@@ -178,7 +186,7 @@ impl Files {
                         )
                     );
                 }
-                let found = self.view(rt, wi, |v, cx| {
+                self.view(rt, wi, |v, cx| {
                     v.model_mut().extend(entries);
                     v.set_placeholder(cx, "");
                     let found = if select.is_empty() {
@@ -190,13 +198,7 @@ impl Files {
                         v.reveal(cx, p);
                     }
                     v.refresh(cx);
-                    found
                 });
-                if found.flatten().is_some() {
-                    if let Some(tab) = self.wins[wi].tabs.get_mut(ti) {
-                        tab.select.clear();
-                    }
-                }
             }
             LoadMsg::Done { unreadable, .. } => {
                 tab.loading = false;
@@ -358,6 +360,10 @@ impl Files {
         let tab = self.wins[wi].tabs.current_mut();
         let model = tab.stash.take().unwrap_or_default();
         let scroll = tab.stash_scroll;
+        let select = tab.select.clone();
+        if !tab.loading {
+            tab.select.clear()
+        }
         let loc = tab.location.clone();
         let searching = tab.search.is_some();
         let loading = tab.loading;
@@ -380,6 +386,11 @@ impl Files {
             };
             v.set_placeholder(cx, &text);
             v.set_scroll(cx, scroll);
+            if !select.is_empty() {
+                if let Some(pos) = v.model_mut().select_names(&select) {
+                    v.reveal(cx, pos)
+                }
+            }
             v.refresh(cx);
         });
         let open = self.wins[wi].tabs.current().search.is_some();

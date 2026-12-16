@@ -287,13 +287,14 @@
 "&Einhängen" = "&Mount"
 "Aus&werfen" = "&Eject"
 "&Andere Tabs schließen" = "Close &other tabs"
-"Aufruf: pinkstar-files [OPTIONEN] [ORT …]\n\nÖffnet jeden ORT (Ordner, Datei, file://- oder trash:///-Adresse) in einem\neigenen Tab. Bei einer Datei wird ihr Ordner geöffnet und sie ausgewählt.\n\nOptionen:\n  --select DATEI     Ordner von DATEI öffnen und DATEI auswählen\n  --stats            Startzeit, Ladezeit und Speicher ausgeben\n  --quit-after MS    nach MS Millisekunden beenden (für Messungen)\n  --mock-drives      erfundene Laufwerke zeigen (für Bildschirmfotos)\n  -h, --help         diese Hilfe zeigen\n" = """
+"Aufruf: pinkstar-files [OPTIONEN] [ORT …]\n\nÖffnet jeden ORT (Ordner, Datei, file://- oder trash:///-Adresse) in einem\neigenen Tab. Bei einer Datei wird ihr Ordner geöffnet und sie ausgewählt.\n\nOptionen:\n  --dbus             auf Aufrufe am Sitzungsbus warten\n  --select DATEI     Ordner von DATEI öffnen und DATEI auswählen\n  --stats            Startzeit, Ladezeit und Speicher ausgeben\n  --quit-after MS    nach MS Millisekunden beenden (für Messungen)\n  --mock-drives      erfundene Laufwerke zeigen (für Bildschirmfotos)\n  -h, --help         diese Hilfe zeigen\n" = """
 Usage: pinkstar-files [OPTIONS] [LOCATION …]
 
 Opens every LOCATION (folder, file, file:// or trash:/// address) in a tab
 of its own. For a file, its folder is opened with the file selected.
 
 Options:
+  --dbus             wait for calls on the session bus
   --select FILE      open the folder of FILE and select FILE
   --stats            print start time, load time and memory
   --quit-after MS    quit after MS milliseconds (for measurements)

@@ -7,6 +7,7 @@
 //! the disk at length runs on threads and reports back through channels.
 
 mod build;
+mod bus;
 mod cmd;
 mod dlg;
 mod drop;
@@ -328,7 +329,11 @@ impl Files {
         self.install_watcher(rt);
         self.trash_full = !self.trash.is_empty();
         let starts = std::mem::take(&mut self.opts.starts);
-        if starts.is_empty() {
+        self.install_bus(rt)?;
+        if self.opts.dbus {
+            // The request that started us brings the window.
+            rt.stay_without_windows();
+        } else if starts.is_empty() {
             self.open_main(rt, vec![(Location::Dir(self.home.clone()), Vec::new())]);
         } else {
             let tabs = starts.into_iter().map(|s| (s.location, s.select)).collect();

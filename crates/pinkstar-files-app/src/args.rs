@@ -19,6 +19,7 @@ pub struct Start {
 pub struct Options {
     pub starts: Vec<Start>,
     pub stats: bool,
+    pub dbus: bool,
     pub quit_after: Option<Duration>,
     pub help: bool,
     /// Show made-up drives instead of asking UDisks2, for screenshots
@@ -70,6 +71,7 @@ pub fn parse(
             "--" => only_paths = true,
             "-h" | "--help" => o.help = true,
             "--stats" => o.stats = true,
+            "--dbus" => o.dbus = true,
             "--mock-drives" => o.mock_drives = true,
             "--select" => {
                 let v = args.next().ok_or(text::cli_select_needs_file())?;

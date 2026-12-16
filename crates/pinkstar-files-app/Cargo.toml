@@ -14,6 +14,7 @@ name = "pinkstar-files"
 path = "src/main.rs"
 
 [dependencies]
+zbus = "=6.6.0"
 pinkstar-kit.workspace = true
 pinkstar-i18n = { path = "../pinkstar-i18n" }
 pinkstar-files = { path = "../pinkstar-files" }

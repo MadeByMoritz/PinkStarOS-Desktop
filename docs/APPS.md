@@ -388,12 +388,17 @@ Aufbau:
   lösen dieselben benannten Befehle aus.
 - `text`: alle sichtbaren Texte (deutsch) samt Fehlermeldungen und
   Zahlen-, Größen- und Datumsformaten. Außerhalb dieses Moduls steht kein
-  sichtbares Wort; eine spätere Sprachumschaltung setzt nur hier an.
+  sichtbares Wort.
 
-Grenzen: Die Zwischenablage des Kits kennt nur Text. Kopierte Dateien gehen
-deshalb als Pfadliste hinaus (einfügbar in Terminal und Editor); eingefügt
-werden Pfadlisten, URI-Listen und das GNOME-Format, sofern die Quelle sie als
-Text anbietet.
+„Im Ordner anzeigen“ in Browsern und anderen Programmen: `ui::files::bus`
+bietet `org.freedesktop.FileManager1` an (`ShowItems`, `ShowFolders`,
+`ShowItemProperties`, nur `file://`-Adressen). Läuft kein Dateimanager,
+startet ihn D-Bus mit `--dbus`
+(`packaging/files/org.freedesktop.FileManager1.service`); das erste Fenster
+öffnet dann die Anfrage. Mit einem Aktivierungs-Token des Aufrufers kommen
+neue Tabs in das vorhandene Fenster, ohne eines öffnet ein neues Fenster, weil
+nur das von selbst nach vorn kommt. Laufen mehrere Dateimanager, antwortet der
+älteste.
 
 ## Einstellungen (`pinkstar-settings-app`, Binary `pinkstar-settings`)
 

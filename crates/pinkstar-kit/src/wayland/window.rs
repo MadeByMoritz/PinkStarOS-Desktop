@@ -820,6 +820,13 @@ impl Runtime {
         }
     }
 
+    /// Redeem a caller's xdg-activation token for an existing window.
+    pub fn activate_with_token(&self, w: Window, token: String) {
+        if let (Some(a), Some(e)) = (&self.g.activation, self.entry(w)) {
+            a.activate::<Runtime>(e.surface(), token);
+        }
+    }
+
     /// Ask for the window to be brought forward, which needs an activation
     /// token from the compositor.
     pub(super) fn request_activation(&mut self, w: Window) {

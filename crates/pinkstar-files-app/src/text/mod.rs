@@ -815,6 +815,7 @@ Aufruf: pinkstar-files [OPTIONEN] [ORT …]
 eigenen Tab. Bei einer Datei wird ihr Ordner geöffnet und sie ausgewählt.
 
 Optionen:
+  --dbus             auf Aufrufe am Sitzungsbus warten
   --select DATEI     Ordner von DATEI öffnen und DATEI auswählen
   --stats            Startzeit, Ladezeit und Speicher ausgeben
   --quit-after MS    nach MS Millisekunden beenden (für Messungen)
