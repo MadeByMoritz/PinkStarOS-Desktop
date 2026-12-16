@@ -1,8 +1,29 @@
-# Makes the PinkStarOS file manager the default for folders. Installed as
-# /usr/share/applications/pinkstaros-mimeapps.list and listed in the
-# desktop's mimeapps.list search path (XDG_CURRENT_DESKTOP=PinkStarOS).
+# Makes the programs of PinkStarOS the default for folders and text files.
+# Installed as /usr/share/applications/pinkstaros-mimeapps.list and listed in
+# the desktop's mimeapps.list search path (XDG_CURRENT_DESKTOP=PinkStarOS).
+# Programs that are not installed are skipped.
 [Default Applications]
 inode/directory=pinkstaros-files.desktop
-
-[Added Associations]
-inode/directory=pinkstaros-files.desktop;
+text/plain=pinkstaros-mzed.desktop
+text/markdown=pinkstaros-mzed.desktop
+text/x-log=pinkstaros-mzed.desktop
+text/csv=pinkstaros-mzed.desktop
+text/css=pinkstaros-mzed.desktop
+text/xml=pinkstaros-mzed.desktop
+text/x-python=pinkstaros-mzed.desktop
+text/x-csrc=pinkstaros-mzed.desktop
+text/x-chdr=pinkstaros-mzed.desktop
+text/x-c++src=pinkstaros-mzed.desktop
+text/x-c++hdr=pinkstaros-mzed.desktop
+text/x-java=pinkstaros-mzed.desktop
+text/x-makefile=pinkstaros-mzed.desktop
+text/x-patch=pinkstaros-mzed.desktop
+text/rust=pinkstaros-mzed.desktop
+text/javascript=pinkstaros-mzed.desktop
+application/javascript=pinkstaros-mzed.desktop
+application/json=pinkstaros-mzed.desktop
+application/toml=pinkstaros-mzed.desktop
+application/yaml=pinkstaros-mzed.desktop
+application/xml=pinkstaros-mzed.desktop
+application/x-shellscript=pinkstaros-mzed.desktop
+application/x-desktop=pinkstaros-mzed.desktop

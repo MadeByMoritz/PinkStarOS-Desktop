@@ -44,6 +44,8 @@ pub const EXPORTED: &[&str] = &[
     "QT_QPA_PLATFORM",
     "PINKSTAR_SOCKET",
     "LANGUAGE",
+    "EDITOR",
+    "VISUAL",
 ];
 
 /// What to set, given the current environment and `KEY=VALUE` lines of

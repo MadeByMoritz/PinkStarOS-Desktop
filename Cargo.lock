@@ -1383,6 +1383,7 @@ dependencies = [
 name = "pinkstar-ipc"
 version = "0.1.0"
 dependencies = [
+ "pinkstar-i18n",
  "serde",
  "serde_json",
 ]

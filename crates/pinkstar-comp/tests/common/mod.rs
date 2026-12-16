@@ -379,6 +379,26 @@ impl Window {
         }
     }
 
+    /// Another window of the same program, with a size that is fixed. It
+    /// stays without content.
+    pub fn open_second(&mut self, app_id: &str, title: &str, size: (i32, i32)) {
+        let qh = self.queue.handle();
+        let (Some(compositor), Some(wm)) = (self.app.compositor.clone(), self.app.wm.clone())
+        else {
+            panic!("globals missing");
+        };
+        let surface = compositor.create_surface(&qh, ());
+        let xdg = wm.get_xdg_surface(&surface, &qh, ());
+        let toplevel = xdg.get_toplevel(&qh, ());
+        toplevel.set_app_id(app_id.into());
+        toplevel.set_title(title.into());
+        toplevel.set_min_size(size.0, size.1);
+        toplevel.set_max_size(size.0, size.1);
+        surface.commit();
+        self.app.configured = false;
+        self.wait_configured();
+    }
+
     /// Put a panel in the top left corner with a popup over it, both the
     /// size of the window, and draw into the popup from now on.
     pub fn open_panel_popup(&mut self) -> xdg_popup::XdgPopup {

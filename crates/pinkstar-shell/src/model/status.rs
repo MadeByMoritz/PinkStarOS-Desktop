@@ -317,6 +317,16 @@ pub fn keyboard_layout(layouts: &[String], active: usize) -> Option<Indicator> {
     ))
 }
 
+/// Shown only while a program watches a screen or a window.
+pub fn sharing(count: usize) -> Option<Indicator> {
+    (count > 0).then(|| {
+        Indicator::new(
+            "screen-shared",
+            tr("Der Bildschirm wird geteilt. Anklicken zeigt, was, und beendet es."),
+        )
+    })
+}
+
 /// The bell: count of notifications in the history and do-not-disturb.
 pub fn bell(count: usize, dnd: bool) -> Indicator {
     let icon = if dnd {

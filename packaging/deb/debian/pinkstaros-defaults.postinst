@@ -7,6 +7,24 @@ if [ "$1" = configure ]; then
     update-alternatives --install /usr/share/icons/default/index.theme \
         x-cursor-theme /usr/share/pinkstaros/defaults/cursor.theme 95
 
+    # The settings offer German and English. Services such as polkit only
+    # translate into a language whose locale exists.
+    missing=
+    for name in de_DE en_US; do
+        if ! locale -a 2>/dev/null | grep -qi "^$name\.utf-\?8$"; then
+            missing=1
+            if grep -q "^# *$name\.UTF-8 UTF-8" /etc/locale.gen 2>/dev/null; then
+                sed -i "s/^# *\($name\.UTF-8 UTF-8\)/\1/" /etc/locale.gen
+            else
+                echo "$name.UTF-8 UTF-8" >> /etc/locale.gen
+            fi
+        fi
+    done
+    if [ -n "$missing" ] && command -v locale-gen >/dev/null 2>&1; then
+        # Running services see the new locales after the next start.
+        locale-gen >/dev/null || true
+    fi
+
     # Pick up the new DNS and time servers when the services run.
     if [ -d /run/systemd/system ]; then
         deb-systemd-invoke try-reload-or-restart systemd-resolved.service >/dev/null 2>&1 || true

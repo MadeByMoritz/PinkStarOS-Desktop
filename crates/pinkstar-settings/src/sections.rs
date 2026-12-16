@@ -362,7 +362,7 @@ const IDLE_DOCS: &[(&str, &str)] = &[
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DefaultApps {
-    /// Desktop file ID, e.g. `foot.desktop`.
+    /// Desktop file ID, e.g. `pinkstaros-komet.desktop`.
     pub terminal: String,
     /// Empty: the default for `inode/directory` from `mimeapps.list`.
     pub file_manager: String,
@@ -373,7 +373,7 @@ pub struct DefaultApps {
 impl Default for DefaultApps {
     fn default() -> Self {
         Self {
-            terminal: "foot.desktop".into(),
+            terminal: "pinkstaros-komet.desktop".into(),
             file_manager: String::new(),
             editor: String::new(),
         }
@@ -409,7 +409,7 @@ impl DefaultApps {
 const DEFAULT_APPS_DOCS: &[(&str, &str)] = &[
     (
         "terminal",
-        mark("Desktop-Datei-ID, z. B. \"foot.desktop\"."),
+        mark("Desktop-Datei-ID, z. B. \"pinkstaros-komet.desktop\"."),
     ),
     (
         "file_manager",
@@ -788,7 +788,7 @@ mod tests {
         assert!(d.panel.clock_seconds);
         assert_eq!(d.appearance, Appearance::default());
         assert_eq!(d.idle.lock_after_minutes, 3);
-        assert_eq!(d.default_apps.terminal, "foot.desktop");
+        assert_eq!(d.default_apps.terminal, "pinkstaros-komet.desktop");
         assert_eq!(notes.len(), 4, "{notes:?}");
     }
 

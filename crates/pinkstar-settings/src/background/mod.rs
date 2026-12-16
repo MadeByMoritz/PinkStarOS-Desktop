@@ -22,7 +22,7 @@ pub mod render;
 
 use std::path::{Path, PathBuf};
 
-use pinkstar_i18n::mark;
+use pinkstar_i18n::{mark, tr};
 use pinkstar_xdg::BaseDirs;
 use serde::{Deserialize, Serialize};
 
@@ -475,7 +475,8 @@ pub fn load_state(path: &Path) -> (RotationState, Vec<Warning>) {
 /// Write the rotation state atomically.
 pub fn save_state(path: &Path, state: &RotationState) -> std::io::Result<()> {
     let mut text = format!(
-        "# Zustand der Hintergrund-Rotation, wird vom Desktop geschrieben.\nversion = {}\n",
+        "# {}\nversion = {}\n",
+        tr("Zustand der Hintergrund-Rotation, wird vom Desktop geschrieben."),
         STATE_SCHEMA.current_version()
     );
     if let Some(last) = &state.last {

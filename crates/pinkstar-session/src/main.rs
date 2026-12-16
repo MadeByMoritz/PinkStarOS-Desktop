@@ -35,6 +35,9 @@ use rustix::process::{pidfd_open, Pid, PidfdFlags};
 use tracing::{error, info, warn};
 use tracing_subscriber::prelude::*;
 
+/// MoritzEdit, the editor of PinkStarOS.
+const EDITOR: &str = "mzed";
+
 /// Started over D-Bus for this session; they hold its display.
 const DESKTOP_SERVICES: &[&str] = &[
     "xdg-desktop-portal.service",
@@ -218,6 +221,13 @@ fn run() -> Result<ExitCode, String> {
         env: env::changes(&current, &manager_env),
         children: HashMap::new(),
     };
+    // The editor programs in the terminal open (git, sudoedit, crontab).
+    for name in ["EDITOR", "VISUAL"] {
+        let missing = !current.contains_key(name) && !session.env.contains_key(name);
+        if missing && find_program(EDITOR, session.path().as_deref()).is_some() {
+            session.env.insert(name.to_owned(), EDITOR.to_owned());
+        }
+    }
     let setting = Store::from_base(&base)
         .load::<DesktopSettings>()
         .value

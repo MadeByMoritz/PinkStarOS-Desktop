@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pinkstar_xdg::launch::{commands_for_entry, spawn_detached};
+use pinkstar_xdg::launch::{commands_for_entry, spawn_detached, terminal_of};
 use pinkstar_xdg::{AppIndex, BaseDirs, Env, LaunchOptions, MimeApps, MimeDb};
 
 use crate::text::errors;
@@ -153,9 +153,12 @@ impl Launcher {
         Ok(())
     }
 
-    fn options(&self) -> LaunchOptions {
+    /// Programs for the command line run in the terminal of the settings.
+    fn options(&mut self) -> LaunchOptions {
+        let id = self.terminal.clone();
+        let (apps, _) = self.index();
         LaunchOptions {
-            terminal: None,
+            terminal: apps.get(&id).and_then(terminal_of),
             activation_token: None,
         }
     }

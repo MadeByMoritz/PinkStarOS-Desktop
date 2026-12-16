@@ -6,8 +6,15 @@
 
 use std::collections::BTreeSet;
 
-const HEADER: &str = "# Benachrichtigungen je Anwendung, geschrieben von den Einstellungen.\n\
-# false: die Anwendung darf keine Benachrichtigungen zeigen.\n";
+use pinkstar_i18n::tr;
+
+fn header() -> String {
+    format!(
+        "# {}\n# {}\n",
+        tr("Benachrichtigungen je Anwendung, geschrieben von den Einstellungen."),
+        tr("false: die Anwendung darf keine Benachrichtigungen zeigen.")
+    )
+}
 
 /// The muted application IDs; a broken file mutes nothing.
 pub fn muted(text: &str) -> BTreeSet<String> {
@@ -34,7 +41,7 @@ pub fn render(muted: &BTreeSet<String>) -> String {
     }
     let mut root = toml::Table::new();
     root.insert("apps".into(), toml::Value::Table(table));
-    format!("{HEADER}\n{root}")
+    format!("{}\n{root}", header())
 }
 
 /// The text after switching one application.

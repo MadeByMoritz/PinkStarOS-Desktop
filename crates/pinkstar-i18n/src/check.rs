@@ -277,8 +277,22 @@ fn literals(source: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// Texts of `source` that would always show in one language: those with
-/// German letters or quotes anywhere, and any other handed to a widget
+/// Words that give a German text away when it has no umlaut.
+const GERMAN: [&str; 24] = [
+    "ist", "nicht", "der", "die", "das", "und", "wird", "werden", "kein", "keine", "mit", "von",
+    "zum", "zur", "auf", "ein", "eine", "oder", "nur", "noch", "sich", "wurde", "beim", "fehlt",
+];
+
+fn looks_german(text: &str) -> bool {
+    text.chars().count() > 1 && text.contains(|c| "äöüßÄÖÜ„".contains(c))
+        || text.contains(' ')
+            && text
+                .split(|c: char| !c.is_alphabetic())
+                .any(|word| GERMAN.contains(&word))
+}
+
+/// Texts of `source` that would always show in one language: those that
+/// are German by their letters or words anywhere, and any other handed to a widget
 /// directly, that do not go through a translation call.
 pub fn fixed_texts(source: &str) -> Vec<String> {
     let known: BTreeSet<String> = collect(source)
@@ -289,7 +303,7 @@ pub fn fixed_texts(source: &str) -> Vec<String> {
     literals(source)
         .into_iter()
         .filter(|(at, text)| {
-            let german = text.chars().count() > 1 && text.contains(|c| "äöüßÄÖÜ„".contains(c));
+            let german = looks_german(text);
             let before = source[..*at].trim_end();
             let shown =
                 SHOWN.iter().any(|s| before.ends_with(s)) && text.contains(char::is_alphabetic);
@@ -353,7 +367,7 @@ mod tests {
     fn texts_in_one_language_are_found() {
         let src = r##"
             // "Größe" in a comment
-            let a = tr("Öffnen"); let b = "Schließen"; let c = 'ä'; let d = '"';
+            let a = tr("Öffnen"); let b = "Schließen"; let c = 'ä'; let d = '"'; let z = "{e} ist weg";
             let e = Button::new("Cancel"); let f = Label::new(tr("Name"));
             let g = Label::new(""); let h = "system-run"; let i: &'static str = "x";
             let j = r#"„roh“"#; let k = trn!("{n} Öl", "{n} Öle", 2);
@@ -363,7 +377,10 @@ mod tests {
             }
         "##
         .replace("\n            ", "\n");
-        assert_eq!(fixed_texts(&src), ["Schließen", "Cancel", "„roh“"]);
+        assert_eq!(
+            fixed_texts(&src),
+            ["Schließen", "{e} ist weg", "Cancel", "„roh“"]
+        );
     }
 
     /// Texts that are the same in every language: names and addresses.

@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Screen with waves: the picture goes to another display, for 24 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7BAA"/><stop offset="1" stop-color="#FF3D81"/></linearGradient></defs>
+<path d="M2,10 V4.5 H22 V19.5 H15 V17.5 H20 V6.5 H4 V10 Z" fill="url(#s)" stroke="#0B0B0F" stroke-linejoin="round" stroke-width="1"/><path d="M2,12 A8,8 0 0 1 10,20" fill="none" stroke="#0B0B0F" stroke-width="3.2"/><path d="M2,12 A8,8 0 0 1 10,20" fill="none" stroke="#FF3D81" stroke-width="1.9"/><path d="M2,15.4 A4.6,4.6 0 0 1 6.6,20" fill="none" stroke="#0B0B0F" stroke-width="3.2"/><path d="M2,15.4 A4.6,4.6 0 0 1 6.6,20" fill="none" stroke="#FF5C95" stroke-width="1.9"/><path d="M2,20.5 V17.8 A2.7,2.7 0 0 1 4.7,20.5 Z" fill="url(#k)"/>
+</svg>

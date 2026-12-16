@@ -18,7 +18,7 @@
 "Anzeigedauer normaler Meldungen in Sekunden, 1 bis 120." = "How long normal notifications stay, in seconds, 1 to 120."
 "Sperren nach so vielen Minuten ohne Eingabe, 0 = nie." = "Lock after this many minutes without input, 0 = never."
 "Bildschirm aus nach so vielen Minuten, 0 = nie." = "Screen off after this many minutes, 0 = never."
-"Desktop-Datei-ID, z. B. \"foot.desktop\"." = "Desktop file ID, e.g. \"foot.desktop\"."
+"Desktop-Datei-ID, z. B. \"pinkstaros-komet.desktop\"." = "Desktop file ID, e.g. \"pinkstaros-komet.desktop\"."
 "Leer: Standard für Ordner aus mimeapps.list." = "Empty: default for folders from mimeapps.list."
 "Leer: Standard für Textdateien aus mimeapps.list." = "Empty: default for text files from mimeapps.list."
 "Tastaturbelegungen nach XKB, die erste gilt nach der Anmeldung." = "Keyboard layouts as in XKB, the first one applies after login."
@@ -34,3 +34,4 @@
 "Darstellung: \"cover\" (füllen, zentriert), \"fit\" (ganz zeigen),\n\"stretch\" (verzerren), \"center\" (Originalgröße), \"tile\" (kacheln)." = "Fit: \"cover\" (fill, centered), \"fit\" (show all),\n\"stretch\" (distort), \"center\" (original size), \"tile\" (repeat)."
 "Farbe für \"color\", oberes Ende des Verlaufs und Ränder bei \"fit\"/\"center\"." = "Color for \"color\", top end of the gradient and borders with \"fit\"/\"center\"."
 "Unteres Ende des Verlaufs." = "Bottom end of the gradient."
+"Zustand der Hintergrund-Rotation, wird vom Desktop geschrieben." = "State of the background rotation, written by the desktop."

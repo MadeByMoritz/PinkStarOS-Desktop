@@ -337,6 +337,24 @@ fn window_capture_waits_for_changes() {
     }
     assert_eq!(middle(), [0, 200, 0, 255]);
 
+    // The shell knows, and the bar with which Chromium says the same is no
+    // window; another flat window of the same program is one.
+    let shared = state(&comp)
+        .windows
+        .iter()
+        .find(|w| w.app_id == "shared")
+        .map(|w| w.id)
+        .unwrap_or_default();
+    assert_eq!(
+        state(&comp).sharing,
+        vec![pinkstar_ipc::Shared::Window(shared)]
+    );
+    front.open_second("", "page is sharing your screen", (558, 62));
+    assert_eq!(state(&comp).windows.len(), 2, "the notice is hidden");
+    assert_eq!(state(&comp).focused, focused_before(&comp));
+    front.open_second("covers", "a toolbar", (558, 62));
+    assert_eq!(state(&comp).windows.len(), 3);
+
     // The window closes: the capture ends instead of hanging.
     drop(back);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -345,4 +363,12 @@ fn window_capture_waits_for_changes() {
         queue.roundtrip(&mut g).unwrap_or_else(|e| panic!("{e}"));
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+fn focused_before(comp: &Compositor) -> Option<u64> {
+    state(comp)
+        .windows
+        .iter()
+        .find(|w| w.app_id == "covers")
+        .map(|w| w.id)
 }

@@ -3753,3 +3753,15 @@ name = "window-new"
 context = "actions"
 layers = ["actions/window-new"]
 aliases = ["window-new-symbolic"]
+
+[[icon]]
+name = "screen-shared"
+context = "status"
+layers = ["panel/screen-share"]
+aliases = ["screen-shared-symbolic"]
+
+[[icon]]
+name = "video-display-wireless"
+context = "status"
+layers = ["panel/cast"]
+aliases = ["screen-cast", "video-display-wireless-symbolic"]

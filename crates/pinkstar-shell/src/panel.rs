@@ -7,6 +7,7 @@
 //! surfaces come from a [`Surfaces`] host.
 
 use pinkstar_i18n::tr;
+use pinkstar_ipc::Shared;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -103,6 +104,8 @@ impl Default for PanelSettings {
 /// Status popups of the bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PopupKind {
+    /// Screen sharing, only while it goes on.
+    Sharing,
     Network,
     Volume,
     Battery,
@@ -115,6 +118,7 @@ pub enum PopupKind {
 /// What a widget inside a popup does.
 #[derive(Debug, Clone, PartialEq)]
 enum Cmd {
+    StopSharing,
     Wifi {
         device: String,
         ap: String,
@@ -258,6 +262,8 @@ pub struct Panel {
     bluetooth: BluetoothState,
     backlight: BacklightState,
     tray: TrayState,
+    /// Screens and windows programs watch live.
+    sharing: Vec<Shared>,
     notes: Summary,
     bar: Option<BarIds>,
     start_ids: Option<StartIds>,
@@ -369,6 +375,7 @@ impl Panel {
             bluetooth: BluetoothState::default(),
             backlight: BacklightState::default(),
             tray: TrayState::default(),
+            sharing: Vec::new(),
             notes: Summary::default(),
             bar: None,
             start_ids: None,
@@ -442,6 +449,7 @@ impl Panel {
 
     /// Show the panel and build its widgets.
     pub fn show(&mut self, s: &mut dyn Surfaces) {
+        self.choose_terminal();
         let screen = s.screen();
         let Some(app) = s.show(SurfaceId::Panel, Self::panel_spec(screen)) else {
             return;
@@ -461,6 +469,7 @@ impl Panel {
         let tray = app.add_child(right, Flex::row().spacing(2.0).cross(CrossAlign::Center));
         let mut status_ids = Vec::new();
         for kind in [
+            PopupKind::Sharing,
             PopupKind::Network,
             PopupKind::Bluetooth,
             PopupKind::Volume,
@@ -559,6 +568,7 @@ impl Panel {
 
     fn indicator(&self, kind: PopupKind) -> Option<Indicator> {
         match kind {
+            PopupKind::Sharing => status::sharing(self.sharing.len()),
             PopupKind::Network => status::network(&self.network),
             PopupKind::Bluetooth => status::bluetooth(&self.bluetooth),
             PopupKind::Volume => status::volume(&self.audio),
@@ -731,12 +741,23 @@ impl Panel {
         self.user_source = Some(source);
     }
 
+    /// Programs for the command line run in the terminal of the settings.
+    fn choose_terminal(&mut self) {
+        let chosen = self
+            .entries
+            .iter()
+            .find(|e| e.id.as_deref() == Some(self.settings.terminal.as_str()))
+            .and_then(pinkstar_xdg::launch::terminal_of);
+        self.backend.set_terminal(chosen);
+    }
+
     pub fn set_settings(&mut self, s: &mut dyn Surfaces, settings: PanelSettings) {
         let clock_changed = settings.clock_24h != self.settings.clock_24h
             || settings.clock_seconds != self.settings.clock_seconds
             || settings.clock_date != self.settings.clock_date;
         let anim = settings.animations != self.settings.animations;
         self.settings = settings;
+        self.choose_terminal();
         self.apply_bar_options(s);
         if anim {
             let theme = crate::ui::common::shell_theme(self.settings.animations);
@@ -755,8 +776,25 @@ impl Panel {
     // --- incoming events --------------------------------------------------
 
     pub fn set_compositor_state(&mut self, s: &mut dyn Surfaces, state: pinkstar_ipc::StateData) {
+        let sharing = state.sharing.clone();
         self.tasks.set_state(state);
         self.refresh_tasks(s);
+        self.set_sharing(s, sharing);
+    }
+
+    fn set_sharing(&mut self, s: &mut dyn Surfaces, sharing: Vec<Shared>) {
+        if sharing == self.sharing {
+            return;
+        }
+        self.sharing = sharing;
+        if self.popup_kind() == Some(PopupKind::Sharing) {
+            if self.sharing.is_empty() {
+                self.close_popup(s);
+            } else {
+                self.update_popup(s);
+            }
+        }
+        self.refresh_status(s);
     }
 
     pub fn compositor_event(&mut self, s: &mut dyn Surfaces, event: &pinkstar_ipc::Event) {
@@ -766,6 +804,10 @@ impl Panel {
                 "run-dialog" => self.open_run(s),
                 _ => {}
             }
+            return;
+        }
+        if let pinkstar_ipc::Event::Sharing { sharing } = event {
+            self.set_sharing(s, sharing.clone());
             return;
         }
         if let pinkstar_ipc::Event::Focus { window: Some(_) } = event {
@@ -1257,6 +1299,7 @@ impl Panel {
 
     fn popup_title(kind: PopupKind) -> (&'static str, f32) {
         match kind {
+            PopupKind::Sharing => (tr("Bildschirm wird geteilt"), 300.0),
             PopupKind::Network => (tr("Netzwerk"), 320.0),
             PopupKind::Volume => (tr("Lautstärke"), 320.0),
             PopupKind::Battery => (tr("Energie"), 300.0),
@@ -1401,7 +1444,7 @@ impl Panel {
                     self.wifi_job,
                 ))
             }
-            PopupKind::Layout | PopupKind::Bell | PopupKind::Clock => None,
+            PopupKind::Sharing | PopupKind::Layout | PopupKind::Bell | PopupKind::Clock => None,
         }
     }
 
@@ -1657,6 +1700,7 @@ impl Panel {
             return;
         };
         match kind {
+            PopupKind::Sharing => self.fill_sharing(app, content, &mut filled.cmds),
             PopupKind::Network => self.fill_network(app, content, &mut filled.cmds),
             PopupKind::Volume => self.fill_volume(app, content, &mut filled),
             PopupKind::Battery => self.fill_battery(app, content, &mut filled),
@@ -2090,6 +2134,47 @@ impl Panel {
         cmds.insert(ok, Cmd::BtAnswer(true));
     }
 
+    fn fill_sharing(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+        Self::dim(
+            app,
+            content,
+            tr("Ein Programm sieht live, was hier zu sehen ist:"),
+        );
+        let list = app.add_child(content, Flex::column().spacing(2.0));
+        for what in &self.sharing {
+            let (name, sub, icon) = match what {
+                Shared::Output(name) => (
+                    tr("Ganzer Bildschirm").to_owned(),
+                    name.clone(),
+                    IconRef::named("video-display"),
+                ),
+                Shared::Window(id) => match self.tasks.window(*id) {
+                    Some(w) => (
+                        w.title.clone(),
+                        tr("Fenster").to_owned(),
+                        IconRef::named("window-new"),
+                    ),
+                    None => continue,
+                },
+            };
+            app.add_child(
+                list,
+                ListRow::new(RowStyle::Entry, &name)
+                    .icon(icon)
+                    .subtitle(&sub),
+            );
+        }
+        let row = app.add_child(
+            content,
+            Flex::row().main(pinkstar_kit::layout::MainAlign::End),
+        );
+        let stop = app.add_child(
+            row,
+            Button::new(tr("Freigabe beenden")).kind(ButtonKind::Default),
+        );
+        cmds.insert(stop, Cmd::StopSharing);
+    }
+
     fn fill_layout(&self, app: &mut App, content: WidgetId) {
         for (i, l) in self.settings.keyboard_layouts.iter().enumerate() {
             app.add_child(
@@ -2179,6 +2264,10 @@ impl Panel {
             }
             (Cmd::Airplane, ActionKind::Toggled(on)) => {
                 self.backend.system(SystemCommand::Airplane(on));
+            }
+            (Cmd::StopSharing, ActionKind::Clicked) => {
+                self.backend
+                    .compositor(&pinkstar_ipc::Action::StopSharing.to_string());
             }
             (Cmd::Scan(device), ActionKind::Clicked) => {
                 self.backend.system(SystemCommand::ScanWifi { device });

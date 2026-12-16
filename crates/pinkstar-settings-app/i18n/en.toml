@@ -758,3 +758,8 @@
 "unbekannte Kategorie {name}; vorhanden: {liste}" = "unknown category {name}; available: {liste}"
 "Büro-VPN" = "Office VPN"
 "Kopfhörer Studio" = "Studio headphones"
+"{id} ist nicht installiert" = "{id} is not installed"
+"mimeapps.list nicht gespeichert: {e}" = "mimeapps.list not saved: {e}"
+"Telefon von Kim" = "Kim's phone"
+"Benachrichtigungen je Anwendung, geschrieben von den Einstellungen." = "Notifications of each application, written by the settings."
+"false: die Anwendung darf keine Benachrichtigungen zeigen." = "false: the application may not show notifications."

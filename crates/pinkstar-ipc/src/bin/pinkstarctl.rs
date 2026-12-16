@@ -3,33 +3,45 @@
 
 use std::process::ExitCode;
 
+use pinkstar_i18n::tr;
 use pinkstar_ipc::client::Client;
 use pinkstar_ipc::{quote_word, socket_path, Action, HeadInfo, Request, StateData};
 
-const USAGE: &str = "\
-Usage: pinkstarctl <command>
+fn usage() -> &'static str {
+    tr("Aufruf: pinkstarctl <befehl>
 
-Commands:
-  state [--json]            Show outputs, desktops and windows
-  outputs [--json]          Show every connected screen with its modes
-  output <name> <change>    Change a screen and remember it:
-                            mode <WxH[@Hz]> | scale <s> | position <x> <y> |
+Befehle:
+  state [--json]            Bildschirme, Desktops und Fenster zeigen
+  outputs [--json]          Alle angeschlossenen Bildschirme mit ihren Modi zeigen
+  output <name> <änderung>  Einen Bildschirm ändern und das merken:
+                            mode <BxH[@Hz]> | scale <s> | position <x> <y> |
                             enable | disable | mirror <name|off>
-  action <action...>        Run an action, e.g. 'action desktop 2'
-  screenshot <file> [out]   Save a PNG of an output
-  inject-key <combo>        Headless only: type a key combination
+  action <aktion...>        Eine Aktion ausführen, z. B. 'action desktop 2'
+  screenshot <datei> [name] Das Bild eines Bildschirms als PNG speichern
+  inject-key <tasten>       Nur ohne Bildschirm: eine Tastenkombination tippen
   inject-pointer <x> <y> [left|middle|right | scroll <n>]
-                            Headless only: move the pointer, click or scroll
-  perf [--reset] [--json]   Frame statistics of the recent bursts of frames
-  bench-drag <window> move|resize <dx> <dy> [ms]
-                            Measuring: drag a window there and back
-  subscribe                 Print events as JSON lines until interrupted
-  reload                    Reload compositor.toml
-  quit                      Leave the compositor
+                            Nur ohne Bildschirm: Zeiger bewegen, klicken, scrollen
+  perf [--reset] [--json]   Statistik der letzten Bildfolgen
+  bench-drag <fenster> move|resize <dx> <dy> [ms]
+                            Messung: ein Fenster hin und zurück ziehen
+  subscribe                 Ereignisse als JSON-Zeilen ausgeben, bis zum Abbruch
+  reload                    compositor.toml neu laden
+  quit                      Den Compositor beenden
 
-The socket is $PINKSTAR_SOCKET or $XDG_RUNTIME_DIR/pinkstaros/comp.sock.";
+Der Socket ist $PINKSTAR_SOCKET oder $XDG_RUNTIME_DIR/pinkstaros/comp.sock.")
+}
+
+/// The session hands the language of the settings on in `LANGUAGE`; the
+/// settings themselves are out of reach for this crate.
+fn set_language() {
+    pinkstar_i18n::add_catalog(include_str!("../../i18n/en.toml"));
+    let wanted = std::env::var("LANGUAGE").unwrap_or_default();
+    let first = wanted.split([':', '_']).next().unwrap_or_default();
+    pinkstar_i18n::set_language(pinkstar_i18n::resolve_from_env(first));
+}
 
 fn main() -> ExitCode {
+    set_language();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
@@ -42,7 +54,7 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<(), String> {
     let Some(command) = args.first() else {
-        println!("{USAGE}");
+        println!("{}", usage());
         return Ok(());
     };
     let rest = &args[1..];
@@ -73,7 +85,9 @@ fn run(args: &[String]) -> Result<(), String> {
             Request::Action { action: text }
         }
         "screenshot" => {
-            let path = rest.first().ok_or("screenshot needs a file name")?;
+            let path = rest
+                .first()
+                .ok_or(tr("screenshot braucht einen Dateinamen"))?;
             let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
             Request::Screenshot {
                 path: absolute.to_string_lossy().into_owned(),
@@ -84,23 +98,25 @@ fn run(args: &[String]) -> Result<(), String> {
         "inject-key" => Request::InjectKey {
             combo: rest
                 .first()
-                .ok_or("inject-key needs a combination")?
+                .ok_or(tr("inject-key braucht eine Tastenkombination"))?
                 .clone(),
         },
         "inject-pointer" => {
             let coord = |i: usize| -> Result<f64, String> {
                 rest.get(i)
-                    .ok_or("inject-pointer needs x and y")?
+                    .ok_or(tr("inject-pointer braucht x und y"))?
                     .parse()
-                    .map_err(|_| "x and y must be numbers".to_owned())
+                    .map_err(|_| tr("x und y müssen Zahlen sein").to_owned())
             };
             let (button, scroll) = match rest.get(2).map(String::as_str) {
                 Some("scroll") => (
                     None,
                     rest.get(3)
-                        .ok_or("scroll needs a number of notches")?
+                        .ok_or(tr("scroll braucht eine Anzahl Rasten"))?
                         .parse()
-                        .map_err(|_| "notches must be a whole number".to_owned())?,
+                        .map_err(|_| {
+                            tr("die Anzahl Rasten muss eine ganze Zahl sein").to_owned()
+                        })?,
                 ),
                 other => (other.map(str::to_owned), 0),
             };
@@ -117,22 +133,22 @@ fn run(args: &[String]) -> Result<(), String> {
         "bench-drag" => {
             let number = |i: usize, what: &str| -> Result<i64, String> {
                 rest.get(i)
-                    .ok_or(format!("bench-drag needs {what}"))?
+                    .ok_or(tr!("bench-drag braucht {was}", was = what))?
                     .parse()
-                    .map_err(|_| format!("{what} must be a whole number"))
+                    .map_err(|_| tr!("{was} muss eine ganze Zahl sein", was = what))
             };
             let resize = match rest.get(1).map(String::as_str) {
                 Some("move") => false,
                 Some("resize") => true,
-                _ => return Err("bench-drag needs 'move' or 'resize'".into()),
+                _ => return Err(tr("bench-drag braucht 'move' oder 'resize'").into()),
             };
             Request::BenchDrag {
-                window: number(0, "a window id")? as u64,
+                window: number(0, tr("eine Fensternummer"))? as u64,
                 resize,
                 dx: number(2, "dx")? as i32,
                 dy: number(3, "dy")? as i32,
                 ms: if rest.len() > 4 {
-                    number(4, "a duration")?.clamp(1, 60_000) as u32
+                    number(4, tr("eine Dauer"))?.clamp(1, 60_000) as u32
                 } else {
                     1000
                 },
@@ -142,18 +158,31 @@ fn run(args: &[String]) -> Result<(), String> {
         "reload" => Request::Reload,
         "quit" => Request::Quit,
         "-h" | "--help" | "help" => {
-            println!("{USAGE}");
+            println!("{}", usage());
             return Ok(());
         }
-        other => return Err(format!("unknown command '{other}'\n\n{USAGE}")),
+        other => {
+            return Err(format!(
+                "{}\n\n{}",
+                tr!("unbekannter Befehl '{befehl}'", befehl = other),
+                usage()
+            ))
+        }
     };
 
-    let path = socket_path().ok_or("neither PINKSTAR_SOCKET nor XDG_RUNTIME_DIR is set")?;
-    let mut client =
-        Client::connect(&path).map_err(|e| format!("cannot connect to {}: {e}", path.display()))?;
+    let path = socket_path().ok_or(tr("weder PINKSTAR_SOCKET noch XDG_RUNTIME_DIR ist gesetzt"))?;
+    let mut client = Client::connect(&path).map_err(|e| {
+        tr!(
+            "keine Verbindung zu {pfad}: {e}",
+            pfad = path.display(),
+            e = e
+        )
+    })?;
     let response = client.request(&request).map_err(|e| e.to_string())?;
     if !response.ok {
-        return Err(response.error.unwrap_or_else(|| "request failed".into()));
+        return Err(response
+            .error
+            .unwrap_or_else(|| tr("die Anfrage ist fehlgeschlagen").into()));
     }
 
     match request {
@@ -162,8 +191,8 @@ fn run(args: &[String]) -> Result<(), String> {
             if rest.iter().any(|a| a == "--json") {
                 println!("{data}");
             } else {
-                let state: StateData =
-                    serde_json::from_value(data).map_err(|e| format!("bad state: {e}"))?;
+                let state: StateData = serde_json::from_value(data)
+                    .map_err(|e| tr!("unverständliche Antwort: {e}", e = e))?;
                 print_state(&state);
             }
         }
@@ -175,8 +204,8 @@ fn run(args: &[String]) -> Result<(), String> {
             if rest.iter().any(|a| a == "--json") {
                 println!("{data}");
             } else {
-                let heads: Vec<HeadInfo> =
-                    serde_json::from_value(data).map_err(|e| format!("bad answer: {e}"))?;
+                let heads: Vec<HeadInfo> = serde_json::from_value(data)
+                    .map_err(|e| tr!("unverständliche Antwort: {e}", e = e))?;
                 print_heads(&heads);
             }
         }
@@ -199,14 +228,18 @@ fn run(args: &[String]) -> Result<(), String> {
 fn print_heads(heads: &[HeadInfo]) {
     for head in heads {
         let status = match (&head.mirror, head.enabled) {
-            (_, false) => "aus".to_owned(),
-            (Some(source), true) => format!("spiegelt {source}"),
-            (None, true) => "an".to_owned(),
+            (_, false) => tr("aus").to_owned(),
+            (Some(source), true) => tr!("spiegelt {name}", name = source),
+            (None, true) => tr("an").to_owned(),
         };
         let mode = head.mode.map(|m| m.text()).unwrap_or_else(|| "-".into());
         println!(
-            "Bildschirm {} ({status}) {mode} +{}+{} Scale {}",
-            head.name, head.x, head.y, head.scale
+            "{} {} ({status}) {mode} +{}+{} Scale {}",
+            tr("Bildschirm"),
+            head.name,
+            head.x,
+            head.y,
+            head.scale
         );
         let maker: Vec<&str> = [&head.make, &head.model, &head.serial]
             .into_iter()
@@ -217,7 +250,7 @@ fn print_heads(heads: &[HeadInfo]) {
             println!("  {}", maker.join(" / "));
         }
         if !head.edid.is_empty() {
-            println!("  EDID-Kennung: {}", head.edid);
+            println!("  {}: {}", tr("EDID-Kennung"), head.edid);
         }
         if head.physical_width_mm > 0 && head.physical_height_mm > 0 {
             println!(
@@ -227,7 +260,7 @@ fn print_heads(heads: &[HeadInfo]) {
         }
         for m in &head.modes {
             let current = if Some(*m) == head.mode { " *" } else { "" };
-            let preferred = if m.preferred { " (bevorzugt)" } else { "" };
+            let preferred = if m.preferred { tr(" (bevorzugt)") } else { "" };
             println!("  {}{current}{preferred}", m.text());
         }
     }
@@ -235,11 +268,12 @@ fn print_heads(heads: &[HeadInfo]) {
 
 fn print_state(state: &StateData) {
     if state.locked {
-        println!("Gesperrt");
+        println!("{}", tr("Gesperrt"));
     }
     for output in &state.outputs {
         println!(
-            "Ausgabe {} {}x{}+{}+{} Scale {} Desktop {}{}",
+            "{} {} {}x{}+{}+{} Scale {} Desktop {}{}",
+            tr("Bildschirm"),
             output.name,
             output.width,
             output.height,
@@ -247,24 +281,28 @@ fn print_state(state: &StateData) {
             output.y,
             output.scale,
             output.active_desktop,
-            if output.powered { "" } else { " (aus)" }
+            if output.powered { "" } else { tr(" (aus)") }
         );
         for desktop in output.desktops.iter().filter(|d| !d.windows.is_empty()) {
             let ids: Vec<String> = desktop.windows.iter().map(u64::to_string).collect();
-            let mode = if desktop.tiling { "gekachelt" } else { "frei" };
+            let mode = if desktop.tiling {
+                tr("gekachelt")
+            } else {
+                tr("frei")
+            };
             println!("  Desktop {} ({mode}): {}", desktop.index, ids.join(", "));
         }
     }
     for w in &state.windows {
         let mut flags = Vec::new();
         for (set, name) in [
-            (w.focused, "fokussiert"),
-            (w.floating, "schwebend"),
-            (w.fullscreen, "vollbild"),
-            (w.maximized, "maximiert"),
-            (w.minimized, "minimiert"),
-            (w.keep_above, "vorn"),
-            (w.urgent, "dringend"),
+            (w.focused, tr("fokussiert")),
+            (w.floating, tr("schwebend")),
+            (w.fullscreen, tr("vollbild")),
+            (w.maximized, tr("maximiert")),
+            (w.minimized, tr("minimiert")),
+            (w.keep_above, tr("vorn")),
+            (w.urgent, tr("dringend")),
             (w.xwayland, "x11"),
         ] {
             if set {
@@ -272,7 +310,8 @@ fn print_state(state: &StateData) {
             }
         }
         println!(
-            "Fenster {} [{}] \"{}\" auf {}/{} {}x{}+{}+{} {}",
+            "{} {} [{}] \"{}\" {}/{} {}x{}+{}+{} {}",
+            tr("Fenster"),
             w.id,
             w.app_id,
             w.title,
@@ -292,7 +331,7 @@ fn print_state(state: &StateData) {
 fn print_perf(data: &serde_json::Value) {
     let bursts = data.as_array().map(Vec::as_slice).unwrap_or_default();
     if bursts.is_empty() {
-        println!("no frame bursts recorded");
+        println!("{}", tr("keine Bildfolgen aufgezeichnet"));
         return;
     }
     let ms = |v: &serde_json::Value, key: &str| v[key].as_u64().unwrap_or(0) as f64 / 1000.0;

@@ -162,6 +162,7 @@ fn windows(data: &Data, many: bool) -> pinkstar_ipc::StateData {
         windows: ws,
         wayland_display: "wayland-1".into(),
         xwayland_display: None,
+        sharing: Vec::new(),
         locked: false,
     }
 }

@@ -84,6 +84,9 @@ pub enum NotifyCommand {
 pub trait Backend {
     /// The environment for programs started from now on.
     fn set_env(&mut self, _env: pinkstar_xdg::Env) {}
+    /// What programs for the command line run in, `None` for whatever
+    /// terminal is there.
+    fn set_terminal(&mut self, _terminal: Option<Vec<String>>) {}
     /// An IPC action of the compositor, e.g. `window 7 activate`.
     fn compositor(&mut self, action: &str);
     /// The id comes back in `Event::ActionFinished`, if the request has an

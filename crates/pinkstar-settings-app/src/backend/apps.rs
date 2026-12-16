@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use pinkstar_i18n::tr;
 use pinkstar_settings::{language, DesktopSettings};
 use pinkstar_xdg::{AppIndex, BaseDirs, MimeApps, MimeDb};
 
@@ -97,12 +98,12 @@ impl Apps {
             .list
             .iter()
             .find(|a| a.id == id)
-            .ok_or_else(|| format!("{id} ist nicht installiert"))?;
+            .ok_or_else(|| tr!("{id} ist nicht installiert", id = id))?;
         if let Store::Real(mimeapps) = &mut self.store {
             for t in kind.types_for(app) {
                 mimeapps
                     .set_default(t, id)
-                    .map_err(|e| format!("mimeapps.list nicht gespeichert: {e}"))?;
+                    .map_err(|e| tr!("mimeapps.list nicht gespeichert: {e}", e = e))?;
             }
         }
         let mirror = matches!(kind, Kind::Terminal | Kind::Files | Kind::Editor);

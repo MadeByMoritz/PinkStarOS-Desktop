@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=MoritzEdit
+GenericName=Text Editor
+GenericName[de]=Texteditor
+Comment=Edit text files in the terminal
+Comment[de]=Textdateien im Terminal bearbeiten
+Icon=accessories-text-editor
+Exec=mzed %f
+TryExec=mzed
+Terminal=true
+StartupNotify=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-log;text/csv;text/css;text/xml;text/x-python;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-java;text/x-makefile;text/x-patch;text/rust;text/javascript;application/javascript;application/json;application/toml;application/yaml;application/xml;application/x-shellscript;application/x-desktop;
+Keywords=Text;Editor;mzed;mzedit;Code;Notes;Notizen;

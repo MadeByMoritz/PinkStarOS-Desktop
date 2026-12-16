@@ -95,6 +95,8 @@ pub struct LaunchOptions {
 const TERMINALS: &[(&str, &[&str])] = &[
     // The proposed freedesktop default terminal launcher comes first.
     ("xdg-terminal-exec", &[]),
+    // The desktop's own one.
+    ("komet", &["-e"]),
     ("foot", &[]),
     ("alacritty", &["-e"]),
     ("kitty", &[]),
@@ -105,6 +107,19 @@ const TERMINALS: &[(&str, &[&str])] = &[
     ("x-terminal-emulator", &["-e"]),
     ("xterm", &["-e"]),
 ];
+
+/// How to run a command in the terminal a desktop entry stands for.
+pub fn terminal_of(entry: &DesktopEntry) -> Option<Vec<String>> {
+    let program = entry.expand(&[]).ok()?.first()?.first()?.clone();
+    let name = program.rsplit('/').next().unwrap_or(&program);
+    let extra = TERMINALS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map_or(&["-e"][..], |(_, a)| a);
+    let mut out = vec![program.clone()];
+    out.extend(extra.iter().map(|s| (*s).to_owned()));
+    Some(out)
+}
 
 /// Finds a terminal emulator: `$TERMINAL` if set and known or installed,
 /// otherwise the first installed one from a list of common emulators.

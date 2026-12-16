@@ -166,6 +166,10 @@ pub enum Event {
     Custom {
         name: String,
     },
+    /// Screen sharing started or ended; `sharing` is all that goes on now.
+    Sharing {
+        sharing: Vec<Shared>,
+    },
     /// The session is locked: only the lock program's surfaces are shown.
     Locked,
     /// The lock program unlocked the session.
@@ -207,6 +211,17 @@ pub struct StateData {
     /// X display number of XWayland once it runs (`DISPLAY=:<n>`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xwayland_display: Option<u32>,
+    /// What programs watch live (screen sharing, recording).
+    #[serde(default)]
+    pub sharing: Vec<Shared>,
+}
+
+/// A screen or a window whose picture a program gets all the time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shared {
+    Output(String),
+    Window(u64),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

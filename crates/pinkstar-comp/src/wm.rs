@@ -387,6 +387,36 @@ impl Comp {
         self.relayout(&info.output);
     }
 
+    /// A window that has only one size would leave most of its tile empty,
+    /// so it floats. The limits arrive with its first commit, when it is in
+    /// the tiling already.
+    fn float_fixed_size(&mut self, id: WinId) {
+        let Some(info) = self.windows.get(&id) else {
+            return;
+        };
+        if info.float_from_client || !info.window.is_fixed_size() {
+            return;
+        }
+        let output = info.output.clone();
+        let Some(work) = self
+            .output_by_name(&output)
+            .and_then(|o| self.work_area(&o))
+        else {
+            return;
+        };
+        let gap = self.gap();
+        let Some((_, desktop)) = self.desktop_of(id) else {
+            return;
+        };
+        if desktop.is_floating(id) || !desktop.toggle_floating(id, work, gap) {
+            return;
+        }
+        if let Some(info) = self.windows.get_mut(&id) {
+            info.float_from_client = true;
+        }
+        self.relayout(&output);
+    }
+
     /// Called on every commit of a window's main surface.
     pub fn window_committed(&mut self, id: WinId) {
         let animate_enabled = self.animations_enabled();
@@ -395,6 +425,14 @@ impl Comp {
         };
         if !info.window.initial_configure_sent() {
             info.window.send_initial_configure();
+            if self.is_sharing_notice(id) {
+                // The client keeps its surface and never learns that nobody
+                // sees it; the panel shows and ends the sharing.
+                info!(id, "sharing notice of a program kept out of sight");
+                self.remove_window(id);
+            } else {
+                self.float_fixed_size(id);
+            }
             return;
         }
         let has_buffer = info.window.surface().is_some_and(|s| {
@@ -870,10 +908,29 @@ impl Comp {
         let Some((output, work, _)) = self.active_context() else {
             return;
         };
+        // Dialogs and windows of one size have no use for a tile.
+        let loose: Vec<WinId> = self
+            .windows
+            .iter()
+            .filter(|(_, i)| i.window.is_transient() || i.window.is_fixed_size())
+            .map(|(id, _)| *id)
+            .collect();
         let ws = self.workspace(&output);
         let desktop = ws.active_index() as u8 + 1;
         ws.active_mut().toggle_tiling(work, gap);
         let tiling = ws.active().is_tiling();
+        if tiling {
+            let focus = ws.active().focus();
+            let d = ws.active_mut();
+            for id in loose {
+                if d.contains(id) && !d.is_floating(id) && !d.is_minimized(id) {
+                    d.toggle_floating(id, work, gap);
+                }
+            }
+            if let Some(focus) = focus {
+                d.set_focus(focus);
+            }
+        }
         self.refocus(&output);
         self.relayout(&output);
         self.ipc_broadcast(Event::Tiling {
@@ -1026,6 +1083,7 @@ impl Comp {
                 | Action::Lock
                 | Action::Logout
                 | Action::ScreenOff
+                | Action::StopSharing
                 | Action::Emit(_)
                 | Action::ReloadConfig
                 | Action::Output(..)
@@ -1161,6 +1219,10 @@ impl Comp {
             }
             Action::ScreenOff => {
                 self.set_screen_power(false);
+                Ok(())
+            }
+            Action::StopSharing => {
+                self.stop_sharing();
                 Ok(())
             }
             Action::Screenshot => self.screenshot_screen(),
@@ -1482,6 +1544,7 @@ impl Comp {
             locked: self.lock.is_locked(),
             wayland_display: self.socket_name.clone(),
             xwayland_display: self.x_display,
+            sharing: self.sharing(),
         }
     }
 }

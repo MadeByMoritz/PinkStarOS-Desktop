@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Screen with waves: the picture goes to another display. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7BAA"/><stop offset="1" stop-color="#FF3D81"/></linearGradient></defs>
+<path d="M21.33,106.67 V48 H234.67 V208 H160 V186.67 H213.33 V69.33 H42.67 V106.67 Z" fill="url(#s)" stroke="#0B0B0F" stroke-linejoin="round" stroke-width="5"/><path d="M21.33,128 A85.33,85.33 0 0 1 106.67,213.33" fill="none" stroke="#0B0B0F" stroke-width="34.13"/><path d="M21.33,128 A85.33,85.33 0 0 1 106.67,213.33" fill="none" stroke="#FF3D81" stroke-width="20.27"/><path d="M21.33,164.27 A49.07,49.07 0 0 1 70.4,213.33" fill="none" stroke="#0B0B0F" stroke-width="34.13"/><path d="M21.33,164.27 A49.07,49.07 0 0 1 70.4,213.33" fill="none" stroke="#FF5C95" stroke-width="20.27"/><path d="M21.33,218.67 V189.87 A28.8,28.8 0 0 1 50.13,218.67 Z" fill="url(#k)"/>
+</svg>

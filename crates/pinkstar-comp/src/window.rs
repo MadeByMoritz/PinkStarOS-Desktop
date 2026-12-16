@@ -5,9 +5,9 @@ use smithay::desktop::{Window, WindowSurface};
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecoMode;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as XdgState;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::Rectangle;
+use smithay::utils::{Logical, Rectangle, Size};
 use smithay::wayland::compositor::with_states;
-use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
+use smithay::wayland::shell::xdg::{SurfaceCachedState, XdgToplevelSurfaceData};
 
 use crate::layout::Rect;
 
@@ -30,6 +30,13 @@ pub trait WindowExt {
     fn is_x11(&self) -> bool;
     /// Dialogs and other transient windows float.
     fn is_transient(&self) -> bool;
+    /// Smallest and largest size of the content; 0 means no limit.
+    fn size_limits(&self) -> (Size<i32, Logical>, Size<i32, Logical>);
+    /// The window has one size only.
+    fn is_fixed_size(&self) -> bool {
+        let (min, max) = self.size_limits();
+        min == max && max.w > 0 && max.h > 0
+    }
     /// Send position (X11 needs it), size and states. `size: None` lets
     /// the client choose.
     fn configure(
@@ -99,6 +106,20 @@ impl WindowExt for Window {
         match self.underlying_surface() {
             WindowSurface::Wayland(t) => t.parent().is_some(),
             WindowSurface::X11(x) => x.is_transient_for().is_some() || x.is_modal(),
+        }
+    }
+
+    fn size_limits(&self) -> (Size<i32, Logical>, Size<i32, Logical>) {
+        match self.underlying_surface() {
+            WindowSurface::Wayland(t) => with_states(t.wl_surface(), |states| {
+                let mut cached = states.cached_state.get::<SurfaceCachedState>();
+                let now = cached.current();
+                (now.min_size, now.max_size)
+            }),
+            WindowSurface::X11(x) => (
+                x.min_size().unwrap_or_default(),
+                x.max_size().unwrap_or_default(),
+            ),
         }
     }
 

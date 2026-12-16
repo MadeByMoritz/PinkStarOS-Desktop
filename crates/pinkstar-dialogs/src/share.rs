@@ -116,7 +116,7 @@ fn build(app: &mut App, question: &str, items: &[Item]) -> (WidgetId, WidgetId, 
     app.add_child(
         body,
         Label::paragraph(tr(
-            "Das Programm sieht das Bild, bis es die Freigabe beendet.",
+            "Das Programm sieht das Bild, bis die Freigabe endet. Beenden geht jederzeit in der Leiste.",
         ))
         .style(LabelStyle::Dim),
     );

@@ -176,6 +176,10 @@ impl Backend for LiveBackend {
         self.env = env;
     }
 
+    fn set_terminal(&mut self, terminal: Option<Vec<String>>) {
+        self.terminal = terminal.or_else(|| pinkstar_xdg::launch::default_terminal(&self.env));
+    }
+
     fn compositor(&mut self, action: &str) {
         self.request(&Request::Action {
             action: action.to_owned(),

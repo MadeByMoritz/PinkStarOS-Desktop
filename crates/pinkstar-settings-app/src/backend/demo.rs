@@ -163,7 +163,7 @@ fn bluetooth() -> BluetoothState {
                 Some(80),
             ),
             make_bt_device(2, "Maus Ergo", "input-mouse", true, false, Some(45)),
-            make_bt_device(3, "Telefon von Kim", "phone", true, false, None),
+            make_bt_device(3, tr("Telefon von Kim"), "phone", true, false, None),
             make_bt_device(4, "Lautsprecher Mini", "audio-speakers", false, false, None),
         ],
     }

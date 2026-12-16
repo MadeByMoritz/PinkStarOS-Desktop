@@ -159,6 +159,7 @@ fn rig() -> Rig {
             focused: Some(2),
             wayland_display: "wayland-1".into(),
             xwayland_display: None,
+            sharing: Vec::new(),
             locked: false,
         },
     );

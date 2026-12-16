@@ -1,5 +1,6 @@
 # requires: bin:pinkstar-files
 # optional: packaging/files/pinkstaros-files.desktop usr/share/applications/
+# optional: packaging/files/pinkstaros-mzed.desktop usr/share/applications/
 # optional: packaging/files/pinkstaros-mimeapps.list usr/share/applications/
 Package: pinkstaros-files
 Architecture: any

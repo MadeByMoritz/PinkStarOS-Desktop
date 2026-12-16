@@ -218,6 +218,8 @@ pub enum Action {
     Logout,
     /// Turn all screens off until the next input.
     ScreenOff,
+    /// End all screen sharing.
+    StopSharing,
     /// Change one screen (by name) and remember it in `compositor.toml`.
     Output(String, OutputOp),
     Quit,
@@ -411,6 +413,7 @@ impl FromStr for Action {
             "lock" => no_arg(Action::Lock),
             "logout" => no_arg(Action::Logout),
             "screen-off" => no_arg(Action::ScreenOff),
+            "stop-sharing" => no_arg(Action::StopSharing),
             "output" => match split_words(rest)?.split_first() {
                 Some((name, op)) if !name.is_empty() => {
                     Ok(Action::Output(name.clone(), parse_output_op(op)?))
@@ -462,6 +465,7 @@ impl fmt::Display for Action {
             Action::Lock => f.write_str("lock"),
             Action::Logout => f.write_str("logout"),
             Action::ScreenOff => f.write_str("screen-off"),
+            Action::StopSharing => f.write_str("stop-sharing"),
             Action::Output(name, op) => write!(f, "output {} {op}", quote_word(name)),
             Action::Quit => f.write_str("quit"),
         }
@@ -555,6 +559,7 @@ mod tests {
             Action::Lock,
             Action::Logout,
             Action::ScreenOff,
+            Action::StopSharing,
             Action::ReloadConfig,
             Action::Quit,
             Action::Unminimize,

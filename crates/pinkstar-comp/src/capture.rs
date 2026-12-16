@@ -12,9 +12,12 @@
 //! Windows are announced with ext-foreign-toplevel-list-v1. Programs in a
 //! sandbox see none of this, they have to ask the portal.
 
+use std::time::{Duration, Instant};
+
+use pinkstar_ipc::{Event, Shared};
 use smithay::output::{Output, WeakOutput};
 use smithay::reexports::wayland_server::protocol::wl_shm;
-use smithay::reexports::wayland_server::{Client, DisplayHandle};
+use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
 use smithay::utils::{Physical, Size, Transform};
 use smithay::wayland::foreign_toplevel_list::{
     ForeignToplevelHandle, ForeignToplevelListHandler, ForeignToplevelListState,
@@ -30,6 +33,12 @@ use smithay::wayland::image_copy_capture::{
 use tracing::debug;
 
 use crate::state::{ClientState, Comp, WinId};
+use crate::window::WindowExt;
+
+/// Highest a notice about sharing gets, in logical pixels.
+const NOTICE_HEIGHT: i32 = 120;
+/// How long after a capture ended a notice still belongs to it.
+const NOTICE_DELAY: Duration = Duration::from_secs(10);
 
 /// Copy RGBA8 pixels into a 32-bit little-endian ARGB/XRGB buffer
 /// (memory order B, G, R, A) with its own stride.
@@ -62,6 +71,10 @@ pub struct CaptureState {
     pub list: ForeignToplevelListState,
     pub copy: ImageCopyCaptureState,
     sessions: Vec<Running>,
+    /// When the last capture ended.
+    ended: Option<Instant>,
+    /// What the shell was last told about sharing.
+    told: Vec<Shared>,
 }
 
 /// A client that captures.
@@ -69,6 +82,8 @@ struct Running {
     session: Session,
     /// The client got a first frame.
     started: bool,
+    /// It asked for more than one: this is no screenshot.
+    live: bool,
     /// Waits for the screen to change.
     waiting: Option<Frame>,
 }
@@ -116,6 +131,8 @@ impl CaptureState {
             list: ForeignToplevelListState::new_with_filter::<Comp>(dh, trusted),
             copy: ImageCopyCaptureState::new_with_filter::<Comp, _>(dh, trusted),
             sessions: Vec::new(),
+            ended: None,
+            told: Vec::new(),
         }
     }
 }
@@ -252,6 +269,81 @@ impl Comp {
             }
             s.session.stop();
         }
+        self.sharing_changed();
+    }
+
+    /// What programs watch live, each thing once.
+    pub fn sharing(&self) -> Vec<Shared> {
+        let mut out = Vec::new();
+        for s in self.capture.sessions.iter().filter(|s| s.live) {
+            let what = match Shot::of(&s.session.as_ref().source()) {
+                Some(Shot::Output(o)) => Shared::Output(o.name()),
+                Some(Shot::Window(id)) => Shared::Window(id),
+                None => continue,
+            };
+            if !out.contains(&what) {
+                out.push(what);
+            }
+        }
+        out
+    }
+
+    /// Tell the shell when the answer of [`Self::sharing`] changed.
+    fn sharing_changed(&mut self) {
+        let sharing = self.sharing();
+        if sharing != self.capture.told {
+            self.capture.told = sharing.clone();
+            self.ipc_broadcast(Event::Sharing { sharing });
+        }
+    }
+
+    /// End all sharing; the programs learn it from their streams.
+    pub fn stop_sharing(&mut self) {
+        let (live, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.capture.sessions)
+            .into_iter()
+            .partition(|s| s.live);
+        self.capture.sessions = rest;
+        for s in live {
+            if let Some(frame) = s.waiting {
+                frame.fail(CaptureFailureReason::Stopped);
+            }
+            s.session.stop();
+        }
+        self.sharing_changed();
+    }
+
+    /// Whether a new window is the bar with which Chromium says that a page
+    /// shares the screen ("example.org is sharing your screen"). It has no
+    /// way to mark it as such on Wayland, so it would be a window like any
+    /// other, with a place of its own in the tiling. What gives it away: no
+    /// app id, though the same program has other windows with one, a fixed
+    /// and very flat size, and that something is being shared.
+    pub fn is_sharing_notice(&self, id: WinId) -> bool {
+        // Between its own preview and the real thing Chromium captures
+        // nothing for a moment, and that is when the bar opens.
+        let shared = !self.capture.sessions.is_empty()
+            || self
+                .capture
+                .ended
+                .is_some_and(|at| at.elapsed() < NOTICE_DELAY);
+        if !shared {
+            return false;
+        }
+        let Some(surface) = self.windows.get(&id).and_then(|i| i.window.surface()) else {
+            return false;
+        };
+        let Some(info) = self.windows.get(&id) else {
+            return false;
+        };
+        let bar = info.window.is_fixed_size() && info.window.size_limits().1.h <= NOTICE_HEIGHT;
+        let client = surface.client();
+        bar && client.is_some()
+            && info.window.title_and_app().1.is_empty()
+            && self.windows.iter().any(|(other, i)| {
+                *other != id
+                    && !i.app_id.is_empty()
+                    && i.window.surface().and_then(|s| s.client()) == client
+            })
     }
 
     pub fn announce_window(&mut self, id: WinId) {
@@ -332,6 +424,7 @@ impl ImageCopyCaptureHandler for Comp {
         self.capture.sessions.push(Running {
             session,
             started: false,
+            live: false,
             waiting: None,
         });
     }
@@ -345,6 +438,9 @@ impl ImageCopyCaptureHandler for Comp {
         match running {
             Some(s) if s.started => {
                 s.waiting = Some(frame);
+                if !std::mem::replace(&mut s.live, true) {
+                    self.sharing_changed();
+                }
             }
             Some(s) => {
                 s.started = true;
@@ -358,6 +454,8 @@ impl ImageCopyCaptureHandler for Comp {
         self.capture
             .sessions
             .retain(|s| s.session.as_ref() != session);
+        self.capture.ended = Some(Instant::now());
+        self.sharing_changed();
     }
 }
 

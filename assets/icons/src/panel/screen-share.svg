@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: LicenseRef-MOL-1.0 -->
+<!-- Screen with the pink arrow of a running share. Master 256. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4B4C2"/></linearGradient><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7BAA"/><stop offset="1" stop-color="#FF3D81"/></linearGradient></defs>
+<path fill-rule="evenodd" d="M21.33,64 L234.67,64 L234.67,197.33 L21.33,197.33 Z M42.67,85.33 L42.67,176 L213.33,176 L213.33,85.33 Z" fill="url(#s)" stroke="#0B0B0F" stroke-linejoin="round" stroke-width="5"/><path d="M85.33,213.33 L170.67,213.33 L170.67,229.33 L85.33,229.33 Z" fill="url(#s)" stroke="#0B0B0F" stroke-linejoin="round" stroke-width="5"/><path d="M128,16 L181.33,74.67 L145.07,74.67 L145.07,149.33 L110.93,149.33 L110.93,74.67 L74.67,74.67 Z" fill="url(#k)" stroke="#0B0B0F" stroke-linejoin="round" stroke-width="5"/>
+</svg>

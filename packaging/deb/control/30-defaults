@@ -6,6 +6,7 @@ Multi-Arch: foreign
 Depends:
  ${misc:Depends},
  chrony,
+ locales,
  pinkstaros-theme-cursors,
 Recommends:
  systemd-resolved,
@@ -14,5 +15,6 @@ Description: default settings of the PinkStarOS desktop
  administrator can override:
   - DNS over TLS through dns.moritzlabs.de (systemd-resolved),
   - time from the MoritzLabs NTP and NTS servers (chrony),
-  - PinkStarOS as default cursor theme (x-cursor-theme alternative).
+  - PinkStarOS as default cursor theme (x-cursor-theme alternative),
+  - the German and the English locale, between which the settings switch.
  The GSettings defaults (themes, fonts) come with pinkstaros-theme-gtk-qt.
