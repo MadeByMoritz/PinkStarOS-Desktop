@@ -109,6 +109,16 @@ pub fn nice(pid: u32) -> Result<i32, ControlError> {
     rustix::process::getpriority_process(Some(pid_of(pid)?)).map_err(|e| map(pid, e))
 }
 
+/// Check process identity again before acting on an older snapshot.
+pub fn still_running(pid: u32, start_ticks: u64) -> bool {
+    std::fs::read(format!("/proc/{pid}/stat"))
+        .ok()
+        .is_some_and(|s| {
+            crate::process::parse_stat(&s)
+                .is_some_and(|p| p.pid == pid && p.start_ticks == start_ticks)
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,14 +176,4 @@ mod tests {
         assert!(!status.success());
         Ok(())
     }
-}
-
-/// Check process identity again before acting on an older snapshot.
-pub fn still_running(pid: u32, start_ticks: u64) -> bool {
-    std::fs::read(format!("/proc/{pid}/stat"))
-        .ok()
-        .is_some_and(|s| {
-            crate::process::parse_stat(&s)
-                .is_some_and(|p| p.pid == pid && p.start_ticks == start_ticks)
-        })
 }
