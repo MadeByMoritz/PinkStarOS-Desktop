@@ -289,6 +289,7 @@ mod tests {
                     "drives".into(),
                     "idle".into(),
                     "locale".into(),
+                    "night".into(),
                     "notifications".into(),
                     "panel".into()
                 ],

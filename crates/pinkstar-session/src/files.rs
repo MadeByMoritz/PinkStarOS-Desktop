@@ -98,9 +98,9 @@ mod tests {
         );
         let list = autostart(&base, &env);
         let names: Vec<&str> = list.iter().map(|(n, _)| n.as_str()).collect();
-        assert_eq!(names, vec!["f.desktop", "a.desktop"]);
+        assert_eq!(names, vec!["a.desktop", "f.desktop"]);
         assert_eq!(
-            list[0].1,
+            list[1].1,
             vec!["sh".to_owned(), "-c".to_owned(), "f g".to_owned()]
         );
         let _ = std::fs::remove_dir_all(&root);

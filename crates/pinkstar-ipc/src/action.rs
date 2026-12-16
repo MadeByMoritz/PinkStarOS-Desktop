@@ -657,7 +657,7 @@ mod tests {
             "output eDP-1 position a b",
             "output eDP-1 enable now",
             "output eDP-1 mirror",
-            "output eDP-1 rotate 90",
+            "output eDP-1 rotate 45",
         ] {
             assert_eq!(parse(bad), None, "{bad}");
         }
