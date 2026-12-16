@@ -22,7 +22,7 @@ use pinkstar_system::backlight::BacklightState;
 use pinkstar_system::bluetooth::{
     AgentReply, AgentRequest, AgentRequestKind, BluetoothEvent, BluetoothState, Device as BtDevice,
 };
-use pinkstar_system::network::{Manager, NetworkEvent, NetworkState};
+use pinkstar_system::network::{Manager, NetworkEvent, NetworkState, Security};
 use pinkstar_system::power::{PowerEvent, PowerProfile, PowerState};
 use pinkstar_system::tray::{TrayItem, TrayState};
 use pinkstar_system::ActionId;
@@ -120,6 +120,8 @@ enum Cmd {
         secure: bool,
         known: bool,
         connected: bool,
+        /// Needs more than a password; the settings ask for it.
+        enterprise: bool,
     },
     WifiSwitch,
     Airplane,
@@ -172,6 +174,16 @@ struct Level {
     slider: WidgetId,
     percent: WidgetId,
     mute: Option<WidgetId>,
+}
+
+/// Connecting to a Wi-Fi network from the popup.
+#[derive(Debug, Clone, PartialEq)]
+struct WifiJob {
+    /// Path of the access point.
+    ap: String,
+    id: Option<ActionId>,
+    /// Why it failed.
+    problem: Option<&'static str>,
 }
 
 /// Pairing or connecting a Bluetooth device from the popup.
@@ -256,6 +268,7 @@ pub struct Panel {
     bt_job: Option<BtJob>,
     bt_ask: Option<AgentRequest>,
     bt_code: String,
+    wifi_job: Option<WifiJob>,
     wifi_password: Option<(String, String)>,
     password_text: String,
     confirm: Option<(Power, WidgetId, WidgetId)>,
@@ -365,6 +378,7 @@ impl Panel {
             bt_job: None,
             bt_ask: None,
             bt_code: String::new(),
+            wifi_job: None,
             wifi_password: None,
             password_text: String::new(),
             confirm: None,
@@ -801,6 +815,10 @@ impl Panel {
                 if let Err(e) = &result {
                     tracing::warn!(error = %e, "system action failed");
                 }
+                if self.wifi_job.as_ref().is_some_and(|j| j.id == Some(id)) {
+                    self.wifi_done(&result);
+                    self.update_popup(s);
+                }
                 let job = self.bt_job.as_mut().filter(|j| j.id == Some(id));
                 job.is_some().then(|| {
                     self.bluetooth_done(result.is_ok());
@@ -1160,6 +1178,11 @@ impl Panel {
         Some(self.popup.as_ref()?.filled.levels.first()?.slider)
     }
 
+    /// The row of an access point in the open network popup.
+    pub fn wifi_row(&self, access_point: &str) -> Option<WidgetId> {
+        self.popup_widget(|c| matches!(c, Cmd::Wifi { ap, .. } if ap == access_point))
+    }
+
     /// The row of a device in the open Bluetooth popup.
     pub fn bluetooth_row_of(&self, device: &str) -> Option<WidgetId> {
         self.popup_widget(|c| match c {
@@ -1197,6 +1220,9 @@ impl Panel {
     /// The popup is gone: forget its questions and release its button.
     fn popup_closed(&mut self, s: &mut dyn Surfaces) {
         self.wifi_password = None;
+        if self.wifi_job.as_ref().is_some_and(|j| j.problem.is_some()) {
+            self.wifi_job = None;
+        }
         self.bluetooth_answer(false);
         if self.bt_job.as_ref().is_some_and(|j| j.failed) {
             self.bt_job = None;
@@ -1341,7 +1367,7 @@ impl Panel {
                     .map(|d| (&d.path, d.managed, &d.active_connection, &d.ip4))
                     .collect();
                 Some(format!(
-                    "{:?} {:?} {:?} {:?} {} {} {nets:?} {devices:?} {:?}",
+                    "{:?} {:?} {:?} {:?} {} {} {nets:?} {devices:?} {:?} {:?}",
                     n.available,
                     n.state,
                     n.connectivity,
@@ -1349,6 +1375,7 @@ impl Panel {
                     n.wireless_enabled,
                     n.airplane_mode(),
                     self.wifi_password,
+                    self.wifi_job,
                 ))
             }
             PopupKind::Layout | PopupKind::Bell | PopupKind::Clock => None,
@@ -1432,6 +1459,34 @@ impl Panel {
             .collect();
         for device in devices {
             self.backend.system(SystemCommand::ScanWifi { device });
+        }
+    }
+
+    fn connect_wifi(&mut self, device: String, ap: String, password: Option<String>) {
+        let id = self.backend.system(SystemCommand::ConnectWifi {
+            device,
+            access_point: ap.clone(),
+            password,
+        });
+        self.wifi_job = Some(WifiJob {
+            ap,
+            id,
+            problem: None,
+        });
+    }
+
+    fn wifi_done(&mut self, result: &pinkstar_system::Result<()>) {
+        use pinkstar_system::Error;
+        match (result, &mut self.wifi_job) {
+            (Err(e), Some(job)) => {
+                job.problem = Some(match e {
+                    Error::WrongPassword => "Das Passwort stimmt nicht",
+                    Error::LoginRefused => "Anmeldung abgelehnt",
+                    Error::Certificate(_) => "Zertifikat passt nicht",
+                    _ => "Verbinden fehlgeschlagen",
+                });
+            }
+            _ => self.wifi_job = None,
         }
     }
 
@@ -1656,7 +1711,10 @@ impl Panel {
                 for net in nets.iter().take(7) {
                     let ap = &net.access_point;
                     let secure = ap.security.needs_password();
-                    let sub = if ap.connected {
+                    let job = self.wifi_job.as_ref().filter(|j| j.ap == ap.path);
+                    let sub = if let Some(j) = job {
+                        j.problem.unwrap_or("Wird verbunden …")
+                    } else if ap.connected {
                         "Verbunden"
                     } else if ap.known {
                         "Gespeichert"
@@ -1687,6 +1745,7 @@ impl Panel {
                             secure,
                             known: ap.known,
                             connected: ap.connected,
+                            enterprise: ap.security == Security::Enterprise,
                         },
                     );
                     if self
@@ -2106,33 +2165,36 @@ impl Panel {
                     secure,
                     known,
                     connected,
+                    enterprise,
                 },
                 ActionKind::Clicked,
             ) => {
-                if connected {
+                let failed = self
+                    .wifi_job
+                    .as_ref()
+                    .is_some_and(|j| j.ap == ap && j.problem.is_some());
+                if connected || self.wifi_job.as_ref().is_some_and(|j| j.problem.is_none()) {
                     return;
                 }
-                if secure && !known {
+                if enterprise && (!known || failed) {
+                    self.close_popup(s);
+                    let program = "pinkstar-settings".to_owned();
+                    self.backend.spawn(&[program, "network".to_owned()]);
+                } else if secure && (!known || failed) {
+                    self.wifi_job = None;
                     self.wifi_password = Some((device, ap));
                     self.password_text.clear();
                     self.update_popup(s);
                 } else {
-                    self.backend.system(SystemCommand::ConnectWifi {
-                        device,
-                        access_point: ap,
-                        password: None,
-                    });
+                    self.connect_wifi(device, ap, None);
+                    self.update_popup(s);
                 }
             }
             (Cmd::Password, ActionKind::TextChanged(t)) => self.password_text = t,
             (Cmd::Password, ActionKind::Submitted(_)) | (Cmd::PasswordGo, ActionKind::Clicked) => {
                 if let Some((device, ap)) = self.wifi_password.take() {
                     let password = std::mem::take(&mut self.password_text);
-                    self.backend.system(SystemCommand::ConnectWifi {
-                        device,
-                        access_point: ap,
-                        password: Some(password),
-                    });
+                    self.connect_wifi(device, ap, Some(password));
                     self.update_popup(s);
                 }
             }

@@ -545,3 +545,79 @@ fn bluetooth_popup_searches_pairs_and_asks() {
         .take()
         .contains(&"system: BluetoothReply { id: 8, reply: Reject }".to_owned()));
 }
+
+#[test]
+fn enterprise_networks_open_the_settings_and_others_ask_here() {
+    use pinkstar_system::network::{
+        AccessPoint, Device, DeviceKind, DeviceState, Manager, NetworkEvent, NetworkState, Security,
+    };
+    let ap = |path: &str, ssid: &str, security| AccessPoint {
+        path: path.into(),
+        ssid: ssid.into(),
+        ssid_bytes: ssid.into(),
+        strength: 80,
+        security,
+        ..AccessPoint::default()
+    };
+    let mut r = rig();
+    let state = NetworkState {
+        available: pinkstar_system::Availability::Available,
+        wireless_enabled: true,
+        devices: vec![Device {
+            path: "netd:wlan0".into(),
+            interface: "wlan0".into(),
+            kind: DeviceKind::Wifi,
+            state: DeviceState::Disconnected,
+            managed: true,
+            manager: Manager::Supplicant { saves: true },
+            hw_address: String::new(),
+            speed: 0,
+            active_connection: None,
+            ip4: None,
+            ip6: None,
+            access_points: vec![
+                ap("/edu", "EDU", Security::Enterprise),
+                ap("/home", "Home", Security::WpaPersonal),
+            ],
+            last_scan: -1,
+        }],
+        ..NetworkState::default()
+    };
+    let event = pinkstar_system::Event::Network(NetworkEvent::Changed(state));
+    r.p.system_event(&mut r.h, event.clone());
+    r.p.open_popup(&mut r.h, PopupKind::Network);
+    r.h.render_all();
+    assert_eq!(
+        r.log.take(),
+        ["system: ScanWifi { device: \"netd:wlan0\" }"]
+    );
+    let home = r.center(SurfaceId::Panel, r.p.wifi_row("/home"));
+    r.click(home, MouseButton::Left);
+    for c in "geheim123".chars() {
+        r.key(SurfaceId::Panel, KeyEvent::typed(c));
+    }
+    r.key(
+        SurfaceId::Panel,
+        KeyEvent::press(Keysym::RETURN, Modifiers::NONE),
+    );
+    let calls = r.log.take();
+    assert!(calls[0].contains("ConnectWifi") && calls[0].contains("geheim123"));
+    r.p.close_popup(&mut r.h);
+    // Still connecting: nothing else starts.
+    r.p.open_popup(&mut r.h, PopupKind::Network);
+    r.h.render_all();
+    r.log.take();
+    let edu = r.center(SurfaceId::Panel, r.p.wifi_row("/edu"));
+    r.click(edu, MouseButton::Left);
+    assert!(r.log.take().is_empty());
+
+    let mut r = rig();
+    r.p.system_event(&mut r.h, event);
+    r.p.open_popup(&mut r.h, PopupKind::Network);
+    r.h.render_all();
+    r.log.take();
+    let edu = r.center(SurfaceId::Panel, r.p.wifi_row("/edu"));
+    r.click(edu, MouseButton::Left);
+    assert_eq!(r.log.take(), ["spawn: pinkstar-settings network"]);
+    assert_eq!(r.p.popup_kind(), None);
+}
