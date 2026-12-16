@@ -39,6 +39,13 @@ impl MenuGrab {
         }
     }
 
+    /// The topmost popup, which has the keyboard.
+    pub fn menu(&self) -> Option<<Comp as SeatHandler>::KeyboardFocus> {
+        (!self.chain.has_ended())
+            .then(|| self.chain.current_grab())
+            .flatten()
+    }
+
     /// The same grab under another serial.
     fn renew(
         &mut self,

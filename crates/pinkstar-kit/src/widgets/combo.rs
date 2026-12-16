@@ -318,6 +318,22 @@ mod tests {
     }
 
     #[test]
+    fn a_popup_stays_open_when_its_list_picks() {
+        let (mut app, _) = app_with(ComboBox::new(&["Liste"]));
+        let at = Placement::At(Point::new(20.0, 20.0));
+        let popup = app.open_popup(Flex::column(), at);
+        let c = app.add_child(popup, ComboBox::new(&["Bildschirm", "Fenster"]).selected(0));
+        app.render();
+        app.set_focus(Some(c));
+        key(&mut app, Keysym::DOWN, Modifiers::ALT);
+        assert_eq!(app.popup_count(), 2);
+        key(&mut app, Keysym::DOWN, Modifiers::NONE);
+        key(&mut app, Keysym::RETURN, Modifiers::NONE);
+        assert_eq!(selected(&app, c), Some(1));
+        assert_eq!(app.popup_count(), 1);
+    }
+
+    #[test]
     fn ampersands_are_shown_literally() {
         let (mut app, c) = app_with(ComboBox::new(&["Bilder & Musik"]));
         key(&mut app, Keysym::SPACE, Modifiers::NONE);

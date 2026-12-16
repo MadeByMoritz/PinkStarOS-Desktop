@@ -313,7 +313,8 @@ impl Menu {
         }
         let command = item.command.clone();
         let chain = self.chain(cx);
-        cx.close_popups();
+        // Only the menus: the list may belong to a popup that stays.
+        cx.close_popup(chain.first);
         match chain.owner {
             Some(owner) => cx.send(owner, Box::new(MenuCommand(command))),
             None => cx.emit_for(chain.first, ActionKind::Menu(command)),

@@ -691,13 +691,16 @@ impl KeyboardHandler for Runtime {
         surface: &WlSurface,
         _: u32,
     ) {
-        let left = self
-            .locate(surface)
-            .map(|(w, _)| w)
-            .or_else(|| self.seat.as_ref().and_then(|s| s.kbd));
+        let here = self.locate(surface).map(|(w, _)| w);
+        let left = here.or_else(|| self.seat.as_ref().and_then(|s| s.kbd));
         let Some(w) = left else {
             return;
         };
+        // A list we closed ourselves had the keyboard; it goes back to the
+        // menu the list belongs to, which is still open.
+        if here.is_none() && self.entry(w).is_some_and(|e| e.app.popup_count() > 0) {
+            return;
+        }
         if let Some(s) = &mut self.seat {
             if s.kbd == Some(w) {
                 s.kbd = None;

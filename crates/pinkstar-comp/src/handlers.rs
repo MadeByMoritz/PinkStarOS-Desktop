@@ -228,6 +228,18 @@ impl XdgShellHandler for Comp {
     fn popup_destroyed(&mut self, _surface: PopupSurface) {
         // Its parent may have nothing to draw; the place has to clear.
         crate::backend::queue_redraw_all(self);
+        // A list that belongs to a menu gives the keyboard back to it. The
+        // grab allows that once the list is really gone.
+        self.lh.insert_idle(|comp| {
+            let menu = comp.seat.get_pointer().and_then(|p| {
+                p.with_grab(|_, grab| grab.downcast_ref::<crate::menu::MenuGrab>()?.menu())
+                    .flatten()
+            });
+            if let (Some(menu), Some(keyboard)) = (menu, comp.seat.get_keyboard()) {
+                let serial = smithay::utils::SERIAL_COUNTER.next_serial();
+                keyboard.set_focus(comp, Some(menu), serial);
+            }
+        });
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
