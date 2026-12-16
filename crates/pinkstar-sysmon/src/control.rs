@@ -131,19 +131,13 @@ mod tests {
     }
 
     #[test]
-    fn foreign_process_is_denied() {
-        // SIGCONT to PID 1 is harmless even if it went through; as a normal
-        // user it is refused.
-        if rustix::process::geteuid().is_root() {
-            return;
+    fn permission_errors_are_mapped_without_signalling_foreign_processes() {
+        // PID 1 may even belong to the caller in a PID namespace.
+        for code in [Errno::PERM, Errno::ACCESS] {
+            let error = map(1, code);
+            assert_eq!(error, ControlError::PermissionDenied { pid: 1 });
+            assert!(error.to_string().contains("permission denied"));
         }
-        let err = send_signal(1, Signal::Continue);
-        assert_eq!(err, Err(ControlError::PermissionDenied { pid: 1 }));
-        assert!(err
-            .err()
-            .map(|e| e.to_string())
-            .unwrap_or_default()
-            .contains("permission denied"));
     }
 
     #[test]
@@ -172,4 +166,14 @@ mod tests {
         assert!(!status.success());
         Ok(())
     }
+}
+
+/// Check process identity again before acting on an older snapshot.
+pub fn still_running(pid: u32, start_ticks: u64) -> bool {
+    std::fs::read(format!("/proc/{pid}/stat"))
+        .ok()
+        .is_some_and(|s| {
+            crate::process::parse_stat(&s)
+                .is_some_and(|p| p.pid == pid && p.start_ticks == start_ticks)
+        })
 }

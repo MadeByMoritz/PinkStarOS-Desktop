@@ -52,12 +52,12 @@ dem weichen `RLIMIT_NOFILE`. `status`, `cmdline` und `cgroup` werden nur
 bei neuen Prozessen oder nach `exec` (Namenswechsel) gelesen. Puffer,
 Prozesseinträge und deren Zeichenketten werden wiederverwendet.
 
-Was die Oberfläche tun muss: einen Timer (etwa 1 s) betreiben und
-`sample_sections` mit den Teilen der sichtbaren Seite aufrufen, am besten
-in einem Worker-Thread (der `Sampler` ist `Send`), weil manche
-Sensortreiber langsam antworten; `AppResolver` einmal bauen und bei
-Änderungen des App-Index neu; Spalten über `view` sortieren; Fehler von
-`control` anzeigen.
+Das Fenster bietet Gruppen, Prozessbaum und Liste. Die Kopfzeile sortiert,
+die Suche prüft Name, PID und Befehl. Entf sendet SIGTERM. Das Kontextmenü
+bietet auch SIGKILL mit Rückfrage, Anhalten, Fortsetzen, Priorität,
+Datei anzeigen und Kopieren. Aktionen prüfen PID und Startzeit erneut.
+Der Sampler läuft bei sichtbarem Fenster einmal pro Sekunde im Arbeitsthread.
+Die Reihenfolge bleibt unter dem Zeiger stabil. Strg+Umschalt+Esc öffnet das Fenster.
 
 Messwerte (Release, ThinkPad mit 8 Threads unter Last durch parallele
 Builds, `cargo run --release -p pinkstar-sysmon --example sysmon-bench --

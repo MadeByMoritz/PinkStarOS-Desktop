@@ -1887,6 +1887,9 @@ name = "pinkstar-sysmon"
 version = "0.1.0"
 dependencies = [
  "pinkstar-files",
+ "pinkstar-i18n",
+ "pinkstar-kit",
+ "pinkstar-settings",
  "pinkstar-xdg",
  "rustix 1.1.6",
  "tempfile",

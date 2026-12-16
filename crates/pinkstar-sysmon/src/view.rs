@@ -26,6 +26,8 @@ pub enum SortKey {
     DiskRead,
     /// Disk write rate.
     DiskWrite,
+    DiskTotal,
+    State,
     /// Thread count.
     Threads,
     /// Nice value.
@@ -84,6 +86,11 @@ pub fn compare(a: &Process, b: &Process, spec: SortSpec, owners: &OwnerCache) ->
             a.io.map_or(0.0, |i| i.write_per_sec),
             b.io.map_or(0.0, |i| i.write_per_sec),
         ),
+        SortKey::DiskTotal => cmp_f(
+            a.io.map_or(0., |i| i.read_per_sec + i.write_per_sec),
+            b.io.map_or(0., |i| i.read_per_sec + i.write_per_sec),
+        ),
+        SortKey::State => a.state.cmp(&b.state),
         SortKey::Threads => a.threads.cmp(&b.threads),
         SortKey::Nice => a.nice.cmp(&b.nice),
         SortKey::Started => a.start_ticks.cmp(&b.start_ticks),
