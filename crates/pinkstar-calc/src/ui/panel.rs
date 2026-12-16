@@ -63,12 +63,17 @@ pub struct Panel {
 }
 
 fn fit(p: &mut Painter<'_>, r: Rect, s: &str, mut font: FontSpec, color: Rgba, align: Align) {
+    if s.is_empty() || r.is_empty() {
+        return;
+    }
     let width = p.measure(s, font);
     font.size *= ((r.w - 2.) / width.max(1.))
         .min(1.)
         .min(r.h / (font.size * 1.25))
         .max(0.01);
+    p.push_clip(r);
     p.text(r, s, font, color, align);
+    p.pop_clip();
 }
 
 impl Panel {
@@ -85,10 +90,12 @@ impl Panel {
     fn row(&mut self, p: &mut Painter<'_>, area: Rect, items: Vec<(String, Action, bool)>) {
         let t = p.theme();
         let m = &t.metrics;
-        let w = area.w / items.len() as f32;
-        for (i, (s, a, active)) in items.into_iter().enumerate() {
-            let r =
-                Rect::new(area.x + i as f32 * w, area.y, w, area.h).inflate(-m.spacing_small / 2.);
+        let weights = |a: &Action| if *a == Action::Sign { 2.5 } else { 1. };
+        let w = area.w / items.iter().map(|(_, a, _)| weights(a)).sum::<f32>();
+        let mut x = area.x;
+        for (s, a, active) in items {
+            let r = Rect::new(x, area.y, w * weights(&a), area.h).inflate(-m.spacing_small / 2.);
+            x += w * weights(&a);
             let hover = self.hover.is_some_and(|pt| r.contains(pt));
             let look = t.plastic(
                 PlasticKind::Button,
@@ -102,7 +109,47 @@ impl Panel {
             if active || a == Action::Equal {
                 p.outline_inset(r, m.radius.min(r.h / 4.), 1, t.palette.pink)
             }
-            let font = if s.len() == 1 && s.as_bytes()[0].is_ascii_digit() {
+            if let Action::Base(base) = &a {
+                if let Some((label, value)) = s.split_once(' ') {
+                    let header = r.h.min(m.control_height) / 1.5;
+                    fit(
+                        p,
+                        Rect::new(r.x, r.y, r.w, header),
+                        label,
+                        t.fonts.ui_bold,
+                        if active {
+                            t.palette.pink_light
+                        } else {
+                            t.palette.text
+                        },
+                        Align::Center,
+                    );
+                    // The programmer formatter emits ASCII digits and an optional minus.
+                    let columns = if *base == Base::Bin { 16 } else { 12 };
+                    let lines = value.len().div_ceil(columns).max(1);
+                    let height = (r.h - header) / lines as f32;
+                    for i in 0..lines {
+                        let end = value.len() - columns * i;
+                        let part = &value[end.saturating_sub(columns)..end];
+                        fit(
+                            p,
+                            Rect::new(
+                                r.x + m.grid,
+                                r.y + header + (lines - 1 - i) as f32 * height,
+                                r.w - 2. * m.grid,
+                                height,
+                            ),
+                            part,
+                            t.fonts.mono,
+                            t.palette.text,
+                            Align::End,
+                        );
+                    }
+                }
+                self.hits.push((r, a));
+                continue;
+            }
+            let font = if s.as_bytes().iter().all(u8::is_ascii_digit) {
                 FontSpec {
                     size: t.fonts.heading.size,
                     ..t.fonts.mono
@@ -140,7 +187,7 @@ impl Panel {
                 Align::Center,
             )
         }
-        for (i, (expr, res)) in entries
+        for (i, (idx, (input, value))) in entries
             .iter()
             .enumerate()
             .rev()
@@ -151,11 +198,11 @@ impl Panel {
             let row = Rect::new(r.x, r.y + i as f32 * 2. * h, r.w, 2. * h)
                 .inflate(-t.metrics.spacing_small);
             let mid = row.h / 2.;
-            let (idx, (input, value)) = (expr, res);
+
             fit(
                 p,
                 Rect::new(row.x, row.y, row.w, mid),
-                input,
+                &input[input.char_indices().rev().nth(31).map_or(0, |(i, _)| i)..],
                 t.fonts.small,
                 t.palette.text_dim,
                 Align::End,
@@ -178,7 +225,7 @@ impl Panel {
         let rows = match view {
             View::Standard => 7,
             View::Science => 10,
-            View::Code => 9 + width.div_ceil(16),
+            View::Code => 11 + width.div_ceil(16),
         };
         let h = area.h / rows as f32;
         let mut y = area.y;
@@ -251,7 +298,9 @@ impl Panel {
                 let value = format_int(self.display.bits, b, &int, false, None);
                 (format!("{s} {value}"), Action::Base(b), b == int.base)
             });
-            self.row(p, next(), values.into());
+            let mut representations = next();
+            representations.h += next().h + next().h;
+            self.row(p, representations, values.into());
             for block in (0..width.div_ceil(16)).rev() {
                 self.row(
                     p,
@@ -348,7 +397,7 @@ impl Widget for Panel {
         let line = inner.h / 4.;
         let mut r = Rect::new(inner.x, inner.y, inner.w, line);
         let input = &self.display.input;
-        let start = input.char_indices().rev().nth(55).map_or(0, |(i, _)| i);
+        let start = input.char_indices().rev().nth(79).map_or(0, |(i, _)| i);
         fit(
             p,
             r,
@@ -427,7 +476,7 @@ impl Widget for Panel {
                 cx.request_paint();
                 return Response::Handled;
             }
-            WidgetEvent::Key(k) => {
+            WidgetEvent::Key(k) if k.pressed => {
                 self.cursor = None;
                 key(&k)
             }

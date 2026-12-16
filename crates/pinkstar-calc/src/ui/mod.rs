@@ -88,14 +88,8 @@ pub fn install(rt: &mut Runtime) -> Result<(), Error> {
             state.width = w.size.w as u32;
             state.height = w.size.h as u32;
         }
-        if let (Some(_), Ok(data)) = (
-            path.parent().filter(|d| fs::create_dir_all(d).is_ok()),
-            toml::to_string(&state),
-        ) {
-            let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-            if fs::write(&tmp, data).is_ok() {
-                let _ = fs::rename(tmp, &path);
-            }
+        if let Ok(data) = toml::to_string(&state) {
+            let _ = pinkstar_settings::atomic::write_atomic(&path, data.as_bytes());
         }
         rt.quit();
     });
