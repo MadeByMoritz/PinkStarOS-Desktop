@@ -85,8 +85,12 @@ check "dpkg --audit sauber" 'test -z "$(dpkg --audit)"'
 
 say "== Dateien"
 check "Compositor und pinkstarctl in /usr/bin" 'test -x /usr/bin/pinkstar-comp && test -x /usr/bin/pinkstarctl'
-check "Session-Datei" 'grep -q "^Exec=pinkstar-comp" /usr/share/wayland-sessions/pinkstaros.desktop'
+check "Session-Datei" 'grep -Fxq "Exec=pinkstar-session" /usr/share/wayland-sessions/pinkstaros.desktop'
 check "greeterd in /usr/sbin, CLI in /usr/bin" 'test -x /usr/sbin/pinkstar-greeterd && test -x /usr/bin/pinkstar-greeter-cli'
+check "AccountsService" 'test -x /usr/libexec/accounts-daemon'
+if [ -f "$REPO/crates/pinkstar-lock/src/bin/pinkstar-auth.rs" ]; then
+    check "Grafische Anmeldung und Sperrbildschirm" 'test -x /usr/bin/pinkstar-auth && test -x /usr/bin/pinkstar-lock && test -f /etc/pam.d/pinkstar-lock'
+fi
 check "PAM-Dienste" 'test -f /etc/pam.d/pinkstar-login && test -f /etc/pam.d/pinkstar-greeter'
 check "greeter.toml als Conffile" 'test -f /etc/pinkstaros/greeter.toml && dpkg-query -W -f="\${Conffiles}" pinkstaros-login | grep -q /etc/pinkstaros/greeter.toml'
 check "systemd-Unit, sysusers, tmpfiles" 'test -f /usr/lib/systemd/system/pinkstar-greeterd.service && test -f /usr/lib/sysusers.d/pinkstar-greeter.conf && test -f /usr/lib/tmpfiles.d/pinkstar-greeter.conf'
@@ -99,7 +103,7 @@ check "THIRD-PARTY-LICENSES und CREDITS in jedem Paket" 'for p in $(dpkg-query -
 check "Portal: Binary in libexec, .portal, portals.conf, D-Bus- und User-Unit" 'test -x /usr/libexec/pinkstar-portal && test -f /usr/share/xdg-desktop-portal/portals/pinkstaros.portal && test -f /usr/share/xdg-desktop-portal/pinkstaros-portals.conf && test -f /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.pinkstaros.service && test -f /usr/lib/systemd/user/pinkstar-portal.service'
 check "GTK-/Qt-Themen und Konfiguration" 'test -d /usr/share/themes/PinkStarOS/gtk-3.0 && test -d /usr/share/themes/PinkStarOS/gtk-4.0 && test -f /etc/xdg/gtk-3.0/settings.ini && test -f /etc/xdg/Kvantum/kvantum.kvconfig && test -f /usr/lib/environment.d/60-pinkstaros-theme.conf && dpkg-query -W -f="\${Conffiles}" pinkstaros-theme-gtk-qt | grep -q /etc/xdg/gtk-3.0/settings.ini'
 check "Dateimanager: Programm, Desktop-Datei, mimeapps" 'test -x /usr/bin/pinkstar-files && test -f /usr/share/applications/pinkstaros-files.desktop && test -f /usr/share/applications/pinkstaros-mimeapps.list'
-check "Shell und Einstellungen" 'test -x /usr/bin/pinkstar-panel && test -x /usr/bin/pinkstar-notifyd && test -x /usr/bin/pinkstar-settings-app'
+check "Shell und Einstellungen" 'test -x /usr/bin/pinkstar-panel && test -x /usr/bin/pinkstar-notifyd && test -x /usr/bin/pinkstar-settings'
 check "45 Hintergründe" 'test "$(ls /usr/share/backgrounds/pinkstaros/*.jpg | wc -l)" = 45'
 check "Avatare" 'ls /usr/share/pinkstaros/avatars/*.png >/dev/null'
 

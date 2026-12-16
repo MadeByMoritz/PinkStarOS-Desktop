@@ -5,12 +5,11 @@ Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+ accountsservice,
  libpam-runtime,
  libpam-systemd,
  pinkstaros-compositor (= ${binary:Version}),
  pinkstaros-session (= ${binary:Version}),
-Recommends:
- accountsservice,
 Description: login daemon of the PinkStarOS desktop
  pinkstar-greeterd runs the graphical login screen of PinkStarOS on a
  virtual terminal, authenticates users with PAM and starts their sessions.

@@ -75,8 +75,8 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 
 | Paket | Inhalt | Bedingung |
 |---|---|---|
-| `pinkstaros-compositor` | `pinkstar-comp`, `pinkstarctl`, `/usr/share/wayland-sessions/pinkstaros.desktop`, Manpages | `bin:pinkstar-comp bin:pinkstarctl` |
-| `pinkstaros-login` | `/usr/sbin/pinkstar-greeterd`, `pinkstar-greeter-cli`, PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:pinkstar-greeterd bin:pinkstar-greeter-cli path:packaging/login` |
+| `pinkstaros-compositor` | `pinkstar-comp`, `pinkstarctl`, Manpages | `bin:pinkstar-comp bin:pinkstarctl` |
+| `pinkstaros-login` | `/usr/sbin/pinkstar-greeterd`, `pinkstar-greeter-cli`, `pinkstar-auth`, PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:pinkstar-greeterd bin:pinkstar-greeter-cli bin:pinkstar-auth path:packaging/login` |
 | `pinkstaros-theme-icons` | `/usr/share/icons/PinkStarOS` (aus `xtask-assets icons`), Avatare in `/usr/share/pinkstaros/avatars` | `bin:xtask-assets path:assets/icons` |
 | `pinkstaros-theme-cursors` | `/usr/share/icons/PinkStarOS/cursors`, `cursor.theme`, Alternative `x-cursor-theme` (Priorität 30) | `bin:xtask-assets path:assets/cursors` |
 | `pinkstaros-backgrounds` | `/usr/share/backgrounds/pinkstaros/*.jpg` | `path:assets/backgrounds` |
@@ -85,20 +85,20 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 | `pinkstaros-theme-gtk-qt` | GTK-3-/GTK-4-/Kvantum-Themen (`xtask-assets themes`), `/etc/xdg`-Einstellungen, GSettings-Override, `environment.d` (Liste aus `packaging/themes/install.list`) | `bin:xtask-assets path:packaging/themes/install.list` |
 | `pinkstaros-defaults` | DNS, Zeit, Standard-Cursor | `path:assets/cursors` |
 | `pinkstaros-desktop` | Metapaket | immer |
-| `pinkstaros-session` | `pinkstar-session` | `bin:pinkstar-session path:packaging/session` |
+| `pinkstaros-session` | `pinkstar-session`, `/usr/share/wayland-sessions/pinkstaros.desktop`, `/etc/xdg/pinkstaros/session.toml` | `bin:pinkstar-session path:packaging/session` |
 | `pinkstaros-polkit-agent` | `pinkstar-polkit-agent` | `bin:pinkstar-polkit-agent` |
 | `pinkstaros-files` | `pinkstar-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:pinkstar-files` |
-| `pinkstaros-settings` | `pinkstar-settings-app` | `bin:pinkstar-settings-app` |
+| `pinkstaros-settings` | `pinkstar-settings` | `bin:pinkstar-settings` |
 | `pinkstaros-shell` | `pinkstar-panel`, `pinkstar-notifyd` | `bin:pinkstar-panel bin:pinkstar-notifyd` |
 | `pinkstaros-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-lock` |
 
-Die Session-Datei startet vorerst `pinkstar-comp` direkt. Sobald
-`pinkstaros-session` gebaut wird, gehört sie dorthin (`Exec=pinkstar-session`,
-wie `session_command` in `greeter.toml`).
+Die Session-Datei kommt aus `pinkstaros-session` und startet
+`pinkstar-session`. `pinkstaros-lock` bringt `/etc/pam.d/pinkstar-lock` mit.
 
 ### Anmeldedienst
 
-`pinkstaros-login` legt per `systemd-sysusers` den Benutzer
+`pinkstaros-login` braucht AccountsService (Kontenliste) und
+`pinkstaros-session`. Es legt per `systemd-sysusers` den Benutzer
 `pinkstar-greeter` an und per `systemd-tmpfiles` `/var/lib/pinkstar-greeter`.
 Die Unit wird installiert, aber nicht aktiviert (`dh_installsystemd
 --no-enable`); `deb-systemd-invoke` startet keine deaktivierte Unit. Ein
