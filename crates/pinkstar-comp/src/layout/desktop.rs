@@ -45,7 +45,7 @@ struct Minimized<W> {
 struct Saved<W> {
     floating: Vec<(W, Rect)>,
     minimized: Vec<Minimized<W>>,
-    maximized: Option<W>,
+    maximized: Vec<W>,
 }
 
 /// Offset between cascaded windows, in logical pixels.
@@ -65,7 +65,7 @@ pub struct Desktop<W> {
     /// Last floating geometry of windows that are tiled now.
     float_memory: HashMap<W, Rect>,
     fullscreen: Option<W>,
-    maximized: Option<W>,
+    maximized: Vec<W>,
     /// Focus history, most recent last. The last entry is the focus.
     history: Vec<W>,
     tiling: bool,
@@ -82,7 +82,7 @@ impl<W> Default for Desktop<W> {
             minimized: Vec::new(),
             float_memory: HashMap::new(),
             fullscreen: None,
-            maximized: None,
+            maximized: Vec::new(),
             history: Vec::new(),
             tiling: false,
             saved: None,
@@ -122,7 +122,7 @@ impl<W: WindowHandle> Desktop<W> {
     }
 
     pub fn is_maximized(&self, w: W) -> bool {
-        self.maximized == Some(w)
+        self.maximized.contains(&w)
     }
 
     pub fn fullscreen_window(&self) -> Option<W> {
@@ -159,10 +159,14 @@ impl<W: WindowHandle> Desktop<W> {
                 self.tree.insert(w, target, area, gap);
             }
         }
-        // A new window ends fullscreen and maximised views on this desktop,
-        // otherwise it would open hidden behind them.
+        // A new window ends fullscreen on this desktop, otherwise it would
+        // open hidden behind it; a new tile does the same to maximised
+        // tiles. Floating windows just open above.
         self.fullscreen = None;
-        self.maximized = None;
+        if floating.is_none() {
+            let tree = &self.tree;
+            self.maximized.retain(|x| !tree.contains(*x));
+        }
         self.set_focus(w);
     }
 
@@ -178,16 +182,12 @@ impl<W: WindowHandle> Desktop<W> {
         if let Some(saved) = self.saved.as_mut() {
             saved.floating.retain(|(x, _)| *x != w);
             saved.minimized.retain(|m| m.window != w);
-            if saved.maximized == Some(w) {
-                saved.maximized = None;
-            }
+            saved.maximized.retain(|x| *x != w);
         }
         if self.fullscreen == Some(w) {
             self.fullscreen = None;
         }
-        if self.maximized == Some(w) {
-            self.maximized = None;
-        }
+        self.maximized.retain(|x| *x != w);
         present
     }
 
@@ -221,7 +221,10 @@ impl<W: WindowHandle> Desktop<W> {
                 mode: Mode::Tiled,
             })
             .collect();
-        // Floating windows keep their order; those kept above go last.
+        // A maximised tile covers the others.
+        out.sort_by_key(|p| self.is_maximized(p.window));
+        // Floating windows keep their order, also maximised ones; those
+        // kept above go last.
         let floating = self
             .floating
             .iter()
@@ -232,6 +235,12 @@ impl<W: WindowHandle> Desktop<W> {
             rect,
             mode: Mode::Floating,
         }));
+        for p in &mut out {
+            if self.is_maximized(p.window) {
+                p.rect = inner;
+                p.mode = Mode::Maximized;
+            }
+        }
         let mut lift = |w: W, rect: Rect, mode: Mode| {
             if let Some(pos) = out.iter().position(|p| p.window == w) {
                 out.remove(pos);
@@ -242,9 +251,6 @@ impl<W: WindowHandle> Desktop<W> {
                 });
             }
         };
-        if let Some(w) = self.maximized {
-            lift(w, inner, Mode::Maximized);
-        }
         if let Some(w) = self.fullscreen {
             lift(w, output_area, Mode::Fullscreen);
         }
@@ -286,7 +292,7 @@ impl<W: WindowHandle> Desktop<W> {
         let Some(focus) = self.focus() else {
             return false;
         };
-        if self.fullscreen == Some(focus) || self.maximized == Some(focus) {
+        if self.fullscreen == Some(focus) || self.is_maximized(focus) {
             return false;
         }
         if let Some(entry) = self.floating.iter_mut().find(|(x, _)| *x == focus) {
@@ -390,9 +396,7 @@ impl<W: WindowHandle> Desktop<W> {
             return false;
         }
         self.tree.remove(w);
-        if self.maximized == Some(w) {
-            self.maximized = None;
-        }
+        self.maximized.retain(|x| *x != w);
         let rect = self
             .float_memory
             .remove(&w)
@@ -428,18 +432,20 @@ impl<W: WindowHandle> Desktop<W> {
         if !self.contains(w) || self.is_minimized(w) {
             return false;
         }
-        let before = self.maximized;
+        let before = self.is_maximized(w);
         if on {
-            self.maximized = Some(w);
             self.set_focus(w);
-        } else if self.maximized == Some(w) {
-            self.maximized = None;
+            if !before {
+                self.maximized.push(w);
+            }
+        } else {
+            self.maximized.retain(|x| *x != w);
         }
-        before != self.maximized
+        before != on
     }
 
     pub fn toggle_maximized(&mut self, w: W) -> bool {
-        let on = self.maximized != Some(w);
+        let on = !self.is_maximized(w);
         self.set_maximized(w, on)
     }
 
@@ -460,9 +466,7 @@ impl<W: WindowHandle> Desktop<W> {
         if self.fullscreen == Some(w) {
             self.fullscreen = None;
         }
-        if self.maximized == Some(w) {
-            self.maximized = None;
-        }
+        self.maximized.retain(|x| *x != w);
         self.history.retain(|x| *x != w);
         self.minimized.push(Minimized {
             window: w,
@@ -562,7 +566,7 @@ impl<W: WindowHandle> Desktop<W> {
         let saved = Saved {
             floating: self.floating.clone(),
             minimized: self.minimized.clone(),
-            maximized: self.maximized,
+            maximized: std::mem::take(&mut self.maximized),
         };
         let inner = work_area.inset(gap);
         let mut order: Vec<W> = self.floating.iter().map(|(w, _)| *w).collect();
@@ -572,7 +576,6 @@ impl<W: WindowHandle> Desktop<W> {
         }
         self.floating.clear();
         self.minimized.clear();
-        self.maximized = None;
         for w in order {
             let target = self.tree.windows().last().copied();
             self.tree.insert(w, target, inner, gap);
@@ -592,7 +595,7 @@ impl<W: WindowHandle> Desktop<W> {
         let saved = self.saved.take().unwrap_or(Saved {
             floating: Vec::new(),
             minimized: Vec::new(),
-            maximized: None,
+            maximized: Vec::new(),
         });
         let mut present: Vec<W> = self.tree.windows();
         present.extend(self.floating.iter().map(|(w, _)| *w));
@@ -644,7 +647,9 @@ impl<W: WindowHandle> Desktop<W> {
         }
         self.maximized = saved
             .maximized
-            .filter(|w| self.floating.iter().any(|(x, _)| x == w));
+            .into_iter()
+            .filter(|w| self.floating.iter().any(|(x, _)| x == w))
+            .collect();
         let visible: Vec<W> = self
             .history
             .iter()
@@ -667,9 +672,7 @@ impl<W: WindowHandle> Desktop<W> {
         } else {
             self.tree.remove(w);
         }
-        if self.maximized == Some(w) {
-            self.maximized = None;
-        }
+        self.maximized.retain(|x| *x != w);
         self.tree.insert_beside(w, target, side)
     }
 
@@ -679,9 +682,7 @@ impl<W: WindowHandle> Desktop<W> {
             return self.set_floating_rect(w, rect);
         }
         self.tree.remove(w);
-        if self.maximized == Some(w) {
-            self.maximized = None;
-        }
+        self.maximized.retain(|x| *x != w);
         self.floating.push((w, rect));
         self.set_focus(w);
         true
@@ -979,6 +980,30 @@ mod tests {
         );
         assert!(d.toggle_maximized(2));
         assert_eq!(placement(&d, 2).map(|p| p.rect), before);
+    }
+
+    #[test]
+    fn windows_stay_maximized_when_others_open_or_are_focused() {
+        let mut d: Desktop<u32> = Desktop::default();
+        let small = Rect::new(50, 50, 300, 200);
+        d.add(1, Some(small), OUT, GAP);
+        d.set_maximized(1, true);
+        d.add(2, Some(small), OUT, GAP);
+        let full = (OUT.inset(GAP), Mode::Maximized);
+        let look = |d: &Desktop<u32>, w| placement(d, w).map(|p| (p.rect, p.mode));
+        assert_eq!(look(&d, 1), Some(full));
+        assert_eq!(look(&d, 2), Some((small, Mode::Floating)));
+        let top = |d: &Desktop<u32>| d.arrange(OUT, OUT, GAP).last().map(|p| p.window);
+        assert_eq!(top(&d), Some(2), "the new window is on top");
+        d.set_maximized(2, true);
+        d.set_focus(1);
+        assert_eq!(top(&d), Some(1));
+        assert_eq!((look(&d, 1), look(&d, 2)), (Some(full), Some(full)));
+        // Tiling and back keeps both.
+        d.toggle_tiling(OUT, GAP);
+        assert_eq!(placement(&d, 1).map(|p| p.mode), Some(Mode::Tiled));
+        d.toggle_tiling(OUT, GAP);
+        assert_eq!((look(&d, 1), look(&d, 2)), (Some(full), Some(full)));
     }
 
     #[test]
