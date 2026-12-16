@@ -243,6 +243,8 @@ pub struct Comp {
     /// Pointer position, mirrored here because handlers run while Smithay
     /// holds the pointer lock and must not ask the pointer for it.
     pub pointer_pos: Point<f64, Logical>,
+    /// What the clients were last told lies under the pointer.
+    pub pointer_under: crate::input::Under,
     pub deco_press: Option<DecoPress>,
     /// Running mouse move or resize.
     pub drag: Option<crate::drag::Drag>,
@@ -450,6 +452,7 @@ impl Comp {
             cursor_status: CursorImageStatus::default_named(),
             ipc,
             pointer_pos: Point::from((0.0, 0.0)),
+            pointer_under: crate::input::Under::Nothing,
             deco_press: None,
             drag: None,
             drop_preview: None,

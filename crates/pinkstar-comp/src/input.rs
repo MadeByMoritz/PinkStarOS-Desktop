@@ -32,6 +32,7 @@ const BTN_MIDDLE: u32 = 0x112;
 const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(400);
 
 /// What lies under the pointer.
+#[derive(Debug, Clone, PartialEq)]
 pub enum Under {
     Surface(WlSurface, Point<f64, Logical>),
     Frame(WinId, FrameHit),
@@ -394,6 +395,19 @@ impl Comp {
         }
     }
 
+    /// Tell the clients when something else came to lie under a resting
+    /// pointer: a popup or window closed, opened or moved, or the desktop
+    /// changed. Without it the next click would go to nobody. While a
+    /// button is held the pointer stays with what it was pressed on.
+    pub fn refresh_pointer_focus(&mut self) {
+        if self.buttons_down > 0 || self.drag.is_some() || self.screenshots.selection.is_some() {
+            return;
+        }
+        if self.under(self.pointer_pos) != self.pointer_under {
+            self.pointer_moved(self.pointer_pos, InputTime::now());
+        }
+    }
+
     fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: InputTime) {
         let old = self.pointer_location();
         let pos = self.clamp_to_outputs(pos);
@@ -402,6 +416,7 @@ impl Comp {
         };
         self.pointer_pos = pos;
         let under = self.under(pos);
+        self.pointer_under = under.clone();
         let focus = if self.screenshots.selection.is_some() {
             self.selection_motion(pos.x, pos.y);
             None

@@ -281,6 +281,50 @@ fn closing_window_fades_out_with_pixman() {
     );
 }
 
+/// What comes to lie under a resting pointer gets it without a movement.
+#[test]
+fn a_resting_pointer_follows_the_scene() {
+    let comp = start("rest");
+    let mut lower = open_window(&comp, "unten");
+    lower.draw([200, 200, 200, 255]);
+    let mut upper = open_window(&comp, "oben");
+    upper.draw([100, 100, 100, 255]);
+    let at = |id: &str| {
+        let s = state(&comp);
+        s.windows
+            .iter()
+            .find(|w| w.app_id == id)
+            .map(|w| (w.x, w.y, w.width, w.height))
+            .unwrap_or_else(|| panic!("no window {id}"))
+    };
+    let (a, b) = (at("unten"), at("oben"));
+    let mid = |p: i32, pw: i32, q: i32, qw: i32| f64::from((p.max(q) + (p + pw).min(q + qw)) / 2);
+    let r = ipc(
+        &comp,
+        &pinkstar_ipc::Request::InjectPointer {
+            x: mid(a.0, a.2, b.0, b.2),
+            y: mid(a.1, a.3, b.1, b.3),
+            button: None,
+            scroll: 0,
+        },
+    );
+    assert!(r.ok, "{:?}", r.error);
+    upper.wait_for("the pointer on the upper window", |app| app.pointer_focus);
+    lower.sync();
+    assert!(!lower.app.pointer_focus);
+
+    upper.toplevel.destroy();
+    upper.xdg.destroy();
+    upper.surface.destroy();
+    let _ = upper.conn.flush();
+    lower.wait_for("the pointer on the lower window", |app| app.pointer_focus);
+
+    action(&comp, "desktop 2");
+    lower.wait_for("the pointer to leave", |app| !app.pointer_focus);
+    action(&comp, "desktop 1");
+    lower.wait_for("the pointer to come back", |app| app.pointer_focus);
+}
+
 /// Everything the window menu offers works on a given window over IPC,
 /// also when that window is not the focused one.
 #[test]

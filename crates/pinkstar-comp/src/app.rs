@@ -292,6 +292,7 @@ fn run(mut args: Args, start: Instant) -> Result<(), String> {
         .run(None, &mut comp, |comp| {
             comp.space.refresh();
             comp.popups.cleanup();
+            comp.refresh_pointer_focus();
             let _ = comp.dh.flush_clients();
         })
         .map_err(|e| format!("event loop failed: {e}"))?;
