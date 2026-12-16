@@ -19,6 +19,7 @@ pub mod color;
 pub mod damage;
 pub mod event;
 pub mod grid;
+pub mod hangup;
 pub mod keys;
 pub mod mouse;
 pub mod parser;

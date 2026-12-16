@@ -153,3 +153,20 @@ fn child_starts_with_default_signal_dispositions() {
     let mut s = spawned.unwrap();
     assert_eq!(wait_exit(&mut s), ExitInfo::Signal(libc::SIGINT));
 }
+
+#[test]
+fn programs_that_spin_on_after_the_hangup_are_ended() {
+    let cmd = PtyCommand::program(
+        "/bin/sh",
+        &["-c", "trap : HUP; echo bereit; while :; do :; done"],
+    );
+    let mut s = Session::spawn(Config::default(), &cmd, Size::new(30, 7)).unwrap();
+    run_until(&mut s, Duration::from_secs(10), |s| {
+        s.terminal().screen_text().contains("bereit")
+    });
+    let process = format!("/proc/{}", s.pty().pid());
+    assert!(std::path::Path::new(&process).exists());
+    drop(s);
+    pinkstar_term::hangup::finish();
+    assert!(!std::path::Path::new(&process).exists());
+}

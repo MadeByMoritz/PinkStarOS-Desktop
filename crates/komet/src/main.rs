@@ -54,6 +54,8 @@ fn main() -> ExitCode {
         Ok(())
     });
     drop(keep);
+    // Programs that outlive their window are ended before this one is gone.
+    pinkstar_term::hangup::finish();
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

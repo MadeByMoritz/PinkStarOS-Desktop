@@ -412,19 +412,12 @@ impl Drop for Pty {
     fn drop(&mut self) {
         // Closing the master hangs up the terminal and the kernel sends
         // SIGHUP to the session; we send it as well in case the child left
-        // the session. The child is reaped by a small thread so it never
-        // lingers as a zombie and the caller never blocks.
+        // the session. A thread reaps the child and sees to programs that
+        // outlive the hang-up, so the caller never blocks.
         if self.exit.is_none() && !matches!(self.try_wait(), Ok(Some(_))) {
+            let foreground = rustix::termios::tcgetpgrp(&self.master).ok();
             let _ = self.signal(Signal::HUP);
-            let pid = self.pid;
-            let spawned = std::thread::Builder::new()
-                .name("pty-reaper".into())
-                .spawn(move || {
-                    let _ = rustix::process::waitpid(Some(pid), WaitOptions::empty());
-                });
-            if let Err(e) = spawned {
-                tracing::debug!("cannot start reaper thread: {e}");
-            }
+            crate::hangup::watch(self.pid, foreground);
         }
     }
 }
