@@ -160,6 +160,7 @@ fn windows(data: &Data, many: bool) -> pinkstar_ipc::StateData {
         }],
         focused: Some(2),
         windows: ws,
+        wayland_display: "wayland-1".into(),
         xwayland_display: None,
         locked: false,
     }

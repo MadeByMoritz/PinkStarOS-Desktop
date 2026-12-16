@@ -156,6 +156,7 @@ fn rig() -> Rig {
             }],
             windows: vec![window(1, 1, "Eins", false), window(2, 1, "Zwei", true)],
             focused: Some(2),
+            wayland_display: "wayland-1".into(),
             xwayland_display: None,
             locked: false,
         },

@@ -429,6 +429,7 @@ mod tests {
             outputs: vec![output(1)],
             windows: vec![win(2, 1, "Zwei"), win(1, 1, "Eins"), win(3, 3, "Drei")],
             focused: Some(2),
+            wayland_display: "wayland-1".into(),
             xwayland_display: None,
             locked: false,
         });
