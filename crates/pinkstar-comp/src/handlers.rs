@@ -104,11 +104,10 @@ impl Comp {
                     warn!("initial popup configure failed: {e:?}");
                 }
             }
-            if let Ok(root) = find_popup_root_surface(&PopupKind::Xdg(popup)) {
-                if let Some(id) = self.window_for_surface(&root) {
-                    self.redraw_window(id);
-                }
-            }
+        }
+        // Content of a popup, or of a surface inside one.
+        if let Some(popup) = self.popups.find_popup(&root) {
+            self.redraw_popup(&popup);
         }
 
         self.layer_committed(surface);
@@ -131,6 +130,29 @@ impl Comp {
 }
 
 impl Comp {
+    /// Draw again where a popup of a window or of a shell surface is.
+    fn redraw_popup(&mut self, popup: &PopupKind) {
+        let Ok(root) = find_popup_root_surface(popup) else {
+            return;
+        };
+        if let Some(id) = self.window_for_surface(&root) {
+            self.redraw_window(id);
+            return;
+        }
+        let output = self
+            .space
+            .outputs()
+            .find(|o| {
+                layer_map_for_output(o)
+                    .layer_for_surface(&root, WindowSurfaceType::TOPLEVEL)
+                    .is_some()
+            })
+            .cloned();
+        if let Some(output) = output {
+            crate::backend::queue_redraw(self, &output);
+        }
+    }
+
     fn layer_committed(&mut self, surface: &WlSurface) {
         let Some(output) = self
             .space
@@ -194,6 +216,11 @@ impl XdgShellHandler for Comp {
             crate::backend::snapshot_closing(self, id);
             self.remove_window(id);
         }
+    }
+
+    fn popup_destroyed(&mut self, _surface: PopupSurface) {
+        // Its parent may have nothing to draw; the place has to clear.
+        crate::backend::queue_redraw_all(self);
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {

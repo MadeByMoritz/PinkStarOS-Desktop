@@ -19,7 +19,10 @@ use wayland_client::protocol::{
     wl_surface,
 };
 use wayland_client::{delegate_noop, Connection, Dispatch, EventQueue, QueueHandle};
-use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
+use wayland_protocols::xdg::shell::client::{
+    xdg_popup, xdg_positioner, xdg_surface, xdg_toplevel, xdg_wm_base,
+};
+use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
 
 pub const SIZE: (i32, i32) = (800, 600);
 
@@ -126,6 +129,7 @@ pub struct App {
     pub compositor: Option<wl_compositor::WlCompositor>,
     pub shm: Option<wl_shm::WlShm>,
     pub wm: Option<xdg_wm_base::XdgWmBase>,
+    pub layer_shell: Option<zwlr_layer_shell_v1::ZwlrLayerShellV1>,
     pub seat: Option<wl_seat::WlSeat>,
     pub configured: bool,
     /// Last `repeat_info` (rate, delay) of the keyboard.
@@ -244,6 +248,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for App {
                 "wl_compositor" => app.compositor = Some(registry.bind(name, 4, qh, ())),
                 "wl_shm" => app.shm = Some(registry.bind(name, 1, qh, ())),
                 "xdg_wm_base" => app.wm = Some(registry.bind(name, 1, qh, ())),
+                "zwlr_layer_shell_v1" => app.layer_shell = Some(registry.bind(name, 4, qh, ())),
                 "wl_seat" => app.seat = Some(registry.bind(name, 5, qh, ())),
                 _ => {}
             }
@@ -282,6 +287,25 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for App {
     }
 }
 
+impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        s: &zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
+        event: zwlr_layer_surface_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let zwlr_layer_surface_v1::Event::Configure { serial, .. } = event {
+            s.ack_configure(serial);
+            app.configured = true;
+        }
+    }
+}
+
+delegate_noop!(App: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
+delegate_noop!(App: ignore xdg_positioner::XdgPositioner);
+delegate_noop!(App: ignore xdg_popup::XdgPopup);
 delegate_noop!(App: ignore wl_compositor::WlCompositor);
 delegate_noop!(App: ignore wl_shm::WlShm);
 delegate_noop!(App: ignore wl_shm_pool::WlShmPool);
@@ -346,6 +370,57 @@ pub fn open_window(comp: &Compositor, app_id: &str) -> Window {
 }
 
 impl Window {
+    fn wait_configured(&mut self) {
+        while !self.app.configured {
+            self.queue
+                .blocking_dispatch(&mut self.app)
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+    }
+
+    /// Put a panel in the top left corner with a popup over it, both the
+    /// size of the window, and draw into the popup from now on.
+    pub fn open_panel_popup(&mut self) -> xdg_popup::XdgPopup {
+        let qh = self.queue.handle();
+        let (Some(compositor), Some(wm), Some(shell)) = (
+            self.app.compositor.clone(),
+            self.app.wm.clone(),
+            self.app.layer_shell.clone(),
+        ) else {
+            panic!("globals missing");
+        };
+        let panel = compositor.create_surface(&qh, ());
+        let layer = shell.get_layer_surface(
+            &panel,
+            None,
+            zwlr_layer_shell_v1::Layer::Top,
+            "test-panel".into(),
+            &qh,
+            (),
+        );
+        layer.set_size(400, 300);
+        layer.set_anchor(zwlr_layer_surface_v1::Anchor::Top | zwlr_layer_surface_v1::Anchor::Left);
+        panel.commit();
+        self.app.configured = false;
+        self.wait_configured();
+        self.surface = panel;
+        self.draw([90, 90, 90, 255]);
+
+        let positioner = wm.create_positioner(&qh, ());
+        positioner.set_size(400, 300);
+        positioner.set_anchor_rect(0, 0, 400, 300);
+        let surface = compositor.create_surface(&qh, ());
+        let xdg = wm.get_xdg_surface(&surface, &qh, ());
+        let popup = xdg.get_popup(None, &positioner, &qh, ());
+        layer.get_popup(&popup);
+        surface.commit();
+        self.app.configured = false;
+        self.wait_configured();
+        self.surface = surface;
+        self.xdg = xdg;
+        popup
+    }
+
     /// Attach a 400×300 buffer of one colour (ARGB8888 in memory order BGRA).
     pub fn draw(&mut self, bgra: [u8; 4]) {
         let (w, h) = (400, 300);

@@ -37,6 +37,30 @@ fn content_updates_without_input() {
     assert!(close_to(after, [0, 200, 200], 2), "{after:?}");
 }
 
+/// Popups of the panel belong to no window; their content, changes to it and
+/// their end have to show all the same.
+#[test]
+fn popups_of_the_panel_update_by_themselves() {
+    let comp = start("panel-popup");
+    let mut w = open_window(&comp, "test-popup");
+    let popup = w.open_panel_popup();
+    let wait = || std::thread::sleep(Duration::from_millis(300));
+    w.draw([0, 0, 200, 255]);
+    wait();
+    let first = pixel(&comp, 20, 20);
+    assert!(close_to(first, [200, 0, 0], 2), "{first:?}");
+    w.draw([0, 200, 0, 255]);
+    wait();
+    let second = pixel(&comp, 20, 20);
+    assert!(close_to(second, [0, 200, 0], 2), "{second:?}");
+    popup.destroy();
+    w.xdg.destroy();
+    let _ = w.queue.roundtrip(&mut w.app);
+    wait();
+    let gone = pixel(&comp, 20, 20);
+    assert!(close_to(gone, [90, 90, 90], 2), "{gone:?}");
+}
+
 #[test]
 fn terminals_are_translucent_and_adjustable() {
     let comp = start("opacity");
