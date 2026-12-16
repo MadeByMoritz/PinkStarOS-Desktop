@@ -100,6 +100,8 @@ pub struct Komet {
     prompt_question: Option<WidgetId>,
     /// Ask about the prompt once the window is shown.
     ask_prompt: bool,
+    /// The compositor has configured the window.
+    shown: bool,
     /// Link under the pointer when the context menu opened.
     menu_link: Option<String>,
     settings: Option<SettingsDialog>,
@@ -189,6 +191,7 @@ impl Komet {
                 confirm: None,
                 prompt_question: None,
                 ask_prompt,
+                shown: false,
                 menu_link: None,
                 settings: None,
             })
@@ -762,6 +765,10 @@ impl Komet {
 
     fn state_changed(&mut self, rt: &mut Runtime, state: WindowState) {
         self.fullscreen = state.fullscreen;
+        if !self.shown {
+            self.shown = true;
+            self.log_start(rt);
+        }
         if self.ask_prompt {
             self.ask_prompt = false;
             self.ask_prompt_style(rt);
@@ -775,6 +782,22 @@ impl Komet {
             }
             self.ensure_blink(rt);
         }
+    }
+
+    /// Logs how long the first frame took (`RUST_LOG=komet=info`), for
+    /// start-up measurements. The frame is on its way when the window is
+    /// configured, so the value is read a moment later.
+    fn log_start(&mut self, rt: &mut Runtime) {
+        if !tracing::enabled!(tracing::Level::INFO) {
+            return;
+        }
+        let win = self.win;
+        let _ = rt.add_timer(Duration::from_millis(500), move |rt| {
+            if let Some(first) = rt.stats(win).and_then(|s| s.first_commit) {
+                tracing::info!(first_frame_ms = first.as_secs_f64() * 1000.0, "started");
+            }
+            Repeat::Stop
+        });
     }
 
     // ---- first start ----

@@ -1,0 +1,51 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH PINKSTAR-GREETERD 8 2026-12-15 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+pinkstar-greeterd \- login daemon of the PinkStarOS desktop
+.SH SYNOPSIS
+.B pinkstar-greeterd
+.RB [ \-\-config
+.IR path ]
+.br
+.B pinkstar-greeterd \-\-test\-mode \-\-socket
+.I path
+.RB [ \-\-config
+.IR path ]
+.SH DESCRIPTION
+.B pinkstar-greeterd
+runs as root from
+.IR pinkstar-greeterd.service .
+It takes a virtual terminal, starts the login screen there as the
+unprivileged user
+.IR pinkstar-greeter ,
+authenticates users with PAM (service
+.IR pinkstar-login )
+and starts their sessions with their own rights.
+.PP
+The package installs the service without enabling it; see
+.IR /usr/share/doc/pinkstaros-login/README.Debian .
+.SH OPTIONS
+.TP
+.BI \-\-config " path"
+Read this file instead of
+.IR /etc/pinkstaros/greeter.toml .
+.TP
+.B \-\-test\-mode
+Run as an ordinary user with mock accounts, without VT, PAM or changes of
+rights. Needs
+.BR \-\-socket .
+.TP
+.BI \-\-socket " path"
+Socket of the greeter protocol (test mode only).
+.SH FILES
+.TP
+.I /etc/pinkstaros/greeter.toml
+VT, greeter user, greeter and session commands, PAM services.
+.TP
+.I /etc/pam.d/pinkstar-login
+.TQ
+.I /etc/pam.d/pinkstar-greeter
+PAM services of user logins and of the login screen.
+.SH SEE ALSO
+.BR pinkstar-greeter-cli (1),
+.BR pinkstar-comp (1)

@@ -1,0 +1,24 @@
+# requires: bin:xtask-assets path:packaging/themes/install.list
+# The file list comes from packaging/themes/install.list (the generator turns
+# it into the .install file), the dependencies from its comment block.
+Package: pinkstaros-theme-gtk-qt
+Section: graphics
+Architecture: all
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+ gsettings-desktop-schemas,
+ pinkstaros-fonts,
+ pinkstaros-theme-cursors,
+ pinkstaros-theme-icons,
+ qt-style-kvantum,
+ qt5-gtk-platformtheme,
+ qt6-gtk-platformtheme,
+Recommends:
+ qt6-wayland,
+ qtwayland5,
+Description: GTK and Qt themes of the PinkStarOS desktop
+ GTK 3, GTK 4 and Kvantum themes generated from the widget kit of PinkStarOS,
+ with system wide GTK settings, GSettings defaults (themes, fonts, dark
+ colour scheme) and the session environment that makes Qt 5 and Qt 6
+ programs use the GTK settings and the Kvantum style.

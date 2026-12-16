@@ -72,6 +72,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for row in 0..rows {
             draw_row(&mut canvas, &mut fonts, &term, row, &geo, &Decor::default());
         }
+        // Cost of drawing: the whole screen and a single row.
+        let start = std::time::Instant::now();
+        for _ in 0..20 {
+            for row in 0..rows {
+                draw_row(&mut canvas, &mut fonts, &term, row, &geo, &Decor::default());
+            }
+        }
+        let all = start.elapsed().as_secs_f64() * 1000.0 / 20.0;
+        println!(
+            "  {rows} rows of {cols} columns: {all:.2} ms, one row {:.3} ms",
+            all / rows as f64
+        );
         let path = out.join(format!("offline@{scale}x.png"));
         let mut enc = png::Encoder::new(BufWriter::new(File::create(&path)?), w as u32, h as u32);
         enc.set_color(png::ColorType::Rgba);

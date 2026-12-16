@@ -1,0 +1,57 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH PINKSTAR-GREETER-CLI 1 2026-12-15 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+pinkstar-greeter-cli \- text front end of the PinkStarOS login daemon
+.SH SYNOPSIS
+.B pinkstar-greeter-cli
+.RB [ \-\-socket
+.IR path ]
+.B users
+|
+.B sessions
+.br
+.B pinkstar-greeter-cli
+.RB [ \-\-socket
+.IR path ]
+.B login
+.RI [ user ]
+.RB [ \-\-session
+.IR id ]
+.RB [ \-\-check\-only ]
+.br
+.B pinkstar-greeter-cli
+.RB [ \-\-socket
+.IR path ]
+.BR power\-off " | " reboot
+.SH DESCRIPTION
+.B pinkstar-greeter-cli
+speaks the greeter protocol of
+.BR pinkstar-greeterd (8)
+on a terminal. It is an example for front end authors and a test tool for
+.BR "pinkstar-greeterd \-\-test\-mode" .
+Hidden answers (passwords) are read with echo switched off; without a
+terminal answers are read line by line from standard input.
+.SH COMMANDS
+.TP
+.B users
+List the users the login screen offers.
+.TP
+.B sessions
+List the selectable sessions.
+.TP
+.BI login " [user]"
+Log in. With
+.B \-\-session
+a session from the list is chosen, with
+.B \-\-check\-only
+only the password is checked.
+.TP
+.BR power\-off ", " reboot
+Ask the daemon to switch off or restart the machine.
+.SH OPTIONS
+.TP
+.BI \-\-socket " path"
+Socket of the daemon instead of
+.BR $PINKSTAR_GREETER_SOCKET .
+.SH SEE ALSO
+.BR pinkstar-greeterd (8)

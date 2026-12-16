@@ -1,0 +1,26 @@
+pinkstaros-login für Debian
+===========================
+
+Das Paket installiert den Anmeldedienst pinkstar-greeterd, legt den
+Systembenutzer pinkstar-greeter an (systemd-sysusers) und sein Verzeichnis
+/var/lib/pinkstar-greeter (systemd-tmpfiles). Der Dienst wird dabei weder
+aktiviert noch gestartet und ist kein Alias für display-manager.service:
+Ein vorhandener Display-Manager bleibt unverändert, tty1 behält den
+Text-Login.
+
+Als Anmeldebildschirm einschalten (bewusster Schritt):
+
+    sudo systemctl enable --now pinkstar-greeterd.service
+
+Der Dienst belegt VT 7 (/etc/pinkstaros/greeter.toml, Schlüssel vt).
+Läuft dort schon ein anderer Display-Manager, diesen vorher abschalten,
+etwa `sudo systemctl disable --now gdm3.service`. Scheitert der Dienst
+wiederholt, startet systemd auf VT 7 einen Text-Login (OnFailure).
+
+Wieder ausschalten:
+
+    sudo systemctl disable --now pinkstar-greeterd.service
+
+PAM-Dienste: /etc/pam.d/pinkstar-login (Anmeldung der Benutzer) und
+/etc/pam.d/pinkstar-greeter (Sitzung des Anmeldebildschirms).
+Einzelheiten in LOGIN.md in diesem Verzeichnis.

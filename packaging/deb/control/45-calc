@@ -1,0 +1,9 @@
+# requires: bin:pinkstar-calc
+# optional: packaging/calc/*.desktop usr/share/applications/
+Package: pinkstaros-calc
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: calculator of the PinkStarOS desktop
+ Desktop calculator.

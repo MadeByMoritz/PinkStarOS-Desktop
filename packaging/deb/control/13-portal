@@ -1,0 +1,17 @@
+# requires: bin:pinkstar-portal path:packaging/portal
+Package: pinkstaros-portal
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ xdg-desktop-portal,
+Recommends:
+ xdg-desktop-portal-gtk,
+Suggests:
+ gnome-keyring,
+Description: desktop portal backend of the PinkStarOS desktop
+ xdg-desktop-portal backend of PinkStarOS: file chooser, screenshots,
+ settings, access and account dialogs for sandboxed and regular
+ applications. Interfaces it does not offer fall through to the GTK backend
+ (secrets to gnome-keyring). It is started on demand over D-Bus in sessions
+ with XDG_CURRENT_DESKTOP=PinkStarOS.

@@ -1,0 +1,7 @@
+# Time servers of the PinkStarOS desktop (package pinkstaros-defaults).
+# chrony reads every *.sources file in /etc/chrony/sources.d/. Edit or
+# delete this file to change them, then `chronyc reload sources`.
+server 1.ntp.moritzlabs.de iburst
+server 2.ntp.moritzlabs.de iburst
+# Network Time Security (authenticated time).
+server nts.moritzlabs.de iburst nts

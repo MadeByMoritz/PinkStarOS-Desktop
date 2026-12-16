@@ -1,0 +1,11 @@
+# requires: path:assets/backgrounds
+Package: pinkstaros-backgrounds
+Section: graphics
+Architecture: all
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+Description: desktop backgrounds of PinkStarOS
+ Fifteen retro backgrounds of PinkStarOS, each in 16:9, 16:10 and 4:3. The
+ desktop picks one at every login and shows the variant that fits each
+ screen best.

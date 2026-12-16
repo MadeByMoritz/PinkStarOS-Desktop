@@ -1,0 +1,56 @@
+# The generator replaces @OWN_PACKAGES@ with every pinkstaros-* package of
+# this build. Debian services the desktop talks to over D-Bus follow.
+Package: pinkstaros-desktop
+Section: metapackages
+Architecture: all
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+ @OWN_PACKAGES@
+ accountsservice,
+ bluez,
+ chrony,
+ dbus-user-session,
+ fontconfig,
+ hicolor-icon-theme,
+ libpam-systemd,
+ network-manager,
+ pipewire,
+ pipewire-pulse,
+ pkexec,
+ polkitd,
+ power-profiles-daemon,
+ shared-mime-info,
+ udisks2,
+ upower,
+ wireplumber,
+ xdg-desktop-portal,
+ xdg-user-dirs,
+ xwayland,
+Recommends:
+ bluez-obexd,
+ fonts-noto-cjk,
+ fonts-noto-color-emoji,
+ fonts-noto-core,
+ fonts-symbola,
+ foot,
+ iio-sensor-proxy,
+ libspa-0.2-bluetooth,
+ pipewire-alsa,
+ rtkit,
+ switcheroo-control,
+ systemd-resolved,
+ xdg-desktop-portal-gtk,
+ xdg-utils,
+Description: PinkStarOS desktop (metapackage)
+ Installs the complete PinkStarOS desktop: compositor, login, themes, fonts,
+ backgrounds, default settings and the applications, together with the
+ Debian services the desktop uses over D-Bus (NetworkManager, BlueZ,
+ PipeWire, UPower, power-profiles-daemon, UDisks2, AccountsService, polkit,
+ xdg-desktop-portal).
+ .
+ The user interface uses only the Moritz fonts; the recommended Noto and
+ Symbola fonts of Debian fill in emoji and scripts such as CJK that the
+ Moritz fonts do not cover.
+ .
+ Seat access goes through logind (libseat), so seatd is not needed.

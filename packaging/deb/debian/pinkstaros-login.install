@@ -1,0 +1,4 @@
+usr/bin/pinkstar-greeterd usr/sbin/
+usr/bin/pinkstar-greeter-cli
+usr/bin/pinkstar-auth
+packaging/login/greeter.toml etc/pinkstaros/

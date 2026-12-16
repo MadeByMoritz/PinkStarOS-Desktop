@@ -1,0 +1,2 @@
+assets/fonts/*.ttf usr/share/fonts/truetype/pinkstaros/
+packaging/deb/files/56-pinkstaros-emoji.conf usr/share/fontconfig/conf.avail/

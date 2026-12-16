@@ -1,0 +1,13 @@
+# requires: bin:pinkstar-settings
+# optional: packaging/settings/*.desktop usr/share/applications/
+Package: pinkstaros-settings
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: settings application of the PinkStarOS desktop
+ Settings application of PinkStarOS for appearance, display, input,
+ network, sound, power and users. It writes the shared settings files of
+ the desktop, which every part of it reloads on the fly, and talks to the
+ system services (NetworkManager, BlueZ, PipeWire, UPower,
+ AccountsService) over D-Bus.

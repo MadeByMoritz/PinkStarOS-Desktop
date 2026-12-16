@@ -1,0 +1,9 @@
+# <package> <path in the repo> <file name in debian/>
+# Files that other parts of the repo own; the generator copies them for
+# debhelper and never changes them.
+pinkstaros-login packaging/login/pam.d/pinkstar-login pinkstaros-login.pinkstar-login.pam
+pinkstaros-login packaging/login/pam.d/pinkstar-greeter pinkstaros-login.pinkstar-greeter.pam
+pinkstaros-login packaging/login/pinkstar-greeterd.service pinkstaros-login.pinkstar-greeterd.service
+pinkstaros-login packaging/login/sysusers.d/pinkstar-greeter.conf pinkstaros-login.pinkstar-greeter.sysusers
+pinkstaros-login packaging/login/tmpfiles.d/pinkstar-greeter.conf pinkstaros-login.pinkstar-greeter.tmpfiles
+pinkstaros-lock packaging/login/pam.d/pinkstar-lock pinkstaros-lock.pinkstar-lock.pam

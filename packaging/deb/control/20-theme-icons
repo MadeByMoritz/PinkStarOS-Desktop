@@ -1,0 +1,13 @@
+# requires: bin:xtask-assets path:assets/icons
+Package: pinkstaros-theme-icons
+Section: graphics
+Architecture: all
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+ hicolor-icon-theme,
+Description: icon theme of the PinkStarOS desktop
+ The PinkStarOS icon theme: hand drawn graphite, white and pink symbols for
+ applications, places, devices, MIME types and status in 16 to 256 pixels and
+ as SVG, following the freedesktop.org icon theme specification. It also
+ contains the default user pictures of the login screen.

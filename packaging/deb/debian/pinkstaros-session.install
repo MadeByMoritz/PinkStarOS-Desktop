@@ -1,0 +1,3 @@
+usr/bin/pinkstar-session
+packaging/session/pinkstaros.desktop usr/share/wayland-sessions/
+packaging/session/session.toml etc/xdg/pinkstaros/

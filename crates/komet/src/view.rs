@@ -27,6 +27,8 @@ use pinkstar_term::{
     PtyCommand, SelectionKind, Session, Size, Terminal,
 };
 
+use rustix::event::{poll, PollFd, PollFlags, Timespec};
+
 use crate::font::{pixels, Fonts};
 use crate::keymap::{shortcut, translate};
 use crate::quote::drop_text;
@@ -38,6 +40,11 @@ const PAD_X: f32 = 6.0;
 const PAD_Y: f32 = 4.0;
 /// Lines one wheel notch scrolls.
 const WHEEL_LINES: f32 = 3.0;
+/// Output is read in slices of this length before the window gets a
+/// chance to paint: half a frame at 60 Hz.
+const READ_SLICE: Duration = Duration::from_millis(8);
+/// Silence after which a slice ends early.
+const READ_PAUSE: Duration = Duration::from_millis(1);
 /// How long the bell shows.
 const BELL_TIME: Duration = Duration::from_millis(180);
 /// Prefix of the action a view emits for wheel zooming; the points to
@@ -236,8 +243,30 @@ impl TermView {
         let Backend::Live(session) = &mut self.backend else {
             return false;
         };
-        if let Err(e) = session.on_readable() {
-            tracing::debug!("reading the pty failed: {e}");
+        // The kernel hands over a few kilobytes at a time. A program that
+        // floods output would otherwise cause a round of bookkeeping and a
+        // repaint per handful of lines; so keep reading for a few
+        // milliseconds while more arrives. Interactive output ends the
+        // wait after one millisecond of silence.
+        let started = Instant::now();
+        loop {
+            if let Err(e) = session.on_readable() {
+                tracing::debug!("reading the pty failed: {e}");
+                break;
+            }
+            if session.is_closed() || started.elapsed() >= READ_SLICE {
+                break;
+            }
+            let fd = session.pty_fd();
+            let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+            let wait = Timespec {
+                tv_sec: 0,
+                tv_nsec: READ_PAUSE.as_nanos() as i64,
+            };
+            match poll(&mut fds, Some(&wait)) {
+                Ok(n) if n > 0 => {}
+                _ => break,
+            }
         }
         let open = !session.is_closed();
         self.after_output(cx);
