@@ -9,6 +9,7 @@ use pinkstar_settings::DesktopSettings;
 use pinkstar_system::power::{Battery, BatteryState, PowerProfile, PowerState};
 
 use super::{min_width, set_text, Ctx, Page};
+use crate::backend::{logind, Job};
 use crate::model::format;
 use crate::ui::form::Builder;
 
@@ -91,6 +92,24 @@ pub struct Power {
     profile: Option<WidgetId>,
     lock: Option<WidgetId>,
     screen_off: Option<WidgetId>,
+    lid: Option<WidgetId>,
+    power_key: Option<WidgetId>,
+}
+
+impl Power {
+    fn show_handling(&self, app: &mut App, cx: &Ctx<'_>) {
+        let handling = cx.backend.snap.handling.clone().unwrap_or_default();
+        for (id, action) in [
+            (self.lid, handling.lid),
+            (self.power_key, handling.power_key),
+        ] {
+            if let Some(id) = id {
+                let text =
+                    action.map_or_else(|| tr("Unbekannt").to_owned(), |a| logind::action_label(&a));
+                set_text(app, id, &text);
+            }
+        }
+    }
 }
 
 impl Page for Power {
@@ -147,21 +166,40 @@ impl Page for Power {
 
         let idle = cx.load::<DesktopSettings>().idle;
         let labels: Vec<String> = MINUTES.iter().map(|m| format::minutes(*m)).collect();
-        let s = b.section(page, tr("Bei Untätigkeit"));
-        let row = b.row(s, "power.lock");
-        self.lock = Some(b.add(
-            row,
-            ComboBox::new(&labels).selected(minutes_index(idle.lock_after_minutes)),
-        ));
+        let s = b.section(page, tr("Sperren und Bildschirm"));
         let row = b.row(s, "power.screen_off");
         self.screen_off = Some(b.add(
             row,
             ComboBox::new(&labels).selected(minutes_index(idle.screen_off_after_minutes)),
         ));
+        let row = b.row(s, "power.lock");
+        self.lock = Some(b.add(
+            row,
+            ComboBox::new(&labels).selected(minutes_index(idle.lock_after_minutes)),
+        ));
         b.hint(
             row,
-            tr("Gezählt ab der letzten Eingabe mit Maus oder Tastatur."),
+            tr("Gezählt ab der letzten Eingabe mit Maus oder Tastatur. Videos und Präsentationen halten beides auf."),
         );
+        let row = b.row(s, "power.lock_sleep");
+        b.text(
+            row,
+            tr("Vor der Bereitschaft und dem Ruhezustand wird der Bildschirm immer gesperrt, auch beim Zuklappen."),
+        );
+
+        let s = b.section(page, tr("Tasten und Deckel"));
+        let row = b.row(s, "power.lid");
+        self.lid = Some(b.add(row, Label::new("")));
+        let row = b.row(s, "power.power_key");
+        self.power_key = Some(b.add(row, Label::new("")));
+        b.hint(
+            row,
+            tr("Beides legt das System in logind.conf fest; ändern kann es nur ein Administrator."),
+        );
+        self.show_handling(b.app, cx);
+        if cx.backend.snap.handling.is_none() {
+            cx.out.jobs.push(Job::LoadHandling);
+        }
     }
 
     fn action(&mut self, _app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
@@ -187,6 +225,7 @@ impl Page for Power {
     }
 
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
+        self.show_handling(app, cx);
         let state = &cx.backend.snap.power;
         if shape(state) != self.shape {
             cx.out.rebuild = true;

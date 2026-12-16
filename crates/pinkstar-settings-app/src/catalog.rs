@@ -18,6 +18,7 @@ pub enum Category {
     Network,
     Bluetooth,
     Mouse,
+    Accessibility,
     DateTime,
     Power,
     Notifications,
@@ -26,7 +27,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 14] = [
+    pub const ALL: [Category; 15] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -36,6 +37,7 @@ impl Category {
         Category::Network,
         Category::Bluetooth,
         Category::Mouse,
+        Category::Accessibility,
         Category::DateTime,
         Category::Power,
         Category::Notifications,
@@ -59,6 +61,7 @@ impl Category {
             Category::Network => tr("Netzwerk und WLAN"),
             Category::Bluetooth => tr("Bluetooth"),
             Category::Mouse => tr("Maus und Touchpad"),
+            Category::Accessibility => tr("Barrierefreiheit"),
             Category::DateTime => tr("Datum, Zeit und Sprache"),
             Category::Power => tr("Energie"),
             Category::Notifications => tr("Benachrichtigungen"),
@@ -79,8 +82,9 @@ impl Category {
             Category::Network => tr("WLAN, kabelgebundene Verbindungen, VPN und Flugmodus."),
             Category::Bluetooth => tr("Geräte suchen, koppeln und verbinden."),
             Category::Mouse => tr("Zeigergeschwindigkeit, Scrollrichtung und Tippen."),
+            Category::Accessibility => tr("Textgröße, Zeigergröße, Bewegung und Tippen."),
             Category::DateTime => tr("Uhrzeit, Zeitzone, Sprache und Formate."),
-            Category::Power => tr("Akku, Energieprofil, Sperren und Abschalten."),
+            Category::Power => tr("Akku, Energieprofil, Sperren und Bildschirm."),
             Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
             Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
             Category::About => tr("System, Version, Hardware und Lizenzen."),
@@ -98,6 +102,7 @@ impl Category {
             Category::Network => "preferences-system-network",
             Category::Bluetooth => "preferences-bluetooth",
             Category::Mouse => "preferences-desktop-mouse",
+            Category::Accessibility => "preferences-desktop-accessibility",
             Category::DateTime => "preferences-system-time",
             Category::Power => "preferences-system-power",
             Category::Notifications => "preferences-system-notifications",
@@ -118,6 +123,7 @@ impl Category {
             Category::Network => "netzwerk",
             Category::Bluetooth => "bluetooth",
             Category::Mouse => "maus",
+            Category::Accessibility => "barrierefreiheit",
             Category::DateTime => "zeit",
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
@@ -138,6 +144,7 @@ impl Category {
             Category::Network => "network",
             Category::Bluetooth => "bt",
             Category::Mouse => "mouse",
+            Category::Accessibility => "accessibility",
             Category::DateTime => "datetime",
             Category::Power => "power",
             Category::Notifications => "notifications",
@@ -165,6 +172,9 @@ impl Category {
             Category::Network => tr("wlan wifi internet ethernet lan flugmodus vpn"),
             Category::Bluetooth => tr("kopfhörer headset funk"),
             Category::Mouse => tr("zeiger touchpad scrollen"),
+            Category::Accessibility => {
+                tr("bedienungshilfen sehen schrift kontrast zeiger tastatur")
+            }
             Category::DateTime => tr("uhr zeitzone ntp datum sprache region format"),
             Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
             Category::Notifications => tr("meldungen nicht stören"),
@@ -243,6 +253,10 @@ pub const SETTINGS: &[Setting] = settings![
     "mouse.tap", Mouse, mark("Tippen zum Klicken"), mark("touchpad klicken");
     "mouse.test", Mouse, mark("Testfeld"), mark("ausprobieren klick doppelklick");
     "mouse.cursor_size", Mouse, mark("Zeigergröße"), mark("mauszeiger cursor größe");
+    "a11y.font", Accessibility, mark("Textgröße"), mark("schrift größer lesen");
+    "a11y.cursor", Accessibility, mark("Zeigergröße"), mark("mauszeiger cursor größe");
+    "a11y.motion", Accessibility, mark("Bewegung reduzieren"), mark("animationen aus ruhig");
+    "a11y.repeat", Accessibility, mark("Tastenwiederholung"), mark("taste halten wiederholen");
     "time.now", DateTime, mark("Aktuelle Zeit"), mark("uhrzeit datum");
     "time.zone", DateTime, mark("Zeitzone"), mark("region ort");
     "time.ntp", DateTime, mark("Automatisch stellen"), mark("ntp zeitabgleich internet");
@@ -253,6 +267,9 @@ pub const SETTINGS: &[Setting] = settings![
     "power.profile", Power, mark("Energieprofil"), mark("leistung energiesparen ausgewogen");
     "power.lock", Power, mark("Sperren nach"), mark("bildschirmsperre leerlauf");
     "power.screen_off", Power, mark("Bildschirm aus nach"), mark("abschalten leerlauf");
+    "power.lock_sleep", Power, mark("Vor dem Ruhezustand"), mark("sperren zuklappen bereitschaft");
+    "power.lid", Power, mark("Beim Zuklappen"), mark("deckel laptop");
+    "power.power_key", Power, mark("Ein/Aus-Taste"), mark("netzschalter power");
     "notify.dnd", Notifications, mark("Nicht stören"), mark("stumm ruhe");
     "notify.timeout", Notifications, mark("Anzeigedauer"), mark("sekunden dauer");
     "notify.apps", Notifications, mark("Programme"), mark("pro programm anwendung");

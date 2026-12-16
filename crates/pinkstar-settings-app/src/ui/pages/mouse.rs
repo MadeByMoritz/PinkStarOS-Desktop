@@ -11,7 +11,7 @@ use crate::ui::form::Builder;
 use crate::ui::widgets::testarea::{TestArea, Texts};
 
 /// Pointer sizes offered, in logical pixels; Xcursor themes ship these.
-const CURSOR_SIZES: [(u32, &str); 4] = [
+pub const CURSOR_SIZES: [(u32, &str); 4] = [
     (24, mark("Normal")),
     (32, mark("Groß")),
     (48, mark("Sehr groß")),

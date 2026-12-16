@@ -415,6 +415,14 @@ impl Shell {
                 }
                 return;
             }
+            Done::Handling(handling) => {
+                self.backend.snap.handling = Some(handling.clone());
+                if self.category == Category::Power {
+                    let fx = self.with_page(rt, |p, app, cx| p.refresh(app, cx));
+                    self.settle(rt, me, fx);
+                }
+                return;
+            }
             Done::Locale(state) => {
                 self.backend.snap.locale = state.clone();
                 self.backend.snap.locale_loaded = true;

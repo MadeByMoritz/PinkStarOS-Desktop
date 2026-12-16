@@ -8,6 +8,7 @@
 //! update their widgets in place, the others ask for a rebuild.
 
 mod about;
+mod accessibility;
 mod appearance;
 mod bluetooth;
 mod datetime;
@@ -178,6 +179,7 @@ pub fn create(category: Category) -> Box<dyn Page> {
         Category::Network => Box::new(network::Network::default()),
         Category::Bluetooth => Box::new(bluetooth::Bluetooth::default()),
         Category::Mouse => Box::new(mouse::Mouse::default()),
+        Category::Accessibility => Box::new(accessibility::Accessibility::default()),
         Category::DateTime => Box::new(datetime::DateTime::default()),
         Category::Power => Box::new(power::Power::default()),
         Category::Notifications => Box::new(notifications::Notifications::default()),

@@ -15,6 +15,7 @@ pub mod clock;
 pub mod compositor;
 pub mod demo;
 pub mod locale;
+pub mod logind;
 pub mod password;
 pub mod thumbs;
 
@@ -69,6 +70,8 @@ pub struct Snapshot {
     pub locale: LocaleState,
     /// Whether [`Snapshot::locale`] was asked for yet.
     pub locale_loaded: bool,
+    /// Lid and power button handling of logind; `None` until asked.
+    pub handling: Option<logind::Handling>,
     pub about: About,
 }
 
@@ -189,6 +192,7 @@ impl Backend {
             users: Vec::new(),
             locale: LocaleState::default(),
             locale_loaded: false,
+            handling: None,
             about: about::load(),
         };
         let backend = Backend {
@@ -736,6 +740,7 @@ pub enum Job {
     /// The accounts that can sign in.
     LoadUsers,
     LoadLocale,
+    LoadHandling,
     /// New assignments for the system locale.
     SetLocale(Vec<String>),
     Password {
@@ -763,6 +768,7 @@ pub enum Done {
     User(User),
     Users(Vec<User>),
     Locale(LocaleState),
+    Handling(logind::Handling),
     /// The assignments in effect after a change, or why it failed.
     LocaleSet(Result<Vec<String>, String>),
     Password(Outcome),
@@ -816,6 +822,8 @@ impl Runner {
             }
             Job::LoadUser(user) if self.demo => emit(Done::User(user)),
             Job::LoadUser(user) => emit(Done::User(accounts::complete(user))),
+            Job::LoadHandling if self.demo => emit(Done::Handling(demo::handling())),
+            Job::LoadHandling => emit(Done::Handling(logind::load())),
             Job::LoadLocale if self.demo => emit(Done::Locale(demo::locale())),
             Job::LoadLocale => emit(Done::Locale(locale::load())),
             Job::SetLocale(entries) if self.demo => emit(Done::LocaleSet(Ok(entries))),

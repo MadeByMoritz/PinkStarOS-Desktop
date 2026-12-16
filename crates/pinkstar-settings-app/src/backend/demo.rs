@@ -289,6 +289,7 @@ pub fn snapshot() -> Snapshot {
         users: users(),
         locale: locale(),
         locale_loaded: true,
+        handling: Some(handling()),
         about: About {
             system: "PinkStarOS (Debian 13)".into(),
             desktop: env!("CARGO_PKG_VERSION").into(),
@@ -309,6 +310,13 @@ fn user() -> User {
         login: "kim".into(),
         real_name: "Kim Beispiel".into(),
         avatar: Avatar::Builtin("planet"),
+    }
+}
+
+pub fn handling() -> super::logind::Handling {
+    super::logind::Handling {
+        lid: Some("suspend".into()),
+        power_key: Some("poweroff".into()),
     }
 }
 
