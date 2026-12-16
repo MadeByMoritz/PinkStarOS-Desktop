@@ -19,10 +19,13 @@ use pinkstar_kit::widgets::{
 use pinkstar_kit::{Action, ActionKind, App, Placement, WidgetId};
 use pinkstar_system::audio::AudioState;
 use pinkstar_system::backlight::BacklightState;
-use pinkstar_system::bluetooth::{BluetoothEvent, BluetoothState};
+use pinkstar_system::bluetooth::{
+    AgentReply, AgentRequest, AgentRequestKind, BluetoothEvent, BluetoothState, Device as BtDevice,
+};
 use pinkstar_system::network::{NetworkEvent, NetworkState};
 use pinkstar_system::power::{PowerEvent, PowerProfile, PowerState};
 use pinkstar_system::tray::{TrayItem, TrayState};
+use pinkstar_system::ActionId;
 use pinkstar_xdg::{BaseDirs, DesktopEntry, UserDir, UserDirs};
 
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
@@ -43,6 +46,7 @@ use crate::ui::bar::{
 use crate::ui::common::{IconRef, BAR_HEIGHT, PANEL_HEIGHT};
 use crate::ui::orb::StartOrb;
 use crate::ui::rows::{CalendarView, ListRow, PopupFrame, RowStyle, POPUP_MARGIN};
+use crate::ui::scroll::ScrollColumn;
 use crate::ui::start::{Footer, StartMenu, UserHeader, MENU_HEIGHT, MENU_MARGIN, MENU_WIDTH};
 
 /// Who is logged in, for the start menu header.
@@ -134,6 +138,11 @@ enum Cmd {
         path: String,
         connected: bool,
     },
+    BtPair(String),
+    /// Yes or no to the question of the pairing agent.
+    BtAnswer(bool),
+    /// The field for the code the agent asks for.
+    BtCode,
     Dnd,
     Clear,
     Note(u32),
@@ -144,7 +153,47 @@ struct OpenPopup {
     kind: PopupKind,
     root: WidgetId,
     content: WidgetId,
+    filled: Filled,
+    /// What the content was built from, see [`Panel::popup_shape`].
+    shape: Option<String>,
+}
+
+/// What building the content of a popup leaves behind.
+#[derive(Default)]
+struct Filled {
     cmds: HashMap<WidgetId, Cmd>,
+    levels: Vec<Level>,
+}
+
+/// A slider row that follows its value without being built again: the
+/// pointer may hold the thumb.
+struct Level {
+    cmd: Cmd,
+    slider: WidgetId,
+    percent: WidgetId,
+    mute: Option<WidgetId>,
+}
+
+/// Pairing or connecting a Bluetooth device from the popup.
+#[derive(Debug, Clone, PartialEq)]
+struct BtJob {
+    device: String,
+    id: Option<ActionId>,
+    pairing: bool,
+    failed: bool,
+}
+
+/// Tallest list of nearby Bluetooth devices before it scrolls.
+const NEARBY_HEIGHT: f32 = 252.0;
+
+/// Unpaired devices worth showing: those that tell a name. BlueZ puts the
+/// address in its place, with dashes, when there is none.
+fn nearby(b: &BluetoothState) -> Vec<&BtDevice> {
+    b.devices
+        .iter()
+        .filter(|d| !d.paired && !d.name.is_empty())
+        .filter(|d| !d.name.replace('-', ":").eq_ignore_ascii_case(&d.address))
+        .collect()
 }
 
 /// Widgets of the bar.
@@ -202,6 +251,11 @@ pub struct Panel {
     popup: Option<OpenPopup>,
     menu: Option<(WidgetId, MenuOwner)>,
     calendar: Option<MonthGrid>,
+    /// Adapter that searches for devices because the popup is open.
+    discovering: Option<String>,
+    bt_job: Option<BtJob>,
+    bt_ask: Option<AgentRequest>,
+    bt_code: String,
     wifi_password: Option<(String, String)>,
     password_text: String,
     confirm: Option<(Power, WidgetId, WidgetId)>,
@@ -307,6 +361,10 @@ impl Panel {
             popup: None,
             menu: None,
             calendar: None,
+            discovering: None,
+            bt_job: None,
+            bt_ask: None,
+            bt_code: String::new(),
             wifi_password: None,
             password_text: String::new(),
             confirm: None,
@@ -717,7 +775,17 @@ impl Panel {
                 Some(PopupKind::Network)
             }
             E::Bluetooth(BluetoothEvent::Changed(b)) => {
-                self.bluetooth = b;
+                self.set_bluetooth(b);
+                Some(PopupKind::Bluetooth)
+            }
+            E::Bluetooth(BluetoothEvent::AgentRequest(r)) => {
+                self.bluetooth_asks(s, r);
+                None
+            }
+            E::Bluetooth(BluetoothEvent::AgentCancelled(id)) => {
+                if self.bt_ask.as_ref().is_some_and(|r| r.id == id) {
+                    self.bt_ask = None;
+                }
                 Some(PopupKind::Bluetooth)
             }
             E::Audio(a) => {
@@ -729,9 +797,15 @@ impl Panel {
                 self.refresh_tray(s);
                 None
             }
-            E::ActionFinished { result: Err(e), .. } => {
-                tracing::warn!(error = %e, "system action failed");
-                None
+            E::ActionFinished { id, result } => {
+                if let Err(e) = &result {
+                    tracing::warn!(error = %e, "system action failed");
+                }
+                let job = self.bt_job.as_mut().filter(|j| j.id == Some(id));
+                job.is_some().then(|| {
+                    self.bluetooth_done(result.is_ok());
+                    PopupKind::Bluetooth
+                })
             }
             _ => None,
         };
@@ -740,6 +814,7 @@ impl Panel {
             if self.popup.as_ref().is_some_and(|p| p.kind == kind) {
                 self.update_popup(s);
             }
+            self.sync_discovery();
         }
     }
 
@@ -758,7 +833,7 @@ impl Panel {
         self.power = power;
         self.network = network;
         self.audio = audio;
-        self.bluetooth = bluetooth;
+        self.set_bluetooth(bluetooth);
         self.backlight = backlight;
         self.tray = tray;
         self.refresh_status(s);
@@ -858,7 +933,6 @@ impl Panel {
         if let Some(p) = &self.popup {
             if !app.contains(p.root) {
                 self.popup = None;
-                self.wifi_password = None;
                 changed = true;
             }
         }
@@ -868,8 +942,7 @@ impl Panel {
             }
         }
         if changed {
-            self.refresh_status(s);
-            self.set_clock_open(s, false);
+            self.popup_closed(s);
         }
     }
 
@@ -882,7 +955,7 @@ impl Panel {
         let clock = bar.clock;
         let tray = bar.tray_buttons.clone();
         if let Some(popup) = &self.popup {
-            if let Some(cmd) = popup.cmds.get(&a.source).cloned() {
+            if let Some(cmd) = popup.filled.cmds.get(&a.source).cloned() {
                 self.popup_command(s, cmd, a.kind);
                 return;
             }
@@ -1038,12 +1111,10 @@ impl Panel {
         pos: Point,
         owner: MenuOwner,
     ) {
+        self.close_popup(s);
         let Some(app) = s.app(SurfaceId::Panel) else {
             return;
         };
-        if let Some(p) = self.popup.take() {
-            app.remove(p.root);
-        }
         let bar_top = app.size().h - BAR_HEIGHT;
         let id = app.open_popup(
             Menu::new(items),
@@ -1079,6 +1150,29 @@ impl Panel {
         }
     }
 
+    fn popup_widget(&self, want: impl Fn(&Cmd) -> bool) -> Option<WidgetId> {
+        let cmds = &self.popup.as_ref()?.filled.cmds;
+        cmds.iter().find(|(_, c)| want(c)).map(|(id, _)| *id)
+    }
+
+    /// The first slider of the open popup.
+    pub fn level_slider(&self) -> Option<WidgetId> {
+        Some(self.popup.as_ref()?.filled.levels.first()?.slider)
+    }
+
+    /// The row of a device in the open Bluetooth popup.
+    pub fn bluetooth_row_of(&self, device: &str) -> Option<WidgetId> {
+        self.popup_widget(|c| match c {
+            Cmd::BtDevice { path, .. } | Cmd::BtPair(path) => path == device,
+            _ => false,
+        })
+    }
+
+    /// The button that answers the pairing agent.
+    pub fn bluetooth_answer_button(&self, yes: bool) -> Option<WidgetId> {
+        self.popup_widget(|c| *c == Cmd::BtAnswer(yes))
+    }
+
     pub fn popup_kind(&self) -> Option<PopupKind> {
         self.popup.as_ref().map(|p| p.kind)
     }
@@ -1097,7 +1191,17 @@ impl Panel {
                 app.remove(p.root);
             }
         }
+        self.popup_closed(s);
+    }
+
+    /// The popup is gone: forget its questions and release its button.
+    fn popup_closed(&mut self, s: &mut dyn Surfaces) {
         self.wifi_password = None;
+        self.bluetooth_answer(false);
+        if self.bt_job.as_ref().is_some_and(|j| j.failed) {
+            self.bt_job = None;
+        }
+        self.sync_discovery();
         self.refresh_status(s);
         self.set_clock_open(s, false);
     }
@@ -1118,6 +1222,7 @@ impl Panel {
         if s.is_shown(SurfaceId::StartMenu) {
             self.close_start(s);
         }
+        self.close_popup(s);
         let anchor = self.bar.as_ref().and_then(|b| {
             if kind == PopupKind::Clock {
                 Some(b.clock)
@@ -1135,9 +1240,6 @@ impl Panel {
         let Some(app) = s.app(SurfaceId::Panel) else {
             return;
         };
-        if let Some(p) = self.popup.take() {
-            app.remove(p.root);
-        }
         if let Some((m, _)) = self.menu.take() {
             app.remove(m);
         }
@@ -1156,22 +1258,287 @@ impl Panel {
             kind,
             root,
             content,
-            cmds: HashMap::new(),
+            filled: Filled::default(),
+            shape: None,
         });
         self.fill_popup(s);
+        self.sync_discovery();
         if kind == PopupKind::Clock {
             self.set_clock_open(s, true);
         }
         self.refresh_status(s);
     }
 
-    /// Rebuild the content of the open popup from the models.
+    /// Everything the content of a popup shows except the levels of its
+    /// sliders; while it stays the same only those are updated. `None` for
+    /// popups that are built again on every change.
+    fn popup_shape(&self, kind: PopupKind) -> Option<String> {
+        match kind {
+            PopupKind::Volume => {
+                let a = &self.audio;
+                let out = a.output().map(|d| &d.description);
+                let inp = a.input().map(|d| &d.description);
+                let sinks: Vec<_> = a
+                    .sinks
+                    .iter()
+                    .map(|d| (&d.name, &d.description, d.is_default))
+                    .collect();
+                Some(format!("{out:?} {inp:?} {sinks:?}"))
+            }
+            PopupKind::Battery => {
+                let p = &self.power;
+                let b = p.battery.as_ref().map(|b| {
+                    (
+                        b.percentage.round(),
+                        b.state,
+                        b.time_to_empty.map(status::duration_text),
+                        b.time_to_full.map(status::duration_text),
+                    )
+                });
+                let light = self.backlight.primary().map(|d| &d.name);
+                Some(format!(
+                    "{b:?} {} {:?} {:?} {:?} {:?} {light:?} {:?}",
+                    p.on_battery,
+                    p.upower,
+                    p.profiles,
+                    p.active_profile,
+                    p.available_profiles,
+                    self.backlight.available,
+                ))
+            }
+            PopupKind::Bluetooth => {
+                let b = &self.bluetooth;
+                let devices: Vec<_> = b
+                    .devices
+                    .iter()
+                    .filter(|d| d.paired)
+                    .chain(nearby(b))
+                    .map(|d| (&d.path, &d.name, &d.icon, d.paired, d.connected, d.battery))
+                    .collect();
+                let on = b.adapters.first().map(|a| (&a.path, a.powered));
+                Some(format!(
+                    "{on:?} {devices:?} {:?} {:?}",
+                    self.bt_job, self.bt_ask
+                ))
+            }
+            PopupKind::Network => {
+                let n = &self.network;
+                let nets: Vec<_> = n
+                    .wifi_networks()
+                    .into_iter()
+                    .map(|w| {
+                        let ap = w.access_point;
+                        let level = ap.strength / 10;
+                        (ap.path, ap.ssid, ap.security, ap.connected, ap.known, level)
+                    })
+                    .collect();
+                let devices: Vec<_> = n
+                    .devices
+                    .iter()
+                    .map(|d| (&d.path, d.managed, &d.active_connection, &d.ip4))
+                    .collect();
+                Some(format!(
+                    "{:?} {:?} {:?} {:?} {} {} {nets:?} {devices:?} {:?}",
+                    n.available,
+                    n.state,
+                    n.connectivity,
+                    n.primary_connection,
+                    n.wireless_enabled,
+                    n.airplane_mode(),
+                    self.wifi_password,
+                ))
+            }
+            PopupKind::Layout | PopupKind::Bell | PopupKind::Clock => None,
+        }
+    }
+
+    /// Bring the sliders of the open popup up to date. Returns whether the
+    /// pointer holds one of them.
+    fn refresh_levels(&self, s: &mut dyn Surfaces) -> bool {
+        let (Some(p), Some(app)) = (&self.popup, s.app(SurfaceId::Panel)) else {
+            return false;
+        };
+        let mut held = false;
+        for l in &p.filled.levels {
+            if app
+                .widget::<Slider>(l.slider)
+                .is_some_and(Slider::is_dragging)
+            {
+                held = true;
+                continue;
+            }
+            let (value, mute) = match &l.cmd {
+                Cmd::OutVolume => match self.audio.output() {
+                    Some(d) => (
+                        d.volume.min(1.0),
+                        Some((d.muted, status::volume_icon(d.volume, d.muted))),
+                    ),
+                    None => continue,
+                },
+                Cmd::InVolume => match self.audio.input() {
+                    Some(d) => (
+                        d.volume.min(1.0),
+                        Some((d.muted, status::microphone_icon(d.muted))),
+                    ),
+                    None => continue,
+                },
+                _ => match self.backlight.primary() {
+                    Some(d) => (d.fraction(), None),
+                    None => continue,
+                },
+            };
+            app.with_widget::<Slider, _>(l.slider, |w, cx| {
+                w.set_value(cx, (value * 100.0).round());
+            });
+            app.with_widget::<Label, _>(l.percent, |w, cx| {
+                w.set_text(cx, &status::percent(value));
+            });
+            if let (Some(id), Some((muted, icon))) = (l.mute, mute) {
+                app.with_widget::<Button, _>(id, |w, cx| {
+                    w.set_checked(cx, muted);
+                    w.set_icon(cx, icon);
+                });
+            }
+        }
+        held
+    }
+
+    /// The thumb of a slider moved: its number follows at once, not when
+    /// the service reports the change.
+    fn show_level(&self, s: &mut dyn Surfaces, cmd: &Cmd, percent: f64) {
+        let level = self
+            .popup
+            .as_ref()
+            .and_then(|p| p.filled.levels.iter().find(|l| l.cmd == *cmd));
+        if let (Some(l), Some(app)) = (level, s.app(SurfaceId::Panel)) {
+            app.with_widget::<Label, _>(l.percent, |w, cx| {
+                w.set_text(cx, &status::percent(percent / 100.0));
+            });
+        }
+    }
+
+    // --- bluetooth ----------------------------------------------------------
+
+    fn set_bluetooth(&mut self, b: BluetoothState) {
+        if b.available.is_available() && !self.bluetooth.available.is_available() {
+            self.backend.system(SystemCommand::BluetoothAgent);
+        }
+        self.bluetooth = b;
+        // A code to type on the device has done its work once it is paired.
+        let paired = self.bt_ask.as_ref().is_some_and(|r| {
+            let d = self.bluetooth.devices.iter().find(|d| d.path == r.device);
+            shows_code(&r.kind) && d.is_none_or(|d| d.paired)
+        });
+        if paired {
+            self.bt_ask = None;
+        }
+    }
+
+    /// Search for devices exactly while the Bluetooth popup is open.
+    fn sync_discovery(&mut self) {
+        let adapter = self.bluetooth.adapters.first().filter(|a| a.powered);
+        let on = adapter.map(|a| a.path.clone());
+        let open = self
+            .popup
+            .as_ref()
+            .is_some_and(|p| p.kind == PopupKind::Bluetooth);
+        let want = on.clone().filter(|_| open);
+        if want == self.discovering {
+            return;
+        }
+        // An adapter that was switched off has stopped by itself.
+        if let Some(adapter) = self.discovering.take().filter(|a| on.as_ref() == Some(a)) {
+            self.backend
+                .system(SystemCommand::BluetoothDiscovery { adapter, on: false });
+        }
+        if let Some(adapter) = want {
+            self.backend.system(SystemCommand::BluetoothDiscovery {
+                adapter: adapter.clone(),
+                on: true,
+            });
+            self.discovering = Some(adapter);
+        }
+    }
+
+    fn bluetooth_done(&mut self, ok: bool) {
+        let Some(job) = &mut self.bt_job else {
+            return;
+        };
+        if self.bt_ask.as_ref().is_some_and(|r| r.device == job.device) {
+            self.bt_ask = None;
+        }
+        if ok {
+            self.bt_job = None;
+        } else {
+            job.failed = true;
+        }
+    }
+
+    /// The pairing agent has a question or a code to show.
+    fn bluetooth_asks(&mut self, s: &mut dyn Surfaces, mut r: AgentRequest) {
+        if self.popup_kind() != Some(PopupKind::Bluetooth) {
+            self.open_popup(s, PopupKind::Bluetooth);
+        }
+        if r.device_name.is_empty() {
+            let known = self.bluetooth.devices.iter().find(|d| d.path == r.device);
+            r.device_name = known.map(|d| d.name.clone()).unwrap_or_default();
+        }
+        let id = r.id;
+        let shows = shows_code(&r.kind);
+        self.bluetooth_answer(false);
+        self.bt_code.clear();
+        self.bt_ask = Some(r);
+        if self.popup_kind() != Some(PopupKind::Bluetooth) {
+            // Nowhere to ask.
+            self.bluetooth_answer(false);
+            return;
+        }
+        if shows {
+            self.backend.system(SystemCommand::BluetoothReply {
+                id,
+                reply: AgentReply::Accept,
+            });
+        }
+        self.update_popup(s);
+    }
+
+    /// Answer the open question of the agent, if there is one.
+    fn bluetooth_answer(&mut self, yes: bool) {
+        let Some(r) = self.bt_ask.take() else {
+            return;
+        };
+        let code = std::mem::take(&mut self.bt_code);
+        let reply = match &r.kind {
+            k if shows_code(k) => return,
+            _ if !yes => AgentReply::Reject,
+            AgentRequestKind::PinCode => AgentReply::Pin(code),
+            AgentRequestKind::Passkey => match code.trim().parse() {
+                Ok(n) => AgentReply::Passkey(n),
+                Err(_) => AgentReply::Reject,
+            },
+            _ => AgentReply::Accept,
+        };
+        self.backend
+            .system(SystemCommand::BluetoothReply { id: r.id, reply });
+    }
+
+    /// Bring the open popup up to date with the models.
     fn update_popup(&mut self, s: &mut dyn Surfaces) {
+        let held = self.refresh_levels(s);
+        let Some(kind) = self.popup_kind() else {
+            return;
+        };
+        let shape = self.popup_shape(kind);
         let Some(p) = &mut self.popup else {
             return;
         };
+        // Building the content again would take a slider out of the hand;
+        // the shape stays the old one, so the next change catches up.
+        if held || (shape.is_some() && p.shape == shape) {
+            return;
+        }
         let content = p.content;
-        p.cmds.clear();
+        p.filled = Filled::default();
         let Some(app) = s.app(SurfaceId::Panel) else {
             return;
         };
@@ -1189,21 +1556,23 @@ impl Panel {
         let Some(content) = self.popup.as_ref().map(|p| p.content) else {
             return;
         };
-        let mut cmds = HashMap::new();
+        let mut filled = Filled::default();
         let Some(app) = s.app(SurfaceId::Panel) else {
             return;
         };
         match kind {
-            PopupKind::Network => self.fill_network(app, content, &mut cmds),
-            PopupKind::Volume => self.fill_volume(app, content, &mut cmds),
-            PopupKind::Battery => self.fill_battery(app, content, &mut cmds),
-            PopupKind::Bluetooth => self.fill_bluetooth(app, content, &mut cmds),
+            PopupKind::Network => self.fill_network(app, content, &mut filled.cmds),
+            PopupKind::Volume => self.fill_volume(app, content, &mut filled),
+            PopupKind::Battery => self.fill_battery(app, content, &mut filled),
+            PopupKind::Bluetooth => self.fill_bluetooth(app, content, &mut filled.cmds),
             PopupKind::Layout => self.fill_layout(app, content),
-            PopupKind::Bell => self.fill_bell(app, content, &mut cmds),
-            PopupKind::Clock => self.fill_clock(app, content, &mut cmds),
+            PopupKind::Bell => self.fill_bell(app, content, &mut filled.cmds),
+            PopupKind::Clock => self.fill_clock(app, content, &mut filled.cmds),
         }
+        let shape = self.popup_shape(kind);
         if let Some(p) = &mut self.popup {
-            p.cmds = cmds;
+            p.filled = filled;
+            p.shape = shape;
         }
     }
 
@@ -1212,7 +1581,7 @@ impl Panel {
     }
 
     fn section(app: &mut App, parent: WidgetId, title: &str) {
-        app.add_child(parent, ListRow::new(RowStyle::Header, title));
+        app.add_child(parent, ListRow::new(RowStyle::Header, title).flush());
     }
 
     fn fill_network(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
@@ -1232,32 +1601,32 @@ impl Panel {
         }
         let air = app.add_child(row, Switch::new("Flugmodus").on(n.airplane_mode()));
         cmds.insert(air, Cmd::Airplane);
-        if let Some(ind) = status::network(n) {
-            let r = app.add_child(
+        // The list below marks the connected network itself.
+        let listed = n.wireless_enabled
+            && wifi_dev.is_some_and(|d| d.managed)
+            && n.wifi_networks().iter().any(|w| w.access_point.connected);
+        if let Some(ind) = status::network(n).filter(|i| !listed || i.icon.contains("wired")) {
+            app.add_child(
                 content,
                 ListRow::new(RowStyle::Entry, &ind.tooltip)
                     .icon(IconRef::Named(ind.icon))
                     .current(true),
             );
-            let _ = r;
         }
         match wifi_dev {
             Some(d) if !d.managed => {
                 Self::dim(
                     app,
                     content,
-                    &format!(
-                        "Das WLAN-Gerät {} wird nicht von NetworkManager verwaltet; Netze lassen sich hier nicht wählen.",
-                        d.interface
-                    ),
+                    "NetworkManager verwaltet dieses WLAN nicht. Netze lassen sich hier deshalb nicht wählen.",
                 );
             }
             Some(d) if n.wireless_enabled => {
                 let head =
                     app.add_child(content, Flex::row().spacing(8.0).cross(CrossAlign::Center));
                 app.add_child(head, Label::new("Verfügbare Netze").style(LabelStyle::Bold));
-                let sp = app.add_child(head, Spacer::flexible());
-                let _ = sp;
+                let gap = app.add_child(head, Spacer::flexible());
+                app.update_props(gap, |p| p.flex = 1.0);
                 let scan = app.add_child(head, Button::tool("view-refresh").kind(ButtonKind::Tool));
                 app.update_props(scan, |p| p.tooltip = Some("Neu suchen".into()));
                 cmds.insert(scan, Cmd::Scan(d.path.clone()));
@@ -1339,7 +1708,8 @@ impl Panel {
         tip: &str,
         value: f64,
         muted: Option<bool>,
-    ) -> (WidgetId, WidgetId) {
+        cmd: Cmd,
+    ) -> Level {
         let row = app.add_child(parent, Flex::row().spacing(8.0).cross(CrossAlign::Center));
         let mute = match muted {
             Some(m) => {
@@ -1348,9 +1718,12 @@ impl Panel {
                     Button::tool(icon).kind(ButtonKind::ToolToggle).checked(m),
                 );
                 app.update_props(b, |p| p.tooltip = Some(tip.to_owned()));
-                b
+                Some(b)
             }
-            None => app.add_child(row, Image::icon(icon, 24.0)),
+            None => {
+                app.add_child(row, Image::icon(icon, 24.0));
+                None
+            }
         };
         let slider = app.add_child(
             row,
@@ -1359,57 +1732,57 @@ impl Panel {
         app.update_props(slider, |p| p.flex = 1.0);
         let pct = app.add_child(row, Label::new(&status::percent(value)));
         app.update_props(pct, |p| p.min = Size::new(44.0, 0.0));
-        (mute, slider)
+        Level {
+            cmd,
+            slider,
+            percent: pct,
+            mute,
+        }
     }
 
-    fn fill_volume(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+    fn fill_volume(&self, app: &mut App, content: WidgetId, filled: &mut Filled) {
         let a = &self.audio;
         let Some(out) = a.output() else {
             Self::dim(app, content, "Kein Soundserver verfügbar.");
             return;
         };
         Self::section(app, content, "Ausgabe");
-        let (mute, slider) = Self::slider_row(
+        let level = Self::slider_row(
             app,
             content,
             status::volume_icon(out.volume, out.muted),
             "Stumm",
             out.volume.min(1.0),
             Some(out.muted),
+            Cmd::OutVolume,
         );
-        cmds.insert(mute, Cmd::OutMute);
-        cmds.insert(slider, Cmd::OutVolume);
+        filled.add_level(level, Some(Cmd::OutMute));
         if a.sinks.len() > 1 {
             let names: Vec<String> = a.sinks.iter().map(|d| d.name.clone()).collect();
             let labels: Vec<String> = a.sinks.iter().map(|d| d.description.clone()).collect();
             let sel = a.sinks.iter().position(|d| d.is_default).unwrap_or(0);
             let combo = app.add_child(content, ComboBox::new(&labels).selected(sel).width(296.0));
-            cmds.insert(combo, Cmd::OutDevice(names));
+            filled.cmds.insert(combo, Cmd::OutDevice(names));
         } else {
             Self::dim(app, content, &out.description);
         }
         if let Some(inp) = a.input() {
             Self::section(app, content, "Eingabe");
-            let icon = if inp.muted {
-                "microphone-sensitivity-muted"
-            } else {
-                "microphone-sensitivity-high"
-            };
-            let (mute, slider) = Self::slider_row(
+            let level = Self::slider_row(
                 app,
                 content,
-                icon,
+                status::microphone_icon(inp.muted),
                 "Mikrofon stumm",
                 inp.volume.min(1.0),
                 Some(inp.muted),
+                Cmd::InVolume,
             );
-            cmds.insert(mute, Cmd::InMute);
-            cmds.insert(slider, Cmd::InVolume);
+            filled.add_level(level, Some(Cmd::InMute));
             Self::dim(app, content, &inp.description);
         }
     }
 
-    fn fill_battery(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
+    fn fill_battery(&self, app: &mut App, content: WidgetId, filled: &mut Filled) {
         let p = &self.power;
         if let Some(b) = p.battery.as_ref().filter(|_| p.upower.is_available()) {
             let row = app.add_child(content, Flex::row().spacing(12.0).cross(CrossAlign::Center));
@@ -1450,7 +1823,7 @@ impl Panel {
                 .and_then(|a| p.available_profiles.iter().position(|x| x == a))
                 .unwrap_or(0);
             let combo = app.add_child(content, ComboBox::new(&labels).selected(sel).width(276.0));
-            cmds.insert(combo, Cmd::Profile(names));
+            filled.cmds.insert(combo, Cmd::Profile(names));
         }
         if let Some(dev) = self
             .backlight
@@ -1458,9 +1831,16 @@ impl Panel {
             .filter(|_| self.backlight.available.is_available())
         {
             Self::section(app, content, "Helligkeit");
-            let (_, slider) =
-                Self::slider_row(app, content, "display-brightness", "", dev.fraction(), None);
-            cmds.insert(slider, Cmd::Brightness);
+            let level = Self::slider_row(
+                app,
+                content,
+                "display-brightness",
+                "",
+                dev.fraction(),
+                None,
+                Cmd::Brightness,
+            );
+            filled.add_level(level, None);
         }
     }
 
@@ -1475,37 +1855,137 @@ impl Panel {
         if !adapter.powered {
             return;
         }
-        let paired: Vec<_> = b.devices.iter().filter(|d| d.paired).collect();
-        Self::section(app, content, "Geräte");
-        if paired.is_empty() {
-            Self::dim(app, content, "Keine gekoppelten Geräte.");
+        if let Some(r) = &self.bt_ask {
+            self.fill_pairing(app, content, cmds, r);
         }
-        for d in paired {
-            let sub = match (d.connected, d.battery) {
-                (true, Some(b)) => format!("Verbunden, Akku {b} %"),
-                (true, None) => "Verbunden".into(),
-                (false, _) => "Nicht verbunden".into(),
-            };
-            let icon = if d.icon.is_empty() {
-                "bluetooth"
-            } else {
-                d.icon.as_str()
-            };
-            let id = app.add_child(
-                content,
-                ListRow::new(RowStyle::Entry, &d.name)
-                    .icon(IconRef::named(icon))
-                    .subtitle(&sub)
-                    .current(d.connected),
-            );
-            cmds.insert(
-                id,
-                Cmd::BtDevice {
+        let paired: Vec<_> = b.devices.iter().filter(|d| d.paired).collect();
+        if !paired.is_empty() {
+            Self::section(app, content, "Gekoppelt");
+            let list = app.add_child(content, Flex::column().spacing(2.0));
+            for d in paired {
+                let state = match (d.connected, d.battery) {
+                    (true, Some(b)) => format!("Verbunden, Akku {b} %"),
+                    (true, None) => "Verbunden".into(),
+                    (false, _) => "Nicht verbunden".into(),
+                };
+                let cmd = Cmd::BtDevice {
                     path: d.path.clone(),
                     connected: d.connected,
-                },
-            );
+                };
+                cmds.insert(self.bluetooth_row(app, list, d, &state), cmd);
+            }
         }
+        Self::section(app, content, "In der Nähe");
+        let found = nearby(b);
+        if found.is_empty() {
+            Self::dim(app, content, "Geräte werden gesucht …");
+            return;
+        }
+        let height = (found.len() as f32 * 42.0 - 2.0).min(NEARBY_HEIGHT);
+        let scroll = app.add_child(content, ScrollColumn::new());
+        app.update_props(scroll, |p| p.max = Size::new(f32::INFINITY, height));
+        let list = app.add_child(scroll, Flex::column().spacing(2.0));
+        for d in found {
+            let id = self.bluetooth_row(app, list, d, "Zum Koppeln anklicken");
+            cmds.insert(id, Cmd::BtPair(d.path.clone()));
+        }
+    }
+
+    /// A device with its state or what is being done with it.
+    fn bluetooth_row(&self, app: &mut App, list: WidgetId, d: &BtDevice, state: &str) -> WidgetId {
+        let job = self.bt_job.as_ref().filter(|j| j.device == d.path);
+        let sub = match job.map(|j| (j.pairing, j.failed)) {
+            Some((true, false)) => "Wird gekoppelt …",
+            Some((true, true)) => "Koppeln fehlgeschlagen",
+            Some((false, false)) => "Wird verbunden …",
+            Some((false, true)) => "Verbinden fehlgeschlagen",
+            None => state,
+        };
+        let icon = if d.icon.is_empty() {
+            "bluetooth"
+        } else {
+            d.icon.as_str()
+        };
+        app.add_child(
+            list,
+            ListRow::new(RowStyle::Entry, &d.name)
+                .icon(IconRef::named(icon))
+                .subtitle(sub)
+                .current(d.connected),
+        )
+    }
+
+    /// The question of the pairing agent, above the devices.
+    fn fill_pairing(
+        &self,
+        app: &mut App,
+        content: WidgetId,
+        cmds: &mut HashMap<WidgetId, Cmd>,
+        r: &AgentRequest,
+    ) {
+        let name = if r.device_name.is_empty() {
+            "Das Gerät"
+        } else {
+            r.device_name.as_str()
+        };
+        let (text, code, yes) = match &r.kind {
+            AgentRequestKind::Confirm(n) => (
+                format!("{name}: Steht dort derselbe Code?"),
+                Some(format!("{n:06}")),
+                Some("Koppeln"),
+            ),
+            AgentRequestKind::DisplayPinCode(pin) => (
+                format!("{name}: Diesen Code dort eingeben."),
+                Some(pin.clone()),
+                None,
+            ),
+            AgentRequestKind::DisplayPasskey { passkey, .. } => (
+                format!("{name}: Diesen Code dort eingeben."),
+                Some(format!("{passkey:06}")),
+                None,
+            ),
+            AgentRequestKind::PinCode | AgentRequestKind::Passkey => (
+                format!("{name} verlangt einen Code."),
+                None,
+                Some("Koppeln"),
+            ),
+            AgentRequestKind::Authorize | AgentRequestKind::AuthorizeService(_) => (
+                format!("{name} möchte sich verbinden."),
+                None,
+                Some("Erlauben"),
+            ),
+        };
+        Self::section(app, content, "Koppeln");
+        app.add_child(content, Label::paragraph(&text));
+        if let Some(code) = code {
+            app.add_child(content, Label::new(&code).style(LabelStyle::Heading));
+        }
+        if matches!(
+            r.kind,
+            AgentRequestKind::PinCode | AgentRequestKind::Passkey
+        ) {
+            let field = app.add_child(
+                content,
+                TextField::new(&self.bt_code)
+                    .placeholder("Code")
+                    .width(180.0),
+            );
+            cmds.insert(field, Cmd::BtCode);
+            app.set_focus(Some(field));
+        }
+        let Some(yes) = yes else {
+            return;
+        };
+        let row = app.add_child(
+            content,
+            Flex::row()
+                .spacing(8.0)
+                .main(pinkstar_kit::layout::MainAlign::End),
+        );
+        let no = app.add_child(row, Button::new("Ablehnen"));
+        cmds.insert(no, Cmd::BtAnswer(false));
+        let ok = app.add_child(row, Button::new(yes).kind(ButtonKind::Default));
+        cmds.insert(ok, Cmd::BtAnswer(true));
     }
 
     fn fill_layout(&self, app: &mut App, content: WidgetId) {
@@ -1593,13 +2073,13 @@ impl Panel {
     fn popup_command(&mut self, s: &mut dyn Surfaces, cmd: Cmd, kind: ActionKind) {
         match (cmd, kind) {
             (Cmd::WifiSwitch, ActionKind::Toggled(on)) => {
-                self.backend.system(SystemCommand::Wireless(on))
+                self.backend.system(SystemCommand::Wireless(on));
             }
             (Cmd::Airplane, ActionKind::Toggled(on)) => {
-                self.backend.system(SystemCommand::Airplane(on))
+                self.backend.system(SystemCommand::Airplane(on));
             }
             (Cmd::Scan(device), ActionKind::Clicked) => {
-                self.backend.system(SystemCommand::ScanWifi { device })
+                self.backend.system(SystemCommand::ScanWifi { device });
             }
             (
                 Cmd::Wifi {
@@ -1639,17 +2119,19 @@ impl Panel {
                 }
             }
             (Cmd::OutVolume, ActionKind::ValueChanged(v)) => {
+                self.show_level(s, &Cmd::OutVolume, v);
                 self.backend.notify(NotifyCommand::QuietOsd);
                 self.backend.system(SystemCommand::OutputVolume(v / 100.0));
             }
             (Cmd::OutMute, ActionKind::Toggled(m)) => {
-                self.backend.system(SystemCommand::OutputMute(m))
+                self.backend.system(SystemCommand::OutputMute(m));
             }
             (Cmd::InVolume, ActionKind::ValueChanged(v)) => {
+                self.show_level(s, &Cmd::InVolume, v);
                 self.backend.system(SystemCommand::InputVolume(v / 100.0));
             }
             (Cmd::InMute, ActionKind::Toggled(m)) => {
-                self.backend.system(SystemCommand::InputMute(m))
+                self.backend.system(SystemCommand::InputMute(m));
             }
             (Cmd::OutDevice(names), ActionKind::Selected(Some(i))) => {
                 if let Some(n) = names.get(i) {
@@ -1662,6 +2144,7 @@ impl Panel {
                 }
             }
             (Cmd::Brightness, ActionKind::ValueChanged(v)) => {
+                self.show_level(s, &Cmd::Brightness, v.max(1.0));
                 self.backend.notify(NotifyCommand::QuietOsd);
                 self.backend
                     .system(SystemCommand::Brightness((v / 100.0).max(0.01)));
@@ -1671,10 +2154,44 @@ impl Panel {
                     .system(SystemCommand::Bluetooth { adapter, on });
             }
             (Cmd::BtDevice { path, connected }, ActionKind::Clicked) => {
-                self.backend.system(SystemCommand::BluetoothDevice {
-                    device: path,
+                if self.bt_job.as_ref().is_some_and(|j| !j.failed) {
+                    return;
+                }
+                let id = self.backend.system(SystemCommand::BluetoothDevice {
+                    device: path.clone(),
                     connect: !connected,
                 });
+                self.bt_job = (!connected).then_some(BtJob {
+                    device: path,
+                    id,
+                    pairing: false,
+                    failed: false,
+                });
+                self.update_popup(s);
+            }
+            (Cmd::BtPair(path), ActionKind::Clicked) => {
+                if self.bt_job.as_ref().is_some_and(|j| !j.failed) {
+                    return;
+                }
+                let id = self.backend.system(SystemCommand::BluetoothPair {
+                    device: path.clone(),
+                });
+                self.bt_job = Some(BtJob {
+                    device: path,
+                    id,
+                    pairing: true,
+                    failed: false,
+                });
+                self.update_popup(s);
+            }
+            (Cmd::BtCode, ActionKind::TextChanged(t)) => self.bt_code = t,
+            (Cmd::BtCode, ActionKind::Submitted(_)) => {
+                self.bluetooth_answer(true);
+                self.update_popup(s);
+            }
+            (Cmd::BtAnswer(yes), ActionKind::Clicked) => {
+                self.bluetooth_answer(yes);
+                self.update_popup(s);
             }
             (Cmd::Dnd, ActionKind::Toggled(on)) => {
                 self.backend.notify(NotifyCommand::DoNotDisturb(on))
@@ -1696,6 +2213,7 @@ impl Panel {
                 };
                 if let (Some(grid), Some(p)) = (grid, &self.popup) {
                     let cal = p
+                        .filled
                         .cmds
                         .iter()
                         .find(|(_, c)| **c == Cmd::Calendar)
@@ -2412,6 +2930,24 @@ pub fn settings_entry(entries: &[DesktopEntry]) -> Option<&DesktopEntry> {
                 && !e.no_display
         })
     })
+}
+
+/// The agent only shows a code and waits for no answer.
+fn shows_code(kind: &AgentRequestKind) -> bool {
+    matches!(
+        kind,
+        AgentRequestKind::DisplayPinCode(_) | AgentRequestKind::DisplayPasskey { .. }
+    )
+}
+
+impl Filled {
+    fn add_level(&mut self, level: Level, mute: Option<Cmd>) {
+        if let (Some(id), Some(cmd)) = (level.mute, mute) {
+            self.cmds.insert(id, cmd);
+        }
+        self.cmds.insert(level.slider, level.cmd.clone());
+        self.levels.push(level);
+    }
 }
 
 trait ChargingHint {

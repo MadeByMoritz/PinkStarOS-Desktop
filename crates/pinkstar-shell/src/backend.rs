@@ -5,6 +5,8 @@
 //! the [`Recorder`], which only writes the requests down, so nothing on the
 //! machine is ever switched, launched or shut down by them.
 
+use pinkstar_system::bluetooth::AgentReply;
+use pinkstar_system::ActionId;
 use pinkstar_xdg::DesktopEntry;
 
 use crate::model::start::Power;
@@ -35,6 +37,19 @@ pub enum SystemCommand {
     BluetoothDevice {
         device: String,
         connect: bool,
+    },
+    /// Become the agent BlueZ asks for codes while pairing.
+    BluetoothAgent,
+    BluetoothDiscovery {
+        adapter: String,
+        on: bool,
+    },
+    BluetoothPair {
+        device: String,
+    },
+    BluetoothReply {
+        id: u64,
+        reply: AgentReply,
     },
     PowerProfile(String),
     TrayActivate {
@@ -69,7 +84,9 @@ pub enum NotifyCommand {
 pub trait Backend {
     /// An IPC action of the compositor, e.g. `window 7 activate`.
     fn compositor(&mut self, action: &str);
-    fn system(&mut self, command: SystemCommand);
+    /// The id comes back in `Event::ActionFinished`, if the request has an
+    /// outcome.
+    fn system(&mut self, command: SystemCommand) -> Option<ActionId>;
     fn notify(&mut self, command: NotifyCommand);
     /// Start a program from its desktop entry, optionally one of its
     /// actions, with files or URIs.
@@ -100,8 +117,9 @@ impl Backend for Recorder {
         self.calls.push(format!("comp: {action}"));
     }
 
-    fn system(&mut self, command: SystemCommand) {
+    fn system(&mut self, command: SystemCommand) -> Option<ActionId> {
         self.calls.push(format!("system: {command:?}"));
+        None
     }
 
     fn notify(&mut self, command: NotifyCommand) {

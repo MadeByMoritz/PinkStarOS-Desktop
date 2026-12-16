@@ -123,7 +123,7 @@ pub fn network(state: &NetworkState) -> Option<Indicator> {
         };
         return Some(Indicator::new(
             icon,
-            format!("{kind} {} verbunden (ohne NetworkManager)", d.interface),
+            format!("{kind} verbunden ({})", d.interface),
         ));
     }
     if connecting {
@@ -181,6 +181,15 @@ pub fn volume_icon(volume: f64, muted: bool) -> &'static str {
         "audio-volume-high"
     } else {
         "audio-volume-overamplified"
+    }
+}
+
+/// Theme icon for the microphone.
+pub fn microphone_icon(muted: bool) -> &'static str {
+    if muted {
+        "microphone-sensitivity-muted"
+    } else {
+        "microphone-sensitivity-high"
     }
 }
 

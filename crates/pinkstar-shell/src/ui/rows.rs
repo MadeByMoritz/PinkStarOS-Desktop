@@ -55,6 +55,8 @@ pub struct ListRow {
     /// Marks the current choice (connected network, default device).
     current: bool,
     dimmed: bool,
+    /// A header without side padding, in line with controls around it.
+    flush: bool,
     press: Press,
 }
 
@@ -70,6 +72,7 @@ impl ListRow {
             selected: false,
             current: false,
             dimmed: false,
+            flush: false,
             press: Press::default(),
         }
     }
@@ -101,6 +104,11 @@ impl ListRow {
 
     pub fn dimmed(mut self, dimmed: bool) -> Self {
         self.dimmed = dimmed;
+        self
+    }
+
+    pub fn flush(mut self) -> Self {
+        self.flush = true;
         self
     }
 
@@ -141,12 +149,13 @@ impl Widget for ListRow {
                 weight: 700,
                 ..theme.fonts.small
             };
-            let tr = Rect::new(r.x + 8.0, r.y + 6.0, r.w - 16.0, r.h - 10.0);
+            let pad = if self.flush { 0.0 } else { 8.0 };
+            let tr = Rect::new(r.x + pad, r.y + 6.0, r.w - 2.0 * pad, r.h - 10.0);
             p.text(tr, &self.title, font, pal.text_dim, Align::Start);
             let tw = p.measure(&self.title, font).ceil();
             let lx = tr.x + tw + 8.0;
-            if lx < r.right() - 8.0 {
-                p.etched_h(lx, (tr.y + tr.h / 2.0).round(), r.right() - 8.0 - lx);
+            if lx < tr.right() {
+                p.etched_h(lx, (tr.y + tr.h / 2.0).round(), tr.right() - lx);
             }
             return;
         }

@@ -31,8 +31,9 @@ impl Backend for Shared {
     fn compositor(&mut self, action: &str) {
         self.0.borrow_mut().push(format!("comp: {action}"));
     }
-    fn system(&mut self, c: SystemCommand) {
+    fn system(&mut self, c: SystemCommand) -> Option<pinkstar_system::ActionId> {
         self.0.borrow_mut().push(format!("system: {c:?}"));
+        None
     }
     fn notify(&mut self, c: NotifyCommand) {
         self.0.borrow_mut().push(format!("notify: {c:?}"));
@@ -399,4 +400,148 @@ fn run_dialog_completes_and_starts() {
     );
     assert_eq!(r.log.take(), ["spawn: echo hallo"]);
     assert!(!r.h.is_shown(SurfaceId::Run));
+}
+
+fn with_backlight(value: u32) -> pinkstar_system::Event {
+    pinkstar_system::Event::Backlight(pinkstar_system::backlight::BacklightState {
+        available: pinkstar_system::Availability::Available,
+        devices: vec![pinkstar_system::backlight::BacklightDevice {
+            name: "panel".into(),
+            kind: pinkstar_system::backlight::BacklightKind::Raw,
+            brightness: value,
+            max_brightness: 100,
+        }],
+    })
+}
+
+/// Every step of a drag comes back as an event; the thumb stays in the hand.
+#[test]
+fn brightness_follows_the_whole_drag() {
+    let mut r = rig();
+    r.p.system_event(&mut r.h, with_backlight(50));
+    r.p.open_popup(&mut r.h, PopupKind::Battery);
+    r.h.render_all();
+    let row = r.p.level_slider().unwrap();
+    let rect = r.h.app(SurfaceId::Panel).unwrap().rect(row).unwrap();
+    let y = rect.y + rect.h / 2.0;
+    let t = r.later();
+    r.h.button(
+        Point::new(rect.x + rect.w * 0.5, y),
+        MouseButton::Left,
+        true,
+        t,
+    );
+    r.p.process(&mut r.h);
+    let mut last = 0.0;
+    for i in 1..=8 {
+        let t = r.later();
+        r.h.pointer(Point::new(rect.x + rect.w * (0.5 + 0.05 * i as f32), y), t);
+        r.p.process(&mut r.h);
+        let calls = r.log.take();
+        let call = calls.iter().find_map(|c| {
+            let v = c.strip_prefix("system: Brightness(")?;
+            v.trim_end_matches(')').parse::<f64>().ok()
+        });
+        let v = call.unwrap_or_else(|| panic!("step {i}: {calls:?}"));
+        assert!(v > last, "step {i}: {v} after {last}");
+        last = v;
+        r.p.system_event(&mut r.h, with_backlight((v * 100.0) as u32));
+    }
+    assert!(last > 0.85, "{last}");
+    assert_eq!(r.p.level_slider(), Some(row));
+}
+
+fn bluetooth(devices: &[(&str, &str, bool)]) -> pinkstar_system::bluetooth::BluetoothState {
+    use pinkstar_system::bluetooth::{Adapter, BluetoothState, Device, DeviceKind};
+    BluetoothState {
+        available: pinkstar_system::Availability::Available,
+        adapters: vec![Adapter {
+            path: "/hci0".into(),
+            powered: true,
+            ..Adapter::default()
+        }],
+        devices: devices
+            .iter()
+            .map(|(path, name, paired)| Device {
+                path: (*path).into(),
+                adapter: "/hci0".into(),
+                address: "AA:BB:CC:DD:EE:FF".into(),
+                name: (*name).into(),
+                icon: String::new(),
+                kind: DeviceKind::Other(String::new()),
+                paired: *paired,
+                trusted: false,
+                connected: false,
+                rssi: None,
+                battery: None,
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn bluetooth_popup_searches_pairs_and_asks() {
+    use pinkstar_system::bluetooth::{AgentRequest, AgentRequestKind, BluetoothEvent};
+    use pinkstar_system::Event as E;
+    let mut r = rig();
+    let devices = [
+        ("/a", "Maus", true),
+        ("/b", "Kopfhörer", false),
+        ("/c", "AA-BB-CC-DD-EE-FF", false),
+    ];
+    r.p.system_event(
+        &mut r.h,
+        E::Bluetooth(BluetoothEvent::Changed(bluetooth(&devices))),
+    );
+    assert_eq!(r.log.take(), ["system: BluetoothAgent"]);
+    r.p.open_popup(&mut r.h, PopupKind::Bluetooth);
+    r.h.render_all();
+    assert_eq!(
+        r.log.take(),
+        ["system: BluetoothDiscovery { adapter: \"/hci0\", on: true }"]
+    );
+    // A device without a name is not offered.
+    assert_eq!(r.p.bluetooth_row_of("/c"), None);
+    let at = r.center(SurfaceId::Panel, r.p.bluetooth_row_of("/b"));
+    r.click(at, MouseButton::Left);
+    assert_eq!(r.log.take(), ["system: BluetoothPair { device: \"/b\" }"]);
+    r.p.system_event(
+        &mut r.h,
+        E::Bluetooth(BluetoothEvent::AgentRequest(AgentRequest {
+            id: 7,
+            device: "/b".into(),
+            device_name: "Kopfhörer".into(),
+            kind: AgentRequestKind::Confirm(1234),
+        })),
+    );
+    r.h.render_all();
+    let yes = r.center(SurfaceId::Panel, r.p.bluetooth_answer_button(true));
+    r.click(yes, MouseButton::Left);
+    assert_eq!(
+        r.log.take(),
+        ["system: BluetoothReply { id: 7, reply: Accept }"]
+    );
+    // Closing the popup ends the search.
+    r.p.close_popup(&mut r.h);
+    assert_eq!(
+        r.log.take(),
+        ["system: BluetoothDiscovery { adapter: \"/hci0\", on: false }"]
+    );
+    // A question opens the popup; closing it says no.
+    r.p.system_event(
+        &mut r.h,
+        E::Bluetooth(BluetoothEvent::AgentRequest(AgentRequest {
+            id: 8,
+            device: "/b".into(),
+            device_name: String::new(),
+            kind: AgentRequestKind::Authorize,
+        })),
+    );
+    assert_eq!(r.p.popup_kind(), Some(PopupKind::Bluetooth));
+    r.log.take();
+    r.p.close_popup(&mut r.h);
+    assert!(r
+        .log
+        .take()
+        .contains(&"system: BluetoothReply { id: 8, reply: Reject }".to_owned()));
 }

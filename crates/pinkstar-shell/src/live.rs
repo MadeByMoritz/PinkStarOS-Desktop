@@ -14,7 +14,7 @@ use pinkstar_ipc::client::Client;
 use pinkstar_ipc::{Event, Request, StateData};
 use pinkstar_system::audio::Direction;
 use pinkstar_system::power::PowerProfile;
-use pinkstar_system::System;
+use pinkstar_system::{ActionId, System};
 use pinkstar_xdg::{DesktopEntry, Env, LaunchOptions};
 
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
@@ -178,10 +178,10 @@ impl Backend for LiveBackend {
         });
     }
 
-    fn system(&mut self, command: SystemCommand) {
+    fn system(&mut self, command: SystemCommand) -> Option<ActionId> {
         let s = &self.system;
         let audio = s.audio();
-        let _ = match command {
+        let id = match command {
             SystemCommand::OutputVolume(v) => {
                 // Turning the volume up means the user wants to hear it.
                 if v > 0.0 && audio.state().output().is_some_and(|o| o.muted) {
@@ -190,10 +190,10 @@ impl Backend for LiveBackend {
                 audio.set_output_volume(v)
             }
             SystemCommand::OutputMute(m) => audio.set_output_mute(m),
-            SystemCommand::InputVolume(v) => match audio.state().input() {
-                Some(d) => audio.set_volume(Direction::Input, d.index, v),
-                None => return,
-            },
+            SystemCommand::InputVolume(v) => {
+                let index = audio.state().input()?.index;
+                audio.set_volume(Direction::Input, index, v)
+            }
             SystemCommand::InputMute(m) => audio.set_input_mute(m),
             SystemCommand::DefaultOutput(name) => audio.set_default(Direction::Output, &name),
             SystemCommand::Wireless(on) => s.network().set_wireless_enabled(on),
@@ -212,6 +212,19 @@ impl Backend for LiveBackend {
                     s.bluetooth().disconnect(&device)
                 }
             }
+            SystemCommand::BluetoothAgent => s.bluetooth().register_agent(),
+            SystemCommand::BluetoothDiscovery { adapter, on } => {
+                if on {
+                    s.bluetooth().start_discovery(&adapter)
+                } else {
+                    s.bluetooth().stop_discovery(&adapter)
+                }
+            }
+            SystemCommand::BluetoothPair { device } => s.bluetooth().pair_and_connect(&device),
+            SystemCommand::BluetoothReply { id, reply } => {
+                s.bluetooth().agent_reply(id, reply);
+                return None;
+            }
             SystemCommand::PowerProfile(name) => {
                 s.power().set_profile(PowerProfile::from_name(&name))
             }
@@ -221,6 +234,7 @@ impl Backend for LiveBackend {
             SystemCommand::TrayScroll { key, delta } => s.tray().scroll(&key, delta, true),
             SystemCommand::TrayMenu { key, id } => s.tray().menu_clicked(&key, id),
         };
+        Some(id)
     }
 
     fn notify(&mut self, command: NotifyCommand) {

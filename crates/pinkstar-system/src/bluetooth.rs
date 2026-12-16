@@ -292,6 +292,24 @@ impl Bluetooth {
         self.call("bt-pair", device, DEVICE, "Pair")
     }
 
+    /// Pairs with a device, trusts it so it may come back on its own, and
+    /// connects it. The action succeeds once the device is paired: some
+    /// devices (phones) have nothing to connect to.
+    pub fn pair_and_connect(&self, device: &str) -> ActionId {
+        let conn = self.ctx.system();
+        let path = device.to_owned();
+        self.ctx.action("bt-pair-connect", async move {
+            let conn = conn.ok_or(Error::Unavailable)?;
+            dbus::call::<_, ()>(&conn, BLUEZ, &path, DEVICE, "Pair", &()).await?;
+            let yes = Variant::from(true);
+            dbus::set_property(&conn, BLUEZ, &path, DEVICE, "Trusted", yes, true).await?;
+            if let Err(e) = dbus::call::<_, ()>(&conn, BLUEZ, &path, DEVICE, "Connect", &()).await {
+                tracing::info!(error = %e, "paired device did not connect");
+            }
+            Ok(())
+        })
+    }
+
     /// Connects all profiles of a device.
     pub fn connect(&self, device: &str) -> ActionId {
         self.call("bt-connect", device, DEVICE, "Connect")

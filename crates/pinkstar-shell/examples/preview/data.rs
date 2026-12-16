@@ -305,6 +305,20 @@ pub fn demo_bluetooth() -> BluetoothState {
             ),
             dev("Maus", "input-mouse", BtKind::Mouse, false, None),
             dev("Telefon", "phone", BtKind::Phone, false, None),
+            BtDevice {
+                paired: false,
+                ..dev(
+                    "Lautsprecher Küche",
+                    "audio-speakers",
+                    BtKind::Audio,
+                    false,
+                    None,
+                )
+            },
+            BtDevice {
+                paired: false,
+                ..dev("Tastatur", "input-keyboard", BtKind::Keyboard, false, None)
+            },
         ],
     }
 }
