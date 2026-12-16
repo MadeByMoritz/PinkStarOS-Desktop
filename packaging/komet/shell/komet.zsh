@@ -42,7 +42,7 @@ setopt prompt_subst
     PROMPT="${start}${user}%n%b%f%k${dim}:${path}%~${sign} ${end}"
 }
 
-LS_COLORS='rs=0:fi=97:di=1;38;2;255;158;195:tw=1;38;2;255;158;195:ow=1;38;2;255;158;195:st=1;38;2;255;158;195:ln=36:mh=0:pi=33:so=35:do=35:bd=33;1:cd=33;1:or=1;31:mi=1;31:su=97;41:sg=30;43:ca=0:ex=1;32'
+LS_COLORS='rs=0:fi=97:di=1;38;2;255;196;211:tw=1;38;2;255;196;211:ow=1;38;2;255;196;211:st=1;38;2;255;196;211:ln=36:mh=0:pi=33:so=35:do=35:bd=33;1:cd=33;1:or=1;31:mi=1;31:su=97;41:sg=30;43:ca=0:ex=1;32'
 export LS_COLORS
 (( ${+aliases[ls]} )) || alias ls='ls --color=auto'
 (( ${+aliases[grep]} )) || alias grep='grep --color=auto'
