@@ -19,7 +19,7 @@ use crate::painter::{Painter, Resources};
 use crate::text::FontSpec;
 use crate::theme::Theme;
 use crate::widget::{
-    Action, ActionKind, CursorShape, DragPayload, FocusReason, PaintCx, Response, Widget,
+    Action, ActionKind, Copied, CursorShape, DragPayload, FocusReason, PaintCx, Response, Widget,
     WidgetEvent, WidgetId,
 };
 use crate::widgets::tooltip::{DragLabel, Tooltip};
@@ -202,6 +202,10 @@ pub(crate) struct Core {
     tooltip_pending: Option<(Instant, WidgetId)>,
     tooltip: Option<WidgetId>,
     clipboard: Option<String>,
+    /// File list on the clipboard, in the format it was offered in.
+    clipboard_files: Option<String>,
+    /// Formats besides text of what a widget copied, until it is offered.
+    clipboard_formats: Vec<(String, String)>,
     clipboard_dirty: bool,
     primary: Option<String>,
     primary_dirty: bool,
@@ -294,6 +298,8 @@ impl Core {
             tooltip_pending: None,
             tooltip: None,
             clipboard: None,
+            clipboard_files: None,
+            clipboard_formats: Vec::new(),
             clipboard_dirty: false,
             primary: None,
             primary_dirty: false,
@@ -566,6 +572,13 @@ impl Core {
         for s in self.layers.iter_mut().filter_map(|l| l.surface.as_mut()) {
             s.damage.add_all();
         }
+    }
+
+    fn copy(&mut self, data: Copied) {
+        self.clipboard_files = data.files().map(str::to_owned);
+        self.clipboard = Some(data.text);
+        self.clipboard_formats = data.formats;
+        self.clipboard_dirty = true;
     }
 
     fn invalidate_layout(&mut self) {
@@ -1687,12 +1700,22 @@ impl Cx<'_> {
     // --- clipboard and drag and drop -------------------------------------
 
     pub fn set_clipboard(&mut self, text: String) {
-        self.core.clipboard = Some(text);
-        self.core.clipboard_dirty = true;
+        self.core.copy(Copied::text(text));
+    }
+
+    /// Copy something that also exists in other formats than text, such as
+    /// files.
+    pub fn set_clipboard_data(&mut self, data: Copied) {
+        self.core.copy(data);
     }
 
     pub fn clipboard(&self) -> Option<String> {
         self.core.clipboard.clone()
+    }
+
+    /// The file list on the clipboard, see [`App::clipboard_files`].
+    pub fn clipboard_files(&self) -> Option<String> {
+        self.core.clipboard_files.clone()
     }
 
     /// Offer selected text as the primary selection.
@@ -2194,17 +2217,24 @@ impl App {
     /// Text copied by a widget since the last call, to offer as the
     /// selection of the seat.
     pub fn take_clipboard(&mut self) -> Option<String> {
+        self.take_copied().map(|c| c.text)
+    }
+
+    /// Like [`App::take_clipboard`], with every format of what was copied.
+    pub fn take_copied(&mut self) -> Option<Copied> {
         if !self.core.clipboard_dirty {
             return None;
         }
         self.core.clipboard_dirty = false;
-        self.core.clipboard.clone()
+        Some(Copied {
+            text: self.core.clipboard.clone()?,
+            formats: std::mem::take(&mut self.core.clipboard_formats),
+        })
     }
 
     /// Put text on the clipboard from application code (a Copy command).
     pub fn copy(&mut self, text: String) {
-        self.core.clipboard = Some(text);
-        self.core.clipboard_dirty = true;
+        self.core.copy(Copied::text(text));
     }
 
     /// Clipboard text as last offered by the seat, for a Paste command.
@@ -2216,6 +2246,18 @@ impl App {
     pub fn set_clipboard_contents(&mut self, text: Option<String>) {
         self.core.clipboard = text;
         self.core.clipboard_dirty = false;
+    }
+
+    /// The file list on the clipboard: the content of
+    /// `x-special/gnome-copied-files` when the source offers it (it tells a
+    /// cut from a copy), else of `text/uri-list`.
+    pub fn clipboard_files(&self) -> Option<String> {
+        self.core.clipboard_files.clone()
+    }
+
+    /// File list of the current selection of the seat, for pasting.
+    pub fn set_clipboard_files(&mut self, files: Option<String>) {
+        self.core.clipboard_files = files;
     }
 
     /// Text a widget selected since the last call, to offer as the primary

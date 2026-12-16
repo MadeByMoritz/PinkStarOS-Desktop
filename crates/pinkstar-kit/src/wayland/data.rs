@@ -43,7 +43,7 @@ use super::surface::Canvas;
 use super::{Runtime, Window};
 use crate::event::Event;
 use crate::geom::{IRect, Point};
-use crate::widget::{DragPayload, WidgetId};
+use crate::widget::{Copied, DragPayload, WidgetId, FILE_MIMES, URI_LIST_MIME as URI_LIST};
 use crate::App;
 
 /// Text formats in the order the kit prefers them when reading; it offers
@@ -58,7 +58,6 @@ const TEXT_MIMES: [&str; 5] = [
 /// The X11 format that is Latin-1 rather than UTF-8.
 const LATIN1_MIME: &str = "STRING";
 const TEXT_KIT_MIME: &str = "text/plain";
-const URI_LIST: &str = "text/uri-list";
 /// Start of the type that marks selections and drags of a kit process.
 const MARKER_PREFIX: &str = "application/x-pinkstar-kit-";
 /// How long keys wait for a clipboard read before they go out anyway.
@@ -74,6 +73,8 @@ const READ_CHUNK: usize = 64 * 1024;
 enum Selection {
     Clipboard,
     Primary,
+    /// The file list of the clipboard, read next to its text.
+    Files,
 }
 
 impl Selection {
@@ -81,6 +82,17 @@ impl Selection {
         match self {
             Selection::Clipboard => 0,
             Selection::Primary => 1,
+            Selection::Files => 2,
+        }
+    }
+
+    /// The format to read of those on offer.
+    fn pick(self, offered: &[String]) -> Option<&'static str> {
+        match self {
+            Selection::Clipboard | Selection::Primary => text_mime(offered),
+            Selection::Files => FILE_MIMES
+                .into_iter()
+                .find(|t| offered.iter().any(|o| o == t)),
         }
     }
 }
@@ -132,11 +144,11 @@ struct DragIn {
 
 pub(super) struct DataState {
     marker: String,
-    clipboard: Option<(CopyPasteSource, String)>,
+    clipboard: Option<(CopyPasteSource, Copied)>,
     primary: Option<(PrimarySelectionSource, String)>,
-    /// Clipboard and primary text as the windows know it, for windows
-    /// opened later.
-    contents: [Option<String>; 2],
+    /// Clipboard text, primary text and clipboard files as the windows know
+    /// them, for windows opened later.
+    contents: [Option<String>; 3],
     reads: Vec<Pending>,
     next_read: u64,
     drag_out: Option<DragOut>,
@@ -149,7 +161,7 @@ impl Default for DataState {
             marker: marker(),
             clipboard: None,
             primary: None,
-            contents: [None, None],
+            contents: [None, None, None],
             reads: Vec::new(),
             next_read: 0,
             drag_out: None,
@@ -191,6 +203,7 @@ impl DataState {
     pub(super) fn seed(&self, app: &mut App) {
         app.set_clipboard_contents(self.contents[0].clone());
         app.set_primary_contents(self.contents[1].clone());
+        app.set_clipboard_files(self.contents[2].clone());
     }
 }
 
@@ -267,26 +280,43 @@ fn decode(bytes: Vec<u8>, mime: &str) -> String {
     }
 }
 
+/// The formats a copy offers: its own ones first, then plain text in every
+/// spelling, the marker last.
+fn copy_mimes(data: &Copied, marker: &str) -> Vec<String> {
+    let own = data.formats.iter().map(|(m, _)| m.as_str());
+    let text = TEXT_MIMES.into_iter().filter(|t| data.format(t).is_none());
+    own.chain(text).chain([marker]).map(str::to_owned).collect()
+}
+
+/// The bytes that answer a request for `mime` of something copied.
+fn serve_copied(mime: &str, data: &Copied, marker: &str) -> Vec<u8> {
+    match data.format(mime) {
+        Some(content) => content.as_bytes().to_vec(),
+        None => serve(mime, &data.text, marker),
+    }
+}
+
 fn drag_offer(device: &WlDataDevice) -> Option<DragOffer> {
     device.data::<DataDeviceData>()?.drag_offer()
 }
 
 impl Runtime {
-    /// Make `text` the clipboard of the session.
-    pub(super) fn offer_clipboard(&mut self, text: String) {
+    /// Make `copied` the clipboard of the session.
+    pub(super) fn offer_clipboard(&mut self, copied: Copied) {
         self.data.clipboard = None;
         if let (Some(manager), Some(seat)) = (&self.g.data_manager, &self.seat) {
             if let (Some(device), Some(serial)) = (&seat.data_device, seat.serial) {
-                let mimes = TEXT_MIMES
-                    .iter()
-                    .copied()
-                    .chain([self.data.marker.as_str()]);
+                let mimes = copy_mimes(&copied, &self.data.marker);
                 let source = manager.create_copy_paste_source(&self.qh, mimes);
                 source.set_selection(device, serial);
-                self.data.clipboard = Some((source, text.clone()));
+                self.data.clipboard = Some((source, copied.clone()));
             }
         }
-        self.broadcast(Selection::Clipboard, Some(text));
+        // A read of the selection before this one must not overwrite it.
+        self.cancel_read(Selection::Clipboard);
+        self.cancel_read(Selection::Files);
+        self.broadcast(Selection::Files, copied.files().map(str::to_owned));
+        self.broadcast(Selection::Clipboard, Some(copied.text));
     }
 
     /// Make `text` the primary selection of the session.
@@ -315,6 +345,7 @@ impl Runtime {
             match which {
                 Selection::Clipboard => e.app.set_clipboard_contents(text.clone()),
                 Selection::Primary => e.app.set_primary_contents(text.clone()),
+                Selection::Files => e.app.set_clipboard_files(text.clone()),
             }
         }
         self.data.contents[which.index()] = text;
@@ -556,7 +587,9 @@ impl Runtime {
         if offered.contains(&self.data.marker) {
             return;
         }
-        let pipe = text_mime(&offered).and_then(|m| receive(m).map(|p| (p, m)));
+        let pipe = which
+            .pick(&offered)
+            .and_then(|m| receive(m).map(|p| (p, m)));
         match pipe {
             Some((pipe, mime)) => self.read_selection(which, pipe, mime),
             None => {
@@ -675,9 +708,11 @@ impl DataDeviceHandler for Runtime {
         let offered = offer
             .as_ref()
             .map(|o| o.with_mime_types(<[String]>::to_vec));
-        self.selection_changed(Selection::Clipboard, offered, |mime| {
-            offer.as_ref()?.receive(mime.to_owned()).ok()
-        });
+        for which in [Selection::Clipboard, Selection::Files] {
+            self.selection_changed(which, offered.clone(), |mime| {
+                offer.as_ref()?.receive(mime.to_owned()).ok()
+            });
+        }
     }
 
     fn drop_performed(&mut self, _: &Connection, _: &QueueHandle<Self>, device: &WlDataDevice) {
@@ -775,15 +810,13 @@ impl DataSourceHandler for Runtime {
         mime: String,
         pipe: WritePipe,
     ) {
-        let text = match (&self.data.clipboard, &self.data.drag_out) {
-            (Some((s, text)), _) if s.inner() == source => Some(text),
-            (_, Some(d)) if d.source.inner() == source => Some(&d.payload.data),
-            _ => None,
+        let marker = &self.data.marker;
+        let bytes = match (&self.data.clipboard, &self.data.drag_out) {
+            (Some((s, copied)), _) if s.inner() == source => serve_copied(&mime, copied, marker),
+            (_, Some(d)) if d.source.inner() == source => serve(&mime, &d.payload.data, marker),
+            _ => return,
         };
-        if let Some(text) = text {
-            let bytes = serve(&mime, text, &self.data.marker);
-            self.write_pipe(pipe, bytes);
-        }
+        self.write_pipe(pipe, bytes);
     }
 
     fn cancelled(&mut self, _: &Connection, _: &QueueHandle<Self>, source: &WlDataSource) {
@@ -896,6 +929,37 @@ mod tests {
             drag_mimes("application/x-own", "marker"),
             strings(&["application/x-own", "marker"])
         );
+    }
+
+    #[test]
+    fn copies_offer_their_formats_before_text() {
+        let files = Copied::text("/tmp/a")
+            .with("x-special/gnome-copied-files", "cut\nfile:///tmp/a")
+            .with(URI_LIST, "file:///tmp/a\r\n");
+        let m = copy_mimes(&files, "marker");
+        assert_eq!(m[0], "x-special/gnome-copied-files");
+        assert_eq!(m[1], URI_LIST);
+        assert!(m.iter().any(|x| x == "text/plain"));
+        assert_eq!(m.last().map(String::as_str), Some("marker"));
+        assert_eq!(
+            serve_copied(URI_LIST, &files, "marker"),
+            b"file:///tmp/a\r\n"
+        );
+        assert_eq!(serve_copied("UTF8_STRING", &files, "marker"), b"/tmp/a");
+        assert!(serve_copied("marker", &files, "marker").is_empty());
+        // The cut flag is only in the GNOME format, so it is read first.
+        assert_eq!(files.files(), Some("cut\nfile:///tmp/a"));
+        assert_eq!(
+            Selection::Files.pick(&m),
+            Some("x-special/gnome-copied-files")
+        );
+        assert_eq!(Selection::Files.pick(&strings(&["text/plain"])), None);
+    }
+
+    #[test]
+    fn a_text_format_of_its_own_is_not_offered_twice() {
+        let m = copy_mimes(&Copied::text("a").with("text/plain", "b"), "marker");
+        assert_eq!(m.iter().filter(|x| *x == "text/plain").count(), 1);
     }
 
     #[test]

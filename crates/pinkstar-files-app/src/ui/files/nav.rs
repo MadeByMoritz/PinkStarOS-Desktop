@@ -28,7 +28,6 @@ use crate::ui::chrome::DynMenuBar;
 use crate::ui::crumbs::Crumbs;
 use crate::ui::menus::{menu_bar, MenuState};
 use crate::ui::tabstrip::{TabInfo, TabStrip};
-use crate::ui::view::FileView;
 
 /// Search hits are sent in batches of this many, or after this long.
 const HIT_BATCH: usize = 64;
@@ -796,15 +795,7 @@ impl Files {
                 .iter()
                 .any(|b| b.path().as_deref() == Some(d))
         });
-        let can_paste = rt
-            .ui(w.win)
-            .and_then(|app| {
-                let id = w.ids.view;
-                app.with_widget::<FileView, _>(id, |_, cx| cx.clipboard())
-                    .flatten()
-            })
-            .and_then(|t| self.clipboard.resolve(Some(&t)))
-            .is_some();
+        let can_paste = self.files_to_paste(rt, wi).is_some();
         MenuState {
             can_back: tab.history.can_back(),
             can_forward: tab.history.can_forward(),

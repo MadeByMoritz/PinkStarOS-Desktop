@@ -34,6 +34,50 @@ impl Response {
     }
 }
 
+/// File list of GTK programs: `copy` or `cut`, then one URI per line.
+pub const GNOME_FILES_MIME: &str = "x-special/gnome-copied-files";
+/// File list every desktop understands (RFC 2483).
+pub const URI_LIST_MIME: &str = "text/uri-list";
+/// File list formats in the order they are preferred for reading.
+pub(crate) const FILE_MIMES: [&str; 2] = [GNOME_FILES_MIME, URI_LIST_MIME];
+
+/// Something copied, as text and in any number of other formats.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Copied {
+    /// What programs get that only paste text.
+    pub text: String,
+    /// MIME type and content, the most specific format first.
+    pub formats: Vec<(String, String)>,
+}
+
+impl Copied {
+    pub fn text(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            formats: Vec::new(),
+        }
+    }
+
+    /// Add a format.
+    pub fn with(mut self, mime: impl Into<String>, content: impl Into<String>) -> Self {
+        self.formats.push((mime.into(), content.into()));
+        self
+    }
+
+    /// The content in exactly this format.
+    pub fn format(&self, mime: &str) -> Option<&str> {
+        self.formats
+            .iter()
+            .find(|(m, _)| m == mime)
+            .map(|(_, c)| c.as_str())
+    }
+
+    /// The file list in the format a reader would pick.
+    pub fn files(&self) -> Option<&str> {
+        FILE_MIMES.into_iter().find_map(|m| self.format(m))
+    }
+}
+
 /// Data carried by a drag and drop operation inside the kit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DragPayload {

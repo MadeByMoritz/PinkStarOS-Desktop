@@ -886,7 +886,7 @@ impl Runtime {
         } else {
             None
         };
-        let clipboard = e.app.take_clipboard();
+        let copied = e.app.take_copied();
         let primary = e.app.take_primary();
         let drag = e.app.take_drag_start();
         let mut ran = false;
@@ -901,8 +901,8 @@ impl Runtime {
                 ran = true;
             }
         }
-        if let Some(text) = clipboard {
-            self.offer_clipboard(text);
+        if let Some(copied) = copied {
+            self.offer_clipboard(copied);
         }
         if let Some(text) = primary {
             self.offer_primary(text);

@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Files on the clipboard and in drags.
 //!
-//! The kit offers the clipboard as text only, so copied files go out as one
-//! absolute path per line, which terminals and editors paste usefully; the
-//! encoders for `text/uri-list` and `x-special/gnome-copied-files` are here
-//! for the day the kit can offer several formats at once. What
-//! this process copied or cut is remembered next to the text, so pasting
-//! here knows whether to move. Text from other programs is accepted as a
-//! URI list, as GNOME's `copy`/`cut` format, as Nautilus' text variant of
-//! it, or as plain absolute paths.
+//! Copied files go out in every format other programs look for:
+//! `x-special/gnome-copied-files` (GTK file managers, knows cut from copy),
+//! `text/uri-list` (mail programs, browsers, chats), KDE's cut flag, and as
+//! text one absolute path per line, which terminals and editors paste
+//! usefully. Read is the file list the kit hands over; without one, text is
+//! accepted as a URI list, as GNOME's `copy`/`cut` format, as Nautilus'
+//! text variant of it, or as plain absolute paths. What this process cut is
+//! remembered to draw it faded.
 
 use std::path::{Path, PathBuf};
 
+use pinkstar_kit::widget::{Copied, GNOME_FILES_MIME, URI_LIST_MIME};
 use pinkstar_xdg::uri::{path_to_uri, uri_to_path};
+
+/// Set to `1` by KDE programs next to a URI list of cut files.
+const KDE_CUT_MIME: &str = "application/x-kde-cutselection";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
@@ -95,45 +99,52 @@ pub fn decode(text: &str) -> Option<ClipFiles> {
     })
 }
 
-/// What this process put on the clipboard.
+/// Files in every format other programs understand.
+pub fn encode(op: Op, paths: &[PathBuf]) -> Copied {
+    let copied = Copied::text(encode_text(paths))
+        .with(GNOME_FILES_MIME, encode_gnome_copied_files(op, paths))
+        .with(URI_LIST_MIME, encode_uri_list(paths));
+    match op {
+        Op::Copy => copied,
+        Op::Cut => copied.with(KDE_CUT_MIME, "1"),
+    }
+}
+
+/// The files to paste for what the clipboard holds: its file list, or text
+/// that names files.
+pub fn resolve(files: Option<&str>, text: Option<&str>) -> Option<ClipFiles> {
+    files.and_then(decode).or_else(|| text.and_then(decode))
+}
+
+/// What this process cut and nobody pasted yet.
 #[derive(Debug, Default)]
 pub struct Clipboard {
-    offered: Option<(String, ClipFiles)>,
+    cut: Vec<PathBuf>,
 }
 
 impl Clipboard {
-    /// Remember files being copied or cut; returns the text to offer.
-    pub fn set(&mut self, op: Op, paths: Vec<PathBuf>) -> String {
-        let text = encode_text(&paths);
-        self.offered = Some((text.clone(), ClipFiles { op, paths }));
-        text
+    /// Remember files being copied or cut; returns what to offer.
+    pub fn set(&mut self, op: Op, paths: Vec<PathBuf>) -> Copied {
+        let copied = encode(op, &paths);
+        self.cut = match op {
+            Op::Cut => paths,
+            Op::Copy => Vec::new(),
+        };
+        copied
     }
 
-    /// The files to paste for what the seat holds now. Our own text keeps
-    /// its cut flag; anything else is decoded.
-    pub fn resolve(&self, seat: Option<&str>) -> Option<ClipFiles> {
-        let seat = seat?;
-        match &self.offered {
-            Some((text, files)) if text == seat => Some(files.clone()),
-            _ => decode(seat),
-        }
-    }
-
-    /// After a cut was pasted the files are gone from their old place; a
-    /// second paste must not try to move them again.
+    /// The cut files were pasted.
     pub fn finish_cut(&mut self) {
-        if matches!(&self.offered, Some((_, f)) if f.op == Op::Cut) {
-            self.offered = None;
-        }
+        self.cut.clear();
     }
 
     /// Whether `path` is waiting to be moved, to draw it faded.
     pub fn is_cut(&self, path: &Path) -> bool {
-        matches!(&self.offered, Some((_, f)) if f.op == Op::Cut && f.paths.iter().any(|p| p == path))
+        self.cut.iter().any(|p| p == path)
     }
 
     pub fn has_cut(&self) -> bool {
-        matches!(&self.offered, Some((_, f)) if f.op == Op::Cut)
+        !self.cut.is_empty()
     }
 }
 
@@ -206,16 +217,44 @@ mod tests {
     }
 
     #[test]
-    fn own_cut_survives_the_round_trip() {
+    fn copies_come_in_every_format() {
+        let c = encode(Op::Copy, &paths());
+        assert_eq!(c.text, "/tmp/a b.txt\n/tmp/ü");
+        assert_eq!(
+            c.format(URI_LIST_MIME),
+            Some("file:///tmp/a%20b.txt\r\nfile:///tmp/%C3%BC\r\n")
+        );
+        assert!(c
+            .format(GNOME_FILES_MIME)
+            .is_some_and(|f| f.starts_with("copy\n")));
+        assert_eq!(c.format(KDE_CUT_MIME), None);
+        let c = encode(Op::Cut, &paths());
+        assert_eq!(c.format(KDE_CUT_MIME), Some("1"));
+    }
+
+    #[test]
+    fn a_cut_is_remembered_until_it_is_pasted() {
         let mut c = Clipboard::default();
-        let text = c.set(Op::Cut, paths());
+        let copied = c.set(Op::Cut, paths());
         assert!(c.is_cut(Path::new("/tmp/ü")) && c.has_cut());
-        assert_eq!(c.resolve(Some(&text)).map(|f| f.op), Some(Op::Cut));
-        // Someone else copied the same paths as text: a copy, not a cut.
-        assert_eq!(c.resolve(Some("/tmp/ü")).map(|f| f.op), Some(Op::Copy));
+        assert_eq!(
+            resolve(copied.files(), Some(&copied.text)).map(|f| f.op),
+            Some(Op::Cut)
+        );
         c.finish_cut();
+        assert!(!c.has_cut() && !c.is_cut(Path::new("/tmp/ü")));
+        c.set(Op::Cut, paths());
+        c.set(Op::Copy, paths());
         assert!(!c.has_cut());
-        assert_eq!(c.resolve(Some(&text)).map(|f| f.op), Some(Op::Copy));
-        assert_eq!(c.resolve(None), None);
+    }
+
+    #[test]
+    fn the_file_list_wins_over_text() {
+        let files = resolve(Some("cut\nfile:///x"), Some("Hallo"));
+        assert_eq!(files.map(|f| f.op), Some(Op::Cut));
+        // Only text: plain paths are a copy, anything else no files.
+        assert_eq!(resolve(None, Some("/tmp/ü")).map(|f| f.op), Some(Op::Copy));
+        assert_eq!(resolve(None, Some("Hallo")), None);
+        assert_eq!(resolve(None, None), None);
     }
 }

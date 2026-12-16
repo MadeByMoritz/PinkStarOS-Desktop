@@ -17,7 +17,7 @@ use pinkstar_kit::widgets::Menu;
 use pinkstar_kit::{Action, ActionKind, Placement, WidgetId};
 
 use super::{Ctx, Files};
-use crate::clipboard::Op as ClipOp;
+use crate::clipboard::{encode_text, resolve, ClipFiles, Op as ClipOp};
 use crate::loader;
 use crate::location::{self, Location};
 use crate::ops::Kind;
@@ -661,8 +661,8 @@ impl Files {
             return;
         }
         let op = if cut { ClipOp::Cut } else { ClipOp::Copy };
-        let text = self.clipboard.set(op, paths);
-        self.view(rt, wi, |_, cx| cx.set_clipboard(text));
+        let copied = self.clipboard.set(op, paths);
+        self.view(rt, wi, |_, cx| cx.set_clipboard_data(copied));
         for i in 0..self.wins.len() {
             self.mark_cut(rt, i);
             self.wins[i].menus = None;
@@ -689,14 +689,24 @@ impl Files {
         self.view(rt, wi, |v, cx| v.set_cut(cx, names));
     }
 
+    /// The files a paste in this window would take.
+    pub(crate) fn files_to_paste(&self, rt: &mut Runtime, wi: usize) -> Option<ClipFiles> {
+        let (files, text) = self.view(rt, wi, |_, cx| (cx.clipboard_files(), cx.clipboard()))?;
+        resolve(files.as_deref(), text.as_deref())
+    }
+
     fn paste_into(&mut self, rt: &mut Runtime, wi: usize, dest: PathBuf) {
-        let text = self.view(rt, wi, |_, cx| cx.clipboard()).flatten();
-        let Some(files) = self.clipboard.resolve(text.as_deref()) else {
+        let Some(files) = self.files_to_paste(rt, wi) else {
             return;
         };
         let kind = match files.op {
             ClipOp::Cut => {
                 self.clipboard.finish_cut();
+                // The files leave their old place, so a second paste here or
+                // in another program must not try to move them again: only
+                // their names stay on the clipboard.
+                let names = encode_text(&files.paths);
+                self.view(rt, wi, |_, cx| cx.set_clipboard(names));
                 Kind::Move {
                     sources: files.paths,
                     dest,
