@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use pinkstar_system::audio::AudioState;
 use pinkstar_system::bluetooth::BluetoothState;
-use pinkstar_system::network::{Connectivity, DeviceKind, NetworkState, NmState};
+use pinkstar_system::network::{Connectivity, DeviceKind, Manager, NetworkState, NmState};
 use pinkstar_system::power::{BatteryState, PowerState};
 
 /// Icon and tooltip of one status icon.
@@ -79,6 +79,12 @@ pub fn network(state: &NetworkState) -> Option<Indicator> {
     let has_wifi_device = state.devices.iter().any(|d| d.kind == DeviceKind::Wifi);
     if let Some(net) = wifi.filter(|_| !wired) {
         let ap = &net.access_point;
+        // NetworkManager judges only connections of its own.
+        let limited = limited
+            && state
+                .devices
+                .iter()
+                .any(|d| d.path == net.device && d.manager == Manager::NetworkManager);
         let (icon, extra) = if limited {
             ("network-wireless-no-route".to_owned(), ", eingeschränkt")
         } else {
