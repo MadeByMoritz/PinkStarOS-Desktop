@@ -15,6 +15,7 @@
 pub mod audio;
 pub mod backlight;
 pub mod bluetooth;
+pub mod certificate;
 mod dbus;
 mod error;
 mod event;
@@ -65,7 +66,7 @@ pub enum Event {
     Power(power::PowerEvent),
     /// New snapshot of the display backlights.
     Backlight(backlight::BacklightState),
-    /// NetworkManager state or a secret request.
+    /// State of the network or a secret request.
     Network(network::NetworkEvent),
     /// BlueZ state or a pairing request.
     Bluetooth(bluetooth::BluetoothEvent),
@@ -133,8 +134,10 @@ pub struct Config {
     /// Watch the kernel uevent socket for backlight hotkey changes and
     /// hotplug. Off for tests that use a fake sysfs directory.
     pub backlight_uevents: bool,
-    /// Watch NetworkManager.
+    /// Watch NetworkManager and the other network services.
     pub network: bool,
+    /// Where the kernel shows network devices (`/sys`).
+    pub network_sysfs: PathBuf,
     /// Watch BlueZ.
     pub bluetooth: bool,
     /// Watch the sound server; `None` turns audio off.
@@ -157,6 +160,7 @@ impl Default for Config {
             backlight_dir: PathBuf::from(backlight::SYSFS_DIR),
             backlight_uevents: true,
             network: true,
+            network_sysfs: PathBuf::from("/sys"),
             bluetooth: true,
             audio: Some(audio::AudioConfig::from_env()),
             time: true,
@@ -227,7 +231,7 @@ impl System {
                 uevents: config.backlight_uevents,
             }),
         );
-        let network = network::Network::start(&ctx, config.network);
+        let network = network::Network::start(&ctx, config.network, &config.network_sysfs);
         let bluetooth = bluetooth::Bluetooth::start(&ctx, config.bluetooth);
         let audio = audio::Audio::start(&ctx, config.audio.clone());
         let time = time::Time::start(&ctx, config.time);

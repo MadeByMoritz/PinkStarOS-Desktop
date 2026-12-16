@@ -15,6 +15,10 @@ pub enum Error {
     Denied(String),
     /// An argument did not name an existing object or was out of range.
     InvalidArgument(String),
+    /// A network or service refused the password.
+    WrongPassword,
+    /// A login server showed a certificate that does not fit.
+    Certificate(String),
     /// The user or the service cancelled the request.
     Cancelled,
     /// Anything else the service reported.
@@ -27,6 +31,8 @@ impl fmt::Display for Error {
             Self::Unavailable => f.write_str("service not available"),
             Self::Denied(m) => write!(f, "not authorized: {m}"),
             Self::InvalidArgument(m) => write!(f, "invalid argument: {m}"),
+            Self::WrongPassword => f.write_str("wrong password"),
+            Self::Certificate(m) => write!(f, "certificate refused: {m}"),
             Self::Cancelled => f.write_str("cancelled"),
             Self::Failed(m) => f.write_str(m),
         }
@@ -47,7 +53,12 @@ pub(crate) fn classify(name: &str, message: String) -> Error {
         | "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"
         | "org.freedesktop.PolicyKit1.Error.NotAuthorized"
         | "org.freedesktop.NetworkManager.PermissionDenied"
+        | "org.pinkstaros.Net.Error.NotAuthorized"
         | "org.bluez.Error.NotAuthorized" => Error::Denied(message),
+        "org.pinkstaros.Net.Error.WrongPassword" | "net.connman.Error.InvalidKey" => {
+            Error::WrongPassword
+        }
+        "org.pinkstaros.Net.Error.Certificate" => Error::Certificate(message),
         "org.freedesktop.DBus.Error.InvalidArgs"
         | "org.freedesktop.DBus.Error.UnknownObject"
         | "org.freedesktop.DBus.Error.UnknownMethod"

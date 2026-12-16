@@ -542,7 +542,7 @@ pub(crate) async fn name_owner(conn: &Connection, name: &str) -> Option<String> 
         .ok()
 }
 
-async fn start_service(conn: &Connection, name: &str) -> bool {
+pub(crate) async fn start_service(conn: &Connection, name: &str) -> bool {
     call::<_, u32>(
         conn,
         DBUS_NAME,

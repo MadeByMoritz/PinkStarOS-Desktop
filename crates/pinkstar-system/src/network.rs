@@ -1,14 +1,26 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! NetworkManager: overall state, devices, Wi-Fi, saved connections, VPN,
+//! The network: overall state, devices, Wi-Fi, saved connections, VPN,
 //! radio switches and a secret agent for the password dialog.
+//!
+//! NetworkManager is the main source. Wi-Fi it does not manage comes from
+//! the service that does: iwd, ConnMan, or `pinkstar-netd` for a
+//! wpa_supplicant started by ifupdown, systemd-networkd or dhcpcd. Every
+//! device names its [`Manager`], and actions go there.
 //!
 //! The whole NetworkManager object tree is mirrored from ObjectManager and
 //! PropertiesChanged signals; one match rule covers it. Saved connections are
 //! read with `GetSettings` because their content is not exposed as
 //! properties.
 
+mod connman;
+mod iwd;
+mod kernel;
+mod merge;
+mod netd;
+
 use std::{
     collections::{BTreeMap, HashMap},
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc, Mutex,
@@ -17,6 +29,8 @@ use std::{
 
 use futures_util::StreamExt;
 use zbus::{interface, Connection, OwnedObjectPath, OwnedVariant, Variant};
+
+use merge::{Merger, Service};
 
 use crate::{
     dbus::{self, Activation, ObjectCache, Props},
@@ -148,6 +162,25 @@ impl DeviceKind {
     }
 }
 
+/// The service that takes care of a device.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Manager {
+    /// None this module can talk to.
+    #[default]
+    None,
+    /// NetworkManager.
+    NetworkManager,
+    /// wpa_supplicant without NetworkManager, through `pinkstar-netd`.
+    Supplicant {
+        /// Networks chosen here are kept for the next start.
+        saves: bool,
+    },
+    /// iwd on its own.
+    Iwd,
+    /// ConnMan.
+    ConnMan,
+}
+
 /// State of a device.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DeviceState {
@@ -269,6 +302,170 @@ pub struct IpConfig {
     pub dns: Vec<String>,
 }
 
+/// How the login of an enterprise network is carried.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Eap {
+    /// PEAP, the most common one.
+    #[default]
+    Peap,
+    /// Tunneled TLS.
+    Ttls,
+    /// EAP-PWD, without certificates.
+    Pwd,
+    /// A certificate of the user instead of a password.
+    Tls,
+}
+
+/// The login inside the tunnel of PEAP and TTLS.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InnerAuth {
+    /// MS-CHAPv2.
+    #[default]
+    MsChapV2,
+    /// Plain password, TTLS only.
+    Pap,
+    /// Generic Token Card.
+    Gtc,
+    /// MD5 challenge.
+    Md5,
+}
+
+/// The certificate authority the login server has to come from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum CaCertificate {
+    /// Not checked: anyone who sets up a network of the same name gets the
+    /// password.
+    #[default]
+    Unchecked,
+    /// One the system trusts; needs [`Enterprise::domain`].
+    System,
+    /// The one of the school or company, in PEM format (see
+    /// [`crate::certificate`]).
+    Pem(String),
+}
+
+/// The login for an enterprise (802.1X) network.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Enterprise {
+    /// Method.
+    pub eap: Eap,
+    /// Login inside the tunnel.
+    pub inner: InnerAuth,
+    /// User name, often an e-mail address.
+    pub identity: String,
+    /// Name shown outside the tunnel; empty for none.
+    pub anonymous_identity: String,
+    /// Password, or the one of `key` with [`Eap::Tls`].
+    pub password: String,
+    /// Trusted authority.
+    pub ca: CaCertificate,
+    /// End of the server name, such as `musterschule.schule.paedml`.
+    pub domain: String,
+    /// PKCS#12 file with the user's certificate and key for [`Eap::Tls`].
+    pub key: Option<Vec<u8>>,
+}
+
+impl std::fmt::Debug for Enterprise {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // No password or key in logs.
+        f.debug_struct("Enterprise")
+            .field("eap", &self.eap)
+            .field("inner", &self.inner)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Enterprise {
+    /// The options `pinkstar-netd` takes.
+    fn options(&self) -> HashMap<String, String> {
+        let mut out = HashMap::from([
+            (
+                "eap".to_owned(),
+                match self.eap {
+                    Eap::Peap => "peap",
+                    Eap::Ttls => "ttls",
+                    Eap::Pwd => "pwd",
+                    Eap::Tls => "tls",
+                }
+                .to_owned(),
+            ),
+            ("phase2".to_owned(), self.inner.name().to_owned()),
+            ("identity".to_owned(), self.identity.clone()),
+            ("anonymous".to_owned(), self.anonymous_identity.clone()),
+            ("password".to_owned(), self.password.clone()),
+            ("domain".to_owned(), self.domain.clone()),
+            (
+                "ca".to_owned(),
+                match &self.ca {
+                    CaCertificate::Unchecked => String::new(),
+                    CaCertificate::System => "system".to_owned(),
+                    CaCertificate::Pem(p) => p.clone(),
+                },
+            ),
+        ]);
+        if let Some(key) = &self.key {
+            out.insert("key".to_owned(), pinkstar_netd::parse::hex(key));
+        }
+        out
+    }
+
+    /// The `802-1x` setting of NetworkManager.
+    fn nm_setting(&self) -> HashMap<String, Variant<'static>> {
+        let mut out: HashMap<String, Variant<'static>> = HashMap::new();
+        let mut set = |k: &str, v: Variant<'static>| {
+            out.insert(k.to_owned(), v);
+        };
+        let eap = match self.eap {
+            Eap::Peap => "peap",
+            Eap::Ttls => "ttls",
+            Eap::Pwd => "pwd",
+            Eap::Tls => "tls",
+        };
+        set("eap", Variant::from(vec![eap.to_owned()]));
+        set("identity", Variant::from(self.identity.clone()));
+        if !self.anonymous_identity.is_empty() {
+            let name = self.anonymous_identity.clone();
+            set("anonymous-identity", Variant::from(name));
+        }
+        match (&self.key, self.eap) {
+            (Some(key), Eap::Tls) => {
+                // A PKCS#12 file serves as both.
+                set("client-cert", Variant::from(key.clone()));
+                set("private-key", Variant::from(key.clone()));
+                set("private-key-password", Variant::from(self.password.clone()));
+            }
+            _ => set("password", Variant::from(self.password.clone())),
+        }
+        if matches!(self.eap, Eap::Peap | Eap::Ttls) {
+            set("phase2-auth", Variant::from(self.inner.name().to_owned()));
+        }
+        if self.eap != Eap::Pwd {
+            match &self.ca {
+                CaCertificate::Unchecked => {}
+                CaCertificate::System => set("system-ca-certs", Variant::from(true)),
+                CaCertificate::Pem(p) => {
+                    set("ca-cert", Variant::from(p.clone().into_bytes()));
+                }
+            }
+            if !self.domain.is_empty() {
+                set("domain-suffix-match", Variant::from(self.domain.clone()));
+            }
+        }
+        out
+    }
+}
+
+impl InnerAuth {
+    fn name(self) -> &'static str {
+        match self {
+            Self::MsChapV2 => "mschapv2",
+            Self::Pap => "pap",
+            Self::Gtc => "gtc",
+            Self::Md5 => "md5",
+        }
+    }
+}
+
 /// A network device.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Device {
@@ -280,8 +477,10 @@ pub struct Device {
     pub kind: DeviceKind,
     /// State.
     pub state: DeviceState,
-    /// Managed by NetworkManager.
+    /// Its networks can be chosen here.
     pub managed: bool,
+    /// Who takes care of it.
+    pub manager: Manager,
     /// Hardware address.
     pub hw_address: String,
     /// Link speed in Mbit/s (wired) or bit rate in Mbit/s (Wi-Fi).
@@ -382,7 +581,7 @@ pub struct WifiNetwork {
 /// Snapshot of the network module.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NetworkState {
-    /// Whether NetworkManager runs.
+    /// Whether anything is known about the network.
     pub available: Availability,
     /// Overall state.
     pub state: NmState,
@@ -496,6 +695,7 @@ pub struct Network {
     ctx: Ctx,
     state: Arc<StateCell<NetworkState>>,
     agent: Arc<AgentShared>,
+    sysfs: PathBuf,
 }
 
 fn wrap(s: NetworkState) -> Event {
@@ -505,7 +705,7 @@ fn wrap(s: NetworkState) -> Event {
 pub(crate) type SettingsMap = HashMap<String, HashMap<String, OwnedVariant>>;
 
 impl Network {
-    pub(crate) fn start(ctx: &Ctx, enabled: bool) -> Self {
+    pub(crate) fn start(ctx: &Ctx, enabled: bool, sysfs: &Path) -> Self {
         let state = StateCell::new(NetworkState::default(), ctx.events().clone(), wrap);
         let this = Self {
             ctx: ctx.clone(),
@@ -515,21 +715,90 @@ impl Network {
                 next: AtomicU64::new(1),
                 pending: Mutex::new(HashMap::new()),
             }),
+            sysfs: sysfs.to_owned(),
         };
+        let merger = Merger::new(state);
         if let (true, Some(conn)) = (enabled, ctx.system()) {
-            let down = state.clone();
+            this.start_others(&conn, &merger);
+            let (down, up) = (merger.clone(), merger);
             ctx.spawn(
                 "networkmanager",
                 dbus::supervise(
                     conn,
                     &[NM],
                     Activation::Never,
-                    move || down.update(|s| *s = NetworkState::default()),
-                    move |conn, _, owner| watch(conn, owner, state.clone()),
+                    move || down.network_manager(None),
+                    move |conn, _, owner| watch(conn, owner, up.clone()),
                 ),
             );
         }
         this
+    }
+
+    /// Everything besides NetworkManager.
+    fn start_others(&self, conn: &Connection, merger: &Merger) {
+        let ctx = &self.ctx;
+        for (name, service) in [
+            (iwd::NAME, Service::Iwd),
+            (connman::NAME, Service::ConnMan),
+            (netd::NAME, Service::Netd),
+        ] {
+            let (down, up) = (merger.clone(), merger.clone());
+            let sysfs = self.sysfs.clone();
+            // The names outlive the task.
+            let names: &'static [&'static str] = match service {
+                Service::Iwd => &[iwd::NAME],
+                Service::ConnMan => &[connman::NAME],
+                Service::Netd => &[netd::NAME],
+            };
+            ctx.spawn(
+                name,
+                dbus::supervise(
+                    conn.clone(),
+                    names,
+                    Activation::Never,
+                    move || down.service(service, None),
+                    move |conn, _, owner| {
+                        let (merger, sysfs) = (up.clone(), sysfs.clone());
+                        async move {
+                            match service {
+                                Service::Iwd => iwd::watch(conn, owner, merger).await,
+                                Service::ConnMan => {
+                                    connman::watch(conn, owner, merger, sysfs).await
+                                }
+                                Service::Netd => netd::watch(conn, owner, merger).await,
+                            }
+                        }
+                    },
+                ),
+            );
+        }
+        let (kernel, sysfs, rt) = (merger.clone(), self.sysfs.clone(), ctx.rt().clone());
+        ctx.spawn("net-kernel", async move {
+            if let Err(e) = kernel::watch(kernel, sysfs, rt).await {
+                tracing::info!(error = %e, "network devices not watched");
+            }
+        });
+        ctx.spawn(
+            "netd-start",
+            start_netd(
+                conn.clone(),
+                merger.clone(),
+                self.sysfs.clone(),
+                ctx.rt().clone(),
+            ),
+        );
+    }
+
+    /// The device of an action and who takes care of it.
+    fn manager_of(&self, device: &str) -> Manager {
+        self.state.with(|s| {
+            s.devices
+                .iter()
+                .find(|d| d.path == device)
+                .map(|d| d.manager)
+                .unwrap_or_default()
+        })
     }
 
     /// Current snapshot.
@@ -558,7 +827,9 @@ impl Network {
 
     /// Switches the Wi-Fi radio.
     pub fn set_wireless_enabled(&self, on: bool) -> ActionId {
-        self.set_manager_prop("wifi-enabled", "WirelessEnabled", on)
+        self.act("wifi-enabled", move |conn| async move {
+            radios(&conn, true, false, on).await
+        })
     }
 
     /// Switches the mobile broadband radio.
@@ -570,10 +841,7 @@ impl Network {
     /// drives rfkill for them).
     pub fn set_airplane_mode(&self, on: bool) -> ActionId {
         self.act("airplane-mode", move |conn| async move {
-            for prop in ["WirelessEnabled", "WwanEnabled"] {
-                dbus::set_property(&conn, NM, NM_PATH, NM, prop, Variant::from(!on), true).await?;
-            }
-            Ok(())
+            radios(&conn, true, true, !on).await
         })
     }
 
@@ -587,8 +855,15 @@ impl Network {
 
     /// Asks a Wi-Fi device to scan.
     pub fn request_scan(&self, device: &str) -> ActionId {
+        let manager = self.manager_of(device);
         let device = device.to_owned();
         self.act("wifi-scan", move |conn| async move {
+            match manager {
+                Manager::Supplicant { .. } => return netd::scan(&conn, &device).await,
+                Manager::Iwd => return iwd::scan(&conn, &device).await,
+                Manager::ConnMan => return connman::scan(&conn).await,
+                Manager::NetworkManager | Manager::None => {}
+            }
             let options: HashMap<String, OwnedVariant> = HashMap::new();
             dbus::call::<_, ()>(&conn, NM, &device, WIRELESS, "RequestScan", &options).await?;
             Ok(())
@@ -605,6 +880,29 @@ impl Network {
         access_point: &str,
         password: Option<String>,
     ) -> ActionId {
+        self.connect_to(device, access_point, password, None)
+    }
+
+    /// Connects to an enterprise (802.1X) network with this login, which
+    /// replaces a saved one.
+    pub fn connect_enterprise(
+        &self,
+        device: &str,
+        access_point: &str,
+        login: Enterprise,
+    ) -> ActionId {
+        self.connect_to(device, access_point, None, Some(login))
+    }
+
+    fn connect_to(
+        &self,
+        device: &str,
+        access_point: &str,
+        password: Option<String>,
+        login: Option<Enterprise>,
+    ) -> ActionId {
+        let manager = self.manager_of(device);
+        let rt = self.ctx.rt().clone();
         let (device, ap_path) = (device.to_owned(), access_point.to_owned());
         let snapshot = self.state.get();
         self.act("wifi-connect", move |conn| async move {
@@ -616,14 +914,21 @@ impl Network {
                 .find(|a| a.path == ap_path)
                 .cloned()
                 .ok_or_else(|| Error::InvalidArgument(ap_path.clone()))?;
+            let (pw, login) = (password.as_deref(), login.as_ref());
+            match manager {
+                Manager::Supplicant { .. } => return netd::connect(&conn, &ap, pw, login).await,
+                Manager::Iwd => return iwd::connect(&conn, &rt, &ap, pw, login).await,
+                Manager::ConnMan => return connman::connect(&conn, &rt, &ap, pw, login).await,
+                Manager::NetworkManager | Manager::None => {}
+            }
             let known = snapshot
                 .saved_connections
                 .iter()
                 .find(|c| c.ssid.as_deref() == Some(ap.ssid_bytes.as_slice()));
             let dev = obj_path(&device)?;
             let ap_obj = obj_path(&ap_path)?;
-            match (known, password) {
-                (Some(saved), None) => {
+            match (known, pw) {
+                (Some(saved), None) if login.is_none() => {
                     let saved = obj_path(&saved.path)?;
                     let _: OwnedObjectPath = dbus::call_interactive(
                         &conn,
@@ -635,8 +940,8 @@ impl Network {
                     )
                     .await?;
                 }
-                (_, password) => {
-                    let settings = wifi_settings(&ap.ssid_bytes, ap.security, password.as_deref())?;
+                (known, password) => {
+                    let settings = wifi_settings(&ap.ssid_bytes, ap.security, password, login)?;
                     let _: (OwnedObjectPath, OwnedObjectPath) = dbus::call_interactive(
                         &conn,
                         NM,
@@ -646,6 +951,19 @@ impl Network {
                         &(settings, dev, ap_obj),
                     )
                     .await?;
+                    // Otherwise the profile with the old login stays beside
+                    // the new one.
+                    if let (Some(old), Some(_)) = (known, login) {
+                        let _: () = dbus::call_interactive(
+                            &conn,
+                            NM,
+                            &old.path,
+                            SETTINGS_CONN,
+                            "Delete",
+                            &(),
+                        )
+                        .await?;
+                    }
                 }
             }
             Ok(())
@@ -684,8 +1002,21 @@ impl Network {
 
     /// Disconnects a device and keeps it from auto-connecting.
     pub fn disconnect_device(&self, device: &str) -> ActionId {
+        let manager = self.manager_of(device);
+        let service = self.state.with(|s| {
+            let d = s.devices.iter().find(|d| d.path == device)?;
+            let ap = d.access_points.iter().find(|a| a.connected)?;
+            Some(ap.path.clone())
+        });
         let path = device.to_owned();
         self.act("disconnect-device", move |conn| async move {
+            match (manager, service) {
+                (Manager::Supplicant { .. }, _) => return netd::disconnect(&conn, &path).await,
+                (Manager::Iwd, _) => return iwd::disconnect(&conn, &path).await,
+                (Manager::ConnMan, Some(s)) => return connman::disconnect(&conn, &s).await,
+                (Manager::ConnMan, None) => return connman::disconnect(&conn, &path).await,
+                (Manager::NetworkManager | Manager::None, _) => {}
+            }
             dbus::call_interactive::<_, ()>(&conn, NM, &path, DEVICE, "Disconnect", &()).await?;
             Ok(())
         })
@@ -695,6 +1026,13 @@ impl Network {
     pub fn delete_connection(&self, connection: &str) -> ActionId {
         let path = connection.to_owned();
         self.act("delete-connection", move |conn| async move {
+            if path.starts_with("netd:") {
+                return netd::forget(&conn, &path).await;
+            } else if path.starts_with("/net/connman/iwd") {
+                return iwd::forget(&conn, &path).await;
+            } else if path.starts_with("/net/connman/service") {
+                return connman::forget(&conn, &path).await;
+            }
             dbus::call_interactive::<_, ()>(&conn, NM, &path, SETTINGS_CONN, "Delete", &()).await?;
             Ok(())
         })
@@ -735,6 +1073,50 @@ impl Network {
     }
 }
 
+/// Starts `pinkstar-netd` once for every Wi-Fi interface nobody takes care
+/// of. It looks whether there is a wpa_supplicant for it and ends if not.
+async fn start_netd(conn: Connection, merger: Merger, sysfs: PathBuf, rt: zruntime::SharedRuntime) {
+    let mut tried = std::collections::HashSet::new();
+    loop {
+        let changed = merger.changed.listen();
+        // The other services answer within this time after a start.
+        rt.sleep(std::time::Duration::from_secs(1)).await;
+        let orphans = merger.orphans(&sysfs);
+        if !orphans.is_subset(&tried) {
+            match dbus::start_service(&conn, netd::NAME).await {
+                true => tracing::debug!(?orphans, "pinkstar-netd started"),
+                false => tracing::info!(?orphans, "pinkstar-netd cannot be started"),
+            }
+        }
+        // An interface that was taken care of meanwhile counts as new when
+        // it is left alone again.
+        tried = orphans;
+        changed.await;
+    }
+}
+
+/// Switches radios through NetworkManager, the kernel or the service that
+/// runs the Wi-Fi.
+async fn radios(conn: &Connection, wifi: bool, wwan: bool, on: bool) -> crate::Result<()> {
+    if dbus::name_owner(conn, NM).await.is_some() {
+        for (prop, wanted) in [("WirelessEnabled", wifi), ("WwanEnabled", wwan)] {
+            if wanted {
+                let value = Variant::from(on);
+                dbus::set_property(conn, NM, NM_PATH, NM, prop, value, true).await?;
+            }
+        }
+        return Ok(());
+    }
+    if wifi && dbus::name_owner(conn, connman::NAME).await.is_some() {
+        return connman::set_powered(conn, on).await;
+    }
+    kernel::set_radio(wifi, wwan, on)?;
+    if wifi && on && dbus::name_owner(conn, iwd::NAME).await.is_some() {
+        iwd::set_powered(conn, true).await?;
+    }
+    Ok(())
+}
+
 fn obj_path(p: &str) -> crate::Result<OwnedObjectPath> {
     OwnedObjectPath::try_from(p.to_owned()).map_err(|_| Error::InvalidArgument(p.to_owned()))
 }
@@ -745,10 +1127,19 @@ pub(crate) fn wifi_settings(
     ssid: &[u8],
     security: Security,
     password: Option<&str>,
+    login: Option<&Enterprise>,
 ) -> crate::Result<HashMap<String, HashMap<String, Variant<'static>>>> {
     let mut out: HashMap<String, HashMap<String, Variant<'static>>> = HashMap::new();
     let mut wireless = HashMap::new();
     wireless.insert("ssid".to_owned(), Variant::from(ssid.to_vec()));
+    if login.is_some() {
+        // Login servers of schools and companies know devices by their
+        // address.
+        wireless.insert(
+            "assigned-mac-address".to_owned(),
+            Variant::from("permanent"),
+        );
+    }
     out.insert("802-11-wireless".to_owned(), wireless);
     let mut sec: HashMap<String, Variant<'static>> = HashMap::new();
     match security {
@@ -782,9 +1173,10 @@ pub(crate) fn wifi_settings(
             }
         }
         Security::Enterprise => {
-            return Err(Error::InvalidArgument(
-                "enterprise networks need an 802.1X profile".into(),
-            ))
+            let login = login
+                .ok_or_else(|| Error::InvalidArgument("enterprise networks need a login".into()))?;
+            sec.insert("key-mgmt".into(), Variant::from("wpa-eap"));
+            out.insert("802-1x".to_owned(), login.nm_setting());
         }
     }
     if !sec.is_empty() {
@@ -921,6 +1313,11 @@ pub(crate) fn build_state(
                 interface: d.string("Interface"),
                 state: DeviceState::from_nm(d.u32("State")),
                 managed: d.bool("Managed"),
+                manager: if d.bool("Managed") {
+                    Manager::NetworkManager
+                } else {
+                    Manager::None
+                },
                 hw_address: hw,
                 speed,
                 active_connection: d.path("ActiveConnection"),
@@ -1002,11 +1399,7 @@ async fn read_saved(conn: &Connection, path: &str) -> Option<SavedConnection> {
     }
 }
 
-async fn watch(
-    conn: Connection,
-    owner: String,
-    state: Arc<StateCell<NetworkState>>,
-) -> zbus::Result<()> {
+async fn watch(conn: Connection, owner: String, merger: Merger) -> zbus::Result<()> {
     let mut signals = dbus::signals_from(&conn, &owner).await?;
     let mut cache = dbus::managed_objects(&conn, NM, OM_PATH).await?;
     let mut saved = BTreeMap::new();
@@ -1019,7 +1412,7 @@ async fn watch(
             saved.insert(path.as_str().to_owned(), c);
         }
     }
-    state.update(|s| *s = build_state(&cache, &saved));
+    merger.network_manager(Some(build_state(&cache, &saved)));
     while let Some(msg) = signals.next().await {
         let msg = msg?;
         let Some((iface, member, path)) = dbus::signal_parts(&msg) else {
@@ -1051,7 +1444,7 @@ async fn watch(
             _ => cache.apply_signal(&msg),
         };
         if changed {
-            state.update(|s| *s = build_state(&cache, &saved));
+            merger.network_manager(Some(build_state(&cache, &saved)));
         }
     }
     Ok(())
@@ -1201,7 +1594,7 @@ mod tests {
 
     #[test]
     fn wifi_settings_by_security() -> crate::Result<()> {
-        let s = wifi_settings(b"home", Security::WpaPersonal, Some("secret"))?;
+        let s = wifi_settings(b"home", Security::WpaPersonal, Some("secret"), None)?;
         let sec = &s["802-11-wireless-security"];
         assert_eq!(dbus::v_str(&sec["key-mgmt"]), Some("wpa-psk".into()));
         assert_eq!(dbus::v_str(&sec["psk"]), Some("secret".into()));
@@ -1209,14 +1602,36 @@ mod tests {
             dbus::v_bytes(&s["802-11-wireless"]["ssid"]),
             b"home".to_vec()
         );
-        let open = wifi_settings(b"cafe", Security::Open, None)?;
+        let open = wifi_settings(b"cafe", Security::Open, None, None)?;
         assert!(!open.contains_key("802-11-wireless-security"));
-        let wep = wifi_settings(b"old", Security::Wep, Some("abcde"))?;
+        let wep = wifi_settings(b"old", Security::Wep, Some("abcde"), None)?;
         assert_eq!(
             dbus::v_i64(&wep["802-11-wireless-security"]["wep-key-type"]),
             Some(1)
         );
-        assert!(wifi_settings(b"corp", Security::Enterprise, Some("x")).is_err());
+        assert!(wifi_settings(b"corp", Security::Enterprise, Some("x"), None).is_err());
+        let login = Enterprise {
+            identity: "example.name@edu.pinkstaros.local".into(),
+            password: "geheim".into(),
+            ca: CaCertificate::Pem("PEM".into()),
+            domain: "musterschule.schule.paedml".into(),
+            ..Enterprise::default()
+        };
+        let s = wifi_settings(b"EDU@X", Security::Enterprise, None, Some(&login))?;
+        assert_eq!(
+            dbus::v_str(&s["802-11-wireless-security"]["key-mgmt"]),
+            Some("wpa-eap".into())
+        );
+        let x = &s["802-1x"];
+        assert_eq!(dbus::v_strs(&x["eap"]), ["peap"]);
+        assert_eq!(dbus::v_str(&x["phase2-auth"]), Some("mschapv2".into()));
+        assert_eq!(dbus::v_bytes(&x["ca-cert"]), b"PEM");
+        assert_eq!(
+            dbus::v_str(&x["domain-suffix-match"]),
+            Some("musterschule.schule.paedml".into())
+        );
+        assert!(!x.contains_key("anonymous-identity"));
+        assert!(!format!("{login:?}").contains("geheim"));
         Ok(())
     }
 
@@ -1265,6 +1680,7 @@ mod tests {
                 kind: DeviceKind::Wifi,
                 state: DeviceState::Activated,
                 managed: true,
+                manager: Manager::NetworkManager,
                 hw_address: String::new(),
                 speed: 0,
                 active_connection: None,

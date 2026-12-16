@@ -74,6 +74,7 @@ pub fn no_bus_config() -> Config {
         backlight: false,
         backlight_uevents: false,
         network: false,
+        network_sysfs: PathBuf::from("/nonexistent"),
         bluetooth: false,
         audio: None,
         time: false,

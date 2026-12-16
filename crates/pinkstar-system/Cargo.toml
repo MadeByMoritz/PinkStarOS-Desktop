@@ -10,6 +10,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+pinkstar-netd = { path = "../pinkstar-netd" }
+serde_json.workspace = true
 zbus = "=6.6.0"
 pulseaudio = "=0.3.2"
 futures-util = { version = "=0.3.34", default-features = false, features = ["std", "async-await-macro", "io"] }
