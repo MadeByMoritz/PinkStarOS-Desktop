@@ -37,6 +37,7 @@ pub mod settings;
 pub mod state;
 pub mod tablet;
 pub mod touch;
+pub mod virt;
 pub mod watch;
 pub mod window;
 pub mod wm;

@@ -22,7 +22,7 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 | Programme | `pinkstar-files-app`, `pinkstar-settings-app`, `pinkstar-term` (Komet), `pinkstar-calc`, `pinkstar-imageview`, `pinkstar-sysmon` | [APPS.md](APPS.md), [TERMINAL.md](TERMINAL.md), [SETTINGS-PARITY.md](SETTINGS-PARITY.md) |
 | Dialoge | `pinkstar-dialogs`, `pinkstar-picker`, `pinkstar-portal`, `pinkstar-polkit-agent` | Dateiauswahl, Rechteabfrage, Portal |
 | Bildschirm teilen | `pinkstar-portal`, `pinkstar-screencast` | Symbol in der Leiste nur, solange geteilt wird; Beenden dort. Das Hinweisfenster von Chromium blendet der Compositor aus (`capture.rs`, `is_sharing_notice`) |
-| Auf ein Display übertragen | `pinkstar-cast`, `pinkstar-shell/src/cast.rs` | Mod+K, Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Ohne Fernseher: `cargo run -p pinkstar-cast --example display` |
+| Auf ein Display übertragen | `pinkstar-cast`, `pinkstar-shell/src/cast.rs` | Mod+K, Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Gespiegelt, einzelnes Fenster oder zweiter Bildschirm (`virt.rs` im Compositor, lebt so lange wie die IPC-Verbindung). Ohne Fernseher: `cargo run -p pinkstar-cast --example display` |
 | Laufwerke | `pinkstar-automount` | Einbinden beim Einstecken, `/usb1`, `/usb2` … über `pinkstar-usb-links`. NTFS, exFAT, FAT, HFS+, APFS (nur lesen), Linux-Formate. Ohne Stick: `modprobe dummy_hcd; modprobe g_mass_storage file=abbild.img removable=1` |
 | Netz | `pinkstar-system`, `pinkstar-netd` | NetworkManager, iwd, ConnMan oder `pinkstar-netd` für das, was der Debian-Installer einrichtet. Firmen- und Schulnetze (802.1X) mit eigener CA. DNS über systemd-resolved |
 | Sprache | `pinkstar-i18n` | [I18N.md](I18N.md) |
@@ -44,20 +44,19 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 
 ## Als Nächstes
 
-1. Erweiterter Bildschirm beim Übertragen (virtuelle Ausgabe im Compositor).
-2. Miracast (Wi-Fi Direct über wpa_supplicant, RTSP, MPEG-TS). Braucht einen
+1. Miracast (Wi-Fi Direct über wpa_supplicant, RTSP, MPEG-TS). Braucht einen
    Empfänger zum Testen; vor Versuchen mit der echten Funkkarte fragen.
-3. Runde Touchpads der Panasonic-Let's-Note-Reihe: Scrollen durch Kreisen am
+2. Runde Touchpads der Panasonic-Let's-Note-Reihe: Scrollen durch Kreisen am
    Rand. libinput kann das nicht, es gehört in den Compositor.
-4. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): eigene Tastenkürzel,
+3. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): eigene Tastenkürzel,
    Nachtmodus, Drehung, Drucker, Konten anlegen, VPN anlegen, Hotspot,
    Bedienungshilfen, Autostart.
-5. Verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone).
-6. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
-7. HDR, explizite GPU-Synchronisation, Farbprofile.
-8. Arbeitsspeicher (Ziel: Compositor und Shell unter 150 MB), Dauerlauf über
+4. Verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone).
+5. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
+6. HDR, explizite GPU-Synchronisation, Farbprofile.
+7. Arbeitsspeicher (Ziel: Compositor und Shell unter 150 MB), Dauerlauf über
    24 Stunden.
-9. Distribution: apt-Repo, Update-Programm, ISO mit Installer, Boot-Optik.
+8. Distribution: apt-Repo, Update-Programm, ISO mit Installer, Boot-Optik.
    Danach ein eigener Code-Editor.
 
 ## Entscheidungen von Moritz, die gelten

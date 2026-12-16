@@ -5,7 +5,7 @@
 //!
 //! ```text
 //! pinkstar-cast find
-//! pinkstar-cast show ADDRESS screen:eDP-1 | window:12 [--sound NAME]
+//! pinkstar-cast show ADDRESS screen:eDP-1 | window:12 | extend [--name NAME] [--sound]
 //! ```
 
 mod media;
@@ -24,11 +24,14 @@ use pinkstar_cast::control::{self, Control, Error, Event, Kind, Stream};
 use pinkstar_cast::mdns;
 use pinkstar_cast::rtp::Secret;
 use pinkstar_cast::sender::Sender;
+use pinkstar_ipc::client::Client;
+use pinkstar_ipc::Request;
 use pinkstar_screencast::Source;
 use serde_json::{json, Value};
 use tracing_subscriber::EnvFilter;
 
-const USAGE: &str = "usage: pinkstar-cast find | show ADDRESS screen:NAME|window:ID [--sound NAME]";
+const USAGE: &str =
+    "usage: pinkstar-cast find | show ADDRESS screen:NAME|window:ID|extend [--name NAME] [--sound]";
 /// As long as the list in the panel is open.
 const SEARCH: Duration = Duration::from_secs(120);
 /// A run before this one is done by then.
@@ -80,11 +83,52 @@ fn find() -> Result<(), String> {
     Ok(())
 }
 
-fn source(text: &str) -> Option<Source> {
+/// What goes to the display.
+#[derive(Debug, Clone, PartialEq)]
+enum Picture {
+    Of(Source),
+    /// A screen of its own, next to those that are there.
+    Extend,
+}
+
+fn picture(text: &str) -> Option<Picture> {
+    if text == "extend" {
+        return Some(Picture::Extend);
+    }
     match text.split_once(':')? {
-        ("screen", name) if !name.is_empty() => Some(Source::Screen(name.to_owned())),
-        ("window", id) => id.parse().ok().map(Source::Window),
+        ("screen", name) if !name.is_empty() => Some(Picture::Of(Source::Screen(name.to_owned()))),
+        ("window", id) => id.parse().ok().map(|id| Picture::Of(Source::Window(id))),
         _ => None,
+    }
+}
+
+/// The compositor, asked to keep the screens on; it does so, and keeps the
+/// additional screen, until this connection ends.
+fn compositor() -> Result<Client, String> {
+    let path = pinkstar_ipc::socket_path().ok_or("no compositor")?;
+    let mut client = Client::connect(&path).map_err(|e| e.to_string())?;
+    ask(&mut client, &Request::KeepAwake)?;
+    Ok(client)
+}
+
+fn ask(client: &mut Client, request: &Request) -> Result<Option<Value>, String> {
+    let answer = client.request(request).map_err(|e| e.to_string())?;
+    if answer.ok {
+        Ok(answer.data)
+    } else {
+        Err(answer.error.unwrap_or_else(|| "refused".into()))
+    }
+}
+
+fn add_screen(client: &mut Client, label: &str) -> Result<Source, String> {
+    let request = Request::VirtualOutput {
+        label: label.to_owned(),
+        width: media::WIDTH,
+        height: media::HEIGHT,
+    };
+    match ask(client, &request)? {
+        Some(Value::String(name)) => Ok(Source::Screen(name)),
+        other => Err(format!("unexpected answer {other:?}")),
     }
 }
 
@@ -163,6 +207,8 @@ struct Running {
     audio: Option<Media>,
     cast: pinkstar_screencast::Cast,
     sender: Sender,
+    /// Keeps the screens on, and the additional one there.
+    _compositor: Option<Client>,
 }
 
 /// What [`Running`] needs, agreed on with the display.
@@ -170,8 +216,9 @@ struct Plan {
     to: SocketAddr,
     streams: Vec<Stream>,
     encoders: Vec<Encoder>,
-    what: Source,
-    sound: Option<String>,
+    what: Picture,
+    name: String,
+    sound: bool,
 }
 
 impl Plan {
@@ -186,7 +233,14 @@ impl Plan {
         let sender = Sender::start(self.to, &self.streams).map_err(|e| e.to_string())?;
         let input = sender.input().ok_or("no input")?;
         let heard = self.place(|k| matches!(k, Kind::Audio { .. }));
-        let cast = pinkstar_screencast::start(self.what, true, move || {
+        let mut compositor = compositor()
+            .inspect_err(|e| tracing::warn!(error = %e, "the screens may go off"))
+            .ok();
+        let what = match self.what {
+            Picture::Of(source) => source,
+            Picture::Extend => add_screen(compositor.as_mut().ok_or("no compositor")?, &self.name)?,
+        };
+        let cast = pinkstar_screencast::start(what, true, move || {
             gone.store(true, Ordering::Relaxed);
         })?;
         // The graphics card may refuse at the last moment; the processor
@@ -207,8 +261,8 @@ impl Plan {
                 Err(why) => tracing::warn!(encoder = ?e, why, "does not start"),
             }
         }
-        let audio = heard.zip(self.sound).and_then(|(i, name)| {
-            Media::sound(&name, i, sender.started(), input)
+        let audio = heard.filter(|_| self.sound).and_then(|i| {
+            Media::sound(&self.name, i, sender.started(), input)
                 .inspect_err(|e| tracing::warn!(error = %e, "no sound"))
                 .ok()
         });
@@ -217,6 +271,7 @@ impl Plan {
             audio,
             cast,
             sender,
+            _compositor: compositor,
         })
     }
 }
@@ -288,7 +343,7 @@ fn wait_for_turn() -> Option<std::fs::File> {
     Some(file)
 }
 
-fn show(address: SocketAddr, what: Source, sound: Option<&str>) -> Result<End, String> {
+fn show(address: SocketAddr, what: Picture, name: &str, sound: bool) -> Result<End, String> {
     let stop = watch_input();
     let _turn = wait_for_turn();
     gstreamer::init().map_err(|e| e.to_string())?;
@@ -296,7 +351,7 @@ fn show(address: SocketAddr, what: Source, sound: Option<&str>) -> Result<End, S
     if encoders.is_empty() {
         return Err("no encoder installed".into());
     }
-    let offered = offers(&encoders, sound.is_some() && media::has_sound())?;
+    let offered = offers(&encoders, sound && media::has_sound())?;
     if stop.load(Ordering::Relaxed) {
         return Ok(End::Asked);
     }
@@ -321,7 +376,8 @@ fn show(address: SocketAddr, what: Source, sound: Option<&str>) -> Result<End, S
         streams: taken,
         encoders,
         what,
-        sound: sound.map(str::to_owned),
+        name: name.to_owned(),
+        sound,
     };
     let (told, over) = streams(plan, Arc::clone(&gone))?;
     let end = loop {
@@ -371,16 +427,21 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args.as_slice() {
         ["find"] => find().map(|()| None),
-        ["show", address, what, rest @ ..] => match (address.parse(), source(what), rest) {
-            (Ok(address), Some(what), []) => show(address, what, None).map(Some),
-            (Ok(address), Some(what), ["--sound", name]) => {
-                show(address, what, Some(name)).map(Some)
+        ["show", address, what, rest @ ..] => {
+            let (name, rest) = match rest {
+                ["--name", name, rest @ ..] => (*name, rest),
+                _ => (*address, rest),
+            };
+            match (address.parse(), picture(what), rest) {
+                (Ok(address), Some(what), [] | ["--sound"]) => {
+                    show(address, what, name, !rest.is_empty()).map(Some)
+                }
+                _ => {
+                    eprintln!("{USAGE}");
+                    return ExitCode::from(2);
+                }
             }
-            _ => {
-                eprintln!("{USAGE}");
-                return ExitCode::from(2);
-            }
-        },
+        }
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -408,11 +469,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sources_are_named_by_kind() {
-        assert_eq!(source("screen:eDP-1"), Some(Source::Screen("eDP-1".into())));
-        assert_eq!(source("window:12"), Some(Source::Window(12)));
+    fn pictures_are_named_by_kind() {
+        let screen = Picture::Of(Source::Screen("eDP-1".into()));
+        assert_eq!(picture("screen:eDP-1"), Some(screen));
+        assert_eq!(picture("window:12"), Some(Picture::Of(Source::Window(12))));
+        assert_eq!(picture("extend"), Some(Picture::Extend));
         for bad in ["", "screen:", "window:x", "eDP-1"] {
-            assert_eq!(source(bad), None, "{bad}");
+            assert_eq!(picture(bad), None, "{bad}");
         }
     }
 }

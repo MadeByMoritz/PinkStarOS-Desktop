@@ -197,3 +197,54 @@ fn screens_switch_modes_and_go_off() {
     let text = std::fs::read_to_string(comp.dir.join("compositor.toml")).unwrap_or_default();
     assert!(text.contains("mode = \"1280x720@60\""), "{text}");
 }
+
+#[test]
+fn a_virtual_screen_lasts_as_long_as_its_owner() {
+    let comp = start("virtual");
+    let mut a = open_window(&comp, "presented");
+    a.draw([0, 200, 0, 255]);
+    let mut owner = pinkstar_ipc::client::Client::connect(&comp.dir.join("comp.sock"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let mut ask = |r: &Request| owner.request(r).unwrap_or_else(|e| panic!("{e}"));
+    let wanted = |width| Request::VirtualOutput {
+        label: "Beamer".into(),
+        width,
+        height: 1080,
+    };
+    assert!(!ask(&wanted(10)).ok);
+    let answer = ask(&wanted(1920));
+    assert_eq!(answer.data, Some("CAST-1".into()), "{:?}", answer.error);
+    let new = head(&comp, "CAST-1");
+    assert!(new.x > 0, "next to the other screen: {new:?}");
+
+    // Windows there get frames: a new picture is taken over.
+    let id = window(&comp, "presented").id;
+    action(&comp, &format!("window {id} activate"));
+    action(&comp, "move-to-output right");
+    let w = window(&comp, "presented");
+    assert_eq!(w.output, "CAST-1");
+    a.sync();
+    a.draw([0, 0, 200, 255]);
+    std::thread::sleep(Duration::from_millis(400));
+    let path = comp.dir.join("virtual.png");
+    let r = ipc(
+        &comp,
+        &Request::Screenshot {
+            path: path.to_string_lossy().into_owned(),
+            output: Some("CAST-1".into()),
+            presented: false,
+        },
+    );
+    assert!(r.ok, "{:?}", r.error);
+    let at = ((w.x - new.x + 40) as u32, (w.y + 60) as u32);
+    let seen = read_pixel(&path, at.0, at.1);
+    assert!(
+        close_to(seen, [200, 0, 0], 8),
+        "{seen:?} at {at:?}, {w:?}, {new:?}"
+    );
+
+    drop(owner);
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(heads(&comp).iter().all(|h| h.name != "CAST-1"));
+    assert_eq!(window(&comp, "presented").output, "HEADLESS-1");
+}

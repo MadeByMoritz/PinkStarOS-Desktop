@@ -30,7 +30,7 @@ pub enum CastCommand {
     Search(bool),
     Show {
         display: Display,
-        /// `screen:NAME` or `window:ID`.
+        /// `screen:NAME`, `window:ID` or `extend`.
         what: String,
         sound: bool,
     },
@@ -163,9 +163,9 @@ impl CastLink {
                 what,
                 sound,
             } => {
-                let mut args = vec!["show", &display.address, &what];
+                let mut args = vec!["show", &display.address, &what, "--name", &display.name];
                 if sound {
-                    args.extend(["--sound", &display.name]);
+                    args.push("--sound");
                 }
                 self.show.start(&args, &self.listener)
             }

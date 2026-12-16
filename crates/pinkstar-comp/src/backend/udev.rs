@@ -100,6 +100,13 @@ pub struct UdevData {
 }
 
 impl UdevData {
+    pub(super) fn take_renderer(&mut self) -> Option<Renderers> {
+        self.session
+            .is_active()
+            .then(|| self.renderer.take())
+            .flatten()
+    }
+
     pub fn seat_name(&self) -> String {
         self.session.seat()
     }

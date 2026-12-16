@@ -1639,6 +1639,7 @@ dependencies = [
  "gstreamer",
  "gstreamer-app",
  "gstreamer-video",
+ "pinkstar-ipc",
  "pinkstar-screencast",
  "pipewire",
  "rustix 1.1.6",

@@ -41,6 +41,17 @@ pub enum Request {
     Outputs,
     /// Keep the connection open and receive events.
     Subscribe,
+    /// Keep the screens on and unlocked while this connection is open, for
+    /// programs that show them somewhere else.
+    KeepAwake,
+    /// Add a screen of this size while this connection is open. The answer
+    /// is its name; its picture is captured like that of any screen.
+    VirtualOutput {
+        /// What people call it.
+        label: String,
+        width: u32,
+        height: u32,
+    },
     /// Run an action, written like in the key bindings.
     Action { action: String },
     /// Write a PNG of an output (the first one if `output` is missing).

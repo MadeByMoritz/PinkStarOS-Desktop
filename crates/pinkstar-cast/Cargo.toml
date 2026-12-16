@@ -10,6 +10,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+pinkstar-ipc = { path = "../pinkstar-ipc" }
 pinkstar-screencast = { path = "../pinkstar-screencast" }
 pipewire = { version = "=0.10.1", features = ["v0_3_49"] }
 gstreamer = "=0.25.4"

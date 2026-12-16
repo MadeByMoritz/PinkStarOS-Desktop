@@ -32,6 +32,8 @@ struct Conn {
     input: Vec<u8>,
     output: Vec<u8>,
     subscribed: bool,
+    /// Asked for the screens to stay on.
+    awake: bool,
     dead: bool,
 }
 
@@ -153,6 +155,11 @@ impl IpcServer {
         server
     }
 
+    /// A program keeps the screens on.
+    pub fn keeps_awake(&self) -> bool {
+        self.conns.values().any(|c| c.awake && !c.dead)
+    }
+
     pub fn broadcast(&mut self, event: &Event) {
         for conn in self.conns.values_mut().filter(|c| c.subscribed && !c.dead) {
             conn.send(event);
@@ -177,6 +184,7 @@ impl Comp {
                 input: Vec::new(),
                 output: Vec::new(),
                 subscribed: false,
+                awake: false,
                 dead: false,
             },
         );
@@ -193,6 +201,7 @@ impl Comp {
                     }
                     if conn.dead {
                         comp.ipc.conns.remove(&id);
+                        comp.remove_virtuals(id);
                         return Ok(PostAction::Remove);
                     }
                     return Ok(PostAction::Continue);
@@ -268,6 +277,21 @@ impl Comp {
                 }
                 Response::ok(None)
             }
+            Request::KeepAwake => {
+                if let Some(conn) = self.ipc.conns.get_mut(&id) {
+                    conn.awake = true;
+                }
+                self.activity();
+                Response::ok(None)
+            }
+            Request::VirtualOutput {
+                label,
+                width,
+                height,
+            } => match self.add_virtual(id, &label, (width, height)) {
+                Ok(name) => Response::ok(Some(serde_json::Value::String(name))),
+                Err(e) => Response::error(e),
+            },
             Request::Action { action } => match action.parse::<Action>() {
                 Ok(action) => match self.run_action(&action) {
                     Ok(()) => Response::ok(None),

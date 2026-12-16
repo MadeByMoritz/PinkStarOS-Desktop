@@ -135,15 +135,17 @@ impl Comp {
         )
     }
 
-    /// A visible surface holds an idle inhibitor.
+    /// A visible surface holds an idle inhibitor, or a program that shows
+    /// the screen elsewhere asked to keep it on.
     pub fn idle_inhibited(&self) -> bool {
-        self.idle.inhibitors.iter().any(|s| {
-            s.is_alive()
-                && self
-                    .space
-                    .outputs()
-                    .any(|o| self.surface_visible_on(s, &o.name()))
-        })
+        self.ipc.keeps_awake()
+            || self.idle.inhibitors.iter().any(|s| {
+                s.is_alive()
+                    && self
+                        .space
+                        .outputs()
+                        .any(|o| self.surface_visible_on(s, &o.name()))
+            })
     }
 
     /// Input happened: restart the idle times and wake the screens.

@@ -2438,7 +2438,8 @@ impl Panel {
                 format!("window:{}", w.id),
             )
         });
-        screens.chain(windows).collect()
+        let extend = (tr("Als zweiter Bildschirm").to_owned(), "extend".to_owned());
+        screens.chain([extend]).chain(windows).collect()
     }
 
     fn cast_to(&mut self, s: &mut dyn Surfaces, display: Display) {

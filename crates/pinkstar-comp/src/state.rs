@@ -202,6 +202,7 @@ pub struct Comp {
     pub lock: crate::lock::Lock,
     pub screenshots: crate::screenshot::Screenshots,
     pub capture: crate::capture::CaptureState,
+    pub virtuals: Vec<crate::virt::Virtual>,
     pub toplevel_handles:
         HashMap<WinId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub idle: crate::idle::Idle,
@@ -445,6 +446,7 @@ impl Comp {
             lock: crate::lock::Lock::default(),
             screenshots: Default::default(),
             capture,
+            virtuals: Vec::new(),
             toplevel_handles: HashMap::new(),
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,

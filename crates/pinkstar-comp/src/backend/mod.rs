@@ -145,6 +145,7 @@ fn redraw(comp: &mut Comp, output: &Output) {
         Rendered::Skipped
     } else {
         match &comp.backend {
+            _ if comp.is_virtual(output) => crate::virt::render(comp, output),
             Backend::Udev(_) => udev::render(comp, output),
             Backend::Headless(_) => headless::render(comp, output),
         }
@@ -496,6 +497,22 @@ pub fn set_screen_power(comp: &mut Comp, on: bool) {
     }
 }
 
+/// The renderer, for as long as a frame takes. `None` while there is none or
+/// the session is in the background. [`put_renderer`] gives it back.
+pub(crate) fn take_renderer(comp: &mut Comp) -> Option<Renderers> {
+    match &mut comp.backend {
+        Backend::Udev(data) => data.take_renderer(),
+        Backend::Headless(data) => data.renderer.take(),
+    }
+}
+
+pub(crate) fn put_renderer(comp: &mut Comp, renderer: Renderers) {
+    match &mut comp.backend {
+        Backend::Udev(data) => data.renderer = Some(renderer),
+        Backend::Headless(data) => data.renderer = Some(renderer),
+    }
+}
+
 /// Switch one output to another of its modes. On an error the output is
 /// left in a state where switching back to the old mode may be tried.
 pub fn set_output_mode(
@@ -504,6 +521,7 @@ pub fn set_output_mode(
     mode: smithay::output::Mode,
 ) -> Result<(), String> {
     match &comp.backend {
+        _ if comp.is_virtual(output) => Ok(()),
         Backend::Udev(_) => udev::set_mode(comp, output, mode),
         Backend::Headless(_) => headless::set_mode(comp, output, mode),
     }
