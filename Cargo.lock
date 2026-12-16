@@ -1242,6 +1242,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinkstar-netd"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+ "zruntime",
+]
+
+[[package]]
 name = "pinkstar-polkit"
 version = "0.1.0"
 dependencies = [
