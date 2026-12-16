@@ -59,6 +59,13 @@ Datei anzeigen und Kopieren. Aktionen prüfen PID und Startzeit erneut.
 Der Sampler läuft bei sichtbarem Fenster einmal pro Sekunde im Arbeitsthread.
 Die Reihenfolge bleibt unter dem Zeiger stabil. Strg+Umschalt+Esc öffnet das Fenster.
 
+Auf „Leistung“ wählen Klick oder Pfeiltasten eine Ressource aus. Die Leertaste
+oder „Je Kern“ schaltet die CPU-Darstellung um. Die Diagramme zeigen die letzten
+60 Messpunkte im Sekundentakt. Bei Datenträgern und Netz zeigt die Fläche
+Lesen bzw. Empfang, die Linie Schreiben bzw. Versand. Zusätzlich zu
+`Sections::RESOURCES` liest die Seite Prozesse für die Anzahl und Dateisysteme
+für die Belegung, aber keine E/A-Daten einzelner Prozesse.
+
 Messwerte (Release, ThinkPad mit 8 Threads unter Last durch parallele
 Builds, `cargo run --release -p pinkstar-sysmon --example sysmon-bench --
 --spawn 260`): Prozessseite (CPU, Speicher, 515 Prozesse samt I/O) im

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 mod model;
+mod performance;
 use model::{Key, Query, Row, Rows, SORT};
+use performance::Performance;
 use pinkstar_i18n::tr;
 use pinkstar_kit::{
     event::{Keysym, Modifiers},
@@ -44,6 +46,9 @@ fn shortcuts() -> Shortcuts {
 }
 struct Widgets {
     processes: WidgetId,
+    performance: WidgetId,
+    main: WidgetId,
+    page: WidgetId,
     search: WidgetId,
     mode: WidgetId,
     list: WidgetId,
@@ -64,6 +69,10 @@ impl Widgets {
                 .icon("utilities-system-monitor")
                 .kind(ButtonKind::ToolToggle)
                 .checked(true),
+        );
+        let performance = app.add_child(
+            side,
+            Button::new(tr("Leistung")).kind(ButtonKind::ToolToggle),
         );
         let main = app.add_child(body, Flex::column().spacing(gap));
         app.update_props(main, |p| p.flex = 1.);
@@ -97,9 +106,17 @@ impl Widgets {
         for id in [confirm, cancel] {
             app.update_props(id, |p| p.hidden = true)
         }
+        let page = app.add_child(body, Performance::default());
+        app.update_props(page, |p| {
+            p.flex = 1.;
+            p.hidden = true
+        });
         app.set_root(root);
         Self {
             processes,
+            performance,
+            main,
+            page,
             search,
             mode,
             list,
@@ -132,10 +149,12 @@ fn menu() -> Menu {
     ])
 }
 enum Work {
+    Resources(u64),
     Read(Query, bool),
     Act(Key, String),
 }
 enum Reply {
+    Resources(u64, Vec<performance::Reading>, Vec<f32>),
     Rows(u64, Rows),
     Done(Result<(), ControlError>),
 }
@@ -186,6 +205,18 @@ fn worker(rx: mpsc::Receiver<Work>, tx: pinkstar_kit::wayland::Sender<Reply>) {
     let mut resolver = AppResolver::new(&index);
     for work in rx {
         let reply = match work {
+            Work::Resources(rev) => {
+                let s = sampler.sample_sections(Sections {
+                    processes: true,
+                    disks: true,
+                    ..Sections::RESOURCES
+                });
+                Reply::Resources(
+                    rev,
+                    performance::readings(s),
+                    s.cores.iter().map(|c| c.total).collect(),
+                )
+            }
             Work::Read(q, reload) => {
                 if reload {
                     index = AppIndex::load(&base, &language::environment(&store))
@@ -213,6 +244,7 @@ struct Monitor {
     tx: mpsc::Sender<Work>,
     timer: Option<SourceId>,
     active: bool,
+    performance: bool,
     reading: bool,
     reload: bool,
     pending: Option<Key>,
@@ -224,10 +256,11 @@ impl Monitor {
         if self.active && !self.reading {
             self.reading = self
                 .tx
-                .send(Work::Read(
-                    self.query.clone(),
-                    std::mem::take(&mut self.reload),
-                ))
+                .send(if self.performance {
+                    Work::Resources(self.query.revision)
+                } else {
+                    Work::Read(self.query.clone(), std::mem::take(&mut self.reload))
+                })
                 .is_ok();
         }
     }
@@ -272,6 +305,7 @@ impl Monitor {
             (w.end, tr("Beenden")),
             (w.confirm, tr("Sofort beenden")),
             (w.cancel, tr("Abbrechen")),
+            (w.performance, tr("Leistung")),
             (w.processes, tr("Prozesse")),
         ] {
             app.with_widget::<Button, _>(id, |b, cx| b.set_label(cx, s));
@@ -283,6 +317,14 @@ impl Monitor {
     fn reply(&mut self, rt: &mut Runtime, r: Reply) {
         let Some(app) = rt.ui(self.win) else { return };
         match r {
+            Reply::Resources(rev, rows, cores) => {
+                self.reading = false;
+                if rev != self.query.revision {
+                    self.read();
+                    return;
+                }
+                app.with_widget::<Performance, _>(self.w.page, |p, cx| p.update(cx, rows, &cores));
+            }
             Reply::Done(result) => {
                 self.error = result.err();
                 self.status(app);
@@ -334,6 +376,23 @@ impl Monitor {
     }
     fn action(&mut self, rt: &mut Runtime, a: Action) {
         let Some(app) = rt.ui(self.win) else { return };
+        if matches!(a.kind, ActionKind::Toggled(_))
+            && [self.w.processes, self.w.performance].contains(&a.source)
+        {
+            self.performance = a.source == self.w.performance;
+            for id in [self.w.processes, self.w.performance] {
+                app.with_widget::<Button, _>(id, |b, cx| b.set_checked(cx, id == a.source));
+            }
+            app.update_props(self.w.main, |p| p.hidden = self.performance);
+            app.update_props(self.w.page, |p| p.hidden = !self.performance);
+            self.pending = None;
+            self.status(app);
+            self.changed();
+            return;
+        }
+        if self.performance {
+            return;
+        }
         let cmd = match a.kind {
             ActionKind::TextChanged(text) if a.source == self.w.search => {
                 self.query.filter.text = text;
@@ -372,10 +431,6 @@ impl Monitor {
             ActionKind::Clicked if a.source == self.w.end => "end".into(),
             ActionKind::Clicked if a.source == self.w.cancel => "cancel".into(),
             ActionKind::Clicked if a.source == self.w.confirm => "confirm".into(),
-            ActionKind::Toggled(_) if a.source == self.w.processes => {
-                app.with_widget::<Button, _>(self.w.processes, |b, cx| b.set_checked(cx, true));
-                return;
-            }
             ActionKind::Menu(cmd) => cmd,
             _ => return,
         };
@@ -445,6 +500,7 @@ pub fn install(rt: &mut Runtime, store: Store, socket: Option<UnixDatagram>) -> 
         tx,
         timer: None,
         active: false,
+        performance: false,
         reading: false,
         reload: false,
         pending: None,
