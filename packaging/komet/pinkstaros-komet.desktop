@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Komet
+GenericName=Terminal
+Comment=Command line in a window
+Comment[de]=Befehlszeile im Fenster
+Icon=utilities-terminal
+Exec=komet
+TryExec=komet
+Terminal=false
+StartupNotify=true
+StartupWMClass=komet
+Categories=System;TerminalEmulator;
+Keywords=Shell;Prompt;Command;Console;Konsole;Befehlszeile;Kommandozeile;
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[de]=Neues Fenster
+Exec=komet

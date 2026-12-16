@@ -1,0 +1,22 @@
+# Komet: hand zsh back to the user's own start files. Installed as
+# .zshenv in the directory Komet passes as ZDOTDIR.
+__komet_dir=$ZDOTDIR
+if [[ -n ${KOMET_USER_ZDOTDIR-} ]]; then
+    ZDOTDIR=$KOMET_USER_ZDOTDIR
+else
+    unset ZDOTDIR
+fi
+[[ -r ${ZDOTDIR-$HOME}/.zshenv ]] && source ${ZDOTDIR-$HOME}/.zshenv
+# The prompt is set after the user's .zshrc; a hook that runs once before
+# the first prompt does that without replacing any of the user's files.
+if [[ -o interactive ]]; then
+    __komet_first_prompt() {
+        add-zsh-hook -d precmd __komet_first_prompt
+        source $__komet_dir/komet.zsh
+        unset __komet_dir
+        unfunction __komet_first_prompt
+        __komet_precmd
+    }
+    autoload -Uz add-zsh-hook
+    add-zsh-hook precmd __komet_first_prompt
+fi

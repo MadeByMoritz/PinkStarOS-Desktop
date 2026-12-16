@@ -1,0 +1,56 @@
+# Komet, das Terminal von PinkStarOS.
+# Diese Datei liegt unter ~/.config/pinkstaros/komet.toml. Änderungen gelten
+# sofort, ohne Neustart. Ist die Datei fehlerhaft, gelten die Standardwerte.
+version = 1
+
+[font]
+# Schriftfamilie. Moritz Code ist eingebaut; jede andere installierte
+# Festbreitenschrift geht auch.
+family = "Moritz Code"
+# Größe in Punkt (6 bis 72). Strg+Plus, Strg+Minus und Strg+0 ändern sie
+# nur für das laufende Fenster.
+size = 11.0
+
+[scrollback]
+# Zeilen, die im Verlauf bleiben (höchstens 1000000).
+lines = 10000
+
+[cursor]
+# Form: "block", "underline" oder "bar". Programme können sie ändern.
+shape = "block"
+# Der Cursor blinkt, solange das Fenster den Fokus hat.
+blink = true
+
+[bell]
+# Die Glocke lässt den Fensterrand kurz aufleuchten.
+visual = true
+
+[window]
+# Deckkraft des Hintergrunds (0.2 bis 1.0); die Schrift bleibt deckend.
+# Zusätzlich regelt der Compositor die Deckkraft ganzer Terminal-Fenster
+# mit Super+Bild auf und Super+Bild ab.
+opacity = 1.0
+# Rollbalken am rechten Rand.
+scrollbar = true
+
+[shell]
+# Prompt der Shells, die Komet startet:
+#   "pinkstar"  benutzer:~$ in den Farben von PinkStarOS, dazu passende
+#               Farben für ls
+#   "classic"   benutzer@rechner:~$
+#   "system"    Komet ändert nichts; es gilt der Prompt der Distribution
+# Komet fragt beim ersten Start einmal und trägt die Wahl hier ein. Die
+# eigenen Startdateien (~/.bashrc und andere) bleiben unverändert.
+# prompt = "pinkstar"
+
+[colors]
+# Farben als "#rrggbb"; was fehlt, kommt aus dem PinkStarOS-Schema.
+# foreground = "#E6E3EB"
+# background = "#101015"
+# cursor = "#FF3D81"
+# cursor_text = "#101015"
+# selection_background = "#5C2340"
+# selection_foreground = "#FFFFFF"
+# Die 16 ANSI-Farben: 0-7 normal, 8-15 hell.
+# palette = ["#1E1E26", "#E8596E", "#7DD3A0", "#F0C674", "#6FA8F2", "#C88CF0", "#5ECFD6", "#C8C5D0",
+#            "#4C4B5A", "#FF7D90", "#A3E8BE", "#FFDB99", "#98C2FF", "#DDB0FF", "#8DE6EB", "#F5F3F8"]

@@ -210,6 +210,15 @@ eigene Farbsequenz trägt.
 Das Ziel von deutlich über 100 MiB/s erreicht reiner Text; gemischte Ausgabe
 mit vielen Escape-Sequenzen und Nicht-ASCII-Zeichen liegt darunter.
 
+## Schriften in Komet
+
+Komet setzt das Raster ausschließlich in Moritz Code (eingebaut, die
+Bedienelemente in Moritz Beat und Moritz Pulse aus dem Kit); fremde Schriften,
+die das System bereitstellt, dienen nur als Ersatz für einzelne Zeichen, die
+Moritz Code nicht enthält (Emoji, CJK und ähnliche Schriftsysteme), nie für
+Zeichen, die es enthält. Fehlt ein Zeichen in allen Schriften, erscheint ein
+Ersatzkästchen in seiner Zelle, ohne dass sich das Raster verschiebt.
+
 ## Nicht enthalten
 
 - Regex-Suche (bräuchte ein großes Crate); die Suche ist Klartext, wahlweise
