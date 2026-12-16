@@ -6,13 +6,18 @@
 //! `pam_unix` are translated here. Unknown texts pass through unchanged.
 
 use pinkstar_auth::FailureReason;
-use pinkstar_i18n::tr;
+use pinkstar_i18n::Language;
 
-pub fn init(desktop: &pinkstar_settings::DesktopSettings) {
+pub fn init(desktop: &pinkstar_settings::DesktopSettings, layouts: &[String]) {
     pinkstar_i18n::add_catalog(include_str!("../en.toml"));
-    pinkstar_i18n::set_language(pinkstar_i18n::resolve_from_env(
-        desktop.locale.language.as_str(),
-    ));
+    let setting = desktop.locale.language.as_str();
+    // The system greeter and the session can inherit different locales.
+    // Honour explicit choices before using the German login default.
+    let language = match (setting, layouts.first().map(String::as_str)) {
+        ("system", Some("de")) => Language::German,
+        _ => pinkstar_i18n::resolve_from_env(setting),
+    };
+    pinkstar_i18n::set_language(language);
 }
 
 // Every visible text of the login view lives in this module, so the
@@ -30,10 +35,10 @@ pub const EXPIRED: &str = "Das Passwort ist abgelaufen. Bitte ein neues festlege
 pub const SESSION_STARTING: &str = "Die Sitzung wird gestartet …";
 pub const REFUSED: &str = "Die Anmeldung ist gerade nicht möglich.";
 pub const NO_SERVICE: &str = "Der Anmeldedienst ist nicht erreichbar.";
-pub const POWER_OFF: &str = "Herunterfahren";
+pub const POWER_OFF: &str = "Ausschalten";
 pub const REBOOT: &str = "Neu starten";
 pub const CANCEL: &str = "Abbrechen";
-pub const POWER_OFF_QUESTION: &str = "Den Rechner jetzt herunterfahren?";
+pub const POWER_OFF_QUESTION: &str = "Den Rechner jetzt ausschalten?";
 pub const REBOOT_QUESTION: &str = "Den Rechner jetzt neu starten?";
 pub const POWER_FAILED: &str = "Der Rechner lässt sich gerade nicht ausschalten.";
 pub const SESSION: &str = "Sitzung";
@@ -53,7 +58,7 @@ pub fn percent(value: f64) -> String {
 
 /// What the card says after a failed attempt.
 pub fn failure_text(reason: FailureReason) -> &'static str {
-    tr(match reason {
+    match reason {
         FailureReason::BadCredentials => "Das Passwort ist falsch. Bitte erneut versuchen.",
         FailureReason::TooManyAttempts => {
             "Zu viele Fehlversuche. Bitte später noch einmal versuchen."
@@ -63,7 +68,7 @@ pub fn failure_text(reason: FailureReason) -> &'static str {
         FailureReason::PasswordChangeFailed => "Das Passwort konnte nicht geändert werden.",
         FailureReason::Cancelled => "Die Anmeldung wurde abgebrochen.",
         FailureReason::ServiceUnavailable => "Der Anmeldedienst ist nicht erreichbar.",
-    })
+    }
 }
 
 /// The label above the field for a PAM prompt such as `Password: `.
@@ -83,7 +88,7 @@ pub fn prompt_label(text: &str) -> String {
         _ => None,
     };
     match known {
-        Some(label) => tr(label).to_owned(),
+        Some(label) => label.to_owned(),
         None => text.trim().trim_end_matches(':').trim_end().to_owned(),
     }
 }
@@ -107,7 +112,7 @@ pub fn pam_message(text: &str) -> String {
         None
     };
     match known {
-        Some(t) => tr(t).to_owned(),
+        Some(t) => t.to_owned(),
         None => text.trim().to_owned(),
     }
 }

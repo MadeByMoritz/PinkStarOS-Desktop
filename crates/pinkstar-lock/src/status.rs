@@ -3,7 +3,6 @@
 //! `pinkstar-system`. Machines without battery or NetworkManager show
 //! nothing.
 
-use pinkstar_i18n::tr;
 use pinkstar_system::network::{NetworkState, NmState};
 use pinkstar_system::power::{BatteryState, PowerState};
 use pinkstar_system::Availability;
@@ -15,22 +14,18 @@ pub fn battery(state: &PowerState) -> Option<(String, String, String)> {
     let b = state.battery.as_ref()?;
     let charging = matches!(
         b.state,
-        BatteryState::Charging | BatteryState::Full | BatteryState::PendingCharge
+        BatteryState::Charging | BatteryState::PendingCharge
     );
-    let icon = if b.icon_name.is_empty() {
-        let level = ((b.percentage / 10.0).round() * 10.0).clamp(0.0, 100.0) as u32;
-        if charging {
-            format!("battery-level-{level}-charging")
-        } else {
-            format!("battery-level-{level}")
-        }
-    } else {
-        b.icon_name.clone()
-    };
+    // Use the same ten-percent steps and names as the desktop panel.
+    let level = ((b.percentage / 10.0).round() * 10.0).clamp(0.0, 100.0) as u32;
+    let suffix = if charging { "-charging" } else { "" };
+    let icon = format!("battery-level-{level}{suffix}");
     let tip = if charging {
-        tr(messages::CHARGING)
+        messages::CHARGING
+    } else if b.state == BatteryState::Full {
+        "Akku vollständig geladen"
     } else {
-        tr(messages::ON_BATTERY)
+        messages::ON_BATTERY
     };
     Some((icon, messages::percent(b.percentage), tip.to_owned()))
 }
@@ -44,14 +39,19 @@ pub fn network(state: &NetworkState) -> Option<(String, String)> {
         state.state,
         NmState::ConnectedGlobal | NmState::ConnectedSite | NmState::ConnectedLocal
     );
+    // When another service owns all interfaces, NetworkManager cannot
+    // distinguish an active connection from an offline machine.
+    if !connected && !state.devices.iter().any(|d| d.managed) {
+        return None;
+    }
     if !connected {
-        return Some(("network-offline".into(), tr(messages::OFFLINE).into()));
+        return Some(("network-offline".into(), messages::OFFLINE.into()));
     }
     let wireless = state.primary().is_some_and(|c| c.kind == "802-11-wireless");
     Some(if wireless {
-        ("network-wireless".into(), tr(messages::WIRELESS).into())
+        ("network-wireless".into(), messages::WIRELESS.into())
     } else {
-        ("network-wired".into(), tr(messages::WIRED).into())
+        ("network-wired".into(), messages::WIRED.into())
     })
 }
 
@@ -72,6 +72,7 @@ mod tests {
         let state = PowerState {
             battery: Some(Battery {
                 percentage: 76.4,
+                icon_name: "battery-good-symbolic".into(),
                 state: BatteryState::Discharging,
                 ..Battery::default()
             }),
@@ -80,7 +81,7 @@ mod tests {
         let (icon, text, tip) = battery(&state).unwrap();
         assert_eq!(icon, "battery-level-80");
         assert_eq!(text, "76 %");
-        assert_eq!(tip, tr(messages::ON_BATTERY));
+        assert_eq!(tip, messages::ON_BATTERY);
     }
 
     #[test]
@@ -90,7 +91,7 @@ mod tests {
             available: Availability::Available,
             ..NetworkState::default()
         };
-        assert_eq!(network(&s).unwrap().0, "network-offline");
+        assert_eq!(network(&s), None, "no managed interfaces");
         s.state = NmState::ConnectedGlobal;
         s.primary_connection = Some("/c/1".into());
         s.active_connections = vec![ActiveConnection {

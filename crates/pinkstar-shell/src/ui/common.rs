@@ -209,26 +209,7 @@ pub fn tool_face(p: &mut Painter<'_>, r: Rect, hover: f32, pressed: bool) {
 /// The panel bar: the dark plastic of the active title bars, with a gloss
 /// line along the top and an ink outline above it.
 pub fn bar_surface(p: &mut Painter<'_>, r: Rect) {
-    let theme = p.theme();
-    let pal = &theme.palette;
-    let stops = [
-        (0.0, Rgba::rgb(0x3A, 0x3A, 0x44)),
-        (0.5, Rgba::rgb(0x1C, 0x1C, 0x22)),
-        (1.0, pal.ink),
-    ];
-    p.round_rect(r, 0.0, Fill::Vertical(&stops));
-    let d = p.dev(r);
-    let h = p.hair();
-    // Soft sheen on the upper half, like the title bars.
-    p.fill_dev_gradient(
-        IRect::new(d.x, d.y + h, d.w, d.h / 2),
-        &[
-            (0.0, pal.white.with_alpha(26)),
-            (1.0, pal.white.with_alpha(0)),
-        ],
-    );
-    p.fill_dev(IRect::new(d.x, d.y, d.w, h), pal.ink);
-    p.fill_dev(IRect::new(d.x, d.y + h, d.w, h), pal.white.with_alpha(110));
+    p.panel_bar(r);
 }
 
 /// A popup panel: soft shadow, raised graphite face with a bevel.

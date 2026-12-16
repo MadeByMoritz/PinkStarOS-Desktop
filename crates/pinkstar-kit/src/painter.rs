@@ -318,6 +318,30 @@ impl<'a> Painter<'a> {
         self.ring_dev(d, radius * self.scale, h, color);
     }
 
+    /// The shared desktop and login panel with a glossy upper edge.
+    pub fn panel_bar(&mut self, r: Rect) {
+        let theme = self.theme();
+        let pal = &theme.palette;
+        let stops = [
+            (0.0, Rgba::rgb(0x3A, 0x3A, 0x44)),
+            (0.5, Rgba::rgb(0x1C, 0x1C, 0x22)),
+            (1.0, pal.ink),
+        ];
+        self.round_rect(r, 0.0, Fill::Vertical(&stops));
+        let d = self.dev(r);
+        let h = self.hair();
+        // Soft sheen on the upper half, like the title bars.
+        self.fill_dev_gradient(
+            IRect::new(d.x, d.y + h, d.w, d.h / 2),
+            &[
+                (0.0, pal.white.with_alpha(26)),
+                (1.0, pal.white.with_alpha(0)),
+            ],
+        );
+        self.fill_dev(IRect::new(d.x, d.y, d.w, h), pal.ink);
+        self.fill_dev(IRect::new(d.x, d.y + h, d.w, h), pal.white.with_alpha(110));
+    }
+
     /// The plastic look of the window frames: outline, three stop body, a
     /// soft sheen on the upper half, a crisp gloss line inside the top edge
     /// and a dark line inside the bottom edge. Pressed plastic gets an inner

@@ -156,6 +156,11 @@ fn lookup(key: &str) -> Option<Forms> {
 
 /// The text in the current language.
 pub fn tr(text: &'static str) -> &'static str {
+    tr_text(text)
+}
+
+/// Look up a runtime string, borrowing it unchanged for unknown messages.
+pub fn tr_text(text: &str) -> &str {
     lookup(text).map_or(text, |f| f.other)
 }
 

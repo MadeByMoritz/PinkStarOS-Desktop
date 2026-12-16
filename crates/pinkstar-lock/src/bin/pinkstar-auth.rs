@@ -163,7 +163,7 @@ fn login_tiles(entries: Vec<pinkstar_auth::protocol::UserEntry>) -> Vec<User> {
     // login name, including for accounts supplied by a directory service.
     users.push(User {
         name: String::new(),
-        display_name: pinkstar_i18n::tr("Anderes Konto").into(),
+        display_name: "Anderes Konto".into(),
         icon: None,
         avatar: "star".into(),
     });
@@ -184,7 +184,8 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
     let store = Store::from_env();
     let mut theme = Theme::default();
     let desktop = store.load::<DesktopSettings>().value;
-    pinkstar_lock::messages::init(&desktop);
+    let layouts = store.load::<InputSettings>().value.keyboard.layouts;
+    pinkstar_lock::messages::init(&desktop, &layouts);
     theme.animation.enabled = desktop.appearance.animations;
     rt.set_theme(theme);
     let users = login_tiles(welcome.users);
@@ -205,7 +206,7 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
             .collect(),
         default_session,
         power: true,
-        layouts: store.load::<InputSettings>().value.keyboard.layouts,
+        layouts,
     };
     let daemon = Rc::new(RefCell::new(Daemon {
         conn,

@@ -7,7 +7,6 @@
 
 use std::time::{Duration, Instant};
 
-use pinkstar_kit::anim::Anim;
 use pinkstar_kit::event::{KeyEvent, Keysym, MouseButton};
 use pinkstar_kit::geom::{Point, Rect, Size};
 use pinkstar_kit::painter::{Align, Fill, Painter, Resources};
@@ -24,7 +23,7 @@ use crate::avatar::{self, Picture};
 pub const CARD_CONTENT: f32 = 320.0;
 const CARD_PADDING: f32 = 28.0;
 const CARD_RADIUS: f32 = 10.0;
-const BAR_HEIGHT: f32 = 44.0;
+const BAR_HEIGHT: f32 = 40.0;
 const TILE_W: f32 = 128.0;
 const TILE_H: f32 = 152.0;
 const TILE_GAP: f32 = 8.0;
@@ -34,9 +33,6 @@ const BADGE_AVATAR: f32 = 104.0;
 /// Length and travel of the shake after a wrong password.
 const SHAKE: Duration = Duration::from_millis(440);
 const SHAKE_PX: f32 = 14.0;
-/// How long a freshly loaded backdrop fades in.
-const FADE: Duration = Duration::from_millis(240);
-
 /// Horizontal offset of the card `t` into the shake: a damped wobble that
 /// starts and ends at zero.
 pub fn shake_offset(t: Duration) -> f32 {
@@ -82,30 +78,30 @@ impl AvatarCache {
             return;
         }
         let pm = match &self.picture {
-            Some(p) => p.round(size),
+            Some(p) => p.square(size),
             None => avatar::builtin(res, &self.name, size),
         };
         self.pixmap = pm.map(|pm| (size, pm));
     }
 }
 
-/// A round avatar in `r` (a square) with a dark bezel, and a pink ring
+/// A square avatar in `r` (a square) with a dark bezel, and a pink border
 /// when it has the keyboard focus or is chosen.
 fn paint_avatar(p: &mut Painter<'_>, r: Rect, cache: &mut AvatarCache, ring: bool, glow: f32) {
     let pal = p.theme().palette.clone();
     if glow > 0.0 {
         let a = (glow.clamp(0.0, 1.0) * 70.0) as u8;
         let g = r.inflate(8.0);
-        p.round_rect(g, g.w / 2.0, Fill::Solid(pal.pink.with_alpha(a)));
+        p.round_rect(g, 11.0, Fill::Solid(pal.pink.with_alpha(a)));
     }
     if ring {
         let o = r.inflate(5.0);
-        p.round_rect(o, o.w / 2.0, Fill::Solid(pal.pink));
+        p.round_rect(o, 8.0, Fill::Solid(pal.pink));
     }
     let b = r.inflate(3.0);
     p.round_rect(
         b,
-        b.w / 2.0,
+        6.0,
         Fill::Vertical(&[(0.0, pal.bevel_light), (1.0, pal.ink)]),
     );
     let size = p.px(r.w).max(1) as u32;
@@ -121,8 +117,6 @@ fn paint_avatar(p: &mut Painter<'_>, r: Rect, cache: &mut AvatarCache, ring: boo
 /// the middle and the bar at the bottom (children in that order, both
 /// optional: screens without input show only background and clock).
 pub struct Backdrop {
-    image: Option<Pixmap>,
-    fade: Anim,
     time: String,
     date: String,
     shake: Option<Instant>,
@@ -136,8 +130,6 @@ pub struct Backdrop {
 impl Backdrop {
     pub fn new(time: String, date: String, centered_clock: bool) -> Self {
         Self {
-            image: None,
-            fade: Anim::new(1.0),
             time,
             date,
             shake: None,
@@ -155,20 +147,6 @@ impl Backdrop {
     /// When the pointer or a key last reached the background itself.
     pub fn last_input(&self) -> Option<Instant> {
         self.last_input
-    }
-
-    pub fn set_image(&mut self, cx: &mut Cx<'_>, image: Pixmap) {
-        self.image = Some(image);
-        self.fade.jump(0.0);
-        let duration = if cx.theme().animation.enabled {
-            FADE
-        } else {
-            Duration::ZERO
-        };
-        if self.fade.set(1.0, cx.now(), duration) {
-            cx.animate();
-        }
-        cx.request_paint();
     }
 
     pub fn set_time(&mut self, cx: &mut Cx<'_>, time: String, date: String) {
@@ -242,14 +220,8 @@ impl Widget for Backdrop {
         let theme = p.theme();
         let pal = theme.palette.clone();
         let r = cx.rect;
-        let fade = self.fade.value(cx.now);
-        if self.image.is_none() || fade < 1.0 {
-            // The fallback of the desktop: black to graphite.
-            p.fill_gradient(r, &[(0.0, pal.ink), (1.0, pal.chrome_top)]);
-        }
-        if let Some(img) = &self.image {
-            p.image(r, img, fade);
-        }
+        // A shared neutral backdrop, independent of the user's wallpaper.
+        p.fill_gradient(r, &[(0.0, pal.ink), (1.0, pal.chrome_top)]);
         let (time_r, date_r) = self.clock_box(r);
         let size = clock_size(r.h);
         let shadow = Some(pal.ink.with_alpha(200));
@@ -272,10 +244,6 @@ impl Widget for Backdrop {
     }
 
     fn animate(&mut self, cx: &mut Cx<'_>, now: Instant) -> bool {
-        let fading = self.fade.running(now);
-        if fading {
-            cx.request_paint();
-        }
         let shaking = match self.shake {
             Some(t) if now.saturating_duration_since(t) < SHAKE => true,
             Some(_) => {
@@ -285,7 +253,7 @@ impl Widget for Backdrop {
             None => false,
         };
         cx.request_layout();
-        fading || shaking
+        shaking
     }
 
     fn event(&mut self, cx: &mut Cx<'_>, event: WidgetEvent) -> Response {
@@ -436,8 +404,22 @@ impl UserTiles {
         }
     }
 
+    pub fn set_label(&mut self, cx: &mut Cx<'_>, index: usize, label: &str) {
+        if let Some(tile) = self.tiles.get_mut(index) {
+            label.clone_into(&mut tile.label);
+            cx.request_paint();
+        }
+    }
+
     pub fn multiple_pages(count: usize) -> bool {
         count > TILES_PER_ROW
+    }
+
+    pub fn page_number(&self) -> (usize, usize) {
+        (
+            1 + self.focus / TILES_PER_ROW,
+            self.tiles.len().div_ceil(TILES_PER_ROW),
+        )
     }
 
     fn page(&self) -> std::ops::Range<usize> {
@@ -557,6 +539,7 @@ impl Widget for UserTiles {
                 Response::Handled
             }
             WidgetEvent::Key(k) if k.pressed => {
+                let previous = self.page_number().0;
                 let cols = TILES_PER_ROW;
                 match k.keysym {
                     Keysym::LEFT => self.move_focus(cx, -1),
@@ -574,6 +557,10 @@ impl Widget for UserTiles {
                         }
                     }
                     _ => return Response::Ignored,
+                }
+                let current = self.page_number().0;
+                if previous != current {
+                    cx.emit(ActionKind::ValueChanged(current as f64));
                 }
                 Response::Handled
             }
@@ -738,7 +725,7 @@ impl Widget for Hint {
 
 // --- bottom bar ----------------------------------------------------------------
 
-/// The translucent strip along the bottom; one child, its row.
+/// The desktop-style strip along the bottom; one child, its row.
 #[derive(Debug, Default)]
 pub struct Strip;
 
@@ -751,28 +738,35 @@ impl Widget for Strip {
         if let Some(&row) = cx.children().first() {
             cx.place(
                 row,
-                Rect::new(rect.x + 12.0, rect.y + 8.0, rect.w - 24.0, rect.h - 14.0),
+                Rect::new(rect.x + 12.0, rect.y + 4.0, rect.w - 24.0, rect.h - 8.0),
             );
         }
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
-        let pal = p.theme().palette.clone();
-        let r = cx.rect;
-        p.fill_gradient(
-            r,
-            &[
-                (0.0, pal.ink.with_alpha(150)),
-                (1.0, pal.ink.with_alpha(215)),
-            ],
-        );
-        let d = p.dev(r);
-        let h = p.hair();
-        p.fill_dev(pinkstar_kit::geom::IRect::new(d.x, d.y, d.w, h), pal.ink);
-        p.fill_dev(
-            pinkstar_kit::geom::IRect::new(d.x, d.y + h, d.w, h),
-            pal.white.with_alpha(36),
-        );
+        p.panel_bar(cx.rect);
+    }
+}
+
+// Layers from assets/icons/icons.toml, also available before the user
+// icon theme can be read. All layers share a 24 px canvas.
+fn paint_battery(p: &mut Painter<'_>, rect: Rect, percent: u8, charging: bool) {
+    p.icon(rect, "login_battery", 1.0);
+    if percent > 0 {
+        p.icon(rect, &format!("login_level_{percent}"), 1.0);
+    }
+    let face = match percent {
+        _ if charging => "login_content",
+        0 => "login_exhausted",
+        10 => "login_sad",
+        20 | 30 => "login_worried",
+        40 | 50 => "login_neutral",
+        60..=80 => "login_smile",
+        _ => "login_radiant",
+    };
+    p.icon(rect, face, 1.0);
+    if charging {
+        p.icon(rect, "login_bolt", 1.0);
     }
 }
 
@@ -821,7 +815,7 @@ impl Widget for Indicator {
         } else {
             cx.text_width(&self.text, font).ceil() + 6.0
         };
-        Size::new((20.0 + text + 12.0).ceil(), 28.0)
+        Size::new((24.0 + text + 12.0).ceil(), 28.0)
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
@@ -831,8 +825,17 @@ impl Widget for Indicator {
         if self.clickable && self.hover {
             p.round_rect(r, 4.0, Fill::Solid(pal.white.with_alpha(24)));
         }
-        let icon = Rect::new(r.x + 6.0, r.y + ((r.h - 20.0) / 2.0).round(), 20.0, 20.0);
-        p.icon(icon, &self.icon, 1.0);
+        let icon = Rect::new(r.x + 6.0, r.y + ((r.h - 24.0) / 2.0).round(), 24.0, 24.0);
+        if self.icon == "network-offline" {
+            p.icon(icon, "network-wired", 1.0);
+            p.icon(icon, "login_offline", 1.0);
+        } else if let Some(level) = self.icon.strip_prefix("battery-level-") {
+            let charging = level.ends_with("-charging");
+            let percent = level.trim_end_matches("-charging").parse().unwrap_or(0);
+            paint_battery(p, icon, percent, charging);
+        } else {
+            p.icon(icon, &self.icon, 1.0);
+        }
         if !self.text.is_empty() {
             let t = Rect::new(icon.right() + 6.0, r.y, r.right() - icon.right() - 6.0, r.h);
             p.text_shadowed(t, &self.text, font, pal.text, Some(pal.ink), Align::Start);

@@ -7,11 +7,10 @@
 
 use pinkstar_auth::protocol::Reply;
 use pinkstar_auth::Secret;
-use pinkstar_i18n::tr;
+use pinkstar_i18n::{language, set_language, tr, tr_text, Language};
 use pinkstar_kit::layout::{CrossAlign, Flex, Spacer};
-use pinkstar_kit::tiny_skia::Pixmap;
 use pinkstar_kit::widgets::{
-    Button, ButtonKind, ComboBox, Label, LabelStyle, MessageDialog, MessageKind,
+    Button, ButtonKind, ComboBox, Label, LabelStyle, Menu, MenuItem, MessageDialog, MessageKind,
 };
 use pinkstar_kit::{Action, ActionKind, App, Placement, WidgetId};
 
@@ -69,8 +68,9 @@ struct Ids {
     session: Option<WidgetId>,
     battery: WidgetId,
     network: WidgetId,
-    power_off: Option<WidgetId>,
-    reboot: Option<WidgetId>,
+    power: Option<WidgetId>,
+    language: WidgetId,
+    keyboard: Option<WidgetId>,
 }
 
 /// See the module documentation.
@@ -81,9 +81,21 @@ pub struct Screen {
     sessions: Vec<Option<String>>,
     session: Option<usize>,
     confirm: Option<(WidgetId, Power)>,
+    power_menu: Option<WidgetId>,
+    layouts: Vec<String>,
+    battery_tip: Option<String>,
+    network_tip: Option<String>,
     caps: bool,
     badge_user: Option<usize>,
     focused_stage: Option<Stage>,
+}
+
+fn user_label(user: &User) -> &str {
+    if user.name.is_empty() {
+        tr("Anderes Konto")
+    } else {
+        &user.display_name
+    }
 }
 
 fn tiles_for(users: &[User], pictures: &[Option<Picture>]) -> Vec<Tile> {
@@ -94,7 +106,7 @@ fn tiles_for(users: &[User], pictures: &[Option<Picture>]) -> Vec<Tile> {
             let mut avatar = AvatarCache::new(&u.avatar);
             avatar.set_picture(pictures.get(i).cloned().flatten());
             Tile {
-                label: u.display_name.clone(),
+                label: user_label(u).to_owned(),
                 avatar,
             }
         })
@@ -121,7 +133,27 @@ fn register_icons(app: &mut App) {
     fallback!("keyboard-layout", "devices/input-keyboard");
     fallback!("network-wired", "devices/network-wired");
     fallback!("network-wireless", "devices/network-wireless");
-    fallback!("network-offline", "status/presence-offline");
+    fallback!("login_offline", "status/badge-off.24");
+    fallback!("login_battery", "status/battery-shell.24");
+    fallback!("login_bolt", "parts/bolt.24");
+    fallback!("login_content", "battery/face-content.24");
+    fallback!("login_exhausted", "battery/face-exhausted.24");
+    fallback!("login_sad", "battery/face-sad.24");
+    fallback!("login_worried", "battery/face-worried.24");
+    fallback!("login_neutral", "battery/face-neutral.24");
+    fallback!("login_smile", "battery/face-smile.24");
+    fallback!("login_radiant", "battery/face-radiant.24");
+    fallback!("login_level_10", "battery/level-10.24");
+    fallback!("login_level_20", "battery/level-20.24");
+    fallback!("login_level_30", "battery/level-30.24");
+    fallback!("login_level_40", "battery/level-40.24");
+    fallback!("login_level_50", "battery/level-50.24");
+    fallback!("login_level_60", "battery/level-60.24");
+    fallback!("login_level_70", "battery/level-70.24");
+    fallback!("login_level_80", "battery/level-80.24");
+    fallback!("login_level_90", "battery/level-90.24");
+    fallback!("login_level_100", "battery/level-100.24");
+
     fallback!("dialog-error", "status/error");
     fallback!("dialog-warning", "status/warning");
     fallback!("dialog-information", "status/info");
@@ -149,11 +181,6 @@ fn clock_texts() -> (String, String) {
 pub fn update_clock(app: &mut App, root: WidgetId) {
     let (time, date) = clock_texts();
     app.with_widget::<Backdrop, _>(root, |b, cx| b.set_time(cx, time, date));
-}
-
-/// Show the loaded background.
-pub fn set_backdrop(app: &mut App, root: WidgetId, image: Pixmap) {
-    app.with_widget::<Backdrop, _>(root, |b, cx| b.set_image(cx, image));
 }
 
 impl Screen {
@@ -203,6 +230,12 @@ impl Screen {
 
         let strip = app.add_child(root, Strip);
         let bar = app.add_child(strip, Flex::row().spacing(6.0).cross(CrossAlign::Center));
+        let language = app.add_child(
+            bar,
+            ComboBox::new(&["Deutsch", "English"])
+                .selected(usize::from(language() == Language::English))
+                .width(116.0),
+        );
         let mut sessions: Vec<_> = spec
             .sessions
             .iter()
@@ -219,26 +252,14 @@ impl Screen {
             let combo = ComboBox::new(&names)
                 .selected(spec.default_session.unwrap_or(0))
                 .width(200.0);
-            let id = app.add_child(bar, combo);
-            app.update_props(id, |p| p.tooltip = Some(tr(messages::SESSION).into()));
-            id
+            app.add_child(bar, combo)
         });
-        if let Some(first) = spec.layouts.first() {
-            let id = app.add_child(
+        let keyboard = spec.layouts.first().map(|first| {
+            app.add_child(
                 bar,
                 Indicator::new("keyboard-layout", &first.to_uppercase()),
-            );
-            let tip = if spec.layouts.len() > 1 {
-                format!(
-                    "{}: {}",
-                    tr(messages::KEYBOARD_SEVERAL),
-                    spec.layouts.join(", ").to_uppercase()
-                )
-            } else {
-                tr(messages::KEYBOARD).to_owned()
-            };
-            app.update_props(id, |p| p.tooltip = Some(tip));
-        }
+            )
+        });
         let gap = app.add_child(bar, Spacer::flexible());
         app.update_props(gap, |p| p.flex = 1.0);
         let network = app.add_child(bar, Indicator::new("network-offline", ""));
@@ -246,15 +267,9 @@ impl Screen {
         for id in [network, battery] {
             app.update_props(id, |p| p.hidden = true);
         }
-        let (reboot, power_off) = if spec.power {
-            let r = app.add_child(bar, Button::tool("system-reboot"));
-            let o = app.add_child(bar, Button::tool("system-shutdown"));
-            app.update_props(r, |p| p.tooltip = Some(tr(messages::REBOOT).into()));
-            app.update_props(o, |p| p.tooltip = Some(tr(messages::POWER_OFF).into()));
-            (Some(r), Some(o))
-        } else {
-            (None, None)
-        };
+        let power = spec
+            .power
+            .then(|| app.add_child(bar, Button::tool("system-shutdown")));
         app.set_root(root);
         let ids = Ids {
             root,
@@ -272,8 +287,9 @@ impl Screen {
             session,
             battery,
             network,
-            power_off,
-            reboot,
+            power,
+            language,
+            keyboard,
         };
         let mut screen = Self {
             flow,
@@ -282,10 +298,15 @@ impl Screen {
             sessions,
             session: Some(spec.default_session.unwrap_or(0)),
             confirm: None,
+            power_menu: None,
+            layouts: spec.layouts.clone(),
+            network_tip: None,
+            battery_tip: None,
             caps: false,
             badge_user: None,
             focused_stage: None,
         };
+        screen.translate_bar(app);
         screen.sync(app);
         screen
     }
@@ -336,11 +357,13 @@ impl Screen {
 
     /// Battery: icon name and text, `None` without a battery.
     pub fn set_battery(&mut self, app: &mut App, battery: Option<(String, String, String)>) {
+        self.battery_tip = battery.as_ref().map(|(_, _, tip)| tip.clone());
         set_indicator(app, self.ids.battery, battery);
     }
 
     /// Network: icon name and tooltip, `None` without NetworkManager.
     pub fn set_network(&mut self, app: &mut App, network: Option<(String, String)>) {
+        self.network_tip = network.as_ref().map(|(_, tip)| tip.clone());
         set_indicator(
             app,
             self.ids.network,
@@ -392,10 +415,32 @@ impl Screen {
                 }
             }
             ActionKind::Toggled(on) if a.source == ids.field => self.caps = *on,
-            ActionKind::Clicked if Some(a.source) == ids.power_off => {
-                self.ask(app, Power::Off);
+            ActionKind::Selected(Some(index)) if a.source == ids.language => {
+                match index {
+                    0 => set_language(Language::German),
+                    1 => set_language(Language::English),
+                    _ => return effects,
+                }
+                self.translate(app);
             }
-            ActionKind::Clicked if Some(a.source) == ids.reboot => self.ask(app, Power::Reboot),
+            ActionKind::Clicked if Some(a.source) == ids.power => {
+                if let Some(anchor) = app.rect(a.source) {
+                    let menu = Menu::new(vec![
+                        MenuItem::action(tr(messages::POWER_OFF), "off").icon("system-shutdown"),
+                        MenuItem::action(tr(messages::REBOOT), "reboot").icon("system-reboot"),
+                    ])
+                    .keyboard(true);
+                    self.power_menu = Some(app.open_popup(menu, Placement::Below(anchor)));
+                }
+            }
+            ActionKind::Menu(command) if Some(a.source) == self.power_menu => {
+                self.power_menu = None;
+                match command.as_str() {
+                    "off" => self.ask(app, Power::Off),
+                    "reboot" => self.ask(app, Power::Reboot),
+                    _ => {}
+                }
+            }
             ActionKind::Activated(button) => {
                 if let Some((popup, what)) = self.confirm {
                     if popup == a.source {
@@ -416,6 +461,68 @@ impl Screen {
         }
         effects.extend(self.after(app, cmds));
         effects
+    }
+
+    fn translate_bar(&self, app: &mut App) {
+        let ids = self.ids;
+        let mut tip =
+            |id, text: &str| app.update_props(id, |p| p.tooltip = Some(tr_text(text).into()));
+        tip(ids.language, "Sprache");
+        if let Some(id) = ids.power {
+            tip(id, "Ein/Aus");
+        }
+        if let Some(id) = ids.session {
+            tip(id, messages::SESSION);
+        }
+        if let Some(id) = ids.keyboard {
+            if self.layouts.len() > 1 {
+                tip(
+                    id,
+                    &format!(
+                        "{}: {}",
+                        tr(messages::KEYBOARD_SEVERAL),
+                        self.layouts.join(", ").to_uppercase()
+                    ),
+                );
+            } else {
+                tip(id, messages::KEYBOARD);
+            }
+        }
+        if let Some(text) = &self.battery_tip {
+            tip(ids.battery, text);
+        }
+        if let Some(text) = &self.network_tip {
+            tip(ids.network, text);
+        }
+    }
+
+    // Only change presentation. Rebuilding the view would lose input and
+    // restart the active PAM conversation.
+    fn translate(&mut self, app: &mut App) {
+        let ids = self.ids;
+        update_clock(app, ids.root);
+        self.translate_bar(app);
+        if let Some(id) = ids.session.filter(|_| self.sessions.first() == Some(&None)) {
+            app.with_widget::<ComboBox, _>(id, |c, cx| {
+                let mut names = c.items().to_vec();
+                if let Some(first) = names.first_mut() {
+                    *first = tr("Standard").into();
+                    c.set_items(cx, &names, self.session);
+                }
+            });
+        }
+        if let Some(i) = self.flow.users().iter().position(|u| u.name.is_empty()) {
+            app.with_widget::<UserTiles, _>(ids.tiles, |t, cx| {
+                t.set_label(cx, i, tr("Anderes Konto"))
+            });
+            self.badge_user = None;
+        }
+        app.with_widget::<Button, _>(ids.back, |b, cx| b.set_label(cx, tr(messages::BACK)));
+        app.with_widget::<Hint, _>(ids.caps, |h, cx| {
+            h.set(cx, HintKind::Warning, tr(messages::CAPS_LOCK))
+        });
+        app.with_widget::<Label, _>(ids.wait, |l, cx| l.set_text(cx, tr(messages::WAITING)));
+        self.focused_stage = None;
     }
 
     fn ask(&mut self, app: &mut App, what: Power) {
@@ -475,7 +582,7 @@ impl Screen {
         hide(app, ids.wait, stage != Stage::Waiting);
         hide(app, ids.caps, !(prompt && self.caps));
         let (label, echo) = match &stage {
-            Stage::Prompt { label, echo } => (label.clone(), *echo),
+            Stage::Prompt { label, echo } => (tr_text(label).to_owned(), *echo),
             _ => (tr(messages::PASSWORD).to_owned(), false),
         };
         hide(app, ids.label, !prompt || label == tr(messages::PASSWORD));
@@ -501,7 +608,7 @@ impl Screen {
                     Notice::Info(t) => (HintKind::Info, t.clone()),
                     Notice::Error(t) => (HintKind::Error, t.clone()),
                 };
-                app.with_widget::<Hint, _>(ids.notice, |h, cx| h.set(cx, kind, &text));
+                app.with_widget::<Hint, _>(ids.notice, |h, cx| h.set(cx, kind, tr_text(&text)));
                 hide(app, ids.notice, false);
             }
             None => hide(app, ids.notice, true),
@@ -514,7 +621,7 @@ impl Screen {
                     .selected()
                     .and_then(|i| self.pictures.get(i).cloned().flatten());
                 app.with_widget::<UserBadge, _>(ids.badge, |b, cx| {
-                    b.label = u.display_name.clone();
+                    b.label = user_label(&u).to_owned();
                     b.avatar = AvatarCache::new(&u.avatar);
                     b.avatar.set_picture(picture);
                     cx.request_paint();
@@ -527,6 +634,11 @@ impl Screen {
         // Move the keyboard focus only when the stage changes, so a click
         // elsewhere is not undone by every message.
         if self.focused_stage.as_ref() != Some(&stage) {
+            // The card shadow extends beyond the layout bounds. Clear its
+            // old footprint when switching between tiles and the narrow form.
+            if choosing || self.focused_stage == Some(Stage::ChooseUser) {
+                app.repaint_all();
+            }
             self.focused_stage = Some(stage.clone());
             let target = match stage {
                 Stage::ChooseUser => {
@@ -545,6 +657,18 @@ impl Screen {
                 app.set_focus(target);
             }
         }
+        if choosing && UserTiles::multiple_pages(self.flow.users().len()) {
+            if let Some((page, total)) =
+                app.with_widget::<UserTiles, _>(ids.tiles, |t, _| t.page_number())
+            {
+                let text = format!("{}  ({page}/{total})", tr("Weitere Konten"));
+                app.with_widget::<Button, _>(ids.more, |b, cx| {
+                    if b.label() != text {
+                        b.set_label(cx, &text);
+                    }
+                });
+            }
+        }
     }
 }
 
@@ -554,7 +678,7 @@ fn set_indicator(app: &mut App, id: WidgetId, value: Option<(String, String, Str
             app.with_widget::<Indicator, _>(id, |w, cx| w.set(cx, &icon, &text));
             app.update_props(id, |p| {
                 p.hidden = false;
-                p.tooltip = Some(tip);
+                p.tooltip = Some(tr_text(&tip).to_owned());
             });
         }
         None => app.update_props(id, |p| p.hidden = true),
@@ -616,17 +740,52 @@ mod tests {
     }
 
     #[test]
-    fn second_page_selects_the_right_account() {
-        let users = (0..9).map(|i| user(&format!("u{i}"))).collect();
+    fn ten_pictures_and_manual_login_keep_their_indices_across_pages() {
+        let users = (0..10)
+            .map(|i| user(&format!("u{i}")))
+            .chain([user("")])
+            .collect();
         let (mut app, mut screen) = setup(users, Mode::Greeter);
         screen.start(&mut app);
-        for _ in 0..4 {
+        for i in (0..10).rev() {
+            let pic = image::RgbaImage::from_pixel(100, 100, image::Rgba([i as u8, 0, 0, 255]));
+            screen.set_picture(&mut app, i, Picture::from_image(pic));
+        }
+        for page in [2, 3, 1] {
+            let more = screen.ids.more;
+            assert!(screen
+                .action(
+                    &mut app,
+                    &Action {
+                        source: more,
+                        kind: ActionKind::Clicked
+                    }
+                )
+                .is_empty());
+            app.render();
+            assert!(app
+                .with_widget::<Button, _>(more, |b, _| b.label().ends_with(&format!("({page}/3)")))
+                .unwrap());
+        }
+        for i in 0..10 {
+            press(&mut app, Keysym::RETURN);
+            assert_eq!(
+                run(&mut app, &mut screen),
+                [Effect::Auth(Command::Begin(format!("u{i}")))]
+            );
+            let pixel = app.with_widget::<UserBadge, _>(screen.ids.badge, |b, _| {
+                b.avatar.picture.as_ref().unwrap().square(1).unwrap().data()[0]
+            });
+            assert_eq!(pixel, Some(i));
+            press(&mut app, Keysym::ESCAPE);
+            assert_eq!(run(&mut app, &mut screen), [Effect::Auth(Command::Cancel)]);
             press(&mut app, Keysym::RIGHT);
+            assert!(run(&mut app, &mut screen).is_empty());
         }
         press(&mut app, Keysym::RETURN);
         assert_eq!(
             run(&mut app, &mut screen),
-            [Effect::Auth(Command::Begin("u4".into()))]
+            [Effect::Auth(Command::Begin(String::new()))]
         );
     }
 
@@ -707,40 +866,42 @@ mod tests {
     #[test]
     fn power_needs_confirmation() {
         let (mut app, mut s) = setup(vec![user("alice")], Mode::Greeter);
-        let off = s.ids.power_off.unwrap();
-        let fx = s.action(
-            &mut app,
-            &Action {
-                source: off,
-                kind: ActionKind::Clicked,
-            },
-        );
-        assert!(fx.is_empty());
-        let (popup, _) = s.confirm.unwrap();
-        let fx = s.action(
-            &mut app,
-            &Action {
-                source: popup,
-                kind: ActionKind::Activated(1),
-            },
-        );
-        assert!(fx.is_empty(), "cancel");
-        s.action(
-            &mut app,
-            &Action {
-                source: off,
-                kind: ActionKind::Clicked,
-            },
-        );
-        let (popup, _) = s.confirm.unwrap();
-        let fx = s.action(
-            &mut app,
-            &Action {
-                source: popup,
-                kind: ActionKind::Activated(0),
-            },
-        );
-        assert_eq!(fx, vec![Effect::PowerOff]);
+        let source = s.ids.power.unwrap();
+        for (what, cancel) in [
+            (Power::Off, true),
+            (Power::Reboot, false),
+            (Power::Off, false),
+        ] {
+            assert!(s
+                .action(
+                    &mut app,
+                    &Action {
+                        source,
+                        kind: ActionKind::Clicked
+                    }
+                )
+                .is_empty());
+            assert!(s.confirm.is_none());
+            app.render();
+            if what == Power::Reboot {
+                press(&mut app, Keysym::DOWN);
+            }
+            press(&mut app, Keysym::RETURN);
+            assert!(run(&mut app, &mut s).is_empty());
+            assert_eq!(s.confirm.unwrap().1, what);
+            if !cancel {
+                press(&mut app, Keysym::LEFT);
+            }
+            press(&mut app, Keysym::RETURN);
+            let fx = run(&mut app, &mut s);
+            if cancel {
+                assert!(fx.is_empty(), "default is cancel");
+            } else if what == Power::Reboot {
+                assert_eq!(fx, [Effect::Reboot]);
+            } else {
+                assert_eq!(fx, [Effect::PowerOff]);
+            }
+        }
     }
 
     #[test]
