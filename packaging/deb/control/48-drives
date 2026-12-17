@@ -9,6 +9,7 @@ Depends:
  fuse3,
  udisks2,
 Recommends:
+ bolt,
  btrfs-progs,
  cryptsetup-bin,
  dosfstools,
@@ -28,6 +29,8 @@ Description: plug and play for drives in the Orbit desktop
  Mounts USB drives, disks and memory cards when they are plugged in and
  offers to open or eject them. A small service links mounted USB drives as
  /usb1, /usb2 and so on.
+ .
+ New Thunderbolt and USB4 devices are only connected after asking.
  .
  Android phones on USB show their files in a folder (MTP).
  .

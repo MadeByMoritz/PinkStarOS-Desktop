@@ -74,7 +74,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Barrierefreiheit | Bildschirmleser | vorhanden | eigene Programme sprechen selbst (`orbit-kit/src/speech.rs`, speech-dispatcher), für andere startet Orca; Inhalt des Terminals und freies Lesen ohne Fokus fehlen |
 | Datenschutz und Sicherheit | Bildschirmsperre (Zeiten) | vorhanden | unter „Energie“ |
 | Datenschutz und Sicherheit | Ortung, Kamera, Mikrofon, Dateiverlauf, Papierkorb leeren | vorhanden | Seiten „Datenschutz“ und „Speicher“; Portal-Berechtigungsspeicher, gilt für Programme, die über das Portal fragen |
-| Datenschutz und Sicherheit | Thunderbolt, Secure Boot | fehlt | bolt bzw. Anzeige aus `/sys/firmware/efi` |
+| Datenschutz und Sicherheit | Thunderbolt, Secure Boot | vorhanden | Seite „Gerätesicherheit“: `bolt` und `/sys/firmware/efi`. Secure Boot lässt sich nur im UEFI umstellen |
 | System: Region und Sprache | Sprache der eigenen Programme, Systemsprache, Formate | vorhanden | `[locale]`, locale1 |
 | System: Datum und Zeit | Automatische Zeit, Zeitzone mit Suche, 24-Stunden-Format | vorhanden | timedate1 |
 | System: Datum und Zeit | Zeit von Hand stellen, Wochenbeginn, Wochennummern | vorhanden | `timedate1.SetTime`, `[panel] week_starts` |

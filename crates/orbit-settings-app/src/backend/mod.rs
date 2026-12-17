@@ -24,6 +24,7 @@ pub mod password;
 mod pick;
 pub mod print;
 pub mod privacy;
+pub mod security;
 pub mod share;
 pub mod storage;
 pub mod thumbs;
@@ -1049,6 +1050,7 @@ pub enum Job {
     Net(nm::Order),
     Print(print::Order),
     Privacy(privacy::Order),
+    Security(security::Order),
     Share(share::Order),
     Storage(storage::Order),
     /// A tone from one loudspeaker.
@@ -1094,6 +1096,8 @@ pub enum Done {
     Net(Result<nm::Answer, String>),
     Print(Result<print::Answer, String>),
     Privacy(Result<privacy::Privacy, String>),
+    /// How it went, and how things are now.
+    Security(Result<(), String>, security::Security),
     /// How it went, and what is shared now.
     Share(Result<(), String>, share::Sharing),
     Storage(storage::Answer),
@@ -1225,6 +1229,13 @@ impl Runner {
             Job::Print(order) => print::run(order, &mut |a| emit(Done::Print(a))),
             Job::Privacy(_) if self.demo => emit(Done::Privacy(Ok(demo::privacy()))),
             Job::Privacy(order) => emit(Done::Privacy(privacy::run(order))),
+            Job::Security(_) if self.demo => emit(Done::Security(Ok(()), demo::security())),
+            Job::Security(order) => {
+                let later = self.later.clone();
+                let later = later.map(|l| move |state| (l.0)(Done::Security(Ok(()), state)));
+                let (result, state) = security::run(order, later);
+                emit(Done::Security(result, state));
+            }
             Job::Share(_) if self.demo => emit(Done::Share(Ok(()), demo::sharing())),
             Job::Share(order) => {
                 let (result, state) = share::run(order, &accounts::from_passwd().login);

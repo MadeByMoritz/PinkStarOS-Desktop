@@ -26,6 +26,7 @@ orbit-settings = { path = "../orbit-settings" }
 orbit-system = { path = "../orbit-system" }
 orbit-netd = { path = "../orbit-netd" }
 orbit-files = { path = "../orbit-files" }
+orbit-automount = { path = "../orbit-automount" }
 orbit-admin = { path = "../orbit-admin" }
 orbit-auth = { path = "../orbit-auth", default-features = false, features = ["accounts", "pam"] }
 orbit-xdg = { path = "../orbit-xdg" }

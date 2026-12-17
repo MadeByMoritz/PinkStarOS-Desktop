@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
+use orbit_automount::bolt;
 use orbit_automount::links::link_to;
 use orbit_automount::phones::{self, PhoneEvent, Phones};
 use orbit_automount::plug::{wish, Plugged};
@@ -22,6 +23,8 @@ use tracing_subscriber::EnvFilter;
 const SETTLE: Duration = Duration::from_millis(150);
 /// The links in `/` are made by another program right after mounting.
 const LINK_WAIT: Duration = Duration::from_millis(600);
+/// The service may still let a Thunderbolt device through by itself.
+const BOLT_WAIT: Duration = Duration::from_secs(1);
 /// Ejecting that takes longer is still writing, and the user must know.
 const EJECT_QUIET: Duration = Duration::from_millis(700);
 
@@ -29,6 +32,10 @@ enum Message {
     Drives,
     Action(u32, String),
     Phone(PhoneEvent),
+    /// Something about Thunderbolt changed.
+    Bolt,
+    /// And it had time to settle.
+    BoltSettled,
 }
 
 struct Automount {
@@ -43,6 +50,9 @@ struct Automount {
     /// What the notifications on screen are about.
     notes: HashMap<u32, (Volume, PathBuf)>,
     phones: Phones,
+    /// Thunderbolt devices somebody was asked about, by notification.
+    bolts: HashMap<u32, bolt::Device>,
+    bolt_pending: bool,
     tell: Sender<Message>,
 }
 
@@ -185,7 +195,97 @@ impl Automount {
         }
     }
 
+    fn bolt_changed(&mut self) {
+        if std::mem::replace(&mut self.bolt_pending, true) {
+            return;
+        }
+        let tell = self.tell.clone();
+        let spawned = std::thread::Builder::new()
+            .name("automount-bolt".into())
+            .spawn(move || {
+                std::thread::sleep(BOLT_WAIT);
+                let _ = tell.send(Message::BoltSettled);
+            });
+        if let Err(e) = spawned {
+            self.bolt_pending = false;
+            tracing::warn!("Thunderbolt is not followed: {e}");
+        }
+    }
+
+    /// Asks about devices that wait for a permission. Without one a dock
+    /// just stays dead, and nobody knows why.
+    fn look_at_bolt(&mut self) {
+        self.bolt_pending = false;
+        let Some(notifier) = &self.notifier else {
+            return;
+        };
+        let now = bolt::load();
+        self.bolts.retain(|id, d| {
+            let there = now.devices.iter().any(|n| n.uid == d.uid && n.waits());
+            if !there {
+                notifier.close(*id);
+            }
+            there
+        });
+        for d in now.devices.iter().filter(|d| d.waits()) {
+            if self.bolts.values().any(|known| known.uid == d.uid) {
+                continue;
+            }
+            language::apply(&self.store);
+            let body = if now.guarded {
+                tr("Das Gerät ist an Thunderbolt angesteckt und noch nicht verbunden.")
+            } else {
+                tr("Ein Gerät an Thunderbolt kann den ganzen Arbeitsspeicher lesen. Nur erlauben, wenn es deines ist.")
+            };
+            let id = notifier.ask(&Note {
+                icon: "security-medium",
+                title: &tr!("„{name}“ verbinden?", name = d.name),
+                body,
+                actions: &[
+                    ("always", tr("Immer erlauben")),
+                    ("once", tr("Nur dieses Mal")),
+                ],
+            });
+            self.bolts.insert(id, d.clone());
+        }
+    }
+
+    /// Allows a device. The question for the password takes as long as it
+    /// takes, so on a thread of its own.
+    fn allow_bolt(&self, d: bolt::Device, keep: bool) {
+        let Some(notifier) = self.notifier.clone() else {
+            return;
+        };
+        let spawned = std::thread::Builder::new()
+            .name("automount-allow".into())
+            .spawn(move || {
+                let Err(e) = bolt::allow(&d.uid, keep) else {
+                    return;
+                };
+                tracing::warn!("bolt: {e}");
+                notifier.show(&Note {
+                    icon: "dialog-warning",
+                    title: &tr!("„{name}“ ist nicht verbunden", name = d.name),
+                    body: tr(
+                        "Erlauben lässt es sich auch in den Einstellungen unter Gerätesicherheit.",
+                    ),
+                    actions: &[],
+                });
+            });
+        if let Err(e) = spawned {
+            tracing::warn!("the device is not allowed: {e}");
+        }
+    }
+
     fn action(&mut self, id: u32, key: &str) {
+        if let Some(d) = self.bolts.get(&id).cloned() {
+            match key {
+                "always" => self.allow_bolt(d, true),
+                "once" => self.allow_bolt(d, false),
+                _ => {}
+            }
+            return;
+        }
         let Some((v, at)) = self.notes.get(&id).cloned() else {
             return;
         };
@@ -311,6 +411,10 @@ fn run() -> Result<(), String> {
     if let Err(e) = phones::watch(look) {
         tracing::warn!("phones are found at login only: {e}");
     }
+    let bolts = tx.clone();
+    if let Err(e) = bolt::watch(move || bolts.send(Message::Bolt).is_ok()) {
+        tracing::info!("Thunderbolt is not watched: {e}");
+    }
     let tell = tx.clone();
     let events = drives.watch().map_err(|e| e.to_string())?;
     std::thread::Builder::new()
@@ -330,8 +434,12 @@ fn run() -> Result<(), String> {
         looked: false,
         notes: HashMap::new(),
         phones: Phones::default(),
+        bolts: HashMap::new(),
+        bolt_pending: false,
         tell,
     };
+    // One that was there before the session.
+    me.bolt_changed();
     me.look().map_err(|e| e.to_string())?;
     follow(&mut me, &rx)
 }
@@ -348,6 +456,8 @@ fn follow(me: &mut Automount, rx: &Receiver<Message>) -> Result<(), String> {
             Ok(Message::Drives) => changed = true,
             Ok(Message::Action(id, key)) => me.action(id, &key),
             Ok(Message::Phone(event)) => me.phone(event),
+            Ok(Message::Bolt) => me.bolt_changed(),
+            Ok(Message::BoltSettled) => me.look_at_bolt(),
             Err(RecvTimeoutError::Timeout) => {
                 changed = false;
                 me.look().map_err(|e| e.to_string())?;

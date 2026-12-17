@@ -24,6 +24,7 @@ pub enum Category {
     Power,
     Notifications,
     Privacy,
+    Security,
     Search,
     Storage,
     Printers,
@@ -33,7 +34,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 21] = [
+    pub const ALL: [Category; 22] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -49,6 +50,7 @@ impl Category {
         Category::Power,
         Category::Notifications,
         Category::Privacy,
+        Category::Security,
         Category::Search,
         Category::Storage,
         Category::Printers,
@@ -79,6 +81,7 @@ impl Category {
             Category::Power => tr("Energie"),
             Category::Notifications => tr("Benachrichtigungen"),
             Category::Privacy => tr("Datenschutz"),
+            Category::Security => tr("Gerätesicherheit"),
             Category::Search => tr("Suche"),
             Category::Storage => tr("Speicher"),
             Category::Printers => tr("Drucker"),
@@ -106,6 +109,7 @@ impl Category {
             Category::Power => tr("Akku, Energieprofil, Sperren und Bildschirm."),
             Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
             Category::Privacy => tr("Verlauf und was Programme dürfen."),
+            Category::Security => tr("Geprüfter Start und Geräte an Thunderbolt."),
             Category::Search => tr("Was die Suche im Startmenü findet."),
             Category::Storage => tr("Platz auf den Laufwerken und was ihn belegt."),
             Category::Printers => tr("Drucker einrichten, Aufträge ansehen und abbrechen."),
@@ -132,6 +136,7 @@ impl Category {
             Category::Power => "preferences-system-power",
             Category::Notifications => "preferences-system-notifications",
             Category::Privacy => "security-high",
+            Category::Security => "system-lock-screen",
             Category::Search => "system-search",
             Category::Storage => "drive-harddisk",
             Category::Printers => "printer",
@@ -159,6 +164,7 @@ impl Category {
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
             Category::Privacy => "datenschutz",
+            Category::Security => "sicherheit",
             Category::Search => "suche",
             Category::Storage => "speicher",
             Category::Printers => "drucker",
@@ -186,6 +192,7 @@ impl Category {
             Category::Power => "power",
             Category::Notifications => "notifications",
             Category::Privacy => "privacy",
+            Category::Security => "security",
             Category::Search => "search",
             Category::Storage => "storage",
             Category::Printers => "printers",
@@ -222,6 +229,7 @@ impl Category {
             Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
             Category::Notifications => tr("meldungen nicht stören"),
             Category::Privacy => tr("berechtigungen kamera mikrofon verlauf privat"),
+            Category::Security => tr("sicherheit schutz uefi secure boot thunderbolt usb4"),
             Category::Search => tr("suchen finden startmenü index suchorte suchanbieter"),
             Category::Storage => tr("festplatte speicherplatz aufräumen papierkorb voll"),
             Category::Printers => tr("drucken papier tinte toner warteschlange"),
@@ -404,6 +412,9 @@ pub const SETTINGS: &[Setting] = settings![
     "privacy.clipboard", Privacy, mark("Zwischenablage"), mark("kopieren verlauf super v einfügen");
     "privacy.recent", Privacy, mark("Zuletzt geöffnet"), mark("dateien verlauf liste leeren");
     "privacy.apps", Privacy, mark("Berechtigungen"), mark("kamera mikrofon standort erlauben verbieten");
+    "security.boot", Security, mark("Secure Boot"), mark("uefi bios sicherer start signatur mokutil");
+    "security.guard", Security, mark("Schutz"), mark("thunderbolt usb4 dma iommu speicher");
+    "security.thunderbolt", Security, mark("Geräte"), mark("thunderbolt usb4 dock egpu bolt erlauben freigeben");
     "share.ssh", Sharing, mark("Anmelden mit SSH"), mark("fernanmeldung fernzugriff terminal server openssh");
     "share.files", Sharing, mark("Ordner freigeben"), mark("samba smb windows dateifreigabe teilen");
     "share.folders", Sharing, mark("Freigegebene Ordner"), mark("samba dateifreigabe verzeichnis teilen");

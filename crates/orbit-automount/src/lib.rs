@@ -2,6 +2,7 @@
 //! Plug and play for drives.
 //!
 //! - [`plug`]: which volumes to mount, decided from one list after another.
+//! - [`bolt`]: Thunderbolt devices and who may connect.
 //! - [`links`]: the links `/usb1`, `/usb2` ... to what is mounted.
 //!
 //! Two programs use this: `orbit-automount` runs in the session and
@@ -9,6 +10,7 @@
 //! takes orders from nobody and only keeps the links in step with what
 //! UDisks2 reports.
 
+pub mod bolt;
 pub mod links;
 pub mod phones;
 pub mod plug;
