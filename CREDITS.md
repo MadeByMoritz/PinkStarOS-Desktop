@@ -42,3 +42,10 @@ gelinkt über `libpam.so.0`).
 
 Die Schriften Moritz Beat, Moritz Pulse und Moritz Code stehen wie dieses
 Projekt unter der Moritz Open License 1.0.
+
+## Menschen und Begleiter
+
+- **Moritz Eckhard Nickel**: Idee, Gestaltung, Entscheidungen und alle Tests
+  am echten Gerät
+- **Trabant**: KI-Partner beim Programmieren. Ein Trabant ist ein Begleiter auf
+  einer Umlaufbahn.
