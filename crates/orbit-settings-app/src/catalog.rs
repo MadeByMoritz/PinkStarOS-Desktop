@@ -339,6 +339,7 @@ pub const SETTINGS: &[Setting] = settings![
     "net.details", Network, mark("Verbindungsdetails"), mark("ip adresse gateway dns");
     "bt.power", Bluetooth, mark("Bluetooth"), mark("funk");
     "bt.devices", Bluetooth, mark("Geräte"), mark("koppeln verbinden headset");
+    "bt.receive", Bluetooth, mark("Dateien annehmen"), mark("empfangen obex senden übertragen");
     "mouse.speed", Mouse, mark("Zeigergeschwindigkeit"), mark("maus beschleunigung");
     "mouse.acceleration", Mouse, mark("Beschleunigung"), mark("maus flach linear spiele präzision");
     "mouse.wheel", Mouse, mark("Mausrad"), mark("scrollen geschwindigkeit zeilen");

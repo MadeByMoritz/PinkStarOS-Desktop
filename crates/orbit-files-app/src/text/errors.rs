@@ -72,6 +72,9 @@ pub fn launch_text(e: &LaunchError) -> String {
         }
         LaunchError::NoTerminal => tr("Es ist kein Terminal installiert.").to_owned(),
         LaunchError::UnknownAction(_) => tr("Unbekannte Programmaktion.").to_owned(),
+        LaunchError::NoProgram(kind) => {
+            tr!("Für Dateien der Art {typ} fehlt ein Programm.", typ = kind)
+        }
         LaunchError::Spawn(e) => tr!("Das Programm startet nicht: {grund}", grund = io_text(e)),
     }
 }

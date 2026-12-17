@@ -3,7 +3,6 @@
 //!
 //! - [`plug`]: which volumes to mount, decided from one list after another.
 //! - [`links`]: the links `/usb1`, `/usb2` ... to what is mounted.
-//! - [`notify`]: the notifications with their buttons.
 //!
 //! Two programs use this: `orbit-automount` runs in the session and
 //! mounts through UDisks2 as the user; `orbit-usb-links` runs as root,
@@ -11,7 +10,6 @@
 //! UDisks2 reports.
 
 pub mod links;
-pub mod notify;
 pub mod phones;
 pub mod plug;
 

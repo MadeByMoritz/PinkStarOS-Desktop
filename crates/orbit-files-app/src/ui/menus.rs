@@ -6,6 +6,7 @@
 use crate::text;
 use orbit_files::listing::{SortKey, SortSpec};
 use orbit_kit::widgets::{MenuBar, MenuItem};
+use orbit_obex::devices::Device;
 
 use crate::launch::AppChoice;
 use crate::state::ViewMode;
@@ -236,6 +237,8 @@ pub enum Target {
         bookmarked: bool,
         /// Applications for "open with", the default first.
         apps: Vec<AppChoice>,
+        /// Bluetooth devices the files can be sent to.
+        devices: Vec<Device>,
     },
     /// Free space of the view.
     Background,
@@ -266,6 +269,7 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
                 folder,
                 bookmarked,
                 apps,
+                devices,
             },
             false,
         ) => {
@@ -292,6 +296,17 @@ pub fn view_menu(s: &MenuState, t: &Target) -> Vec<MenuItem> {
                 }
                 with.push(act(text::m_other_app(), "open-with-other"));
                 items.push(MenuItem::submenu(text::m_open_with(), with));
+            }
+            if !devices.is_empty() {
+                let to = devices
+                    .iter()
+                    .map(|d| {
+                        let label = d.name.replace('&', "&&");
+                        act(&label, &format!("bluetooth-send:{}", d.address))
+                            .icon(d.icon.as_deref().unwrap_or("bluetooth"))
+                    })
+                    .collect();
+                items.push(MenuItem::submenu(text::m_bluetooth_send(), to));
             }
             if *folder {
                 items.push(act(text::m_open_in_tab(), "open-in-tab").icon("tab-new"));
@@ -441,6 +456,7 @@ mod tests {
                 folder: false,
                 bookmarked,
                 apps: Vec::new(),
+                devices: Vec::new(),
             };
             commands(&view_menu(&s, &t)).iter().any(|c| c == cmd)
         };
@@ -457,6 +473,7 @@ mod tests {
             folder: false,
             bookmarked: false,
             apps: Vec::new(),
+            devices: Vec::new(),
         };
         let c = commands(&view_menu(&s, &t));
         assert!(c.contains(&"restore".to_owned()));
@@ -481,10 +498,21 @@ mod tests {
                 folder: false,
                 bookmarked: false,
                 apps: vec![app],
+                devices: vec![Device {
+                    address: "00:11".into(),
+                    name: "Telefon & Co".into(),
+                    icon: None,
+                }],
             },
         );
         assert_eq!(file[0].label(), "Öffnen mit Bild & Ton");
         assert!(commands(&file).iter().all(|c| c != "open-in-tab"));
+        let sends = |items: &[MenuItem]| {
+            items
+                .iter()
+                .any(|i| i.label() == text::m_bluetooth_send().replace('&', ""))
+        };
+        assert!(sends(&file));
         let folder = view_menu(
             &s,
             &Target::Items {
@@ -492,9 +520,11 @@ mod tests {
                 folder: true,
                 bookmarked: false,
                 apps: Vec::new(),
+                devices: Vec::new(),
             },
         );
         assert!(commands(&folder).contains(&"open-in-tab".to_owned()));
+        assert!(!sends(&folder));
     }
 
     #[test]

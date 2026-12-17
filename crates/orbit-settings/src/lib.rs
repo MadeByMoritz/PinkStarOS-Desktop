@@ -43,8 +43,8 @@ pub use notify::{Notifications, Sounds};
 pub use proxy::{Proxy, ProxyMode};
 pub use search::Search;
 pub use sections::{
-    Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Desktops, Drives, Idle,
-    InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, PlugAction, Pointer,
+    Appearance, BackgroundSettings, Bluetooth, DefaultApps, DesktopSettings, Desktops, Drives,
+    Idle, InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, PlugAction, Pointer,
     SettingsFile, ThemeChoice, TouchpadScroll, WeekStart,
 };
 pub use store::{Loaded, Store};

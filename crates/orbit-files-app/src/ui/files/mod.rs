@@ -165,6 +165,8 @@ pub struct Files {
     pub(crate) trash_full: bool,
     pub(crate) drives: Option<Drives>,
     pub(crate) volumes: Vec<Volume>,
+    /// Bluetooth devices that take files, as of the last look.
+    pub(crate) receivers: Vec<orbit_obex::devices::Device>,
     pub(crate) mock_drives: bool,
     pub(crate) bookmarks: Bookmarks,
     pub(crate) clipboard: Clipboard,
@@ -263,6 +265,7 @@ impl Files {
             trash,
             drives: None,
             volumes: Vec::new(),
+            receivers: Vec::new(),
             mock_drives,
             bookmarks,
             clipboard: Clipboard::default(),

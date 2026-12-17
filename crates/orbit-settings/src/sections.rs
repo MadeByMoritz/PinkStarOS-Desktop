@@ -519,6 +519,19 @@ const DRIVES_DOCS: &[(&str, &str)] = &[
     ("phone", mark("Handys und Kameras.")),
 ];
 
+/// Bluetooth, as far as the desktop does more than the system.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Bluetooth {
+    /// Other devices may offer files; each one is asked about.
+    pub receive_files: bool,
+}
+
+const BLUETOOTH_DOCS: &[(&str, &str)] = &[(
+    "receive_files",
+    mark("Dateien über Bluetooth annehmen; bei jeder wird vorher gefragt."),
+)];
+
 /// Applications that open terminals, folders and text files.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -810,6 +823,7 @@ pub struct DesktopSettings {
     pub clipboard: Clipboard,
     pub proxy: Proxy,
     pub search: Search,
+    pub bluetooth: Bluetooth,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -853,6 +867,7 @@ impl SettingsFile for DesktopSettings {
             clipboard: take_section(doc, "clipboard", notes),
             proxy: take_section(doc, "proxy", notes),
             search: take_section(doc, "search", notes),
+            bluetooth: take_section(doc, "bluetooth", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
@@ -898,6 +913,7 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "clipboard", &self.clipboard, CLIPBOARD_DOCS)?;
         write_section(&mut out, "proxy", &self.proxy, PROXY_DOCS)?;
         write_section(&mut out, "search", &self.search, SEARCH_DOCS)?;
+        write_section(&mut out, "bluetooth", &self.bluetooth, BLUETOOTH_DOCS)?;
         Ok(out)
     }
 }

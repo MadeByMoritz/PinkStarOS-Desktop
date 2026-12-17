@@ -1,4 +1,4 @@
-# requires: bin:orbit-files
+# requires: bin:orbit-files bin:orbit-obex
 # optional: packaging/files/org.freedesktop.FileManager1.service usr/share/dbus-1/services/
 # optional: packaging/files/pinkstaros-files.desktop usr/share/applications/
 # optional: packaging/files/pinkstaros-mzed.desktop usr/share/applications/
@@ -8,6 +8,8 @@ Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+Suggests:
+ bluez-obexd,
 Conflicts:
  pinkstaros-files,
 Replaces:
@@ -15,3 +17,7 @@ Replaces:
 Description: file manager of the Orbit desktop
  File manager with tabs, trash, drives, search and thumbnails. It is the
  default handler for folders in the Orbit session.
+ .
+ Sends files over Bluetooth and, when switched on in the settings, asks
+ whether to take those of others. This needs the OBEX service of BlueZ
+ from bluez-obexd.

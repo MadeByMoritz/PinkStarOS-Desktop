@@ -15,9 +15,7 @@ use orbit_ipc::{Event, Request, StateData};
 use orbit_system::audio::Direction;
 use orbit_system::power::PowerProfile;
 use orbit_system::{ActionId, System};
-use orbit_xdg::{
-    AppIndex, BaseDirs, DesktopEntry, Env, GuessMode, LaunchOptions, MimeApps, MimeDb,
-};
+use orbit_xdg::{DesktopEntry, Env, LaunchOptions};
 
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
 use crate::bridge;
@@ -190,36 +188,6 @@ impl LiveBackend {
     }
 }
 
-/// Opens a file with the program for its type, or the folder it is in if
-/// there is none.
-fn open_file(path: &Path, options: &LaunchOptions, env: &Env) {
-    let base = BaseDirs::from_process();
-    let (db, index) = (MimeDb::load(&base), AppIndex::load(&base, env));
-    let programs = MimeApps::load(&base, env);
-    let kind = match std::fs::metadata(path) {
-        Ok(meta) => db.guess_path(path, &meta, GuessMode::NameThenContent),
-        Err(e) => {
-            tracing::warn!(error = %e, "file not opened");
-            return;
-        }
-    };
-    let found = programs
-        .default_app(&kind, &db, &index)
-        .map(|entry| (entry, path))
-        .or_else(|| {
-            let entry = programs.default_app("inode/directory", &db, &index)?;
-            Some((entry, path.parent()?))
-        });
-    let Some((entry, target)) = found else {
-        tracing::warn!(kind, "no program for this type");
-        return;
-    };
-    let target = orbit_xdg::uri::path_to_uri(target).unwrap_or_default();
-    if let Err(e) = orbit_xdg::launch_entry(entry, None, &[target], options, env) {
-        tracing::warn!(error = %e, id = ?entry.id, "launch failed");
-    }
-}
-
 impl Backend for LiveBackend {
     fn set_env(&mut self, env: Env) {
         self.env = env;
@@ -332,7 +300,11 @@ impl Backend for LiveBackend {
         // Finding the program reads many files; the panel does not wait.
         let spawned = std::thread::Builder::new()
             .name("orbit-open".into())
-            .spawn(move || open_file(&path, &options, &env));
+            .spawn(move || {
+                if let Err(e) = orbit_xdg::launch::open_path(&path, &options, &env) {
+                    tracing::warn!(error = %e, "file not opened");
+                }
+            });
         if let Err(e) = spawned {
             tracing::warn!(error = %e, "file not opened");
         }

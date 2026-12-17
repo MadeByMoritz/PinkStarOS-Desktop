@@ -8,8 +8,10 @@ use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Stdio;
 
-use crate::basedir::Env;
+use crate::apps::AppIndex;
+use crate::basedir::{BaseDirs, Env};
 use crate::desktop_entry::{find_program, DesktopEntry, ExecError};
+use crate::mime::{GuessMode, MimeApps, MimeDb};
 
 /// Variables that follow the settings while the desktop runs: the language
 /// and the proxy.
@@ -91,6 +93,8 @@ pub enum LaunchError {
     UnknownAction(String),
     /// Starting the process failed.
     Spawn(io::Error),
+    /// There is no program for this type of file.
+    NoProgram(String),
 }
 
 impl fmt::Display for LaunchError {
@@ -101,6 +105,7 @@ impl fmt::Display for LaunchError {
             LaunchError::NoTerminal => write!(f, "no terminal emulator found"),
             LaunchError::UnknownAction(a) => write!(f, "unknown action {a}"),
             LaunchError::Spawn(e) => write!(f, "cannot start program: {e}"),
+            LaunchError::NoProgram(kind) => write!(f, "no program for {kind}"),
         }
     }
 }
@@ -285,6 +290,31 @@ pub fn launch_entry(
 ) -> Result<Vec<u32>, LaunchError> {
     let cmds = commands_for_entry(entry, action, targets, options, env)?;
     cmds.iter().map(spawn_detached).collect()
+}
+
+/// Opens a file with the program for its type, or the folder it is in if
+/// there is none. Reads the programs and types anew, so not for a thread
+/// that draws.
+pub fn open_path(
+    path: &std::path::Path,
+    options: &LaunchOptions,
+    env: &Env,
+) -> Result<Vec<u32>, LaunchError> {
+    let base = BaseDirs::from_process();
+    let (db, index) = (MimeDb::load(&base), AppIndex::load(&base, env));
+    let programs = MimeApps::load(&base, env);
+    let meta = std::fs::metadata(path).map_err(LaunchError::Spawn)?;
+    let kind = db.guess_path(path, &meta, GuessMode::NameThenContent);
+    let (entry, target) = programs
+        .default_app(&kind, &db, &index)
+        .map(|entry| (entry, path))
+        .or_else(|| {
+            let entry = programs.default_app("inode/directory", &db, &index)?;
+            Some((entry, path.parent()?))
+        })
+        .ok_or(LaunchError::NoProgram(kind))?;
+    let target = crate::uri::path_to_uri(target).unwrap_or_default();
+    launch_entry(entry, None, &[target], options, env)
 }
 
 #[cfg(test)]

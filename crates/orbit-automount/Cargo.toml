@@ -13,6 +13,7 @@ publish.workspace = true
 orbit-cli = { path = "../orbit-cli" }
 orbit-files = { path = "../orbit-files" }
 orbit-i18n = { path = "../orbit-i18n" }
+orbit-notes = { path = "../orbit-notes" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-xdg = { path = "../orbit-xdg" }
 rustix = { workspace = true, features = ["net"] }

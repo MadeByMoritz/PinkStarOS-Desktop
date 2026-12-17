@@ -9,11 +9,11 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
 use orbit_automount::links::link_to;
-use orbit_automount::notify::{Note, Notifier};
 use orbit_automount::phones::{self, PhoneEvent, Phones};
 use orbit_automount::plug::{wish, Plugged};
 use orbit_files::drives::{format_size, is_read_only, Drives, DrivesError, Medium, Volume};
 use orbit_i18n::tr;
+use orbit_notes::{Note, Notifier};
 use orbit_settings::{language, DesktopSettings, PlugAction, Store};
 use orbit_xdg::{launch_entry, AppIndex, BaseDirs, LaunchOptions, MimeApps, MimeDb};
 use tracing_subscriber::EnvFilter;

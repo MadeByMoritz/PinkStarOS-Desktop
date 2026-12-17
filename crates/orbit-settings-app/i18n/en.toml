@@ -1282,3 +1282,7 @@
 "Festlegen" = "Set"
 "Samba führt eigene Passwörter. Ohne eines kommt niemand an die Ordner; es muss nicht das der Anmeldung sein." = "Samba keeps passwords of its own. Without one nobody gets to the folders; it need not be the one for signing in."
 "Das Passwort ist leer." = "The password is empty."
+"Dateien" = "Files"
+"Dateien annehmen" = "Accept files"
+"empfangen obex senden übertragen" = "receive obex send transfer"
+"Bei jeder Datei wird vorher gefragt. Sie landen im Ordner „Downloads“. Senden geht im Dateimanager mit der rechten Maustaste." = "Every file is asked about first. They go to the folder “Downloads”. Files are sent from the file manager with the right mouse button."

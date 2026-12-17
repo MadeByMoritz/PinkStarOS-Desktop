@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Notifications through `org.freedesktop.Notifications`.
+//! Notifications through `org.freedesktop.Notifications`, for programs
+//! that run in the background and have no window.
 
 use std::collections::HashMap;
 
@@ -35,17 +36,31 @@ impl Notifier {
 
     /// Shows a notification and returns its id. Without a server nobody sees it, which is no reason to stop.
     pub fn show(&self, note: &Note<'_>) -> u32 {
+        self.replace(0, note)
+    }
+
+    /// Shows a question that stays until it is answered or closed.
+    pub fn ask(&self, note: &Note<'_>) -> u32 {
+        self.send(0, note, 0)
+    }
+
+    /// Shows it in the place of the notification `old`.
+    pub fn replace(&self, old: u32, note: &Note<'_>) -> u32 {
+        self.send(old, note, SHOWN_MS)
+    }
+
+    fn send(&self, old: u32, note: &Note<'_>, shown_ms: i32) -> u32 {
         let actions: Vec<&str> = note.actions.iter().flat_map(|(k, l)| [*k, *l]).collect();
         let hints: HashMap<&str, Variant<'_>> = HashMap::new();
         let body = (
             "PinkStarOS",
-            0u32,
+            old,
             note.icon,
             note.title,
             note.body,
             actions,
             hints,
-            SHOWN_MS,
+            shown_ms,
         );
         let sent = zbus::block_on(async {
             let reply = self
@@ -76,14 +91,38 @@ impl Notifier {
     /// Calls `f` with id and key of every button the user presses, on a
     /// thread of its own, until it returns false.
     pub fn on_action(&self, f: impl Fn(u32, String) -> bool + Send + 'static) -> zbus::Result<()> {
+        self.follow("ActionInvoked", move |m| {
+            match m.body().deserialize::<(u32, String)>() {
+                Ok((id, key)) => f(id, key),
+                Err(_) => true,
+            }
+        })
+    }
+
+    /// The same with the id of every notification that is gone, also after
+    /// a button was pressed.
+    pub fn on_closed(&self, f: impl Fn(u32) -> bool + Send + 'static) -> zbus::Result<()> {
+        self.follow("NotificationClosed", move |m| {
+            match m.body().deserialize::<(u32, u32)>() {
+                Ok((id, _)) => f(id),
+                Err(_) => true,
+            }
+        })
+    }
+
+    fn follow(
+        &self,
+        signal: &'static str,
+        f: impl Fn(&zbus::Message) -> bool + Send + 'static,
+    ) -> zbus::Result<()> {
         let rule = MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .interface(NAME)
-            .member("ActionInvoked")
+            .member(signal)
             .build()?;
         let mut stream = zbus::block_on(MessageStream::for_match_rule(rule, &self.conn, None))?;
         std::thread::Builder::new()
-            .name("automount-actions".into())
+            .name("orbit-notes".into())
             .spawn(move || loop {
                 let next = zbus::block_on(std::future::poll_fn(|cx| {
                     std::pin::Pin::new(&mut stream).poll_next(cx)
@@ -91,10 +130,8 @@ impl Notifier {
                 let Some(Ok(message)) = next else {
                     return;
                 };
-                if let Ok((id, key)) = message.body().deserialize::<(u32, String)>() {
-                    if !f(id, key) {
-                        return;
-                    }
+                if !f(&message) {
+                    return;
                 }
             })
             .map(|_| ())

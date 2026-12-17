@@ -51,6 +51,10 @@ impl Default for SessionConfig {
                 part("clipboard", "orbit-clipboard"),
                 part("passwords", "orbit-polkit-agent"),
                 part("drives", "orbit-automount"),
+                PartConfig {
+                    command: vec!["orbit-obex".into(), "receive".into()],
+                    ..part("bluetooth-files", "")
+                },
             ],
             autostart: true,
         }

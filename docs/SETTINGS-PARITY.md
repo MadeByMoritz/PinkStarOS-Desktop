@@ -25,7 +25,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Netzwerk | VPN aus Datei (WireGuard, OpenVPN) | vorhanden | `nmcli connection import` |
 | Netzwerk | Proxy: Server, SOCKS, Ausnahmen, Skript | vorhanden | `[proxy]` in `desktop.toml`; Umgebung neuer Programme und gsettings |
 | Bluetooth | Ein/Aus, Geräte mit Typ und Akku, suchen, koppeln, verbinden, trennen, entfernen | vorhanden | BlueZ über `orbit-system`; Code-Abfrage beim Koppeln übernimmt die Leiste |
-| Bluetooth | Dateien senden | bewusst nicht | OBEX gehört in den Dateimanager |
+| Bluetooth | Dateien senden | bewusst nicht | im Dateimanager (Rechtsklick, `orbit-obex`) |
+| Bluetooth | Dateien empfangen | vorhanden | `[bluetooth] receive_files`, ab Werk aus; jede Datei wird gefragt |
 | Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 300 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
 | Anzeigen | Auflösung, Bildwiederholrate | vorhanden | aus den Modi, die der Bildschirm meldet |
 | Anzeigen | Spiegeln, Bildschirm aus | vorhanden | je Bildschirm „Inhalt“ und „Eingeschaltet“ |

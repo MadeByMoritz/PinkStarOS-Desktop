@@ -75,6 +75,9 @@ pub fn mock_stick() -> &'static str {
 pub fn mock_card() -> &'static str {
     tr("Speicherkarte")
 }
+pub fn mock_phone() -> &'static str {
+    tr("Telefon")
+}
 pub fn mock_folder() -> &'static str {
     tr("Fotos")
 }
@@ -779,6 +782,12 @@ pub fn m_empty_trash() -> &'static str {
 }
 pub fn m_other_app() -> &'static str {
     tr("&Andere Anwendung …")
+}
+pub fn err_bluetooth() -> &'static str {
+    tr("Die Dateien konnten nicht gesendet werden.")
+}
+pub fn m_bluetooth_send() -> &'static str {
+    tr("Per &Bluetooth senden")
 }
 pub fn m_open_with() -> &'static str {
     tr("Öffnen &mit")

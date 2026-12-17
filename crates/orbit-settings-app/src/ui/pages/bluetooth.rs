@@ -6,6 +6,7 @@ use orbit_i18n::tr;
 use orbit_kit::layout::Spacer;
 use orbit_kit::widgets::{Button, ButtonKind, Column, ListView, Switch, VecModel, VecRow};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
+use orbit_settings::DesktopSettings;
 use orbit_system::bluetooth::{BluetoothState, Device};
 
 use super::{list_current, list_height, select_row, set_disabled, set_on, set_rows, Ctx, Page};
@@ -85,6 +86,7 @@ pub struct Bluetooth {
     disconnect: Option<WidgetId>,
     remove: Option<WidgetId>,
     search: Option<WidgetId>,
+    receive: Option<WidgetId>,
     /// The search was started here and ends with the page.
     searching: bool,
 }
@@ -198,6 +200,15 @@ impl Page for Bluetooth {
             tr("Verlangt ein Gerät beim Koppeln einen Code, fragt die Leiste danach."),
         );
         self.update_buttons(b.app, s);
+
+        let sec = b.section(page, tr("Dateien"));
+        let row = b.row(sec, "bt.receive");
+        let on = cx.load::<DesktopSettings>().bluetooth.receive_files;
+        self.receive = Some(b.add(row, Switch::new("").on(on)));
+        b.hint(
+            row,
+            tr("Bei jeder Datei wird vorher gefragt. Sie landen im Ordner „Downloads“. Senden geht im Dateimanager mit der rechten Maustaste."),
+        );
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
@@ -209,6 +220,10 @@ impl Page for Bluetooth {
                     return true;
                 };
                 cx.backend.bt_power(&adapter, *on)
+            }
+            ActionKind::Toggled(on) if src == self.receive => {
+                cx.save::<DesktopSettings>(|d| d.bluetooth.receive_files = *on);
+                return true;
             }
             ActionKind::Toggled(on) if src == self.search => {
                 let Some(adapter) = Self::adapter(cx) else {

@@ -1753,6 +1753,7 @@ dependencies = [
  "orbit-cli",
  "orbit-files",
  "orbit-i18n",
+ "orbit-notes",
  "orbit-settings",
  "orbit-xdg",
  "rustix 1.1.6",
@@ -1903,6 +1904,7 @@ dependencies = [
  "orbit-i18n",
  "orbit-kit",
  "orbit-look",
+ "orbit-obex",
  "orbit-settings",
  "orbit-xdg",
  "png",
@@ -2048,6 +2050,30 @@ dependencies = [
  "tracing-subscriber",
  "zbus",
  "zruntime",
+]
+
+[[package]]
+name = "orbit-notes"
+version = "1.0.1"
+dependencies = [
+ "tracing",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-obex"
+version = "1.0.1"
+dependencies = [
+ "orbit-cli",
+ "orbit-i18n",
+ "orbit-notes",
+ "orbit-settings",
+ "orbit-xdg",
+ "rustix 1.1.6",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
 ]
 
 [[package]]
