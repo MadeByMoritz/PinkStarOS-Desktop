@@ -19,6 +19,7 @@ pub mod dns;
 pub mod hostname;
 pub mod locale;
 pub mod logind;
+pub mod nm;
 pub mod password;
 mod pick;
 pub mod thumbs;
@@ -997,6 +998,7 @@ pub enum Job {
     SetHandling(Vec<(&'static str, &'static str)>),
     Account(accounts::Change),
     Hostname(String),
+    Net(nm::Order),
     /// A tone from one loudspeaker.
     Tone(tone::Speaker),
     /// Tell how loud the microphone is while the flag is set.
@@ -1037,6 +1039,7 @@ pub enum Done {
     Account(Result<(), String>),
     /// The new name of the machine.
     Hostname(Result<String, String>),
+    Net(Result<nm::Answer, String>),
     Tone(Result<(), String>),
     /// Loudness of the microphone from 0 to 1.
     Level(f32),
@@ -1147,6 +1150,8 @@ impl Runner {
                     emit(Done::Users(accounts::list()));
                 }
             }
+            Job::Net(_) if self.demo => emit(Done::Net(Ok(nm::Answer::Nothing))),
+            Job::Net(order) => emit(Done::Net(nm::run(order))),
             Job::Tone(speaker) => {
                 let result = match &self.cache {
                     Some(dir) => tone::play(speaker, dir),

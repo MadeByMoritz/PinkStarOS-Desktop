@@ -5,6 +5,7 @@ pub mod arrangement;
 pub mod capture;
 pub mod crop;
 pub mod frame;
+pub mod qr;
 pub mod row;
 pub mod scroll;
 pub mod sidebar;

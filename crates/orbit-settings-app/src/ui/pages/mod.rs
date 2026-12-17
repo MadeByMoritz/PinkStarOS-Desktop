@@ -17,6 +17,7 @@ mod display;
 mod dns;
 mod keyboard;
 mod mouse;
+mod net_more;
 mod network;
 mod notifications;
 mod panel;

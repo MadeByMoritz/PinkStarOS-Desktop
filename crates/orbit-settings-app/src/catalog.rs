@@ -272,9 +272,17 @@ pub const SETTINGS: &[Setting] = settings![
     "net.airplane", Network, mark("Flugmodus"), mark("funk aus");
     "net.wifi", Network, mark("WLAN"), mark("wifi drahtlos");
     "net.networks", Network, mark("Netzwerke"), mark("wlan ssid verbinden");
+    "net.hidden", Network, mark("Verstecktes Netzwerk"), mark("unsichtbar ssid wlan verbinden");
+    "net.hotspot", Network, mark("Hotspot"), mark("internet teilen wlan zugangspunkt tethering");
+    "net.share", Network, mark("WLAN teilen"), mark("qr code handy passwort");
     "net.wired", Network, mark("Kabelgebunden"), mark("ethernet lan");
+    "net.edit", Network, mark("Verbindung"), mark("bearbeiten einrichten profil");
+    "net.addresses", Network, mark("Adressen"), mark("feste ip statisch dhcp gateway");
+    "net.own_dns", Network, mark("Eigene DNS-Server"), mark("nameserver nur diese verbindung");
+    "net.behaviour", Network, mark("Verhalten"), mark("getaktet automatisch verbinden daten sparen");
     "net.dns", Network, mark("DNS-Server"), mark("nameserver dns over tls moritzlabs");
     "net.vpn", Network, mark("VPN"), mark("tunnel wireguard");
+    "net.vpn_import", Network, mark("VPN hinzufügen"), mark("wireguard openvpn importieren datei");
     "net.details", Network, mark("Verbindungsdetails"), mark("ip adresse gateway dns");
     "bt.power", Bluetooth, mark("Bluetooth"), mark("funk");
     "bt.devices", Bluetooth, mark("Geräte"), mark("koppeln verbinden headset");

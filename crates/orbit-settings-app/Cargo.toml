@@ -35,6 +35,7 @@ tracing-subscriber.workspace = true
 rustix = { workspace = true, features = ["fs", "process", "pty", "event", "termios"] }
 libc = "=0.2.191"
 futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
+qrcodegen = "=1.8.0"
 zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy", "tracing"] }
 
 [dev-dependencies]

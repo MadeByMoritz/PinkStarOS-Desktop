@@ -12,6 +12,7 @@ use orbit_system::network::{
 };
 
 use super::dns::DnsForm;
+use super::net_more::MoreForm;
 use super::wifi_login::LoginForm;
 use super::{
     ellipsize, list_current, list_height, select_row, set_disabled, set_hidden, set_on, set_rows,
@@ -244,6 +245,7 @@ pub struct Network {
     asking: Option<WifiNetwork>,
     login: LoginForm,
     dns: DnsForm,
+    more: MoreForm,
     /// Looked for networks since the page was opened.
     scanned: bool,
     /// Enter another login for an enterprise network.
@@ -430,6 +432,7 @@ impl Page for Network {
             }
             self.wifi = Some(wifi);
             self.build_wifi(b, page, n);
+            self.more.build_wifi(b, page, n);
         }
         // Where nothing scans on its own; NetworkManager, iwd and ConnMan do.
         let silent: Vec<String> = n
@@ -470,6 +473,8 @@ impl Page for Network {
             }
         }
 
+        let n = n.clone();
+        self.more.build_edit(b, page, cx, &n);
         self.dns.build(b, page, cx);
 
         let s = b.section(page, tr("VPN"));
@@ -484,6 +489,12 @@ impl Page for Network {
             }
             let switch = b.add(content, Switch::new("").on(active));
             self.vpns.push((path, switch));
+        }
+        if n.devices
+            .iter()
+            .any(|d| d.manager == Manager::NetworkManager)
+        {
+            self.more.build_import(b, s);
         }
 
         if !self.shape.details.is_empty() {
@@ -509,10 +520,14 @@ impl Page for Network {
     fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
         self.login.done(app, done);
         self.dns.done(app, cx, done);
+        self.more.done(app, cx, done);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
-        if self.login.action(app, cx, a) || self.dns.action(app, cx, a) {
+        if self.login.action(app, cx, a)
+            || self.dns.action(app, cx, a)
+            || self.more.action(app, cx, a)
+        {
             return true;
         }
         let src = Some(a.source);
@@ -593,7 +608,8 @@ impl Page for Network {
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         let n = &cx.backend.snap.network;
         // A form someone fills in stays; closing it catches up.
-        if shape(n) != self.shape && !self.login.is_open() && self.asking.is_none() {
+        let typing = self.login.is_open() || self.asking.is_some() || self.more.busy(app);
+        if shape(n) != self.shape && !typing {
             cx.out.rebuild = true;
             return;
         }
