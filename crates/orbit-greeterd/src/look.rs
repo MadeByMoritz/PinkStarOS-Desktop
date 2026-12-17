@@ -181,4 +181,34 @@ mod tests {
         assert_eq!(text, "a = 2\n");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
     }
+
+    /// Needs root, and is skipped without.
+    #[test]
+    fn files_are_read_with_the_rights_of_the_user() {
+        // SAFETY: getuid cannot fail.
+        if unsafe { libc::getuid() } != 0 {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let open = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(dir.path(), open).unwrap();
+        let nobody = Passwd {
+            name: "nobody".into(),
+            uid: 65534,
+            gid: 65534,
+            gecos: String::new(),
+            home: dir.path().into(),
+            shell: "/bin/sh".into(),
+        };
+        let (public, secret) = (dir.path().join("public"), dir.path().join("secret"));
+        std::fs::write(&public, "a = 1").unwrap();
+        std::fs::write(&secret, "b = 2").unwrap();
+        std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
+        assert_eq!(read_as(&nobody, &public).as_deref(), Some("a = 1"));
+        assert_eq!(read_as(&nobody, &secret), None);
+        assert_eq!(read_as(&nobody, &link), None);
+        assert_eq!(read_as(&nobody, &dir.path().join("none")), None);
+    }
 }
