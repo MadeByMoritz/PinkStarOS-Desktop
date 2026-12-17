@@ -47,6 +47,8 @@ const FILE_MAX: u64 = 1024 * 1024;
 pub enum Pick {
     Certificate,
     Key,
+    /// A colour profile for a screen.
+    Profile,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -454,6 +456,7 @@ impl LoginForm {
                 let target = match pick {
                     Pick::Certificate => ids.file,
                     Pick::Key => ids.key,
+                    Pick::Profile => return,
                 };
                 let text = path.display().to_string();
                 app.with_widget::<TextField, _>(target, |f, cx| f.set_text(cx, &text));

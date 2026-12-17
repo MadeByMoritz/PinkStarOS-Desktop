@@ -44,6 +44,9 @@ use tracing::{debug, error, info, warn};
 
 use super::Renderers;
 use super::{frame_duration, Backend, Rendered};
+use crate::colour::draw::{coloured, solids, Paint, Target};
+use crate::colour::math::Matrix;
+use crate::colour::screen::Screen;
 use crate::render::{self, OutputElement};
 use crate::state::Comp;
 use orbit_settings::InputSettings;
@@ -76,6 +79,9 @@ struct OutputSurface {
     /// The screen can wait for a picture instead of keeping its pace, and
     /// switching that needs no new mode.
     adaptive: bool,
+    /// The colours it gets, and what it was told about them.
+    target: Target,
+    metadata: Option<[u8; 32]>,
 }
 
 struct Gpu {
@@ -133,12 +139,65 @@ impl UdevData {
         }
     }
 
+    /// Switches screens to what they are to show: 10 bits and the signal for
+    /// HDR, or back. Returns those where it did not work.
+    pub fn prepare_colours(&mut self, screens: &HashMap<String, Screen>) -> Vec<String> {
+        let mut failed = Vec::new();
+        let Some(gpu) = self.gpu.as_mut() else {
+            return failed;
+        };
+        let formats = match &self.renderer {
+            Some(Renderers::Gles(r)) => r.egl_context().dmabuf_render_formats().clone(),
+            _ => FormatSet::default(),
+        };
+        let usual = Screen::default();
+        for (crtc, surface) in &mut gpu.surfaces {
+            let name = surface.output.name();
+            let screen = screens.get(&name).unwrap_or(&usual);
+            if surface.target == screen.target {
+                continue;
+            }
+            let connector = gpu
+                .connectors
+                .iter()
+                .find(|(_, c)| *c == crtc)
+                .map(|(c, _)| *c);
+            let metadata = screen.metadata();
+            if let Some(connector) = connector.filter(|_| surface.metadata != metadata) {
+                let device = gpu.manager.device();
+                let allocator = gpu.manager.allocator().clone();
+                let result =
+                    set_depth(surface, allocator, &formats, metadata.is_some()).and_then(|()| {
+                        set_signal(device, connector, metadata).map_err(|e| e.to_string())
+                    });
+                if let Err(e) = result {
+                    warn!(output = %name, "HDR not switched: {e}");
+                    // Back to what every screen understands.
+                    let _ = set_signal(device, connector, None);
+                    let allocator = gpu.manager.allocator().clone();
+                    let _ = set_depth(surface, allocator, &formats, false);
+                    surface.metadata = None;
+                    surface.target = Target::SRGB;
+                    surface.drm_output.reset_buffers();
+                    failed.push(name);
+                    continue;
+                }
+                info!(output = %name, hdr = metadata.is_some(), "signal of the screen");
+                surface.metadata = metadata;
+            }
+            surface.target = screen.target.clone();
+            surface.drm_output.reset_buffers();
+        }
+        failed
+    }
+
     /// Loads colour tables into every screen that can take them; `tables`
-    /// makes them for a number of steps. `matrix` mixes the colours before.
+    /// makes them for a screen and a number of steps. `matrix` mixes the
+    /// colours before.
     pub fn set_colours(
         &mut self,
-        tables: impl Fn(usize) -> [Vec<u16>; 3],
-        matrix: Option<[[f64; 3]; 3]>,
+        tables: impl Fn(&str, usize) -> [Vec<u16>; 3],
+        matrix: impl Fn(&str) -> Option<Matrix>,
     ) {
         use smithay::reexports::drm::control::Device as _;
         let Some(gpu) = &self.gpu else {
@@ -150,11 +209,12 @@ impl UdevData {
             if size == 0 {
                 continue;
             }
-            let [r, g, b] = tables(size as usize);
+            let name = surface.output.name();
+            let [r, g, b] = tables(&name, size as usize);
             if let Err(e) = device.set_gamma(*crtc, &r, &g, &b) {
                 warn!(output = %surface.output.name(), "colours not set: {e}");
             }
-            if let Err(e) = set_matrix(device, *crtc, matrix) {
+            if let Err(e) = set_matrix(device, *crtc, matrix(&name)) {
                 debug!(output = %surface.output.name(), "colour matrix not set: {e}");
             }
         }
@@ -190,7 +250,7 @@ fn fixed(v: f64) -> u64 {
 fn set_matrix(
     device: &smithay::backend::drm::DrmDevice,
     crtc: crtc::Handle,
-    matrix: Option<[[f64; 3]; 3]>,
+    matrix: Option<Matrix>,
 ) -> std::io::Result<()> {
     use smithay::reexports::drm::control::{property, Device as _};
     let known = device.get_properties(crtc)?;
@@ -212,6 +272,97 @@ fn set_matrix(
         }
     };
     device.set_property(crtc, ctm, value)
+}
+
+/// Ten bits for each colour, which the steep PQ curve needs, or eight.
+fn set_depth(
+    surface: &OutputSurface,
+    allocator: GbmAllocator<DrmDeviceFd>,
+    formats: &FormatSet,
+    ten: bool,
+) -> Result<(), String> {
+    let codes: &[Fourcc] = if ten {
+        &[Fourcc::Xrgb2101010, Fourcc::Xbgr2101010]
+    } else {
+        &[Fourcc::Argb8888, Fourcc::Abgr8888]
+    };
+    let mut last = "the graphics card has no format with ten bits".to_owned();
+    for code in codes {
+        let modifiers: Vec<Modifier> = formats
+            .iter()
+            .filter(|f| f.code == *code)
+            .map(|f| f.modifier)
+            .collect();
+        if modifiers.is_empty() {
+            continue;
+        }
+        let set = surface
+            .drm_output
+            .with_compositor(|c| c.set_format(allocator.clone(), *code, modifiers));
+        match set {
+            Ok(()) => return Ok(()),
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(last)
+}
+
+/// Tells a screen what the signal means: HDR as `metadata` says, or the
+/// usual colours.
+fn set_signal(
+    device: &DrmDevice,
+    connector: connector::Handle,
+    metadata: Option<[u8; 32]>,
+) -> std::io::Result<()> {
+    use smithay::reexports::drm::control::{property, Device as _};
+    let known = device.get_properties(connector)?;
+    let infos: Vec<property::Info> = known
+        .iter()
+        .filter_map(|(id, _)| device.get_property(*id).ok())
+        .collect();
+    let find = |name: &[u8]| infos.iter().find(|p| p.name().to_bytes() == name);
+    let now = |p: &property::Info| {
+        let mut all = known.iter();
+        all.find(|(id, _)| **id == p.handle())
+            .map_or(0, |(_, v)| *v)
+    };
+    let Some(hdr) = find(b"HDR_OUTPUT_METADATA") else {
+        return match metadata {
+            None => Ok(()),
+            Some(_) => Err(std::io::Error::other("the driver knows no HDR")),
+        };
+    };
+    if metadata.is_none() && now(hdr) == 0 {
+        return Ok(());
+    }
+    if let Some(depth) = find(b"max bpc") {
+        if let property::ValueType::UnsignedRange(low, high) = depth.value_type() {
+            // The driver goes lower by itself when the cable is too slow.
+            let wanted = if metadata.is_some() { 10 } else { high };
+            device.set_property(connector, depth.handle(), wanted.clamp(low, high))?;
+        }
+    }
+    if let Some(space) = find(b"Colorspace") {
+        if let property::ValueType::Enum(values) = space.value_type() {
+            let wanted: &[u8] = if metadata.is_some() {
+                b"BT2020_RGB"
+            } else {
+                b"Default"
+            };
+            let (_, list) = values.values();
+            if let Some(v) = list.iter().find(|v| v.name().to_bytes() == wanted) {
+                device.set_property(connector, space.handle(), v.value())?;
+            }
+        }
+    }
+    let blob = match metadata {
+        None => 0,
+        Some(data) => match device.create_property_blob(&data)? {
+            property::Value::Blob(id) => id,
+            _ => 0,
+        },
+    };
+    device.set_property(connector, hdr.handle(), blob)
 }
 
 /// Second step of the start-up, run once the compositor state exists.
@@ -305,7 +456,11 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
                         }
                     }
                     // Another session may have had its own colours.
-                    comp.apply_night();
+                    for s in data.gpu.iter_mut().flat_map(|g| g.surfaces.values_mut()) {
+                        s.target = Target::SRGB;
+                        s.metadata = None;
+                    }
+                    comp.refresh_colours();
                 }
                 for output in comp.outputs() {
                     super::reset_redraw(comp, &output);
@@ -596,12 +751,16 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
         warn!(output = %name, "connector without modes");
         return;
     };
-    let identity = read_edid(gpu.manager.device(), connector.handle())
-        .and_then(|edid| crate::outputs::parse_edid(&edid));
+    let raw = read_edid(gpu.manager.device(), connector.handle()).unwrap_or_default();
+    let identity = crate::outputs::parse_edid(&raw);
     let edid = identity
         .as_ref()
         .map(|(make, model, serial)| crate::outputs::screen_id(make, model, serial))
         .unwrap_or_default();
+    // A session before may have left the screen in HDR.
+    if let Err(e) = set_signal(gpu.manager.device(), connector.handle(), None) {
+        debug!(output = %name, "signal not reset: {e}");
+    }
     let modes: Vec<(WlMode, DrmMode)> = connector
         .modes()
         .iter()
@@ -632,6 +791,9 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
     output.set_preferred(WlMode::from(preferred));
     output.change_current_state(Some(wl_mode), Some(Transform::Normal), None, None);
     output.user_data().insert_if_missing(|| CrtcId(crtc));
+    output
+        .user_data()
+        .insert_if_missing(|| crate::colour::display::parse(&raw));
     output
         .user_data()
         .insert_if_missing(|| crate::outputs::ScreenId(edid));
@@ -701,6 +863,8 @@ fn connector_connected(comp: &mut Comp, connector: connector::Info, crtc: crtc::
                 modes,
                 scanout: false,
                 adaptive,
+                target: Target::SRGB,
+                metadata: None,
             },
         );
     }
@@ -760,7 +924,7 @@ fn frame_finish(comp: &mut Comp, crtc: crtc::Handle, metadata: &mut Option<DrmEv
 
 fn draw<R>(comp: &mut Comp, renderer: &mut R, output: &Output, crtc: crtc::Handle) -> Rendered
 where
-    R: Renderer + ImportAll + ImportMem + Bind<Dmabuf>,
+    R: Paint + ImportAll + ImportMem + Bind<Dmabuf>,
     R::TextureId: Texture + Send + Clone + 'static,
     R::Error: Send + Sync + 'static,
 {
@@ -775,13 +939,22 @@ where
         .is_some()
         && !comp.lock.is_locked();
     let mirror = comp.mirror_fit(output).or_else(|| comp.zoom_fit(output));
-    let mut elements: Vec<OutputElement<R>> = Vec::new();
-    let mut mirrored: Vec<render::MirrorElement<R>> = Vec::new();
+    let target = comp.target(&output.name());
+    let described = comp.described();
+    let mut elements = Vec::new();
+    let mut mirrored = Vec::new();
     {
         let _scope = Scope::new(Part::Build);
         match &mirror {
-            Some(fit) => mirrored = render::mirror_elements(comp, renderer, fit, true),
-            None => elements = render::output_elements(comp, renderer, output, true),
+            Some(fit) => {
+                let pieces = render::mirror_elements(comp, renderer, fit, true, &target);
+                mirrored = coloured(renderer, pieces, &described, &target);
+            }
+            None => {
+                let mut pieces = render::output_elements(comp, renderer, output, true);
+                solids(&mut pieces, &target);
+                elements = coloured(renderer, pieces, &described, &target);
+            }
         }
     }
     let Some(surface) = data(comp)
@@ -1012,7 +1185,9 @@ pub fn capture(
     let scale = output.current_scale().fractional_scale();
     let result = match &mut renderer {
         Renderers::Gles(r) => {
+            // Saved pictures have the usual colours, whatever the screen.
             let elements = render::output_elements(comp, r, output, cursor);
+            let elements = coloured(r, elements, &comp.described(), &Target::SRGB);
             render::capture::<_, GlesTexture>(r, size, scale, &elements)
         }
         Renderers::Pixman(r) => {

@@ -69,6 +69,13 @@ pub enum OutputOp {
     Rotate(u16),
     /// Makes it the main screen, which has the panel.
     Primary,
+    /// High dynamic range, on screens that show it.
+    Hdr(bool),
+    /// Brightness of white with HDR, in candela per square metre.
+    White(u32),
+    /// The colour profile: the path of an ICC file, `edid` for what the
+    /// screen says itself, or none.
+    Profile(Option<String>),
 }
 
 /// Parse `WIDTHxHEIGHT` or `WIDTHxHEIGHT@HZ` (the rate may have decimals).
@@ -124,6 +131,10 @@ impl fmt::Display for OutputOp {
             OutputOp::Mirror(None) => f.write_str("mirror off"),
             OutputOp::Rotate(degrees) => write!(f, "rotate {degrees}"),
             OutputOp::Primary => f.write_str("primary"),
+            OutputOp::Hdr(on) => f.write_str(if *on { "hdr on" } else { "hdr off" }),
+            OutputOp::White(n) => write!(f, "white {n}"),
+            OutputOp::Profile(Some(p)) => write!(f, "profile {}", quote_word(p)),
+            OutputOp::Profile(None) => f.write_str("profile none"),
         }
     }
 }
@@ -153,6 +164,18 @@ fn parse_output_op(words: &[String]) -> Result<OutputOp, ParseActionError> {
             Ok(d @ (0 | 90 | 180 | 270)) => Ok(OutputOp::Rotate(d)),
             _ => err("output rotate wants 0, 90, 180 or 270"),
         },
+        [verb, on] if verb == "hdr" => match on.as_str() {
+            "on" => Ok(OutputOp::Hdr(true)),
+            "off" => Ok(OutputOp::Hdr(false)),
+            _ => err("output hdr wants on or off"),
+        },
+        [verb, light] if verb == "white" => match light.parse() {
+            Ok(n @ 80..=500) => Ok(OutputOp::White(n)),
+            _ => err("output white wants a number from 80 to 500"),
+        },
+        [verb, profile] if verb == "profile" && !profile.is_empty() => Ok(OutputOp::Profile(
+            (profile != "none").then(|| profile.clone()),
+        )),
         [verb] if verb == "primary" => Ok(OutputOp::Primary),
         [verb] if verb == "enable" => Ok(OutputOp::Enable),
         [verb] if verb == "disable" => Ok(OutputOp::Disable),
@@ -161,7 +184,8 @@ fn parse_output_op(words: &[String]) -> Result<OutputOp, ParseActionError> {
         }
         _ => err(
             "output wants: <name> mode <WxH[@Hz]> | scale <s> | position <x> <y> | enable | \
-             disable | mirror <name|off> | rotate <0|90|180|270> | primary",
+             disable | mirror <name|off> | rotate <0|90|180|270> | primary | hdr <on|off> | \
+             white <80..500> | profile <file|edid|none>",
         ),
     }
 }
@@ -638,6 +662,13 @@ mod tests {
             Action::BackgroundNext,
             Action::BackgroundSet("/home/u/My Pictures/it's.jpg".into()),
             Action::BackgroundSet("/a/b.png".into()),
+            Action::Output("DP-1".into(), OutputOp::Hdr(true)),
+            Action::Output("DP-1".into(), OutputOp::White(250)),
+            Action::Output("DP-1".into(), OutputOp::Profile(None)),
+            Action::Output(
+                "DP-1".into(),
+                OutputOp::Profile(Some("/home/u/my screen.icc".into())),
+            ),
             Action::Output(
                 "DP-1".into(),
                 OutputOp::Mode {

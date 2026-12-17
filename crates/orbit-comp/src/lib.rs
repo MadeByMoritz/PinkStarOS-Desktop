@@ -11,6 +11,7 @@ pub mod app;
 pub mod backend;
 pub mod background;
 pub mod capture;
+pub mod colour;
 pub mod compat;
 pub mod config;
 pub mod cursor;

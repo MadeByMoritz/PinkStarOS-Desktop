@@ -25,7 +25,10 @@ use tracing::{info, warn};
 
 use super::Renderers;
 use super::{frame_duration, Backend, Rendered};
-use crate::render::{self, OutputElement};
+use crate::colour::display::{Colours as Known, Hdr};
+use crate::colour::draw::{coloured, solids, Paint, Target as Colours};
+use crate::colour::math::Primaries;
+use crate::render;
 use crate::state::Comp;
 
 enum Target {
@@ -151,6 +154,18 @@ pub fn init(comp: &mut Comp, number: u8, size: (i32, i32), scale: f64) {
         data.default_size = size;
         data.default_scale = scale;
         broken_mode = data.broken_mode;
+    }
+    // Tests of HDR need a screen that has it.
+    if std::env::var_os("ORBIT_HEADLESS_HDR").is_some() {
+        output.user_data().insert_if_missing(|| Known {
+            primaries: Some(Primaries::DISPLAY_P3),
+            gamma: Some(2.2),
+            hdr: Some(Hdr {
+                peak: 1000.0,
+                average: 400.0,
+                darkest: 0.0,
+            }),
+        });
     }
     let mode = OutputMode {
         size: size.into(),
@@ -327,21 +342,26 @@ fn draw<R, T>(
     String,
 >
 where
-    R: Renderer + ImportAll + ImportMem + Bind<T>,
+    R: Paint + ImportAll + ImportMem + Bind<T>,
     R::TextureId: Send + Clone + 'static,
 {
     use crate::perf::{Part, Scope};
+    let colours = comp.target(&output.name());
+    let described = comp.described();
     if let Some(fit) = comp.mirror_fit(output).or_else(|| comp.zoom_fit(output)) {
         let elements = {
             let _scope = Scope::new(Part::Build);
-            render::mirror_elements(comp, renderer, &fit, true)
+            let pieces = render::mirror_elements(comp, renderer, &fit, true, &colours);
+            coloured(renderer, pieces, &described, &colours)
         };
         let _scope = Scope::new(Part::Composite);
         return composite(renderer, target, tracker, age, &elements);
     }
-    let elements: Vec<OutputElement<R>> = {
+    let elements = {
         let _scope = Scope::new(Part::Build);
-        render::output_elements(comp, renderer, output, true)
+        let mut pieces = render::output_elements(comp, renderer, output, true);
+        solids(&mut pieces, &colours);
+        coloured(renderer, pieces, &described, &colours)
     };
     let _scope = Scope::new(Part::Composite);
     composite(renderer, target, tracker, age, &elements)
@@ -423,6 +443,7 @@ pub fn capture(
     let result = match &mut renderer {
         Renderers::Gles(r) => {
             let elements = render::output_elements(comp, r, output, cursor);
+            let elements = coloured(r, elements, &comp.described(), &Colours::SRGB);
             render::capture::<_, GlesTexture>(r, size, scale, &elements)
         }
         Renderers::Pixman(r) => {

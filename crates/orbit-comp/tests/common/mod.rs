@@ -46,6 +46,22 @@ pub fn start(name: &str) -> Compositor {
 /// Start with extra command line arguments and extra files, given relative
 /// to the test directory (settings live in `config/pinkstaros/`).
 pub fn start_with(name: &str, args: &[&str], files: &[(&str, &str)]) -> Compositor {
+    launch(name, args, files, true)
+}
+
+/// Start with the graphics card and a virtual screen that shows HDR.
+/// `None` on machines without a usable graphics card.
+pub fn start_hdr(name: &str, files: &[(&str, &str)]) -> Option<Compositor> {
+    let comp = launch(name, &[], files, false);
+    let log = std::fs::read_to_string(comp.dir.join("log")).unwrap_or_default();
+    if !log.contains("GLES renderer") {
+        eprintln!("no graphics card, test skipped");
+        return None;
+    }
+    Some(comp)
+}
+
+fn launch(name: &str, args: &[&str], files: &[(&str, &str)], software: bool) -> Compositor {
     let dir = std::env::temp_dir().join(format!("orbit-it-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     // A plain gradient keeps the pixels independent of installed pictures.
@@ -64,8 +80,15 @@ pub fn start_with(name: &str, args: &[&str], files: &[(&str, &str)]) -> Composit
         let text = text.replace("{dir}", &dir.to_string_lossy());
         std::fs::write(path, text).unwrap_or_default();
     }
-    let child = Command::new(env!("CARGO_BIN_EXE_orbit-comp"))
-        .args(["--headless", "--software", "--size", "800x600", "--config"])
+    let log = std::fs::File::create(dir.join("log")).map_or_else(|_| Stdio::null(), Stdio::from);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_orbit-comp"));
+    if !software {
+        command.env("ORBIT_HEADLESS_HDR", "1");
+    }
+    let child = command
+        .arg("--headless")
+        .args(software.then_some("--software"))
+        .args(["--size", "800x600", "--config"])
         .arg(dir.join("compositor.toml"))
         .args(args)
         .env("XDG_RUNTIME_DIR", &dir)
@@ -78,7 +101,7 @@ pub fn start_with(name: &str, args: &[&str], files: &[(&str, &str)]) -> Composit
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("XCURSOR_THEME")
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(log)
         .spawn()
         .unwrap_or_else(|e| panic!("cannot start compositor: {e}"));
     let comp = Compositor { child, dir };

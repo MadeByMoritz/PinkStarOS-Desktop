@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use crate::colour::draw::{solids, Target};
 use crate::deco::theme::{colors, Look};
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::allocator::Fourcc;
@@ -67,6 +68,7 @@ pub fn mirror_elements<R>(
     renderer: &mut R,
     fit: &(Output, f64, (i32, i32)),
     with_cursor: bool,
+    target: &Target,
 ) -> Vec<MirrorElement<R>>
 where
     R: Renderer + ImportAll + ImportMem,
@@ -77,7 +79,9 @@ where
     let size = output_physical_size(source).to_f64().upscale(*factor);
     // Windows reaching over the edge of the source stay out of the margins.
     let area = Rectangle::new((*offset).into(), size.to_i32_round());
-    output_elements(comp, renderer, source, with_cursor)
+    let mut pieces = output_elements(comp, renderer, source, with_cursor);
+    solids(&mut pieces, target);
+    pieces
         .into_iter()
         .filter_map(|e| {
             let sized = RescaleRenderElement::from_element(e, Point::from((0, 0)), *factor);
@@ -841,7 +845,7 @@ pub fn capture<R, T>(
     renderer: &mut R,
     size: Size<i32, Physical>,
     scale: f64,
-    elements: &[OutputElement<R>],
+    elements: &[impl smithay::backend::renderer::element::RenderElement<R>],
 ) -> Result<Vec<u8>, String>
 where
     R: Renderer + ImportAll + ImportMem + Offscreen<T> + Bind<T> + ExportMem,

@@ -291,6 +291,7 @@ mod tests {
             mirror: None,
             rotation: 0,
             primary: false,
+            colours: Default::default(),
             modes: Vec::new(),
         }
     }

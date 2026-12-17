@@ -260,6 +260,9 @@ pub const SETTINGS: &[Setting] = settings![
     "display.refresh", Display, mark("Bildwiederholrate"), mark("hertz hz");
     "display.rotation", Display, mark("Ausrichtung"), mark("drehen hochformat querformat rotation kopf pivot");
     "display.primary", Display, mark("Hauptbildschirm"), mark("primär leiste taskleiste monitor");
+    "display.profile", Display, mark("Farbprofil"), mark("icc icm kalibrieren farben farbraum srgb p3");
+    "display.hdr", Display, mark("HDR"), mark("hoher kontrast dynamik 10 bit helligkeit");
+    "display.white", Display, mark("Helligkeit von Weiß"), mark("hdr sdr nits candela");
     "night.mode", Display, mark("Wärmere Farben"), mark("nachtmodus blaulicht blaufilter augen abend nightlight");
     "night.times", Display, mark("Zeitraum"), mark("nachtmodus uhrzeit zeitplan abend");
     "night.warmth", Display, mark("Stärke"), mark("nachtmodus farbtemperatur kelvin warm");

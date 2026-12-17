@@ -31,7 +31,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Anzeigen | Spiegeln, Bildschirm aus | vorhanden | je Bildschirm „Inhalt“ und „Eingeschaltet“ |
 | Anzeigen | Hauptbildschirm, Drehung | vorhanden | `primary`, `rotation` in `[[output]]` |
 | Anzeigen | Nachtmodus mit Zeitplan und Stärke | vorhanden | `[night]` in `desktop.toml`, Gammakurve der Grafikkarte |
-| Anzeigen | HDR, variable Bildwiederholrate | fehlt | Compositor |
+| Anzeigen | HDR mit Helligkeit von Weiß | vorhanden | `orbit-comp/src/colour`; an keinem HDR-Bildschirm geprüft |
+| Anzeigen | Variable Bildwiederholrate | vorhanden | ohne Schalter, nur bei Vollbild |
 | Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `orbit-system` |
 | Ton | Balance, Betriebsart und Anschluss des Geräts, Testton links/rechts, Pegel des Mikrofons | vorhanden | Testton und Pegel über `pw-play`, `pw-record` |
 | Ton | Töne bei Meldungen und Signalton, Lautstärke dafür | vorhanden | `[sounds]`; `orbit-notifyd` erzeugt und spielt sie |
@@ -62,7 +63,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Tastatur | Eigene Tastenkürzel für Programme und Befehle anlegen | vorhanden | `spawn <befehl>` in `[keys]` |
 | Tastatur | Compose-Taste, Feststelltaste, Taste zum Wechseln der Belegung | vorhanden | XKB-Optionen in `[keyboard] options` |
 | Tastatur | Belegung je Fenster, Num-Taste beim Start | vorhanden | `[keyboard]`, Umschalten mit Super+Leertaste oder in der Leiste |
-| Farbe | Farbprofile | fehlt | colord; der Compositor wendet noch keine Profile an |
+| Farbe | Farbprofile je Bildschirm: ICC-Datei oder Angaben des Bildschirms | vorhanden | Matrix-Profile mit `vcgt`; Profile nur aus Tabellen gehen nicht |
 | Drucker | Suchen, hinzufügen (ohne Treiber), Standard, anhalten, entfernen, Testseite, Aufträge ansehen und abbrechen | vorhanden | eigener IPP-Client (`backend/print`), Änderungen über `cups-pk-helper`; mit `ippeveprinter` geprüft |
 | Drucker | Ältere Drucker | vorhanden | `print/driver.rs` fragt den Drucker und wählt unter den Treibern von CUPS; Modell, sonst PostScript oder PCL |
 | Barrierefreiheit | Textgröße, Zeigergröße, Bewegung reduzieren, Tastenwiederholung aus | vorhanden | eigene Seite, dieselben Werte wie auf den Fachseiten |
@@ -92,7 +93,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 |---|---|---|---|
 | System | Anzeige: Anordnung, Skalierung, Auflösung, Frequenz, Spiegeln | vorhanden | siehe oben |
 | System | Anzeige: Ausrichtung, Nachtmodus | vorhanden | siehe oben |
-| System | Anzeige: HDR | fehlt | Compositor |
+| System | Anzeige: HDR | vorhanden | siehe oben |
 | System | Sound: Geräte, Lautstärke, Lautstärkemixer | vorhanden | |
 | System | Benachrichtigungen, Nicht stören | vorhanden | |
 | System | Fokus (Zeitplan für Nicht stören) | vorhanden | Ruhezeit |
@@ -132,8 +133,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 ## Reihenfolge für die Lücken
 
-1. Anzeige: HDR und Farbprofile.
-2. Netzwerk: Proxy.
-3. Benutzer: Fingerabdruck.
-4. Akkus von Geräten, Speicherübersicht, Berechtigungen je Programm.
-5. Bildschirmleser (braucht Arbeit im Kit).
+1. Netzwerk: Proxy.
+2. Benutzer: Fingerabdruck.
+3. Akkus von Geräten, Speicherübersicht, Berechtigungen je Programm.
+4. Bildschirmleser (braucht Arbeit im Kit).

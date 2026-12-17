@@ -37,8 +37,20 @@ pub struct Output {
     pub rotation: u16,
     /// The main screen, which has the panel.
     pub primary: bool,
+    pub colours: Colours,
     /// Every mode on offer, best first.
     pub modes: Vec<Mode>,
+}
+
+/// What a screen does with colours. Takes effect without `Anwenden`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Colours {
+    pub hdr_capable: bool,
+    pub hdr: bool,
+    /// Brightness of white with HDR.
+    pub white: u32,
+    /// Path of an ICC file, or `edid`.
+    pub profile: Option<String>,
 }
 
 impl Output {
@@ -560,6 +572,7 @@ mod tests {
             mirror: None,
             rotation: 0,
             primary: false,
+            colours: Default::default(),
             modes: Vec::new(),
         }
     }

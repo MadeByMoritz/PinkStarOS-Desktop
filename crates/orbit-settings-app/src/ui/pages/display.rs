@@ -10,7 +10,9 @@ use orbit_kit::{Action, ActionKind, App, WidgetId};
 use orbit_settings::night::{self, Night, NightMode, TEMPERATURES};
 use orbit_settings::DesktopSettings;
 
+use super::colour::ColourControls;
 use super::{min_width, set_choice, set_disabled, set_hidden, set_on, set_text, Ctx, Page};
+use crate::backend::Done;
 use crate::model::display::{self, Output, ROTATIONS, SCALES};
 use crate::ui::form::Builder;
 use crate::ui::widgets::arrangement::Arrangement;
@@ -88,6 +90,7 @@ pub struct Display {
     controls: Option<Controls>,
     confirm: Option<Confirm>,
     pending: Option<Pending>,
+    colours: Option<ColourControls>,
     night: Option<NightControls>,
 }
 
@@ -221,6 +224,19 @@ fn set_items(app: &mut App, id: WidgetId, items: &[String], selected: Option<usi
 }
 
 impl Display {
+    /// Takes over what the screens now do with colours; everything else of
+    /// the draft stays.
+    fn read_colours(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
+        cx.backend.refresh_outputs();
+        for now in &cx.backend.snap.outputs {
+            let both = self.saved.iter_mut().chain(&mut self.draft);
+            for o in both.filter(|o| o.name == now.name) {
+                o.colours = now.colours.clone();
+            }
+        }
+        self.show(app);
+    }
+
     /// Indices of the outputs the arrangement shows.
     fn desktop(&self) -> Vec<usize> {
         (0..self.draft.len())
@@ -232,6 +248,9 @@ impl Display {
         let (Some(o), Some(c)) = (self.draft.get(self.selected), self.controls) else {
             return;
         };
+        if let Some(colours) = self.colours {
+            colours.show(app, o);
+        }
         let waiting = self.pending.is_some();
         set_choice(app, c.choice, Some(self.selected));
         set_on(app, c.enabled, o.enabled);
@@ -430,6 +449,7 @@ impl Page for Display {
             keep,
             revert,
         });
+        self.colours = Some(ColourControls::build(b, page));
         let night = cx.load::<DesktopSettings>().night;
         self.night = Some(NightControls::build(b, page, &night));
         self.show_draft(b.app);
@@ -438,6 +458,14 @@ impl Page for Display {
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         if self.night.is_some_and(|n| n.action(app, cx, a)) {
             return true;
+        }
+        if let (Some(colours), Some(o)) = (self.colours, self.draft.get(self.selected).cloned()) {
+            if let Some(changed) = colours.action(app, cx, &o, a) {
+                if changed {
+                    self.read_colours(app, cx);
+                }
+                return true;
+            }
         }
         let Some(c) = self.controls else {
             return false;
@@ -530,6 +558,14 @@ impl Page for Display {
             _ => return false,
         }
         true
+    }
+
+    fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
+        if let (Some(colours), Some(o)) = (self.colours, self.draft.get(self.selected).cloned()) {
+            if colours.done(cx, &o, done) {
+                self.read_colours(app, cx);
+            }
+        }
     }
 
     fn refresh(&mut self, _app: &mut App, cx: &mut Ctx<'_>) {

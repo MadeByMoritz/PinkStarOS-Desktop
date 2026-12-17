@@ -11,6 +11,7 @@ mod about;
 mod accessibility;
 mod appearance;
 mod bluetooth;
+mod colour;
 mod datetime;
 mod defaults;
 mod display;

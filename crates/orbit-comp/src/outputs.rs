@@ -23,6 +23,7 @@ use smithay::reexports::wayland_server::backend::GlobalId;
 use smithay::utils::Transform;
 use tracing::{info, warn};
 
+use crate::colour::screen::{Screen, Wish};
 use crate::config::{snap_scale, Config, ModeSpec, OutputConfig, SCALE_RANGE};
 use crate::layout::Rect;
 use crate::state::Comp;
@@ -65,6 +66,7 @@ pub struct Head {
     pub rotation: u16,
     /// The user wants the panel here.
     pub primary: bool,
+    pub colours: Wish,
     /// EDID identity, empty when unknown.
     pub edid: String,
     pub role: Role,
@@ -667,12 +669,14 @@ impl Comp {
             scale: snap_scale(scale),
             rotation: saved.as_ref().map_or(0, |c| c.rotation),
             primary: saved.as_ref().is_some_and(|c| c.primary),
+            colours: saved.map(|c| c.colours).unwrap_or_default(),
             edid,
             role: Role::Off,
             // Backends light a screen up when they find it.
             powered: true,
         });
         self.reconcile_outputs();
+        self.refresh_colours();
         self.outputs_changed();
     }
 
@@ -933,7 +937,15 @@ impl Comp {
     /// The `output <name> ...` action.
     pub fn run_output_action(&mut self, name: &str, op: &OutputOp) -> Result<(), String> {
         let mut change = HeadChange::new(name);
+        if matches!(
+            op,
+            OutputOp::Hdr(_) | OutputOp::White(_) | OutputOp::Profile(_)
+        ) {
+            return self.change_colours(name, op);
+        }
         match op {
+            // Handled above.
+            OutputOp::Hdr(_) | OutputOp::White(_) | OutputOp::Profile(_) => {}
             OutputOp::Mode {
                 width,
                 height,
@@ -961,9 +973,48 @@ impl Comp {
         self.apply_outputs(&[change], true)
     }
 
+    /// HDR or the profile of one screen.
+    fn change_colours(&mut self, name: &str, op: &OutputOp) -> Result<(), String> {
+        let Some(head) = self.heads.iter_mut().find(|h| h.output.name() == name) else {
+            return Err(format!("there is no screen '{name}'"));
+        };
+        let known = crate::colour::screen::known(&head.output);
+        let mut wish = head.colours.clone();
+        match op {
+            OutputOp::Hdr(true) if known.hdr.is_none() => {
+                return Err(format!("'{name}' does not show HDR"));
+            }
+            OutputOp::Hdr(on) => wish.hdr = *on,
+            OutputOp::White(n) => wish.white = *n,
+            OutputOp::Profile(p) => {
+                wish.profile = p.clone();
+                let test = Wish {
+                    hdr: false,
+                    ..wish.clone()
+                };
+                if let (_, Some(problem)) = Screen::new(&test, &known) {
+                    return Err(problem);
+                }
+            }
+            _ => {}
+        }
+        head.colours = wish;
+        self.refresh_colours();
+        self.persist_outputs(&[name.to_owned()]);
+        self.outputs_changed();
+        Ok(())
+    }
+
     /// Apply what `compositor.toml` says about the connected screens (after
     /// a reload). Screens without an entry stay as they are.
     pub fn apply_output_config(&mut self) -> Result<(), String> {
+        for head in &mut self.heads {
+            let name = head.output.name();
+            if let Some(saved) = self.config.output(&name, &head.edid) {
+                head.colours = saved.colours.clone();
+            }
+        }
+        self.refresh_colours();
         let mut changes = Vec::new();
         for head in &self.heads {
             let name = head.output.name();
@@ -1022,6 +1073,7 @@ impl Comp {
             mirror: head.mirror.clone(),
             rotation: head.rotation,
             primary: head.primary,
+            colours: head.colours.clone(),
         })
     }
 
@@ -1112,6 +1164,13 @@ impl Comp {
                     scale: shown.2,
                     rotation: head.rotation,
                     primary: self.main_output().is_some_and(|o| o == head.output),
+                    hdr_capable: crate::colour::screen::known(&head.output).hdr.is_some(),
+                    hdr: self
+                        .colours_of
+                        .get(&head.output.name())
+                        .is_some_and(Screen::hdr),
+                    white: head.colours.white,
+                    profile: head.colours.profile.clone(),
                     mode: head.mode().map(|m| mode_info(m, preferred)),
                     modes: sorted_modes(&head.output)
                         .into_iter()

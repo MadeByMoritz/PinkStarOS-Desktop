@@ -268,6 +268,7 @@ pub fn outputs() -> Vec<Output> {
         mirror: None,
         rotation: 0,
         primary: false,
+        colours: Default::default(),
         modes: [
             (width, height, 120_000),
             (width, height, 60_000),

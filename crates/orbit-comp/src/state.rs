@@ -209,6 +209,9 @@ pub struct Comp {
     pub helpers: crate::access::Helpers,
     pub typing: crate::typing::Typing,
     /// The look other programs were told last.
+    /// Colour objects of clients, and what each screen gets.
+    pub colours: crate::colour::protocol::Colours,
+    pub colours_of: HashMap<String, crate::colour::screen::Screen>,
     pub told_look: Option<crate::toolkits::Look>,
     pub toplevel_handles:
         HashMap<WinId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
@@ -459,6 +462,8 @@ impl Comp {
             night: crate::night::NightLight::default(),
             helpers: crate::access::Helpers::default(),
             typing: crate::typing::Typing::default(),
+            colours: crate::colour::protocol::Colours::default(),
+            colours_of: HashMap::new(),
             told_look: None,
             toplevel_handles: HashMap::new(),
             idle: crate::idle::Idle::new(idle_minute),

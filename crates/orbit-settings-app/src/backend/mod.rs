@@ -35,7 +35,7 @@ use std::sync::Arc;
 use image::RgbaImage;
 use orbit_i18n::{mark, tr};
 use orbit_ipc::client::Client;
-use orbit_ipc::{Action, HeadInfo, Request};
+use orbit_ipc::{Action, HeadInfo, OutputOp, Request};
 use orbit_settings::background::{self, Catalog};
 use orbit_settings::{language, Store};
 use orbit_system::audio::{AudioState, Direction};
@@ -208,6 +208,12 @@ fn outputs_from_ipc(config: &str) -> Vec<Output> {
                 mirror: head.mirror,
                 rotation: head.rotation,
                 primary: head.primary,
+                colours: display::Colours {
+                    hdr_capable: head.hdr_capable,
+                    hdr: head.hdr,
+                    white: head.white,
+                    profile: head.profile,
+                },
             })
         })
         .collect()
@@ -790,6 +796,33 @@ impl Backend {
         }
     }
 
+    /// Changes one thing of a screen at once.
+    pub fn output_op(&mut self, name: &str, op: OutputOp) -> Result<(), String> {
+        if self.is_demo() {
+            if let Some(o) = self.snap.outputs.iter_mut().find(|o| o.name == name) {
+                match op {
+                    OutputOp::Hdr(on) => o.colours.hdr = on,
+                    OutputOp::White(white) => o.colours.white = white,
+                    OutputOp::Profile(profile) => o.colours.profile = profile,
+                    _ => {}
+                }
+            }
+            return Ok(());
+        }
+        let action = Action::Output(name.to_owned(), op).to_string();
+        let answer = orbit_ipc::socket_path()
+            .and_then(|path| Client::connect(&path).ok())
+            .and_then(|mut c| c.request(&Request::Action { action }).ok());
+        match answer {
+            Some(a) if a.ok => Ok(()),
+            Some(a) => {
+                tracing::warn!("{}", a.error.unwrap_or_default());
+                Err(tr("Der Bildschirm lässt sich so nicht einstellen.").to_owned())
+            }
+            None => Err(tr("Der Desktop antwortet nicht.").to_owned()),
+        }
+    }
+
     /// Writes the setup of `outputs` to `compositor.toml`; the
     /// compositor reloads the file by itself.
     pub fn save_outputs(&mut self, outputs: &[Output]) -> Result<(), String> {
@@ -1106,6 +1139,11 @@ impl Runner {
                         tr("Eigenes Zertifikat auswählen"),
                         tr("Zertifikate mit Schlüssel"),
                         &["*.p12", "*.pfx"],
+                    ),
+                    Pick::Profile => (
+                        tr("Farbprofil auswählen"),
+                        tr("Farbprofile"),
+                        &["*.icc", "*.icm"],
                     ),
                 };
                 emit(Done::Picked(pick, pick::file(title, filter, patterns)));

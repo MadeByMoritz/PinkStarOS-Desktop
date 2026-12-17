@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::colour::screen::{Wish, WHITES};
 use orbit_ipc::Action;
 use orbit_settings::{InputSettings, SettingsFile};
 use serde::Deserialize;
@@ -233,6 +234,8 @@ pub struct OutputConfig {
     pub rotation: u16,
     /// The main screen, which has the panel.
     pub primary: bool,
+    /// `hdr`, `white` and `profile`.
+    pub colours: Wish,
 }
 
 impl OutputConfig {
@@ -248,6 +251,7 @@ impl OutputConfig {
             mirror: None,
             rotation: 0,
             primary: false,
+            colours: Wish::default(),
         }
     }
 
@@ -302,6 +306,12 @@ struct OutputEntry {
     rotation: u16,
     #[serde(default)]
     primary: bool,
+    #[serde(default)]
+    hdr: bool,
+    #[serde(default)]
+    white: Option<u32>,
+    #[serde(default)]
+    profile: Option<String>,
 }
 
 fn enabled_default() -> bool {
@@ -341,6 +351,11 @@ impl OutputEntry {
                 self.rotation
             ));
         }
+        if let Some(white) = self.white.filter(|w| !WHITES.contains(w)) {
+            return Err(format!(
+                "[[output]] '{name}': white {white} out of range 80..=500, ignored"
+            ));
+        }
         Ok(OutputConfig {
             name: self.name,
             edid: self.edid.filter(|e| !e.is_empty()),
@@ -352,6 +367,11 @@ impl OutputEntry {
             mirror: self.mirror.filter(|m| !m.is_empty()),
             rotation: self.rotation,
             primary: self.primary,
+            colours: Wish {
+                hdr: self.hdr,
+                white: self.white.unwrap_or(Wish::default().white),
+                profile: self.profile.filter(|p| !p.is_empty()),
+            },
         })
     }
 }
@@ -432,7 +452,8 @@ pub fn set_output(text: &str, entry: &OutputConfig) -> String {
         }
         i = end;
     }
-    let wanted: [(&str, Option<String>); 10] = [
+    let colours = &entry.colours;
+    let wanted: [(&str, Option<String>); 13] = [
         ("name", Some(toml_string(&entry.name))),
         ("edid", entry.edid.as_deref().map(toml_string)),
         ("mode", entry.mode.map(|m| toml_string(&m.text()))),
@@ -447,6 +468,12 @@ pub fn set_output(text: &str, entry: &OutputConfig) -> String {
             (entry.rotation != 0).then(|| entry.rotation.to_string()),
         ),
         ("primary", entry.primary.then(|| "true".to_owned())),
+        ("hdr", colours.hdr.then(|| "true".to_owned())),
+        (
+            "white",
+            (colours.white != Wish::default().white).then(|| colours.white.to_string()),
+        ),
+        ("profile", colours.profile.as_deref().map(toml_string)),
     ];
     let found = best_output(
         blocks.iter().map(|(_, _, known)| known),
@@ -1547,6 +1574,11 @@ mod tests {
             mirror: None,
             rotation: 0,
             primary: false,
+            colours: Wish {
+                hdr: true,
+                white: 250,
+                profile: Some("/home/u/my screen.icc".into()),
+            },
         }
     }
 

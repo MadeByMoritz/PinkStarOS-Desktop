@@ -332,6 +332,17 @@ pub struct HeadInfo {
     /// The panel is on this one.
     #[serde(default)]
     pub primary: bool,
+    /// The screen can show high dynamic range; and it does.
+    #[serde(default)]
+    pub hdr_capable: bool,
+    #[serde(default)]
+    pub hdr: bool,
+    /// Brightness of white with HDR, in candela per square metre.
+    #[serde(default)]
+    pub white: u32,
+    /// Path of the colour profile, or `edid`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
     /// The mode in use (kept while the screen is off).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<ModeInfo>,

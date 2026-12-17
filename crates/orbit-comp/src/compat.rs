@@ -56,6 +56,7 @@ impl Compat {
         XdgDialogState::new::<Comp>(dh);
         XdgToplevelTagManager::new::<Comp>(dh);
         PointerWarpManager::new::<Comp>(dh);
+        Comp::announce_colours(dh);
         smithay::wayland::xdg_system_bell::XdgSystemBellState::new::<Comp>(dh);
         XWaylandKeyboardGrabState::new::<Comp>(dh);
         SecurityContextState::new::<Comp, _>(dh, crate::capture::trusted);
