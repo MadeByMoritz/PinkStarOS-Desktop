@@ -86,19 +86,25 @@ pub fn bind_socket(path: &Path, group: Option<u32>) -> io::Result<UnixListener> 
             std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o750))?;
         }
     }
-    match std::fs::remove_file(path) {
+    // The socket gets its name only once it listens and has its owner and
+    // mode, so whoever waits for the file can connect right away.
+    let mut unfinished = path.as_os_str().to_owned();
+    unfinished.push(".new");
+    let unfinished = Path::new(&unfinished);
+    match std::fs::remove_file(unfinished) {
         Ok(()) => {}
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    let listener = UnixListener::bind(path)?;
+    let listener = UnixListener::bind(unfinished)?;
     match group {
         Some(gid) => {
-            chown(path, 0, gid)?;
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o660))?;
+            chown(unfinished, 0, gid)?;
+            std::fs::set_permissions(unfinished, std::fs::Permissions::from_mode(0o660))?;
         }
-        None => std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?,
+        None => std::fs::set_permissions(unfinished, std::fs::Permissions::from_mode(0o600))?,
     }
+    std::fs::rename(unfinished, path)?;
     Ok(listener)
 }
 

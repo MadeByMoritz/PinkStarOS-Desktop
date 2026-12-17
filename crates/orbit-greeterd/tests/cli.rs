@@ -285,8 +285,9 @@ fn protocol_rules_over_the_socket() {
     loop {
         use std::io::{BufRead, BufReader};
         let mut raw = std::os::unix::net::UnixStream::connect(&d.socket).unwrap();
-        raw.write_all(b"{\"v\":1,\"type\":\"hello\",\"client\":\"x\"}\n{garbage\n")
-            .unwrap();
+        // Turned away, the daemon may have closed before this is written; its
+        // answer is there all the same.
+        let _ = raw.write_all(b"{\"v\":1,\"type\":\"hello\",\"client\":\"x\"}\n{garbage\n");
         let mut lines = BufReader::new(raw).lines();
         let first = lines.next().unwrap().unwrap();
         if first.contains("another greeter") {
