@@ -433,7 +433,7 @@ fn run() -> Result<ExitCode, String> {
         }
     }
     if let Some(bus) = &bus {
-        bus.unexport(env::SESSION_ONLY);
+        bus.unexport(env::EXPORTED);
         bus.stop(DESKTOP_SERVICES);
     }
     leftovers::end();

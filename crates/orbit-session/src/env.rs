@@ -15,7 +15,9 @@ pub const FIXED: &[(&str, &str)] = &[
     ("XDG_SESSION_TYPE", "wayland"),
 ];
 
-/// Set only when missing (docs/THEMES.md, `60-pinkstaros-theme.conf`).
+/// Set only when missing (docs/THEMES.md). They belong to this session and
+/// not into `/usr/lib/environment.d`, which would hand them to GNOME or KDE
+/// on the same computer as well.
 pub const DEFAULTS: &[(&str, &str)] = &[
     ("XCURSOR_THEME", "PinkStarOS"),
     ("XCURSOR_SIZE", "24"),
@@ -30,7 +32,8 @@ pub const DEFAULTS: &[(&str, &str)] = &[
 pub const SESSION_ONLY: &[&str] = &["WAYLAND_DISPLAY", "DISPLAY", "ORBIT_SOCKET", "LANGUAGE"];
 
 /// Variables handed to systemd --user and to D-Bus activation once the
-/// compositor runs.
+/// compositor runs, and taken back from systemd --user at the end: the user
+/// manager may live on and serve another desktop next.
 pub const EXPORTED: &[&str] = &[
     "WAYLAND_DISPLAY",
     "DISPLAY",
@@ -74,6 +77,16 @@ pub fn changes(current: &BTreeMap<String, String>, manager: &[String]) -> BTreeM
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn everything_set_for_this_desktop_is_exported_and_taken_back() {
+        for (key, _) in FIXED.iter().chain(DEFAULTS) {
+            assert!(EXPORTED.contains(key), "{key}");
+        }
+        for key in SESSION_ONLY {
+            assert!(EXPORTED.contains(key), "{key}");
+        }
+    }
 
     #[test]
     fn login_and_environment_d_win_over_defaults() {
