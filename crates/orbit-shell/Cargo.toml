@@ -19,6 +19,7 @@ orbit-xdg = { path = "../orbit-xdg" }
 orbit-system = { path = "../orbit-system" }
 orbit-look = { path = "../orbit-look" }
 orbit-settings = { path = "../orbit-settings" }
+orbit-files = { path = "../orbit-files" }
 orbit-auth = { path = "../orbit-auth", default-features = false, features = ["accounts"] }
 serde.workspace = true
 serde_json.workspace = true

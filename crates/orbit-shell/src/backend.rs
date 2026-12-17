@@ -5,11 +5,14 @@
 //! the [`Recorder`], which only writes the requests down, so nothing on the
 //! machine is ever switched, launched or shut down by them.
 
+use std::path::Path;
+
 use orbit_system::bluetooth::AgentReply;
 use orbit_system::ActionId;
 use orbit_xdg::DesktopEntry;
 
 use crate::cast::CastCommand;
+use crate::find::Wanted;
 use crate::model::start::Power;
 use crate::model::warn::Step;
 
@@ -99,6 +102,11 @@ pub trait Backend {
     fn warn(&mut self, _step: Step) {}
     /// Wireless displays; the answers arrive as `CastEvent`.
     fn cast(&mut self, command: CastCommand);
+    /// Look for settings and files; the answers arrive as `Found`. `None`
+    /// ends the search.
+    fn find(&mut self, _wanted: Option<Wanted>) {}
+    /// Open a file with the program for its type.
+    fn open(&mut self, path: &Path);
     /// Start a program from its desktop entry, optionally one of its
     /// actions, with files or URIs.
     fn launch(&mut self, entry: &DesktopEntry, action: Option<&str>, targets: &[String]);
@@ -143,6 +151,10 @@ impl Backend for Recorder {
 
     fn cast(&mut self, command: CastCommand) {
         self.calls.push(format!("cast: {command:?}"));
+    }
+
+    fn open(&mut self, path: &Path) {
+        self.calls.push(format!("open: {}", path.display()));
     }
 
     fn launch(&mut self, entry: &DesktopEntry, action: Option<&str>, targets: &[String]) {

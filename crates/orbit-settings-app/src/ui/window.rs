@@ -753,6 +753,9 @@ pub fn open(
         let mut fx = shell.build_page(rt);
         fx.jobs.extend(load_user);
         shell.settle(rt, &me, fx);
+        if let Some(key) = options.setting {
+            shell.show_setting(rt, key);
+        }
     }
 
     let s = Rc::clone(&me);

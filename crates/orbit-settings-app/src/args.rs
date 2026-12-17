@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Command line: `orbit-settings [KATEGORIE] [--demo] [--lang de|en]
-//! [--stats] [--quit-after MS]`.
+//! Command line: `orbit-settings [KATEGORIE] [--search TEXT] [--demo]
+//! [--lang de|en] [--stats] [--quit-after MS]`.
 
 use std::time::Duration;
 
 use orbit_i18n::tr;
 
-use crate::catalog::Category;
+use crate::catalog::{self, Category};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
     /// Page shown first.
     pub category: Category,
+    /// Key of a setting to show on it.
+    pub setting: Option<&'static str>,
+    /// Only print what is found for this text.
+    pub search: Option<String>,
     /// Fake system, writes stay in memory.
     pub demo: bool,
     /// Language instead of the one from the settings; for screenshots.
@@ -23,12 +27,14 @@ pub struct Options {
 }
 
 pub fn usage() -> &'static str {
-    tr("Aufruf: orbit-settings [KATEGORIE] [--demo] [--lang de|en] [--stats] [--quit-after MS]")
+    tr("Aufruf: orbit-settings [KATEGORIE] [--search TEXT] [--demo] [--lang de|en] [--stats] [--quit-after MS]")
 }
 
 pub fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut o = Options {
         category: Category::Appearance,
+        setting: None,
+        search: None,
         demo: false,
         language: None,
         stats: false,
@@ -39,6 +45,9 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
         match a.as_str() {
             "--demo" => o.demo = true,
             "--stats" => o.stats = true,
+            "--search" => {
+                o.search = Some(args.next().ok_or(tr("--search braucht einen Text"))?);
+            }
             "--lang" => {
                 o.language = Some(match args.next().as_deref() {
                     Some("de") => orbit_i18n::Language::German,
@@ -62,6 +71,11 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
                     tr!("unbekannte Option {option}", option = s),
                     usage()
                 ))
+            }
+            s if catalog::setting(s).is_some() => {
+                let found = catalog::setting(s);
+                o.setting = found.map(|f| f.key);
+                o.category = found.map_or(o.category, |f| f.category);
             }
             s => {
                 o.category = Category::from_arg(s).ok_or_else(|| {
@@ -112,6 +126,16 @@ mod tests {
         assert!(o.demo && o.stats);
         assert_eq!(o.language, Some(orbit_i18n::Language::English));
         assert_eq!(o.quit_after, Some(Duration::from_millis(1500)));
+    }
+
+    #[test]
+    fn a_setting_opens_its_page() {
+        let o = parse(args(&["clock.seconds"])).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(o.category, Category::Panel);
+        assert_eq!(o.setting, Some("clock.seconds"));
+        let o = parse(args(&["--search", "--demo"])).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(o.search.as_deref(), Some("--demo"));
+        assert!(!o.demo);
     }
 
     #[test]

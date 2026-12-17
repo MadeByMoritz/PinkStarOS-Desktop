@@ -26,6 +26,7 @@ mod power;
 mod printers;
 mod privacy;
 mod proxy;
+mod search;
 mod sound;
 mod startup;
 mod storage;
@@ -192,6 +193,7 @@ pub fn create(category: Category) -> Box<dyn Page> {
         Category::Privacy => Box::new(privacy::Privacy::default()),
         Category::Storage => Box::new(storage::Storage::default()),
         Category::DefaultApps => Box::new(defaults::DefaultApps::default()),
+        Category::Search => Box::new(search::Search::default()),
         Category::Startup => Box::new(startup::Startup::default()),
         Category::Printers => Box::new(printers::Printers::default()),
         Category::About => Box::new(about::About::default()),

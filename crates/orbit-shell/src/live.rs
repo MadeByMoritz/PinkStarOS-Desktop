@@ -5,7 +5,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -15,11 +15,14 @@ use orbit_ipc::{Event, Request, StateData};
 use orbit_system::audio::Direction;
 use orbit_system::power::PowerProfile;
 use orbit_system::{ActionId, System};
-use orbit_xdg::{DesktopEntry, Env, LaunchOptions};
+use orbit_xdg::{
+    AppIndex, BaseDirs, DesktopEntry, Env, GuessMode, LaunchOptions, MimeApps, MimeDb,
+};
 
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
 use crate::bridge;
 use crate::cast::{CastCommand, CastLink, CastListener};
+use crate::find::{Finder, FoundListener, Wanted};
 use crate::model::start::Power;
 use crate::model::warn::Step;
 
@@ -134,6 +137,7 @@ pub struct LiveBackend {
     env: Env,
     terminal: Option<Vec<String>>,
     cast: CastLink,
+    finder: Finder,
 }
 
 impl LiveBackend {
@@ -150,12 +154,18 @@ impl LiveBackend {
             env,
             terminal,
             cast: CastLink::default(),
+            finder: Finder::default(),
         }
     }
 
     /// Where the reports of wireless displays go.
     pub fn cast_listener(&self) -> CastListener {
         self.cast.listener()
+    }
+
+    /// Where what is found goes.
+    pub fn found_listener(&self) -> FoundListener {
+        self.finder.listener()
     }
 
     fn request(&mut self, r: &Request) {
@@ -177,6 +187,36 @@ impl LiveBackend {
                 Err(_) => self.ipc = None,
             }
         }
+    }
+}
+
+/// Opens a file with the program for its type, or the folder it is in if
+/// there is none.
+fn open_file(path: &Path, options: &LaunchOptions, env: &Env) {
+    let base = BaseDirs::from_process();
+    let (db, index) = (MimeDb::load(&base), AppIndex::load(&base, env));
+    let programs = MimeApps::load(&base, env);
+    let kind = match std::fs::metadata(path) {
+        Ok(meta) => db.guess_path(path, &meta, GuessMode::NameThenContent),
+        Err(e) => {
+            tracing::warn!(error = %e, "file not opened");
+            return;
+        }
+    };
+    let found = programs
+        .default_app(&kind, &db, &index)
+        .map(|entry| (entry, path))
+        .or_else(|| {
+            let entry = programs.default_app("inode/directory", &db, &index)?;
+            Some((entry, path.parent()?))
+        });
+    let Some((entry, target)) = found else {
+        tracing::warn!(kind, "no program for this type");
+        return;
+    };
+    let target = orbit_xdg::uri::path_to_uri(target).unwrap_or_default();
+    if let Err(e) = orbit_xdg::launch_entry(entry, None, &[target], options, env) {
+        tracing::warn!(error = %e, id = ?entry.id, "launch failed");
     }
 }
 
@@ -277,6 +317,25 @@ impl Backend for LiveBackend {
 
     fn cast(&mut self, command: CastCommand) {
         self.cast.command(command);
+    }
+
+    fn find(&mut self, wanted: Option<Wanted>) {
+        self.finder.find(wanted);
+    }
+
+    fn open(&mut self, path: &Path) {
+        let options = LaunchOptions {
+            terminal: self.terminal.clone(),
+            activation_token: None,
+        };
+        let (path, env) = (path.to_path_buf(), self.env.clone());
+        // Finding the program reads many files; the panel does not wait.
+        let spawned = std::thread::Builder::new()
+            .name("orbit-open".into())
+            .spawn(move || open_file(&path, &options, &env));
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "file not opened");
+        }
     }
 
     fn launch(&mut self, entry: &DesktopEntry, action: Option<&str>, targets: &[String]) {

@@ -21,6 +21,16 @@ pub struct DialogError;
 
 /// `None` when the user closed the dialog.
 pub fn file(title: &str, filter: &str, patterns: &[&str]) -> Result<Option<PathBuf>, DialogError> {
+    let globs: Vec<(u32, &str)> = patterns.iter().map(|p| (0u32, *p)).collect();
+    choose(title, ("filters", Variant::from(vec![(filter, globs)])))
+}
+
+/// A folder instead of a file.
+pub fn folder(title: &str) -> Result<Option<PathBuf>, DialogError> {
+    choose(title, ("directory", Variant::from(true)))
+}
+
+fn choose(title: &str, option: (&str, Variant<'_>)) -> Result<Option<PathBuf>, DialogError> {
     let call = zbus::block_on(async {
         let conn = zbus::Connection::session().await?;
         // The answer may come before the call returns, so its signal is
@@ -33,11 +43,8 @@ pub fn file(title: &str, filter: &str, patterns: &[&str]) -> Result<Option<PathB
         let path = format!("{PATH}/request/{sender}/{token}");
         let request = zbus::Proxy::new(&conn, DEST, path.as_str(), REQUEST).await?;
         let mut answers = request.receive_signal("Response").await?;
-        let globs: Vec<(u32, &str)> = patterns.iter().map(|p| (0u32, *p)).collect();
-        let options: HashMap<&str, Variant<'_>> = HashMap::from([
-            ("handle_token", Variant::from(token.as_str())),
-            ("filters", Variant::from(vec![(filter, globs)])),
-        ]);
+        let options: HashMap<&str, Variant<'_>> =
+            HashMap::from([("handle_token", Variant::from(token.as_str())), option]);
         let chooser = zbus::Proxy::new(&conn, DEST, PATH, CHOOSER).await?;
         let _: OwnedObjectPath = chooser.call("OpenFile", &("", title, options)).await?;
         match answers.next().await {

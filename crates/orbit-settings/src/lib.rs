@@ -29,6 +29,7 @@ pub mod language;
 pub mod night;
 pub mod notify;
 pub mod proxy;
+pub mod search;
 pub mod sections;
 mod store;
 pub mod touchpad;
@@ -40,6 +41,7 @@ pub use document::{Schema, Warning, WarningKind};
 pub use night::{Night, NightMode};
 pub use notify::{Notifications, Sounds};
 pub use proxy::{Proxy, ProxyMode};
+pub use search::Search;
 pub use sections::{
     Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Desktops, Drives, Idle,
     InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, PlugAction, Pointer,

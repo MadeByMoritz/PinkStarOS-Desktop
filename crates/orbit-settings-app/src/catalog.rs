@@ -23,6 +23,7 @@ pub enum Category {
     Power,
     Notifications,
     Privacy,
+    Search,
     Storage,
     Printers,
     DefaultApps,
@@ -31,7 +32,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 19] = [
+    pub const ALL: [Category; 20] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -46,6 +47,7 @@ impl Category {
         Category::Power,
         Category::Notifications,
         Category::Privacy,
+        Category::Search,
         Category::Storage,
         Category::Printers,
         Category::DefaultApps,
@@ -74,6 +76,7 @@ impl Category {
             Category::Power => tr("Energie"),
             Category::Notifications => tr("Benachrichtigungen"),
             Category::Privacy => tr("Datenschutz"),
+            Category::Search => tr("Suche"),
             Category::Storage => tr("Speicher"),
             Category::Printers => tr("Drucker"),
             Category::DefaultApps => tr("Standardprogramme"),
@@ -99,6 +102,7 @@ impl Category {
             Category::Power => tr("Akku, Energieprofil, Sperren und Bildschirm."),
             Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
             Category::Privacy => tr("Verlauf und was Programme dürfen."),
+            Category::Search => tr("Was die Suche im Startmenü findet."),
             Category::Storage => tr("Platz auf den Laufwerken und was ihn belegt."),
             Category::Printers => tr("Drucker einrichten, Aufträge ansehen und abbrechen."),
             Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
@@ -123,6 +127,7 @@ impl Category {
             Category::Power => "preferences-system-power",
             Category::Notifications => "preferences-system-notifications",
             Category::Privacy => "security-high",
+            Category::Search => "system-search",
             Category::Storage => "drive-harddisk",
             Category::Printers => "printer",
             Category::DefaultApps => "preferences-desktop-default-applications",
@@ -148,6 +153,7 @@ impl Category {
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
             Category::Privacy => "datenschutz",
+            Category::Search => "suche",
             Category::Storage => "speicher",
             Category::Printers => "drucker",
             Category::DefaultApps => "standardprogramme",
@@ -173,6 +179,7 @@ impl Category {
             Category::Power => "power",
             Category::Notifications => "notifications",
             Category::Privacy => "privacy",
+            Category::Search => "search",
             Category::Storage => "storage",
             Category::Printers => "printers",
             Category::DefaultApps => "default-apps",
@@ -207,6 +214,7 @@ impl Category {
             Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
             Category::Notifications => tr("meldungen nicht stören"),
             Category::Privacy => tr("berechtigungen kamera mikrofon verlauf privat"),
+            Category::Search => tr("suchen finden startmenü index suchorte suchanbieter"),
             Category::Storage => tr("festplatte speicherplatz aufräumen papierkorb voll"),
             Category::Printers => tr("drucken papier tinte toner warteschlange"),
             Category::DefaultApps => tr("browser mail standard öffnen mit standardanwendungen"),
@@ -387,6 +395,9 @@ pub const SETTINGS: &[Setting] = settings![
     "privacy.clipboard", Privacy, mark("Zwischenablage"), mark("kopieren verlauf super v einfügen");
     "privacy.recent", Privacy, mark("Zuletzt geöffnet"), mark("dateien verlauf liste leeren");
     "privacy.apps", Privacy, mark("Berechtigungen"), mark("kamera mikrofon standort erlauben verbieten");
+    "search.settings", Search, mark("Einstellungen finden"), mark("startmenü suchanbieter");
+    "search.files", Search, mark("Dateien finden"), mark("startmenü dateisuche dokumente suchanbieter");
+    "search.folders", Search, mark("Durchsuchte Ordner"), mark("suchorte verzeichnis ort hinzufügen");
     "storage.drives", Storage, mark("Laufwerke"), mark("festplatte ssd frei belegt platz");
     "storage.home", Storage, mark("Belegt von"), mark("ordner größe downloads bilder");
     "storage.trash", Storage, mark("Papierkorb"), mark("leeren löschen aufräumen");
@@ -506,6 +517,40 @@ pub fn search(query: &str) -> Vec<Hit> {
     out
 }
 
+/// The best `count` hits for a list without the tree around them, as the
+/// start menu shows it.
+pub fn best(query: &str, count: usize) -> Vec<Hit> {
+    let q = fold(query.trim());
+    if q.is_empty() {
+        return Vec::new();
+    }
+    let mut hits: Vec<(u8, Hit)> = search(query)
+        .into_iter()
+        .map(|h| {
+            let score = match h {
+                Hit::Category(c) => score(&q, c.title()).max(score(&q, c.keywords()).min(2)),
+                Hit::Setting(s) => score(&q, tr(s.label)).max(score(&q, tr(s.keywords)).min(2)),
+            };
+            (score, h)
+        })
+        // A page also leads the list of its rows without matching itself.
+        .filter(|(s, _)| *s > 0)
+        .collect();
+    hits.sort_by_key(|(s, h)| (std::cmp::Reverse(*s), matches!(h, Hit::Setting(_))));
+    hits.into_iter().take(count).map(|(_, h)| h).collect()
+}
+
+/// A hit as a line for other programs: what to start the settings with,
+/// the icon, the name and the page it is on, with tabs between.
+pub fn line(hit: Hit) -> String {
+    let page = hit.category();
+    let (target, label) = match hit {
+        Hit::Category(c) => (c.slug(), c.title()),
+        Hit::Setting(s) => (s.key, tr(s.label)),
+    };
+    format!("{target}\t{}\t{label}\t{}", page.icon(), page.title())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -575,5 +620,20 @@ mod tests {
         assert_eq!(score("zeit", "Aktuelle Zeit"), 3);
         assert_eq!(score("zeit", "Bildschirmzeit"), 2);
         assert_eq!(score("zeit", "Akku"), 0);
+    }
+
+    #[test]
+    fn the_best_hits_come_without_the_tree() {
+        let hits = best("wlan", 4);
+        assert_eq!(hits.first(), Some(&Hit::Category(Category::Network)));
+        // The page of a row is no hit of its own.
+        let hits = best("sekunden", 4);
+        assert!(matches!(hits.first(), Some(Hit::Setting(s)) if s.key == "clock.seconds"));
+        assert!(best("e", 4).len() == 4);
+        assert!(best(" ", 4).is_empty());
+        assert_eq!(
+            line(Hit::Category(Category::Sound)),
+            "ton\tpreferences-desktop-sound\tTon\tTon"
+        );
     }
 }

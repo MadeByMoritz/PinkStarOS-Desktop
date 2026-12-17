@@ -34,6 +34,7 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         keyboard_layouts: input.keyboard.layouts.clone(),
         terminal: desktop.default_apps.terminal.clone(),
         file_manager: desktop.default_apps.file_manager.clone(),
+        search: desktop.search.clone(),
     }
 }
 

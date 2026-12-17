@@ -11,10 +11,15 @@ use orbit_xdg::apps::search_entries;
 use orbit_xdg::{AppIndex, DesktopEntry, MenuCategory, RecentApps, UserDir};
 use serde::{Deserialize, Serialize};
 
+use crate::find::{FileHit, Found, SettingHit};
+
 /// Most recent programs shown below the pinned ones.
 pub const RECENT_SHOWN: usize = 5;
 /// Search results shown at most.
 pub const RESULTS_SHOWN: usize = 9;
+/// Programs among them once settings or files were found as well, so those
+/// are in view without scrolling.
+const PROGRAMS_BESIDE: usize = 4;
 
 /// German name of a menu category.
 pub fn category_name(c: MenuCategory) -> &'static str {
@@ -138,6 +143,9 @@ pub enum Item {
     Category(MenuCategory),
     Place(Place),
     Power(Power),
+    /// A page or row of the settings, by its argument.
+    Setting(String),
+    File(PathBuf),
 }
 
 /// One row of the left column.
@@ -193,6 +201,8 @@ pub enum Outcome {
     Redraw,
     Launch(String),
     Open(Place),
+    OpenSetting(String),
+    OpenFile(PathBuf),
     Power(Power),
     Close,
 }
@@ -272,6 +282,7 @@ pub struct StartModel {
     places: Vec<Place>,
     query: String,
     results: Vec<String>,
+    found: Found,
     open: BTreeSet<MenuCategory>,
     selection: Option<(Column, usize)>,
 }
@@ -290,6 +301,7 @@ impl StartModel {
             places,
             query: String::new(),
             results: Vec::new(),
+            found: Found::default(),
             open: BTreeSet::new(),
             selection: None,
         };
@@ -433,6 +445,7 @@ impl StartModel {
             return Outcome::Nothing;
         }
         self.query = query.to_owned();
+        self.found = Found::default();
         self.search();
         self.selection = if self.results.is_empty() {
             None
@@ -465,6 +478,44 @@ impl StartModel {
         &self.results
     }
 
+    /// Take what was found for the text besides programs. The selection
+    /// stays on its row; nothing is selected that was not there when the
+    /// user looked.
+    pub fn set_found(&mut self, found: Found) -> Outcome {
+        if !self.searching() || found.query != self.query || found == self.found {
+            return Outcome::Nothing;
+        }
+        let selected = self.selected_item();
+        self.found = found;
+        let beyond = |(_, i)| i >= PROGRAMS_BESIDE;
+        let any = !self.found.settings.is_empty() || !self.found.files.is_empty();
+        if any && !self.selection.is_some_and(beyond) {
+            self.results.truncate(PROGRAMS_BESIDE);
+        }
+        if let Some((Column::Results, _)) = self.selection {
+            self.selection = selected
+                .and_then(|item| {
+                    let items = self.items(Column::Results);
+                    items.iter().position(|i| *i == item)
+                })
+                .map(|i| (Column::Results, i));
+        }
+        Outcome::Redraw
+    }
+
+    pub fn found_settings(&self) -> &[SettingHit] {
+        &self.found.settings
+    }
+
+    pub fn found_files(&self) -> &[FileHit] {
+        &self.found.files
+    }
+
+    /// The first row of the results.
+    pub fn first_result(&self) -> Option<Item> {
+        self.items(Column::Results).into_iter().next()
+    }
+
     // --- selection ------------------------------------------------------
 
     fn items(&self, col: Column) -> Vec<Item> {
@@ -472,7 +523,17 @@ impl StartModel {
             Column::Left => self.left_rows().iter().filter_map(LeftRow::item).collect(),
             Column::Right => self.places.iter().map(|p| Item::Place(*p)).collect(),
             Column::Bottom => Power::ALL.iter().map(|p| Item::Power(*p)).collect(),
-            Column::Results => self.results.iter().cloned().map(Item::App).collect(),
+            Column::Results => {
+                let settings = self.found.settings.iter();
+                let files = self.found.files.iter();
+                self.results
+                    .iter()
+                    .cloned()
+                    .map(Item::App)
+                    .chain(settings.map(|s| Item::Setting(s.target.clone())))
+                    .chain(files.map(|f| Item::File(f.path.clone())))
+                    .collect()
+            }
         }
     }
 
@@ -605,6 +666,8 @@ impl StartModel {
             }
             Item::Place(p) => Outcome::Open(*p),
             Item::Power(p) => Outcome::Power(*p),
+            Item::Setting(target) => Outcome::OpenSetting(target.clone()),
+            Item::File(path) => Outcome::OpenFile(path.clone()),
         }
     }
 
@@ -630,6 +693,7 @@ impl StartModel {
     pub fn reset(&mut self) {
         self.query.clear();
         self.results.clear();
+        self.found = Found::default();
         self.selection = None;
     }
 
@@ -767,6 +831,48 @@ mod tests {
         assert_eq!(m.escape(), Outcome::Redraw);
         assert!(!m.searching());
         assert_eq!(m.escape(), Outcome::Close);
+    }
+
+    #[test]
+    fn settings_and_files_follow_the_programs() {
+        let dir = tempfile::tempdir().unwrap_or_else(|_| panic!("tempdir"));
+        let mut m = model(dir.path());
+        let file = |name: &str| FileHit {
+            path: Path::new("/h").join(name),
+            icons: Vec::new(),
+        };
+        let found = |query: &str, files: Vec<FileHit>| Found {
+            query: query.into(),
+            settings: vec![SettingHit {
+                target: "ton".into(),
+                icon: String::new(),
+                label: "Ton".into(),
+                page: "Ton".into(),
+            }],
+            files,
+        };
+        m.set_query("rech");
+        // Late answers to an older text are dropped.
+        assert_eq!(m.set_found(found("rec", vec![])), Outcome::Nothing);
+        assert_eq!(m.set_found(found("rech", vec![file("b")])), Outcome::Redraw);
+        assert_eq!(m.selected_item(), Some(Item::App("calc.desktop".into())));
+        m.navigate(Nav::Down);
+        assert_eq!(m.activate_selection(), Outcome::OpenSetting("ton".into()));
+        m.navigate(Nav::Down);
+        assert_eq!(m.activate_selection(), Outcome::OpenFile("/h/b".into()));
+        // Better hits push the selected one down, and it stays selected.
+        m.set_found(found("rech", vec![file("a"), file("b")]));
+        assert_eq!(m.selected_item(), Some(Item::File("/h/b".into())));
+        m.set_found(found("rech", vec![file("a")]));
+        assert_eq!(m.selected_item(), None);
+        // Without a program nothing is selected by itself: Enter may be
+        // meant for a command.
+        m.set_query("zzzz");
+        m.set_found(found("zzzz", vec![file("zzzz")]));
+        assert_eq!(m.selection(), None);
+        assert_eq!(m.first_result(), Some(Item::Setting("ton".into())));
+        m.set_query("zzz");
+        assert!(m.found_files().is_empty());
     }
 
     #[test]

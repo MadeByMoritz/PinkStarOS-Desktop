@@ -2208,6 +2208,7 @@ dependencies = [
  "libc",
  "orbit-auth",
  "orbit-cli",
+ "orbit-files",
  "orbit-i18n",
  "orbit-ipc",
  "orbit-kit",

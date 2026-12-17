@@ -1158,6 +1158,10 @@ impl Runner {
             Job::LoadDns => emit(Done::Dns(dns::load())),
             Job::SetDns(_) if self.demo => emit(Done::DnsSet(Ok(()))),
             Job::SetDns(dns) => emit(Done::DnsSet(dns::set(&dns))),
+            Job::PickFile(Pick::SearchFolder) => emit(Done::Picked(
+                Pick::SearchFolder,
+                pick::folder(tr("Ordner auswählen")),
+            )),
             Job::PickFile(pick) => {
                 let (title, filter, patterns): (_, _, &[&str]) = match pick {
                     Pick::Certificate => (
@@ -1175,6 +1179,7 @@ impl Runner {
                         tr("Farbprofile"),
                         &["*.icc", "*.icm"],
                     ),
+                    Pick::SearchFolder => return,
                 };
                 emit(Done::Picked(pick, pick::file(title, filter, patterns)));
             }

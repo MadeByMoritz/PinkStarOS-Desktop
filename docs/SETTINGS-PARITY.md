@@ -51,7 +51,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Apps | Wechselmedien (Aktion beim Einstecken) | vorhanden | `[drives]` in `desktop.toml`: je Art (USB-Laufwerk, Karte, Disc, Handy) fragen, öffnen oder nichts tun |
 | Benachrichtigungen | Nicht stören, Ruhezeit, Anzeigedauer, je Programm an/aus | vorhanden | `[notifications]` in `desktop.toml` |
 | Benachrichtigungen | Auf dem Sperrbildschirm zeigen | vorhanden | nennt die Programme, nie den Inhalt |
-| Suche | Suchorte, Suchanbieter | fehlt | die Suche des Startmenüs kennt nur Programme |
+| Suche | Suchorte, Suchanbieter | vorhanden | Seite „Suche“, `[search]` in `desktop.toml`: Programme, Einstellungen, Dateien nach Namen; ohne Index und ohne Internet, keine Anbieter anderer Programme |
 | Online-Konten | alle | bewusst nicht | nicht Teil dieses Auftrags |
 | Freigabe | Dateifreigabe, Medienfreigabe, Fernanmeldung | fehlt | SSH: systemd-Unit `ssh.service` über systemd1 (braucht polkit); Dateien: Samba/WebDAV wären neue Dienste |
 | Maus und Tastfeld | Zeigergeschwindigkeit (Maus und Tastfeld getrennt), Scrolltempo und -richtung, Linkshänder, Beschleunigung, mittlere Taste, Doppelklick, Testfeld | vorhanden | `input.toml` |

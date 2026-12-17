@@ -34,6 +34,7 @@ use orbit_xdg::{BaseDirs, DesktopEntry, UserDir, UserDirs};
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
 use crate::bridge::Summary;
 use crate::cast::{CastCommand, CastEvent, Display, Reason};
+use crate::find::{Found, Wanted};
 use crate::icons::{IconResolver, FALLBACK_APP};
 use crate::model::calendar::MonthGrid;
 use crate::model::clock::{self, LocalTime};
@@ -98,6 +99,8 @@ pub struct PanelSettings {
     pub keyboard_layouts: Vec<String>,
     pub terminal: String,
     pub file_manager: String,
+    /// What the start menu finds besides programs.
+    pub search: orbit_settings::Search,
 }
 
 impl Default for PanelSettings {
@@ -119,6 +122,7 @@ impl Default for PanelSettings {
             keyboard_layouts: Vec::new(),
             terminal: String::new(),
             file_manager: String::new(),
+            search: orbit_settings::Search::default(),
         }
     }
 }
@@ -3024,6 +3028,7 @@ impl Panel {
         }
         self.start.reset();
         self.start.set_query(query);
+        self.look_for(query);
         let screen = s.screen();
         let spec = self.start_spec(screen);
         let Some(app) = s.show(SurfaceId::StartMenu, spec) else {
@@ -3073,6 +3078,7 @@ impl Panel {
         s.hide(SurfaceId::StartMenu);
         self.start_ids = None;
         self.start.reset();
+        self.backend.find(None);
         if let Some(bar) = &self.bar {
             let (orb, search) = (bar.parts.orb, bar.parts.search);
             if let Some(app) = s.app(SurfaceId::Panel) {
@@ -3158,6 +3164,7 @@ impl Panel {
                     left.push((r, Some(item)));
                 }
             }
+            self.found_rows(sel.as_ref(), &mut left);
         } else {
             for row in self.start.left_rows() {
                 match row {
@@ -3185,7 +3192,7 @@ impl Panel {
                 }
             }
         }
-        let empty_search = self.start.searching() && self.start.results().is_empty();
+        let empty_search = self.start.searching() && self.start.first_result().is_none();
         let right: Vec<(ListRow, Item)> = {
             let mut v = vec![];
             let mut last_folder = true;
@@ -3276,8 +3283,72 @@ impl Panel {
         self.start_ids = Some(StartIds { rows, list, ..ids });
     }
 
+    /// Rows of the settings and files that were found.
+    fn found_rows(&mut self, sel: Option<&Item>, rows: &mut Vec<(ListRow, Option<Item>)>) {
+        let settings = self.start.found_settings().to_vec();
+        if !settings.is_empty() {
+            rows.push((ListRow::new(RowStyle::Header, tr("Einstellungen")), None));
+        }
+        for hit in settings {
+            let item = Item::Setting(hit.target);
+            // A page needs no line that says which page it is on.
+            let page = if hit.page == hit.label { "" } else { &hit.page };
+            let row = ListRow::new(RowStyle::Result, &hit.label)
+                .subtitle(page)
+                .icon(self.icons.resolve(Some(&hit.icon)))
+                .selected(sel == Some(&item));
+            rows.push((row, Some(item)));
+        }
+        let files = self.start.found_files().to_vec();
+        if !files.is_empty() {
+            rows.push((ListRow::new(RowStyle::Header, tr("Dateien")), None));
+        }
+        for hit in files {
+            let name = hit.path.file_name().unwrap_or_default().to_string_lossy();
+            let folder = hit.path.parent().unwrap_or(&hit.path);
+            let folder = orbit_settings::Search::spelled(folder, &self.base.home);
+            let icon = hit
+                .icons
+                .iter()
+                .find_map(|i| self.icons.find(i))
+                .unwrap_or_else(|| IconRef::named("text-x-generic"));
+            let item = Item::File(hit.path.clone());
+            let row = ListRow::new(RowStyle::Result, &name)
+                .subtitle(&folder)
+                .icon(icon)
+                .selected(sel == Some(&item));
+            rows.push((row, Some(item)));
+        }
+    }
+
+    /// Looks for settings and files in the background, as far as the user
+    /// wants them found.
+    fn look_for(&mut self, q: &str) {
+        let search = &self.settings.search;
+        let folders = if search.files {
+            search.paths(&self.base.home)
+        } else {
+            Vec::new()
+        };
+        let wanted = Wanted {
+            query: q.to_owned(),
+            settings: search.settings,
+            folders,
+        };
+        let any = !q.trim().is_empty() && (wanted.settings || !wanted.folders.is_empty());
+        self.backend.find(any.then_some(wanted));
+    }
+
+    /// Something was found for a text in the start menu.
+    pub fn found(&mut self, s: &mut dyn Surfaces, found: Found) {
+        if self.start_open(s) && self.start.set_found(found) == Outcome::Redraw {
+            self.refresh_start(s);
+        }
+    }
+
     fn set_query(&mut self, s: &mut dyn Surfaces, q: &str) {
         if self.start.set_query(q) == Outcome::Redraw {
+            self.look_for(q);
             self.refresh_start(s);
         }
         if let Some(bar) = &self.bar {
@@ -3341,6 +3412,9 @@ impl Panel {
                                 if let Some(words) = words {
                                     self.close_start(s);
                                     self.backend.spawn(&words);
+                                } else if let Some(item) = self.start.first_result() {
+                                    let out = self.start.activate(&item);
+                                    self.start_outcome(s, out);
                                 }
                                 return;
                             }
@@ -3410,6 +3484,18 @@ impl Panel {
                 self.open_place(place);
                 self.close_start(s);
             }
+            Outcome::OpenSetting(target) => {
+                self.backend.spawn(&["orbit-settings".to_owned(), target]);
+                self.close_start(s);
+            }
+            Outcome::OpenFile(path) => {
+                if path.is_dir() {
+                    self.open_folder(&path);
+                } else {
+                    self.backend.open(&path);
+                }
+                self.close_start(s);
+            }
             Outcome::Power(p) => {
                 self.close_start(s);
                 self.power_request(s, p);
@@ -3465,51 +3551,54 @@ impl Panel {
     }
 
     /// Open a place: folders in the file manager, the rest by their app.
-    fn open_place(&mut self, place: Place) {
-        let entry = |id: &str, me: &Self| -> Option<DesktopEntry> {
-            (!id.is_empty())
-                .then(|| {
-                    me.entries
-                        .iter()
-                        .find(|e| e.id.as_deref() == Some(id))
-                        .cloned()
-                })
-                .flatten()
+    fn entry_of(&self, id: &str) -> Option<DesktopEntry> {
+        let same = |e: &&DesktopEntry| !id.is_empty() && e.id.as_deref() == Some(id);
+        self.entries.iter().find(same).cloned()
+    }
+
+    /// Without a choice in the settings: our own file manager, then any
+    /// graphical one. A terminal program is the last resort.
+    fn file_manager(&self) -> Option<DesktopEntry> {
+        let managers = || {
+            self.entries
+                .iter()
+                .filter(|e| e.categories.iter().any(|c| c == "FileManager"))
         };
-        // Without a choice in the settings: our own file manager, then any
-        // graphical one. A terminal program is the last resort.
-        let file_manager = entry(&self.settings.file_manager, self)
-            .or_else(|| entry("pinkstaros-files.desktop", self))
+        self.entry_of(&self.settings.file_manager)
+            .or_else(|| self.entry_of("pinkstaros-files.desktop"))
             .or_else(|| {
-                let managers = || {
-                    self.entries
-                        .iter()
-                        .filter(|e| e.categories.iter().any(|c| c == "FileManager"))
-                };
                 managers()
                     .find(|e| !e.terminal)
                     .or_else(|| managers().next())
                     .cloned()
-            });
+            })
+    }
+
+    fn open_folder(&mut self, dir: &Path) {
+        if let Some(fm) = self.file_manager() {
+            let uri = orbit_xdg::uri::path_to_uri(dir).unwrap_or_default();
+            self.backend.launch(&fm, None, &[uri]);
+        }
+    }
+
+    fn open_place(&mut self, place: Place) {
         match place {
             Place::Home | Place::Folder(_) => {
                 let dir = match place {
                     Place::Folder(d) => self.user_dirs.get(d).map(Path::to_path_buf),
                     _ => Some(self.base.home.clone()),
                 };
-                let (Some(fm), Some(dir)) = (file_manager, dir) else {
-                    return;
-                };
-                let uri = orbit_xdg::uri::path_to_uri(&dir).unwrap_or_default();
-                self.backend.launch(&fm, None, &[uri]);
+                if let Some(dir) = dir {
+                    self.open_folder(&dir);
+                }
             }
             Place::FileManager => {
-                if let Some(fm) = file_manager {
+                if let Some(fm) = self.file_manager() {
                     self.backend.launch(&fm, None, &[]);
                 }
             }
             Place::Terminal => {
-                let term = entry(&self.settings.terminal, self).or_else(|| {
+                let term = self.entry_of(&self.settings.terminal).or_else(|| {
                     self.entries
                         .iter()
                         .find(|e| e.categories.iter().any(|c| c == "TerminalEmulator"))

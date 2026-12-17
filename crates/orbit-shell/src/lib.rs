@@ -12,6 +12,7 @@ pub mod backend;
 pub mod bridge;
 pub mod cast;
 pub mod chime;
+pub mod find;
 pub mod headless;
 pub mod hiding;
 pub mod icons;
