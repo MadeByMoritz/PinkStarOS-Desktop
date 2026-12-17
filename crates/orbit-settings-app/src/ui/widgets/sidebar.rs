@@ -3,10 +3,12 @@
 //! fourteen categories read at a glance. While searching it shows the hits,
 //! each with the category as a second, dimmer line.
 
+use orbit_i18n::tr;
 use orbit_kit::app::Cx;
 use orbit_kit::event::{Keysym, MouseButton};
 use orbit_kit::geom::{Rect, Size};
 use orbit_kit::painter::{Align, Painter};
+use orbit_kit::speech::Speech;
 use orbit_kit::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent};
 
 /// Row height of a plain category row.
@@ -144,6 +146,19 @@ impl Sidebar {
 }
 
 impl Widget for Sidebar {
+    fn speech(&self) -> Option<Speech> {
+        let item = self.selected.and_then(|i| self.items.get(i));
+        let state = match item {
+            Some(i) => match &i.detail {
+                Some(detail) => format!("{}, {detail}", i.label),
+                None => i.label.clone(),
+            },
+            None if self.items.is_empty() => self.placeholder.clone(),
+            None => String::new(),
+        };
+        Some(Speech::new("", tr("Seiten"), state))
+    }
+
     fn measure(&mut self, _cx: &mut Cx<'_>, avail: Size) -> Size {
         let h = 2.0 * INSET + self.items.len().max(1) as f32 * self.row_height();
         Size::new(avail.w.min(280.0), h)

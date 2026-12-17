@@ -11,6 +11,7 @@ use orbit_xdg::DesktopEntry;
 
 use crate::cast::CastCommand;
 use crate::model::start::Power;
+use crate::model::warn::Step;
 
 /// Requests to the system services.
 #[derive(Debug, Clone, PartialEq)]
@@ -94,6 +95,8 @@ pub trait Backend {
     /// outcome.
     fn system(&mut self, command: SystemCommand) -> Option<ActionId>;
     fn notify(&mut self, command: NotifyCommand);
+    /// A message of the desktop itself, or its end.
+    fn warn(&mut self, _step: Step) {}
     /// Wireless displays; the answers arrive as `CastEvent`.
     fn cast(&mut self, command: CastCommand);
     /// Start a program from its desktop entry, optionally one of its
@@ -132,6 +135,10 @@ impl Backend for Recorder {
 
     fn notify(&mut self, command: NotifyCommand) {
         self.calls.push(format!("notify: {command:?}"));
+    }
+
+    fn warn(&mut self, step: Step) {
+        self.calls.push(format!("warn: {step:?}"));
     }
 
     fn cast(&mut self, command: CastCommand) {

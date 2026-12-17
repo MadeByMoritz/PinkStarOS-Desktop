@@ -157,7 +157,7 @@ impl Page for Accessibility {
             "a11y.reader",
             &now,
             |a| &mut a.screen_reader,
-            tr("Liest mit dem Programm Orca vor, was auf dem Bildschirm steht."),
+            tr("Liest vor, was gerade gewählt ist, und neue Meldungen. Für Programme anderer Hersteller startet Orca (Paket orca)."),
         );
 
         let row = b.row(s, "a11y.motion");

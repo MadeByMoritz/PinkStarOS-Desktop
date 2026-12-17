@@ -2,10 +2,12 @@
 //! A row of colour fields to choose from, for the accent and the
 //! background colours. Left and right move the choice like a radio group.
 
+use orbit_i18n::tr;
 use orbit_kit::app::Cx;
 use orbit_kit::event::{Keysym, MouseButton};
 use orbit_kit::geom::{Rect, Size};
 use orbit_kit::painter::{Fill, Painter};
+use orbit_kit::speech::Speech;
 use orbit_kit::theme::Rgba;
 use orbit_kit::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent};
 
@@ -64,6 +66,17 @@ impl Swatches {
 }
 
 impl Widget for Swatches {
+    fn speech(&self) -> Option<Speech> {
+        let state = self.selected.map(|i| {
+            tr!(
+                "{nummer} von {alle}",
+                nummer = i + 1,
+                alle = self.colors.len()
+            )
+        });
+        Some(Speech::new("", tr("Farben"), state.unwrap_or_default()))
+    }
+
     fn measure(&mut self, _cx: &mut Cx<'_>, _avail: Size) -> Size {
         let n = self.colors.len().max(1) as f32;
         Size::new(

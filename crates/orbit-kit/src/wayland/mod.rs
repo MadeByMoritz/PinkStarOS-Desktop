@@ -19,6 +19,7 @@ mod popup;
 mod surface;
 mod text_input;
 pub mod video;
+mod voice;
 mod window;
 
 use orbit_i18n::tr;
@@ -340,6 +341,8 @@ pub struct Runtime {
     token: Option<String>,
     /// Some window animates without damage and wants another tick.
     animation_tick: bool,
+    /// Reads aloud; started with the first words.
+    voice: Option<voice::Voice>,
 }
 
 /// Connect to the compositor, let `setup` open windows and add sources,
@@ -405,6 +408,7 @@ where
             .ok()
             .filter(|t| !t.is_empty()),
         animation_tick: false,
+        voice: None,
     };
     // Seats, outputs and buffer formats arrive with the first round trips;
     // windows opened in `setup` need them.
@@ -621,6 +625,19 @@ impl Runtime {
             e.app.set_theme(own);
         }
         self.theme = theme;
+    }
+
+    /// Reads `text` aloud if the user wants that.
+    pub fn say(&mut self, text: String) {
+        if !self.theme.speak || text.is_empty() {
+            return;
+        }
+        if self.voice.is_none() {
+            self.voice = voice::Voice::start().ok();
+        }
+        if let Some(voice) = &self.voice {
+            voice.say(text);
+        }
     }
 
     pub fn outputs(&self) -> Vec<OutputInfo> {

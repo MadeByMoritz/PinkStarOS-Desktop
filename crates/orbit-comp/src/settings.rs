@@ -164,6 +164,10 @@ impl Comp {
                     if old.pointer != new.pointer || old.touchpad != new.touchpad {
                         crate::backend::apply_input_config(self);
                     }
+                    let now = self.settings.input.pointer.double_click_ms;
+                    if old.pointer.double_click_ms != now {
+                        self.refresh_xsettings();
+                    }
                 }
                 f if f == DesktopSettings::SCHEMA.file_name => {
                     // Running animations end within 200 ms by themselves;

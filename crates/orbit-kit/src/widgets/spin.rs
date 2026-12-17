@@ -4,11 +4,14 @@
 
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::anim::Anim;
 use crate::app::Cx;
 use crate::event::{Keysym, MouseButton, ScrollDelta};
 use crate::geom::{IRect, Point, Rect, Size};
 use crate::painter::{Direction, Painter};
+use crate::speech::Speech;
 use crate::text::caret_x_in;
 use crate::theme::{PlasticKind, VisualState};
 use crate::widget::{ActionKind, FocusReason, PaintCx, Response, Widget, WidgetEvent};
@@ -201,6 +204,10 @@ impl SpinBox {
 }
 
 impl Widget for SpinBox {
+    fn speech(&self) -> Option<Speech> {
+        Some(Speech::new("", tr("Zahlenfeld"), self.buf.text()))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let h = cx.theme().metrics.control_height;
         let font = cx.theme().fonts.ui;

@@ -139,7 +139,7 @@ fn theme(layouts: &[String]) -> Theme {
     let store = Store::from_env();
     let desktop = store.load::<DesktopSettings>().value;
     orbit_lock::messages::init(&desktop, layouts);
-    orbit_look::theme(&desktop)
+    orbit_look::current(&store)
 }
 
 fn layouts() -> Vec<String> {

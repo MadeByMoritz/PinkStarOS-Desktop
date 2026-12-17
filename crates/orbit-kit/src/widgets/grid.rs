@@ -7,10 +7,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::app::Cx;
 use crate::event::{KeyEvent, Keysym, Modifiers, MouseButton};
 use crate::geom::{Point, Rect, Size};
 use crate::painter::{Align, Fill, Painter};
+use crate::speech::Speech;
 use crate::widget::{ActionKind, DragPayload, PaintCx, Response, Widget, WidgetEvent};
 use crate::widgets::model::{KeyOutcome, ListModel, PickMove, Picker, Selection};
 use crate::widgets::scroll::Scroller;
@@ -730,6 +733,15 @@ impl IconGrid {
 }
 
 impl Widget for IconGrid {
+    fn speech(&self) -> Option<Speech> {
+        let state = match self.current().filter(|r| *r < self.model.len()) {
+            Some(row) => self.model.text(row, 0).into_owned(),
+            None if self.model.is_empty() => self.placeholder.clone(),
+            None => String::new(),
+        };
+        Some(Speech::new("", tr("Liste"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let m = &cx.theme().metrics;
         let w = PREFERRED_COLUMNS * m.grid_cell_width + 2.0 * PAD + m.scrollbar + 2.0;

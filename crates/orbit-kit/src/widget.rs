@@ -8,6 +8,7 @@ use crate::app::Cx;
 use crate::event::{ImeEvent, KeyEvent, Modifiers, MouseButton, ScrollDelta};
 use crate::geom::{Point, Rect, Size};
 use crate::painter::Painter;
+use crate::speech::Speech;
 
 /// Handle of a widget in an [`crate::App`]. Stale handles of removed widgets
 /// never alias new ones.
@@ -288,6 +289,11 @@ pub trait Widget: Any {
     /// Alt goes down or up.
     fn shows_mnemonics(&self) -> bool {
         false
+    }
+
+    /// What is read aloud while the widget has the focus.
+    fn speech(&self) -> Option<Speech> {
+        None
     }
 
     /// Where the text cursor is, for placing an input method popup.

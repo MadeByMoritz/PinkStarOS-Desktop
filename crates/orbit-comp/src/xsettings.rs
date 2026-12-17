@@ -310,7 +310,11 @@ impl Comp {
         if self.greeter || matches!(self.backend, crate::backend::Backend::Headless(_)) {
             return;
         }
-        let look = crate::toolkits::Look::new(&self.settings.desktop, self.config.cursor.size);
+        let look = crate::toolkits::Look::new(
+            &self.settings.desktop,
+            self.config.cursor.size,
+            self.pointer_settings().double_click_ms,
+        );
         if self.told_look.as_ref() != Some(&look) {
             self.told_look = Some(look.clone());
             crate::toolkits::tell(look);
@@ -324,14 +328,17 @@ impl Comp {
     }
 
     pub fn xsettings_values(&self) -> Vec<(String, Value)> {
-        settings(
+        let mut values = settings(
             self.settings.desktop.appearance.theme,
             self.cursor.theme_name(),
             self.config.cursor.size,
             self.animations_enabled(),
             self.x11_scale,
             self.settings.desktop.appearance.font_scale,
-        )
+        );
+        let ms = self.pointer_settings().double_click_ms;
+        values.push(("Net/DoubleClickTime".into(), Value::Int(ms as i32)));
+        values
     }
 
     /// Publish changed values to X11 programs.

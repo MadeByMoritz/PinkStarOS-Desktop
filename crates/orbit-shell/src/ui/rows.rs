@@ -8,6 +8,7 @@ use std::time::Instant;
 use orbit_kit::event::{Keysym, MouseButton};
 use orbit_kit::geom::{Insets, Point, Rect, Size};
 use orbit_kit::painter::{Align, Direction, Fill, Painter};
+use orbit_kit::speech::Speech;
 use orbit_kit::text::FontSpec;
 use orbit_kit::widget::{CursorShape, DragPayload, PaintCx, Response, WidgetEvent};
 use orbit_kit::{ActionKind, Cx, Widget};
@@ -84,6 +85,10 @@ impl ListRow {
         self
     }
 
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
     pub fn subtitle(mut self, s: &str) -> Self {
         self.subtitle = (!s.is_empty()).then(|| s.to_owned());
         self
@@ -132,6 +137,12 @@ impl ListRow {
 }
 
 impl Widget for ListRow {
+    fn speech(&self) -> Option<Speech> {
+        let state = [&self.subtitle, &self.trailing];
+        let state: Vec<&str> = state.into_iter().flatten().map(String::as_str).collect();
+        Some(Speech::new(&self.title, "", state.join(", ")))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let theme = cx.theme().clone();
         let w = if avail.w.is_finite() {

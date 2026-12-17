@@ -16,6 +16,7 @@ pub mod geom;
 pub mod icons;
 pub mod layout;
 pub mod painter;
+pub mod speech;
 pub mod text;
 pub mod theme;
 #[cfg(feature = "wayland")]

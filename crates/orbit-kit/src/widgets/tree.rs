@@ -4,10 +4,13 @@
 
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::app::Cx;
 use crate::event::{KeyEvent, Keysym, Modifiers, MouseButton};
 use crate::geom::{IRect, Insets, Point, Rect, Size};
 use crate::painter::{Align, Direction, Painter};
+use crate::speech::Speech;
 use crate::theme::Rgba;
 use crate::widget::{ActionKind, DragPayload, PaintCx, Response, Widget, WidgetEvent};
 use crate::widgets::model::Picker;
@@ -733,6 +736,12 @@ impl TreeView {
 }
 
 impl Widget for TreeView {
+    fn speech(&self) -> Option<Speech> {
+        let item = self.selected().and_then(|id| self.item(id));
+        let state = item.map(|i| i.label.clone()).unwrap_or_default();
+        Some(Speech::new("", tr("Baum"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let m = &cx.theme().metrics;
         let w = 200.0 + m.scrollbar;

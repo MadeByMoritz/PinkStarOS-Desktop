@@ -4,9 +4,11 @@
 //! and folders dropped between the bookmarks become bookmarks.
 
 use crate::text;
+use orbit_i18n::tr;
 use orbit_kit::event::{Keysym, MouseButton};
 use orbit_kit::geom::{Insets, Point, Rect, Size};
 use orbit_kit::painter::{Align, Fill, Painter};
+use orbit_kit::speech::Speech;
 use orbit_kit::widget::{DragPayload, PaintCx, Response};
 use orbit_kit::widgets::{ScrollPolicy, Scroller};
 use orbit_kit::{ActionKind, Cx, Widget, WidgetEvent};
@@ -322,6 +324,12 @@ impl Sidebar {
 }
 
 impl Widget for Sidebar {
+    fn speech(&self) -> Option<Speech> {
+        let item = self.cursor.or(self.current).and_then(|i| self.items.get(i));
+        let state = item.map(|i| i.label.clone()).unwrap_or_default();
+        Some(Speech::new("", tr("Orte"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let m = &cx.theme().metrics;
         self.row_h = m.row_height;

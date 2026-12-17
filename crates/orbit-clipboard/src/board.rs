@@ -10,6 +10,7 @@ use orbit_kit::app::Cx;
 use orbit_kit::event::{Keysym, MouseButton, ScrollDelta};
 use orbit_kit::geom::{Point, Rect, Size};
 use orbit_kit::painter::{Align, Painter};
+use orbit_kit::speech::Speech;
 use orbit_kit::theme::Rgba;
 use orbit_kit::tiny_skia::Pixmap;
 use orbit_kit::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent};
@@ -265,6 +266,15 @@ fn fit(p: &mut Painter<'_>, text: &str, font: orbit_kit::text::FontSpec, width: 
 }
 
 impl Widget for Board {
+    fn speech(&self) -> Option<Speech> {
+        let state = self.rows.get(self.chosen).map(|r| r.lines.join(" "));
+        Some(Speech::new(
+            "",
+            tr("Zwischenablage"),
+            state.unwrap_or_default(),
+        ))
+    }
+
     fn measure(&mut self, _cx: &mut Cx<'_>, avail: Size) -> Size {
         avail
     }

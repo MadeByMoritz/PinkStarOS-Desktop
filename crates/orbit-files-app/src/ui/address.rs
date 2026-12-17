@@ -8,6 +8,7 @@ use std::time::Instant;
 use orbit_kit::event::{KeyEvent, Keysym, Modifiers};
 use orbit_kit::geom::{Point, Rect, Size};
 use orbit_kit::painter::Painter;
+use orbit_kit::speech::Speech;
 use orbit_kit::widget::{CursorShape, DragPayload, PaintCx, Response};
 use orbit_kit::widgets::{Menu, MenuCommand, MenuItem, TextField};
 use orbit_kit::{ActionKind, Cx, Placement, Widget, WidgetEvent};
@@ -99,6 +100,10 @@ impl AddressField {
 }
 
 impl Widget for AddressField {
+    fn speech(&self) -> Option<Speech> {
+        self.inner.speech()
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         self.inner.measure(cx, avail)
     }

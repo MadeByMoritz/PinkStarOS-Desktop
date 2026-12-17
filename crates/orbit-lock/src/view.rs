@@ -7,9 +7,11 @@
 
 use std::time::{Duration, Instant};
 
+use orbit_i18n::tr;
 use orbit_kit::event::{KeyEvent, Keysym, MouseButton};
 use orbit_kit::geom::{Point, Rect, Size};
 use orbit_kit::painter::{Align, Fill, Painter, Resources};
+use orbit_kit::speech::Speech;
 use orbit_kit::text::FontSpec;
 use orbit_kit::theme::Rgba;
 use orbit_kit::tiny_skia::Pixmap;
@@ -465,6 +467,11 @@ impl UserTiles {
 }
 
 impl Widget for UserTiles {
+    fn speech(&self) -> Option<Speech> {
+        let tile = self.tiles.get(self.focus)?;
+        Some(Speech::new("", tr("Benutzer"), tile.label.clone()))
+    }
+
     fn measure(&mut self, _cx: &mut Cx<'_>, _avail: Size) -> Size {
         let cols = self.tiles.len().clamp(1, TILES_PER_ROW);
         Size::new(

@@ -6,12 +6,15 @@
 
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::anim::Anim;
 use crate::app::Cx;
 use crate::event::Keysym;
 use crate::geom::{Rect, Size};
 use crate::layout::{Axis, Flex};
 use crate::painter::{Align, Fill, Painter};
+use crate::speech::{on_off, Speech};
 use crate::text::Mnemonic;
 use crate::theme::{PlasticKind, Theme, VisualState};
 use crate::widget::{ActionKind, FocusReason, PaintCx, Response, Widget, WidgetEvent, WidgetId};
@@ -120,6 +123,11 @@ impl CheckBox {
 }
 
 impl Widget for CheckBox {
+    fn speech(&self) -> Option<Speech> {
+        let state = on_off(self.checked);
+        Some(Speech::new(&self.label.text, tr("Kästchen"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
         let s = cx.theme().metrics.check_size;
         indicator_size(cx, &self.label, s)
@@ -212,6 +220,11 @@ impl Radio {
 }
 
 impl Widget for Radio {
+    fn speech(&self) -> Option<Speech> {
+        let state = if self.checked { tr("Gewählt") } else { "" };
+        Some(Speech::new(&self.label.text, tr("Auswahl"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
         let s = cx.theme().metrics.check_size;
         indicator_size(cx, &self.label, s)
@@ -404,6 +417,11 @@ impl Switch {
 }
 
 impl Widget for Switch {
+    fn speech(&self) -> Option<Speech> {
+        let state = on_off(self.on);
+        Some(Speech::new(&self.label.text, tr("Schalter"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
         let w = cx.theme().metrics.switch_width;
         indicator_size(cx, &self.label, w)

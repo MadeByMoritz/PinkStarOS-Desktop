@@ -76,6 +76,7 @@ pub(super) struct PopupEntry {
 
 pub(super) struct WinEntry {
     pub app: App,
+    pub title: String,
     /// Topmost last; destroyed topmost first in `Drop`.
     pub popups: Vec<PopupEntry>,
     /// Dropped before the role, which destroys the surface.
@@ -187,6 +188,7 @@ impl WinEntry {
     }
 
     pub(super) fn set_title(&mut self, title: &str) {
+        title.clone_into(&mut self.title);
         if let Role::Toplevel(t) = &self.role {
             t.set_title(title);
         }
@@ -612,6 +614,7 @@ impl Runtime {
         let now = Instant::now();
         let entry = WinEntry {
             app,
+            title: desc.title.clone(),
             popups: Vec::new(),
             canvas,
             role,
@@ -892,7 +895,15 @@ impl Runtime {
             return false;
         };
         let active = e.configured && e.wants_active;
+        let mut opened = String::new();
         if active != e.active {
+            if active && e.app.theme().speak {
+                let title = match e.role {
+                    Role::Toplevel(_) => e.title.as_str(),
+                    _ => "",
+                };
+                opened = crate::speech::join([title, &*e.app.labels_aloud()]);
+            }
             e.active = active;
             e.blink.reset(now);
             e.app.handle(Event::WindowFocus(active), now);
@@ -926,6 +937,9 @@ impl Runtime {
                 ran = true;
             }
         }
+        // After the actions, because they change what there is to read.
+        let words = self.entry_mut(w).and_then(|e| e.app.take_words());
+        self.say(crate::speech::join([&*opened, &*words.unwrap_or_default()]));
         if let Some(copied) = copied {
             self.offer_clipboard(copied);
         }

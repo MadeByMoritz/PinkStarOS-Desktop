@@ -8,10 +8,13 @@
 
 use std::time::{Duration, Instant};
 
+use orbit_i18n::tr;
+
 use crate::app::{Cx, Placement};
 use crate::event::{KeyEvent, Keysym, MouseButton};
 use crate::geom::{IRect, Point, Rect, Size};
 use crate::painter::{Align, Direction, Fill, Painter};
+use crate::speech::{join, on_off, Speech};
 use crate::text::Mnemonic;
 use crate::theme::{Metrics, PlasticKind, VisualState};
 use crate::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent, WidgetId};
@@ -476,6 +479,18 @@ impl Menu {
 }
 
 impl Widget for Menu {
+    fn speech(&self) -> Option<Speech> {
+        let item = self.hot.and_then(|i| self.items.get(i))?;
+        let state = match item.kind {
+            Kind::Check(on) => on_off(on),
+            Kind::Radio(true) => tr("Gewählt"),
+            Kind::Submenu(_) => tr("Untermenü"),
+            _ => "",
+        };
+        let state = join([item.label(), state]);
+        Some(Speech::new("", tr("Menü"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
         let theme = cx.theme().clone();
         let m = &theme.metrics;

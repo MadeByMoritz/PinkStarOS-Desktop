@@ -21,6 +21,7 @@ use crate::backend::{Backend, NotifyCommand, SystemCommand};
 use crate::bridge;
 use crate::cast::{CastCommand, CastLink, CastListener};
 use crate::model::start::Power;
+use crate::model::warn::Step;
 
 /// Pause between attempts to reach a socket that is not there yet.
 const RETRY: Duration = Duration::from_secs(2);
@@ -262,6 +263,16 @@ impl Backend for LiveBackend {
             NotifyCommand::QuietOsd => bridge::Request::QuietOsd,
         };
         self.bridge.send(&r);
+    }
+
+    fn warn(&mut self, step: Step) {
+        let messages = self.system.messages();
+        match step {
+            Step::Show(key, message) => {
+                messages.show(&key, message);
+            }
+            Step::Close(key) => messages.close(&key),
+        }
     }
 
     fn cast(&mut self, command: CastCommand) {

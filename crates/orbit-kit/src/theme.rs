@@ -485,6 +485,11 @@ pub struct Theme {
     pub metrics: Metrics,
     pub fonts: Fonts,
     pub animation: Animation,
+    /// Longest time between the clicks of a double click; zero for the
+    /// usual one.
+    pub double_click: std::time::Duration,
+    /// Read aloud what has the focus.
+    pub speak: bool,
 }
 
 /// Why a theme file was rejected.

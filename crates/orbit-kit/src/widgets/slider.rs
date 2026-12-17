@@ -3,11 +3,14 @@
 
 use std::time::{Duration, Instant};
 
+use orbit_i18n::tr;
+
 use crate::anim::Anim;
 use crate::app::Cx;
 use crate::event::{Keysym, MouseButton, ScrollDelta};
 use crate::geom::{Rect, Size};
 use crate::painter::Painter;
+use crate::speech::Speech;
 use crate::theme::{PlasticKind, VisualState};
 use crate::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent};
 
@@ -118,6 +121,12 @@ impl Slider {
 }
 
 impl Widget for Slider {
+    fn speech(&self) -> Option<Speech> {
+        let part = (self.value - self.min) / (self.max - self.min);
+        let state = format!("{:.0} %", part * 100.0);
+        Some(Speech::new("", tr("Regler"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let h = cx.theme().metrics.control_height;
         Size::new(PREFERRED_LENGTH.min(avail.w), h)

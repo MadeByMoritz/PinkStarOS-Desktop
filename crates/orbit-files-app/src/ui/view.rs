@@ -21,9 +21,11 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use orbit_files::listing::{SortKey, SortSpec};
+use orbit_i18n::tr;
 use orbit_kit::event::{KeyEvent, Keysym, Modifiers, MouseButton};
 use orbit_kit::geom::{Point, Rect, Size};
 use orbit_kit::painter::Painter;
+use orbit_kit::speech::Speech;
 use orbit_kit::widget::{CursorShape, DragPayload, PaintCx, Response};
 use orbit_kit::widgets::{ScrollPolicy, Scroller};
 use orbit_kit::{ActionKind, Cx, Widget, WidgetEvent};
@@ -1203,6 +1205,17 @@ fn cx_dragging_own(press: Option<&Press>) -> bool {
 }
 
 impl Widget for FileView {
+    fn speech(&self) -> Option<Speech> {
+        let entry = self.model.current().and_then(|i| self.model.get(i));
+        let state = match entry {
+            Some(e) if e.dir_like => format!("{}, {}", e.name, tr("Ordner")),
+            Some(e) => e.name.to_string(),
+            None if self.model.is_empty() => self.placeholder.clone(),
+            None => String::new(),
+        };
+        Some(Speech::new("", tr("Dateien"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let m = &cx.theme().metrics;
         let w = self.columns_total() + GUTTER + m.scrollbar + 2.0;

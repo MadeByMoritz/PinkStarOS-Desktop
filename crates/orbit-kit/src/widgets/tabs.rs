@@ -3,11 +3,14 @@
 
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::anim::Anim;
 use crate::app::Cx;
 use crate::event::{KeyEvent, Keysym, MouseButton};
 use crate::geom::{IRect, Point, Rect, Size};
 use crate::painter::{Align, Painter};
+use crate::speech::Speech;
 use crate::text::Mnemonic;
 use crate::theme::Rgba;
 use crate::widget::{ActionKind, FocusReason, PaintCx, Response, Widget, WidgetEvent};
@@ -222,6 +225,12 @@ impl Default for Tabs {
 }
 
 impl Widget for Tabs {
+    fn speech(&self) -> Option<Speech> {
+        let title = self.titles.get(self.selected);
+        let state = title.map(|t| t.text.clone()).unwrap_or_default();
+        Some(Speech::new("", tr("Reiter"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let m = cx.theme().metrics.clone();
         let strip: f32 = self.widths(cx).iter().sum::<f32>() + 2.0 * STRIP_INSET + 2.0 * WIDEN;

@@ -3,9 +3,12 @@
 
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::app::Cx;
 use crate::geom::{IRect, Rect, Size};
 use crate::painter::{Align, Painter};
+use crate::speech::{on_off, Speech};
 use crate::text::Mnemonic;
 use crate::theme::PlasticKind;
 use crate::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent};
@@ -120,6 +123,11 @@ impl Button {
 }
 
 impl Widget for Button {
+    fn speech(&self) -> Option<Speech> {
+        let state = if self.checked { on_off(true) } else { "" };
+        Some(Speech::new(self.label(), tr("Knopf"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
         let theme = cx.theme().clone();
         let m = &theme.metrics;

@@ -284,3 +284,34 @@ fn notification_server_waits_for_the_name() {
         n.state().serving == Availability::Available
     });
 }
+
+#[test]
+fn messages_of_the_desktop_replace_each_other() {
+    let Some(bus) = TestBus::start() else { return };
+    let (server, rx) = System::start(orbit_system::Config {
+        notifications: Some(ServerConfig::default()),
+        ..bus.config()
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    let (sender, _events) = System::start(bus.config()).unwrap_or_else(|e| panic!("{e}"));
+    let message = |title: &str| orbit_system::messages::Message {
+        title: title.into(),
+        critical: true,
+        ..Default::default()
+    };
+    let active = || server.notifications().state().popups;
+    let messages = sender.messages();
+    messages.show("battery", message("low"));
+    wait_until(&rx, "first message", || active().len() == 1);
+    assert_eq!(active()[0].urgency, Urgency::Critical);
+    // The answer with the id has to be back before it can be replaced.
+    std::thread::sleep(Duration::from_millis(200));
+    messages.show("battery", message("empty"));
+    wait_until(&rx, "second message", || {
+        active().iter().any(|n| n.summary == "empty")
+    });
+    assert_eq!(active().len(), 1);
+    std::thread::sleep(Duration::from_millis(200));
+    messages.close("battery");
+    wait_until(&rx, "message gone", || active().is_empty());
+}

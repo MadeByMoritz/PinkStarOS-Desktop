@@ -4,10 +4,13 @@
 
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::app::{Cx, Placement};
 use crate::event::{Keysym, MouseButton};
 use crate::geom::{IRect, Rect, Size};
 use crate::painter::{Align, Direction, Painter};
+use crate::speech::Speech;
 use crate::theme::{PlasticKind, VisualState};
 use crate::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent, WidgetId};
 use crate::widgets::menu::{Menu, MenuCommand, MenuItem};
@@ -114,6 +117,12 @@ impl ComboBox {
 }
 
 impl Widget for ComboBox {
+    fn speech(&self) -> Option<Speech> {
+        let state = self.selected.and_then(|i| self.items.get(i));
+        let state = state.cloned().unwrap_or_default();
+        Some(Speech::new("", tr("Auswahlliste"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
         let theme = cx.theme().clone();
         let m = &theme.metrics;

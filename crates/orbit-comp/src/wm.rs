@@ -1311,7 +1311,8 @@ impl Comp {
         }
     }
 
-    pub fn spawn(&mut self, args: &[String]) -> Result<(), String> {
+    /// A program with the environment of this desktop.
+    pub(crate) fn command(&self, args: &[String]) -> Result<Command, String> {
         let Some((program, rest)) = args.split_first() else {
             return Err("empty command".into());
         };
@@ -1340,6 +1341,12 @@ impl Comp {
         if let Some(path) = crate::ipc::socket_path_string() {
             command.env(orbit_ipc::SOCKET_ENV, path);
         }
+        Ok(command)
+    }
+
+    pub fn spawn(&mut self, args: &[String]) -> Result<(), String> {
+        let mut command = self.command(args)?;
+        let program = args.first().cloned().unwrap_or_default();
         // A ping remains queued even when the child exits before run().
         let exited = if self.greeter {
             let (ping, source) =

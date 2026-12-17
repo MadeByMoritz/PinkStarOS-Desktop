@@ -13,6 +13,7 @@ use orbit_xdg::BaseDirs;
 use tracing::{debug, warn};
 
 const INTERFACE: &str = "org.gnome.desktop.interface";
+const MOUSE: &str = "org.gnome.desktop.peripherals.mouse";
 const A11Y: &str = "org.gnome.desktop.a11y.interface";
 /// First line of a Kvantum configuration written here.
 const MARK: &str = "; written by Orbit";
@@ -25,21 +26,23 @@ pub struct Look {
     animations: bool,
     contrast: bool,
     cursor_size: u32,
+    double_click_ms: u32,
 }
 
 impl Look {
-    pub fn new(desktop: &DesktopSettings, cursor_size: u32) -> Self {
+    pub fn new(desktop: &DesktopSettings, cursor_size: u32, double_click_ms: u32) -> Self {
         Self {
             theme: desktop.appearance.theme,
             font_scale: desktop.appearance.font_scale,
             animations: desktop.appearance.animations,
             contrast: desktop.accessibility.high_contrast,
             cursor_size,
+            double_click_ms,
         }
     }
 
     /// Schema, key and value of GSettings.
-    fn values(&self) -> [(&'static str, &'static str, String); 4] {
+    fn values(&self) -> [(&'static str, &'static str, String); 5] {
         [
             (
                 INTERFACE,
@@ -48,6 +51,7 @@ impl Look {
             ),
             (INTERFACE, "enable-animations", self.animations.to_string()),
             (INTERFACE, "cursor-size", self.cursor_size.to_string()),
+            (MOUSE, "double-click", self.double_click_ms.to_string()),
             (A11Y, "high-contrast", self.contrast.to_string()),
         ]
     }

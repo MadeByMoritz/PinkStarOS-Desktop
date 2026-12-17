@@ -14,6 +14,7 @@ use crate::app::{Cx, Placement};
 use crate::event::{ImeEvent, KeyEvent, Keysym, MouseButton};
 use crate::geom::{Point, Rect, Size};
 use crate::painter::Painter;
+use crate::speech::Speech;
 use crate::text::{caret_x_in, hit_in, FontSpec, TextRenderer};
 use crate::theme::{Rgba, Theme};
 use crate::widget::{
@@ -442,6 +443,17 @@ impl TextField {
 }
 
 impl Widget for TextField {
+    fn speech(&self) -> Option<Speech> {
+        let mut speech = if self.password {
+            let stars = "*".repeat(self.text().chars().count());
+            Speech::new(&self.placeholder, tr("Passwortfeld"), stars)
+        } else {
+            Speech::new(&self.placeholder, tr("Textfeld"), self.text())
+        };
+        speech.edited = true;
+        Some(speech)
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
         Size::new(self.width, cx.theme().metrics.control_height)
     }
@@ -916,6 +928,12 @@ impl TextArea {
 }
 
 impl Widget for TextArea {
+    fn speech(&self) -> Option<Speech> {
+        let mut speech = Speech::new("", tr("Textfeld"), self.text());
+        speech.edited = true;
+        Some(speech)
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let font = self.font(cx.theme());
         let h = self.rows as f32 * font.line_height() + 2.0 * PAD_Y + 2.0;

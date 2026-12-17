@@ -20,7 +20,7 @@ use orbit_kit::wayland::{self, Repeat, Runtime, SourceId, Window, WindowDesc};
 use orbit_kit::widget::FocusReason;
 use orbit_kit::widgets::{Button, Label, LabelStyle, ScrollArea, Separator, Shortcuts, TextField};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
-use orbit_settings::{DesktopSettings, Store};
+use orbit_settings::{DesktopSettings, InputSettings, Store};
 use orbit_system::EventReceiver;
 
 use crate::args::Options;
@@ -134,7 +134,7 @@ impl Shell {
         if changed {
             self.backend.language_changed();
         }
-        let theme = orbit_look::theme(&desktop);
+        let theme = look(&desktop, &self.backend);
         if *rt.theme() != theme {
             rt.set_theme(theme);
         }
@@ -644,6 +644,19 @@ fn resident_kib() -> Option<u64> {
     line.split_whitespace().nth(1)?.parse().ok()
 }
 
+/// The look of this window, with changes that are not saved to disk in
+/// demo mode.
+fn look(desktop: &DesktopSettings, backend: &Backend) -> orbit_kit::theme::Theme {
+    let mut theme = orbit_look::theme(desktop);
+    let ms = backend
+        .files
+        .load::<InputSettings>()
+        .pointer
+        .double_click_ms;
+    theme.double_click = std::time::Duration::from_millis(u64::from(ms));
+    theme
+}
+
 fn print_stats(rt: &Runtime, window: Window) {
     let stats = rt.stats(window).unwrap_or_default();
     let first = stats.first_commit.map_or_else(
@@ -670,7 +683,7 @@ pub fn open(
     orbit_i18n::set_language(
         language.unwrap_or_else(|| orbit_i18n::resolve_from_env(desktop.locale.language.as_str())),
     );
-    rt.set_theme(orbit_look::theme(&desktop));
+    rt.set_theme(look(&desktop, &backend));
 
     let category = options.category;
     let mut ids = None;

@@ -5,10 +5,12 @@
 
 use std::sync::Arc;
 
+use orbit_i18n::tr;
 use orbit_kit::app::Cx;
 use orbit_kit::event::{Keysym, MouseButton};
 use orbit_kit::geom::{Point, Rect, Size};
 use orbit_kit::painter::{Align, Fill, Painter};
+use orbit_kit::speech::Speech;
 use orbit_kit::tiny_skia::Pixmap;
 use orbit_kit::widget::{ActionKind, PaintCx, Response, Widget, WidgetEvent};
 
@@ -144,6 +146,12 @@ impl ThumbGrid {
 }
 
 impl Widget for ThumbGrid {
+    fn speech(&self) -> Option<Speech> {
+        let cell = self.selected.and_then(|i| self.cells.get(i));
+        let state = cell.map(|c| c.label.clone()).unwrap_or_default();
+        Some(Speech::new("", tr("Bilder"), state))
+    }
+
     fn measure(&mut self, _cx: &mut Cx<'_>, avail: Size) -> Size {
         let n = self.cells.len().max(1);
         let cols = columns_for(avail.w, self.cell.w).min(n);

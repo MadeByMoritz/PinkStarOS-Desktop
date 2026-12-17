@@ -19,6 +19,7 @@ pub mod certificate;
 mod dbus;
 mod error;
 mod event;
+pub mod messages;
 pub mod network;
 pub mod notifications;
 pub mod power;
@@ -184,6 +185,7 @@ pub struct System {
     time: time::Time,
     notifications: notifications::Notifications,
     tray: tray::Tray,
+    messages: messages::Messages,
     stop: Arc<zruntime::Event>,
     thread: Option<thread::JoinHandle<()>>,
 }
@@ -238,6 +240,7 @@ impl System {
         let time = time::Time::start(&ctx, config.time);
         let notifications = notifications::Notifications::start(&ctx, config.notifications.clone());
         let tray = tray::Tray::start(&ctx, config.tray);
+        let messages = messages::Messages::new(&ctx);
 
         Ok((
             Self {
@@ -250,6 +253,7 @@ impl System {
                 time,
                 notifications,
                 tray,
+                messages,
                 stop,
                 thread: Some(thread),
             },
@@ -290,6 +294,11 @@ impl System {
     /// Notification server model.
     pub fn notifications(&self) -> &notifications::Notifications {
         &self.notifications
+    }
+
+    /// Messages the desktop itself sends.
+    pub fn messages(&self) -> &messages::Messages {
+        &self.messages
     }
 
     /// System tray.

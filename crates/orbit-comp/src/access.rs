@@ -242,6 +242,8 @@ pub struct Helpers {
     /// When the screens last lit up, and what paints it.
     flash: Option<Instant>,
     pub flash_buffer: SolidColorBuffer,
+    /// The screen reader for programs of other makers.
+    reader: Option<std::process::Child>,
 }
 
 /// How long the light of a flash takes to fade.
@@ -442,6 +444,32 @@ impl Comp {
         }
         if old.colour_filter != new.colour_filter {
             self.apply_night();
+        }
+        // The login screen has no sound service of its own.
+        if !self.greeter {
+            self.run_reader(new.screen_reader);
+        }
+    }
+
+    /// Orca reads the programs of other makers; our own speak by
+    /// themselves.
+    fn run_reader(&mut self, on: bool) {
+        let running = match &mut self.helpers.reader {
+            Some(child) => matches!(child.try_wait(), Ok(None)),
+            None => false,
+        };
+        if on && !running {
+            let started = self
+                .command(&["orca".to_owned()])
+                .and_then(|mut c| c.spawn().map_err(|e| e.to_string()));
+            match started {
+                Ok(child) => self.helpers.reader = Some(child),
+                Err(e) => warn!("no screen reader for other programs: {e}"),
+            }
+        } else if let Some(mut child) = self.helpers.reader.take().filter(|_| !on) {
+            // It only ends on a signal; the thread collects what is left.
+            let _ = child.kill();
+            std::thread::spawn(move || child.wait());
         }
     }
 

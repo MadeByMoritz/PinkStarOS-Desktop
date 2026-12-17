@@ -13,9 +13,12 @@ use std::time::{Duration, Instant};
 
 use tiny_skia::Pixmap;
 
+use orbit_i18n::tr;
+
 use crate::event::{Event, ImeEvent, KeyEvent, Keysym, Modifiers, MouseButton, ScrollDelta};
 use crate::geom::{Damage, IRect, Point, Rect, Size};
 use crate::painter::{Painter, Resources};
+use crate::speech::Speech;
 use crate::text::FontSpec;
 use crate::theme::Theme;
 use crate::widget::{
@@ -1067,10 +1070,14 @@ impl Core {
             self.dismiss_menus();
             return;
         }
+        let limit = match self.theme.double_click {
+            Duration::ZERO => MULTI_CLICK_TIME,
+            wanted => wanted,
+        };
         let clicks = match self.last_click {
             Some(c)
                 if c.button == button
-                    && self.now.saturating_duration_since(c.time) <= MULTI_CLICK_TIME
+                    && self.now.saturating_duration_since(c.time) <= limit
                     && (c.pos.x - pos.x).abs() <= MULTI_CLICK_DISTANCE
                     && (c.pos.y - pos.y).abs() <= MULTI_CLICK_DISTANCE =>
             {
@@ -1903,6 +1910,9 @@ fn paint_node(
 pub struct App {
     core: Core,
     frame: Pixmap,
+    /// Who was read aloud last and what it said.
+    read: Option<(WidgetId, Speech)>,
+    words: Option<String>,
 }
 
 impl App {
@@ -1913,7 +1923,12 @@ impl App {
         let frame = Pixmap::new(w, h)?;
         let mut core = Core::new(theme, size, scale, Instant::now());
         core.damage_all();
-        Some(App { core, frame })
+        Some(App {
+            core,
+            frame,
+            read: None,
+            words: None,
+        })
     }
 
     // --- tree ----------------------------------------------------------
@@ -2476,6 +2491,114 @@ impl App {
             Event::DragEnd => core.drag_end(),
         }
         self.core.flush();
+    }
+
+    /// Collects the words for a new focus or a changed state.
+    fn read_aloud(&mut self) {
+        if !self.core.theme.speak || !self.core.window_active {
+            self.read = None;
+            return;
+        }
+        let menu = self.core.top_menu().filter(|id| self.speech(*id).is_some());
+        let Some(id) = menu.or(self.core.focus) else {
+            return;
+        };
+        let Some(now) = self.speech(id) else {
+            return;
+        };
+        let words = match &self.read {
+            Some((last, old)) if *last == id => {
+                if *old == now {
+                    return;
+                }
+                if now.edited {
+                    crate::speech::change(&old.state, &now.state)
+                } else {
+                    now.state.clone()
+                }
+            }
+            _ => {
+                let name = if now.name.is_empty() {
+                    self.label_of(id)
+                } else {
+                    now.name.clone()
+                };
+                let off = self.core.is_disabled(id).then(|| tr("Nicht verfügbar"));
+                crate::speech::join([&name, now.kind, &now.state, off.unwrap_or_default()])
+            }
+        };
+        self.read = Some((id, now));
+        if !words.is_empty() {
+            self.words = Some(words);
+        }
+    }
+
+    fn speech(&self, id: WidgetId) -> Option<Speech> {
+        self.core.node(id)?.widget.as_ref()?.speech()
+    }
+
+    /// The label in front of a widget: the nearest one before it in the
+    /// same row, or else its tooltip.
+    fn label_of(&self, id: WidgetId) -> String {
+        const LEVELS: usize = 4;
+        let mut at = id;
+        for _ in 0..LEVELS {
+            let Some(parent) = self.parent(at) else {
+                break;
+            };
+            let children = self.children(parent);
+            let index = children.iter().position(|c| *c == at).unwrap_or(0);
+            let is_label = |id: &WidgetId| self.widget::<crate::widgets::Label>(*id).is_some();
+            // Labels on both sides name the ends of a slider, not itself.
+            let ends = at == id
+                && children.get(index + 1).is_some_and(is_label)
+                && index.checked_sub(1).is_some_and(|i| is_label(&children[i]));
+            let label = children[..if ends { 0 } else { index }]
+                .iter()
+                .filter(|c| !self.core.is_hidden(**c))
+                .filter_map(|c| self.widget::<crate::widgets::Label>(*c))
+                .map(|l| l.text())
+                .filter(|t| !t.is_empty())
+                .last();
+            if let Some(label) = label {
+                return label.to_owned();
+            }
+            at = parent;
+        }
+        self.core.tooltip_text(id).unwrap_or_default()
+    }
+
+    /// Texts of a small window, as for a question: all of its labels.
+    pub fn labels_aloud(&self) -> String {
+        const MOST: usize = 4;
+        let mut found = Vec::new();
+        let mut open: Vec<WidgetId> = self.root().into_iter().collect();
+        while let Some(id) = open.pop() {
+            if self.core.is_hidden(id) {
+                continue;
+            }
+            if let Some(label) = self.widget::<crate::widgets::Label>(id) {
+                found.push(label.text());
+            }
+            open.extend(self.children(id).iter().rev());
+        }
+        if found.len() > MOST {
+            return String::new();
+        }
+        crate::speech::join(found)
+    }
+
+    /// Has `text` read aloud, for what no focus tells.
+    pub fn announce(&mut self, text: &str) {
+        if self.core.theme.speak && !text.is_empty() {
+            self.words = Some(text.to_owned());
+        }
+    }
+
+    /// What is to be read aloud since the last call.
+    pub fn take_words(&mut self) -> Option<String> {
+        self.read_aloud();
+        self.words.take()
     }
 
     fn resize_frame(&mut self) {
@@ -3468,5 +3591,87 @@ mod tests {
         let seen = app.with_widget::<Probe, _>(a, |_, cx| cx.primary());
         assert_eq!(seen.flatten().as_deref(), Some("zwei"));
         assert_eq!(app.take_primary(), None);
+    }
+}
+
+#[cfg(test)]
+mod reader_tests {
+    use super::*;
+    use crate::layout::Flex;
+    use crate::widgets::testkit::{key, typed, Clock};
+    use crate::widgets::{Button, Label, ListView, Switch, TextField, VecModel, VecRow};
+
+    fn window() -> (App, WidgetId) {
+        let theme = Theme {
+            speak: true,
+            ..Theme::default()
+        };
+        let app = App::new(theme, Size::new(400.0, 400.0), 1.0);
+        let mut app = app.unwrap_or_else(|| panic!("no window"));
+        let root = app.add(Flex::column());
+        app.set_root(root);
+        app.handle(Event::WindowFocus(true), Instant::now());
+        (app, root)
+    }
+
+    #[test]
+    fn the_focus_is_read_with_its_label_and_state() {
+        let (mut app, root) = window();
+        let row = app.add_child(root, Flex::row());
+        app.add_child(row, Label::new("Mausrad umkehren"));
+        let switch = app.add_child(row, Switch::new(""));
+        let button = app.add_child(root, Button::new("&Schließen"));
+        let mut clock = Clock::new();
+        app.set_focus(Some(switch));
+        assert_eq!(
+            app.take_words().as_deref(),
+            Some("Mausrad umkehren, Schalter, Aus")
+        );
+        assert_eq!(app.take_words(), None);
+        key(&mut app, Keysym::SPACE, Modifiers::default(), clock.tick());
+        assert_eq!(app.take_words().as_deref(), Some("An"));
+        key(&mut app, Keysym::TAB, Modifiers::default(), clock.tick());
+        assert_eq!(app.focus(), Some(button));
+        assert_eq!(app.take_words().as_deref(), Some("Schließen, Knopf"));
+    }
+
+    #[test]
+    fn rows_and_typed_letters_are_read() {
+        let (mut app, root) = window();
+        let rows = vec![VecRow::new(&["Musik", "3 GiB"]), VecRow::new(&["Bilder"])];
+        let list = app.add_child(root, ListView::new(VecModel::new(rows)));
+        let field = app.add_child(root, TextField::new("").password(true));
+        let mut clock = Clock::new();
+        app.set_focus(Some(list));
+        app.take_words();
+        key(&mut app, Keysym::END, Modifiers::default(), clock.tick());
+        assert_eq!(app.take_words().as_deref(), Some("Bilder"));
+        app.set_focus(Some(field));
+        app.take_words();
+        typed(&mut app, "x", clock.tick());
+        // Nobody hears a password.
+        assert_eq!(app.take_words().as_deref(), Some("*"));
+    }
+
+    #[test]
+    fn the_ends_of_a_slider_are_not_its_name() {
+        let (mut app, root) = window();
+        let row = app.add_child(root, Flex::row());
+        app.add_child(row, Label::new("Tempo"));
+        let line = app.add_child(row, Flex::row());
+        app.add_child(line, Label::new("Langsam"));
+        let slider = app.add_child(line, crate::widgets::Slider::new(0.0, 4.0, 1.0));
+        app.add_child(line, Label::new("Schnell"));
+        app.set_focus(Some(slider));
+        assert_eq!(app.take_words().as_deref(), Some("Tempo, Regler, 25 %"));
+    }
+
+    #[test]
+    fn nothing_is_collected_unless_wanted() {
+        let (mut app, root) = window();
+        app.set_theme(Theme::default());
+        let button = app.add_child(root, Button::new("Gut"));
+        app.set_focus(Some(button));
+        assert_eq!(app.take_words(), None);
     }
 }

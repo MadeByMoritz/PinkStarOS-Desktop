@@ -3,9 +3,11 @@
 //! colour, font size, contrast and animations. [`follow`] keeps a running
 //! program in step with the settings.
 
+use std::time::Duration;
+
 use orbit_kit::theme::{Rgba, Theme, Tone};
 use orbit_kit::wayland::{Error, Runtime};
-use orbit_settings::{DesktopSettings, Rgb, Store, ThemeChoice};
+use orbit_settings::{DesktopSettings, InputSettings, Rgb, Store, ThemeChoice};
 
 pub fn rgba(c: Rgb) -> Rgba {
     Rgba::rgb(c.r, c.g, c.b)
@@ -53,6 +55,15 @@ pub fn theme(settings: &DesktopSettings) -> Theme {
         font.size = (font.size * f * 2.0).round() / 2.0;
     }
     t.animation.enabled = look.animations;
+    t.speak = settings.accessibility.screen_reader;
+    t
+}
+
+/// [`theme`] for the settings in `store`, with the double click of the mouse.
+pub fn current(store: &Store) -> Theme {
+    let mut t = theme(&store.load::<DesktopSettings>().value);
+    let ms = store.load::<InputSettings>().value.pointer.double_click_ms;
+    t.double_click = Duration::from_millis(u64::from(ms));
     t
 }
 
@@ -60,14 +71,14 @@ pub fn theme(settings: &DesktopSettings) -> Theme {
 /// them. `adapt` has the last word, for surfaces with a look of their own.
 pub fn follow(rt: &mut Runtime, adapt: impl Fn(Theme) -> Theme + 'static) -> Result<(), Error> {
     let store = Store::from_env();
-    rt.set_theme(adapt(theme(&store.load::<DesktopSettings>().value)));
+    rt.set_theme(adapt(current(&store)));
     match store.watch() {
         Ok(watcher) => {
             rt.add_fd(watcher, move |rt, w| {
                 if w.dispatch().is_empty() {
                     return;
                 }
-                let next = adapt(theme(&store.load::<DesktopSettings>().value));
+                let next = adapt(current(&store));
                 if *rt.theme() != next {
                     rt.set_theme(next);
                 }

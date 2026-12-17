@@ -11,3 +11,4 @@ pub mod stack;
 pub mod start;
 pub mod status;
 pub mod tasks;
+pub mod warn;

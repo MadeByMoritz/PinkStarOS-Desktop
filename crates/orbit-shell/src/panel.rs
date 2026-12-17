@@ -42,6 +42,7 @@ use crate::model::start::{
 };
 use crate::model::status::{self, Indicator};
 use crate::model::tasks::{MenuRow, TaskModel};
+use crate::model::warn::{device_name, Space, Step, Warner};
 use crate::surface::{Anchor, Keyboard, SurfaceId, SurfaceSpec, Surfaces};
 use crate::ui::bar::{
     BarButton, Clock, DesktopSwitcher, PanelParts, PanelRoot, ShowDesktop, TaskList, TaskView,
@@ -342,6 +343,37 @@ fn fill_tray(
 }
 
 /// Volume step of the mouse wheel over the speaker icon.
+/// Reads the chosen row of the start menu aloud, even while the keyboard is
+/// still with the search field of the bar.
+fn read_row(app: &mut App, row: Option<WidgetId>) {
+    let row = row.and_then(|id| app.widget::<ListRow>(id));
+    if let Some(title) = row.map(|r| r.title().to_owned()) {
+        app.announce(&title);
+    }
+}
+
+/// Drives fill slowly.
+const DRIVES_EVERY: Duration = Duration::from_secs(600);
+
+/// Space where the system and the home of the user live.
+fn spaces(home: &std::path::Path) -> Vec<Space> {
+    let mut found: Vec<(u64, Space)> = Vec::new();
+    for path in [std::path::Path::new("/"), home] {
+        let Ok(s) = rustix::fs::statvfs(path) else {
+            continue;
+        };
+        if !found.iter().any(|(id, _)| *id == s.f_fsid) {
+            let space = Space {
+                path: path.display().to_string(),
+                total: s.f_blocks.saturating_mul(s.f_frsize),
+                free: s.f_bavail.saturating_mul(s.f_frsize),
+            };
+            found.push((s.f_fsid, space));
+        }
+    }
+    found.into_iter().map(|(_, s)| s).collect()
+}
+
 const WHEEL_STEP: f64 = 0.05;
 
 pub struct Panel {
@@ -390,6 +422,9 @@ pub struct Panel {
     password_text: String,
     confirm: Option<(Power, WidgetId, WidgetId)>,
     clock_deadline: Option<Instant>,
+    warner: Warner,
+    /// When to look at the space on the drives again.
+    drives_at: Option<Instant>,
     start_requested: Option<Instant>,
     /// Signal to first frame of the last start menu opening.
     pub last_open: Option<Duration>,
@@ -503,6 +538,8 @@ impl Panel {
             password_text: String::new(),
             confirm: None,
             clock_deadline: None,
+            warner: Warner::default(),
+            drives_at: None,
             start_requested: None,
             last_open: None,
         }
@@ -935,6 +972,17 @@ impl Panel {
         if self.clock_deadline.is_some_and(|d| now >= d) {
             self.refresh_clock(s, now);
         }
+        if self.drives_at.is_none_or(|at| now >= at) {
+            self.drives_at = Some(now + DRIVES_EVERY);
+            let steps = self.warner.drives(&spaces(&self.base.home));
+            self.warn(steps);
+        }
+    }
+
+    fn warn(&mut self, steps: Vec<Step>) {
+        for step in steps {
+            self.backend.warn(step);
+        }
     }
 
     /// Follow the account: `source` is asked whenever the start menu
@@ -1057,6 +1105,8 @@ impl Panel {
         let kind = match event {
             E::Power(PowerEvent::Changed(p)) => {
                 self.power = p;
+                let steps = self.warner.power(&self.power);
+                self.warn(steps);
                 Some(PopupKind::Battery)
             }
             E::Backlight(b) => {
@@ -1129,6 +1179,8 @@ impl Panel {
         tray: TrayState,
     ) {
         self.power = power;
+        let steps = self.warner.power(&self.power);
+        self.warn(steps);
         self.network = network;
         self.audio = audio;
         self.set_bluetooth(bluetooth);
@@ -2265,6 +2317,19 @@ impl Panel {
                 app.add_child(col, Label::new(&rest).style(LabelStyle::Dim));
             }
         }
+        if !p.devices.is_empty() {
+            Self::section(app, content, tr("Geräte"));
+            for d in &p.devices {
+                let row =
+                    app.add_child(content, Flex::row().spacing(8.0).cross(CrossAlign::Center));
+                let charging = matches!(d.state, orbit_system::power::BatteryState::Charging);
+                let icon = status::battery_icon(d.percentage, charging);
+                app.add_child(row, Image::icon(&icon, 22.0));
+                app.add_child(row, Label::new(device_name(d)));
+                let charge = status::percent(d.percentage / 100.0);
+                app.add_child(row, Label::new(&charge).style(LabelStyle::Dim));
+            }
+        }
         if p.profiles.is_available() && !p.available_profiles.is_empty() {
             Self::section(app, content, tr("Energieprofil"));
             let names: Vec<String> = p
@@ -3200,6 +3265,7 @@ impl Panel {
             rows.insert(id, item);
         }
         app.set_focus(focus);
+        read_row(app, focus);
         self.start_ids = Some(StartIds { rows, list, ..ids });
     }
 
@@ -3313,6 +3379,7 @@ impl Panel {
         }
         if focus.is_some() {
             app.set_focus(focus);
+            read_row(app, focus);
         }
     }
 

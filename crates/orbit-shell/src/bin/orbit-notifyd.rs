@@ -273,6 +273,9 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         }
         for n in &news {
             announce(&s.borrow(), n);
+            let body =
+                orbit_shell::model::markup::plain(&orbit_shell::model::markup::parse(&n.body));
+            rt.say([n.app_name.as_str(), &n.summary, &body].join(", "));
         }
     })?;
     let s = Rc::clone(&st);

@@ -16,10 +16,12 @@ use std::time::Instant;
 
 use orbit_auth::secret::MAX_SECRET_LEN;
 use orbit_auth::Secret;
+use orbit_i18n::tr;
 use orbit_kit::anim::Anim;
 use orbit_kit::event::{KeyEvent, Keysym, MouseButton};
 use orbit_kit::geom::{IRect, Point, Rect, Size};
 use orbit_kit::painter::{Fill, Painter};
+use orbit_kit::speech::Speech;
 use orbit_kit::widget::{CursorShape, FocusReason, PaintCx, Response, Widget, WidgetEvent};
 use orbit_kit::{ActionKind, Cx};
 
@@ -310,6 +312,16 @@ impl PasswordField {
 }
 
 impl Widget for PasswordField {
+    fn speech(&self) -> Option<Speech> {
+        let mut speech = Speech::new(
+            &self.placeholder,
+            tr("Passwortfeld"),
+            "*".repeat(self.chars),
+        );
+        speech.edited = true;
+        Some(speech)
+    }
+
     fn measure(&mut self, _cx: &mut Cx<'_>, avail: Size) -> Size {
         let w = if avail.w.is_finite() { avail.w } else { 280.0 };
         Size::new(w, HEIGHT)

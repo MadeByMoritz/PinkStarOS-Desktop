@@ -5,10 +5,13 @@
 use std::any::Any;
 use std::time::Instant;
 
+use orbit_i18n::tr;
+
 use crate::app::Cx;
 use crate::event::{KeyEvent, Keysym, Modifiers, MouseButton};
 use crate::geom::{IRect, Insets, Point, Rect, Size};
 use crate::painter::{Align, Direction, Painter};
+use crate::speech::{join, Speech};
 use crate::widget::{ActionKind, CursorShape, DragPayload, PaintCx, Response, Widget, WidgetEvent};
 use crate::widgets::model::{KeyOutcome, ListModel, PickMove, Picker, Selection};
 use crate::widgets::scroll::Scroller;
@@ -844,6 +847,19 @@ impl ListView {
 }
 
 impl Widget for ListView {
+    fn speech(&self) -> Option<Speech> {
+        let state = match self.current().filter(|r| *r < self.model.len()) {
+            Some(row) => {
+                let columns = self.columns.len().max(1);
+                let cells: Vec<_> = (0..columns).map(|c| self.model.text(row, c)).collect();
+                join(cells.iter().map(AsRef::as_ref))
+            }
+            None if self.model.is_empty() => self.placeholder.clone(),
+            None => String::new(),
+        };
+        Some(Speech::new("", tr("Liste"), state))
+    }
+
     fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let m = &cx.theme().metrics;
         let header = if self.columns.is_empty() {
