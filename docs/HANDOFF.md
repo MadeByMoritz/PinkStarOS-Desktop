@@ -1,6 +1,6 @@
 # Stand und Weiterarbeit
 
-Stand 17.12.2026, nachts. Sagt, was da ist, was ungeprüft ist und was als
+Stand 17.12.2026, abends. Sagt, was da ist, was ungeprüft ist und was als
 Nächstes kommt. Regeln für Code stehen in [AGENTS.md](../AGENTS.md),
 Architektur in [DESIGN.md](DESIGN.md).
 
@@ -28,6 +28,10 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 | Handys | `orbit-mtp`, `orbit-automount/src/phones.rs`, `orbit-files/src/phones.rs` | Android per USB (MTP) als Ordner über FUSE; Seitenleiste und Auswerfen wie Laufwerke. Ohne Handy: `umtp-responder` an `dummy_hcd` |
 | Touchpad | `orbit-touchpad`, `orbit-comp/src/{rim,swipe}.rs` | Scrollen im Kreis am Rand (Dienst `orbit-touchpadd`, gestartet über seinen Socket, liest nur mit), Wischen mit drei Fingern (vier erkennt nicht jedes Touchpad). Alles Übrige macht libinput (`backend/devices.rs`) |
 | Netz | `orbit-system`, `orbit-netd` | NetworkManager, iwd, ConnMan oder `orbit-netd` für das, was der Debian-Installer einrichtet. Firmen- und Schulnetze (802.1X) mit eigener CA. DNS über systemd-resolved |
+| Farben und HDR | `orbit-comp/src/colour` | HDR10 (PQ, BT.2020) und ICC-Profile je Bildschirm, `wp_color_management_v1` für Programme |
+| Bedienhilfen | `orbit-comp/src/access.rs`, `orbit-osk`, `orbit-kit/src/speech.rs` | Lupe, Farbfilter, Tastenhilfen, Bildschirmtastatur, Vorlesen ([KIT.md](KIT.md)) |
+| Zwischenablage | `orbit-clipboard` | bleibt nach dem Ende eines Programms, Verlauf auf Super+V, nur im Arbeitsspeicher |
+| Gemeinsames Aussehen | `orbit-look`, `orbit-comp/src/toolkits.rs` | Graphit oder OLED-Schwarz, hoher Kontrast, Akzentfarbe; weitergereicht an GTK, Qt und X11, ebenso Proxy und Doppelklick |
 | Sprache | `orbit-i18n` | [I18N.md](I18N.md) |
 | Themen, Icons, Schriften | `assets/`, `xtask-assets` | [THEMES.md](THEMES.md), [COLORS.md](COLORS.md) |
 
@@ -41,6 +45,10 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 - Scrollen im Kreis an einem runden Touchpad, japanische Tastatur
 - HFS+ an einem echten Datenträger
 - Schulnetz mit 802.1X (gegen hostapd geprüft, nicht gegen die Schule)
+- HDR und Farbprofile an einem echten Bildschirm (auf der Grafikkarte ohne
+  Bildschirm geprüft), echtes Android-Handy (gegen `umtp-responder` geprüft)
+- Akkuwarnung und Akkus von Geräten (gegen eine Attrappe von UPower),
+  Übernahme des Aussehens im Anmeldebild mit mehreren Bildschirmen
 - Drucken, abgelaufenes Passwort beim Anmelden
 - ConnMan: nur gegen eine Attrappe. **Nie auf dem Laptop starten**, auch nicht
   in einem Namensraum: `/dev/rfkill` gilt für das ganze Gerät, der Versuch hat
@@ -65,16 +73,15 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
 
 ## Als Nächstes
 
-1. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md).
-2. Bildschirmleser: das Kit gibt noch nichts an AT-SPI.
-3. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
-4. Am Gerät prüfen: HDR, Farbprofile, Miracast über Wi-Fi Direct (braucht
+1. Am Gerät prüfen: HDR, Farbprofile, Miracast über Wi-Fi Direct (braucht
    einen Empfänger; vor Versuchen mit der echten Funkkarte fragen), ein
-   echtes Android-Handy.
-5. Verschlüsselte Laufwerke (LUKS, BitLocker).
-6. Arbeitsspeicher (Ziel: Compositor und Shell unter 150 MB), Dauerlauf über
+   echtes Android-Handy, Akkuwarnung, Vorlesen mit Orca, zweiter Bildschirm
+   im Anmeldebild.
+2. Übrige Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md).
+3. Verschlüsselte Laufwerke (LUKS, BitLocker): zurückgestellt.
+4. Arbeitsspeicher (Ziel: Compositor und Shell unter 150 MB), Dauerlauf über
    24 Stunden mit der Endfassung.
-7. Handy-App: [HANDY.md](HANDY.md). Wird hier nur geplant.
+5. Handy-App: [HANDY.md](HANDY.md). Wird hier nur geplant.
 
 ## Entscheidungen von Moritz, die gelten
 

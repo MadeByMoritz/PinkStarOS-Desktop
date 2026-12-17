@@ -98,6 +98,12 @@ Ablauf:
 5. Sitzungsende: `pam_close_session`, `pam_setcred(DELETE)`, `pam_end`,
    Greeter neu starten.
 
+Das Anmeldebild sieht aus wie der zuletzt benutzte Desktop (`look.rs`): Am
+Anfang und Ende einer Sitzung liest der Worker `compositor.toml` und
+`desktop.toml` mit den Rechten des Benutzers, behält nur eine feste Liste von
+Werten (Bildschirme, Farben, Bedienhilfen) und legt sie nach
+`/var/lib/orbit-greeterd`. `orbit-comp --greeter` übernimmt sie beim Start.
+
 Greeter-Absturz: Neustart nach 1, 2, 4, 8 s. Nach fünf Fehlschlägen in
 Folge (ein Lauf über 30 s setzt den Zähler zurück) startet der Dienst über
 systemd `getty@ttyN.service`; die Unit kollidiert damit, systemd beendet den

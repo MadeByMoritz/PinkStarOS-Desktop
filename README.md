@@ -71,8 +71,9 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Mod+Druck` | Bildschirmfoto des aktiven Fensters mit Rahmen |
 | `Shift+Druck` | Bereich mit der Maus aufziehen (Größe wird angezeigt), loslassen macht das Foto, `Esc` oder rechte Taste bricht ab |
 | `Mod+L` | Sperren (startet das Sperrprogramm, Standard `orbit-lock`) |
-| `Mod+K` | Bildschirm oder Fenster auf ein Display übertragen: gespiegelt oder als zweiter Bildschirm (Google Cast, Miracast im Netz) |
+| `Mod+K` | Bildschirm oder Fenster auf ein Display übertragen: gespiegelt oder als zweiter Bildschirm (Google Cast, Miracast) |
 | `Strg+Shift+Esc` | Taskmanager |
+| `Mod+V` | Verlauf der Zwischenablage |
 | `Mod` allein | Startmenü: tippen sucht, `Enter` startet auch Befehle |
 | `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
 
@@ -114,7 +115,8 @@ In `desktop.toml`: `[night]` wärmt abends die Farben (`mode` = `off`,
 `[appearance] animations = false` schaltet Animationen aus,
 `[idle] lock_after_minutes` und `screen_off_after_minutes` sperren bzw.
 schalten den Bildschirm nach so vielen Minuten ohne Eingabe ab (0 = nie).
-Jede Eingabe schaltet ihn wieder ein. Programme, die eine Inaktivitätssperre
+`[appearance] theme = "oled"` macht alle Flächen schwarz, `[panel] position`
+(`bottom`, `top`) und `auto_hide` legen die Leiste fest. Jede Eingabe schaltet den Bildschirm wieder ein. Programme, die eine Inaktivitätssperre
 setzen (Videos), halten beides auf, solange ihr Fenster sichtbar ist.
 
 Bildschirmfotos landen als PNG mit Datum und Uhrzeit im Namen in

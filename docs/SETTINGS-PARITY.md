@@ -23,7 +23,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Netzwerk | IP/DNS von Hand setzen, automatisch verbinden, getaktet | vorhanden | `nmcli` |
 | Netzwerk | VPN ein/aus | vorhanden | gespeicherte VPN- und WireGuard-Profile |
 | Netzwerk | VPN aus Datei (WireGuard, OpenVPN) | vorhanden | `nmcli connection import` |
-| Netzwerk | Proxy | fehlt | Umgebung der Sitzung und gsettings |
+| Netzwerk | Proxy: Server, SOCKS, Ausnahmen, Skript | vorhanden | `[proxy]` in `desktop.toml`; Umgebung neuer Programme und gsettings |
 | Bluetooth | Ein/Aus, Geräte mit Typ und Akku, suchen, koppeln, verbinden, trennen, entfernen | vorhanden | BlueZ über `orbit-system`; Code-Abfrage beim Koppeln übernimmt die Leiste |
 | Bluetooth | Dateien senden | bewusst nicht | OBEX gehört in den Dateimanager |
 | Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 300 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
@@ -41,13 +41,13 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Energie | Sperren vor Bereitschaft/Ruhezustand und beim Zuklappen | vorhanden | immer an (Compositor), wird als Hinweis gezeigt |
 | Energie | Verhalten von Deckel (Akku, Netzteil) und Ein/Aus-Taste | vorhanden | `orbit-admin` über pkexec schreibt `logind.conf.d` |
 | Energie | Automatische Bereitschaft (Akku, Netzteil), Akkustand in Prozent in der Leiste | vorhanden | `[idle]`, `[panel] battery_percent` |
-| Energie | Akkus von Geräten | fehlt | UPower-Geräteliste |
+| Energie | Akkus von Geräten, Warnung bei wenig Ladung | vorhanden | UPower; auch in der Leiste. Echte Geräte ungeprüft |
 | Multitasking | Kachelmodus, Arbeitsflächen | teilweise | Tastenkürzel dafür sind einstellbar; Schalter für aktive Ecken, Anzahl der Arbeitsflächen fehlen (Compositor hat feste neun) |
 | Darstellung | Hintergrund (Motive, eigenes Bild, Füllart, Farbe, Verlauf, Wechsel), Akzentfarbe | vorhanden | |
 | Darstellung | Flächen: klassisch (Graphit) oder OLED-Schwarz | vorhanden | `[appearance] theme`; GTK und Qt über `PinkStarOS-OLED` |
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |
 | Apps | Standardprogramme (Browser, E-Mail, Dateien, Editor, Terminal, Bilder, Musik, Video) | vorhanden | `mimeapps.list`, `[default-apps]` |
-| Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | fehlt | Dateitypen: `mimeapps.list`; Berechtigungen: Portal-Berechtigungsspeicher |
+| Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | teilweise | Berechtigungen unter „Datenschutz“; Dateitypen über „Öffnen mit“ im Dateimanager |
 | Apps | Wechselmedien (Aktion beim Einstecken) | teilweise | Einbinden und Hinweis mit Öffnen und Auswerfen (`orbit-automount`), keine Auswahl je Medium |
 | Benachrichtigungen | Nicht stören, Ruhezeit, Anzeigedauer, je Programm an/aus | vorhanden | `[notifications]` in `desktop.toml` |
 | Benachrichtigungen | Auf dem Sperrbildschirm zeigen | vorhanden | nennt die Programme, nie den Inhalt |
@@ -70,9 +70,9 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Barrierefreiheit | Hoher Kontrast | vorhanden | `orbit-look`, gilt in allen Programmen und Fensterrahmen |
 | Barrierefreiheit | Einrastfunktion, langsame Tasten, Springtasten, Maustasten | vorhanden | `orbit-comp/src/access.rs` |
 | Barrierefreiheit | Lupe, Farbfilter, Bildschirmtastatur, Aufblitzen | vorhanden | Compositor, `orbit-osk` |
-| Barrierefreiheit | Bildschirmleser | teilweise | Schalter vorhanden, unsere Programme geben noch nichts an AT-SPI |
+| Barrierefreiheit | Bildschirmleser | vorhanden | eigene Programme sprechen selbst (`orbit-kit/src/speech.rs`, speech-dispatcher), für andere startet Orca; Inhalt des Terminals und freies Lesen ohne Fokus fehlen |
 | Datenschutz und Sicherheit | Bildschirmsperre (Zeiten) | vorhanden | unter „Energie“ |
-| Datenschutz und Sicherheit | Ortung, Kamera, Mikrofon, Dateiverlauf, Papierkorb leeren, Diagnose | fehlt | Portal-Berechtigungsspeicher; Verlauf und Papierkorb im Dateimanager |
+| Datenschutz und Sicherheit | Ortung, Kamera, Mikrofon, Dateiverlauf, Papierkorb leeren | vorhanden | Seiten „Datenschutz“ und „Speicher“; Portal-Berechtigungsspeicher, gilt für Programme, die über das Portal fragen |
 | Datenschutz und Sicherheit | Thunderbolt, Secure Boot | fehlt | bolt bzw. Anzeige aus `/sys/firmware/efi` |
 | System: Region und Sprache | Sprache der eigenen Programme, Systemsprache, Formate | vorhanden | `[locale]`, locale1 |
 | System: Datum und Zeit | Automatische Zeit, Zeitzone mit Suche, 24-Stunden-Format | vorhanden | timedate1 |
@@ -81,7 +81,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System: Benutzer | Eigenes Bild (Vorlagen, Datei, Zuschnitt), Name, Passwort mit Stärke | vorhanden | AccountsService, PAM; ohne AccountsService Bild nach `~/.face` |
 | System: Benutzer | Konten anlegen, löschen, Administrator | vorhanden | AccountsService |
 | System: Benutzer | Automatische Anmeldung nach dem Einschalten | vorhanden | `/etc/pinkstaros/autologin`, gelesen von `orbit-greeterd`; am Gerät ungeprüft |
-| System: Benutzer | Fingerabdruck | fehlt | fprintd |
+| System: Benutzer | Fingerabdruck | fehlt | fprintd; kein Gerät mit Sensor zum Prüfen |
 | System: Fernzugriff | Bildschirmfreigabe, Fernanmeldung | fehlt | braucht einen RDP/VNC-Dienst und das ScreenCast-Portal |
 | System: Info | Name des Geräts, System, Kernel, Prozessor, Speicher, Grafik, Platz, kopieren, Lizenzen | vorhanden | |
 | System: Info | Gerätenamen ändern | vorhanden | hostname1 |
@@ -99,22 +99,22 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System | Fokus (Zeitplan für Nicht stören) | vorhanden | Ruhezeit |
 | System | Netzbetrieb und Akku: Energiemodus, Bildschirm aus, Sperren | vorhanden | |
 | System | Akkuverbrauch je App, Energiesparmodus ab Schwelle | fehlt | UPower-Verlauf; Schwelle über power-profiles-daemon |
-| System | Speicher (Belegung, Aufräumen) | fehlt | Anzeige ginge aus statvfs; Aufräumen gehört in den Dateimanager |
+| System | Speicher (Belegung, Aufräumen, Warnung bei wenig Platz) | vorhanden | `backend/storage.rs`, Warnung in der Leiste |
 | System | Multitasking (Fenster andocken, Desktops) | teilweise | Kachelmodus per Tastenkürzel |
-| System | Zwischenablage (Verlauf) | fehlt | braucht einen Verlauf in der Shell |
+| System | Zwischenablage (Verlauf) | vorhanden | Super+V, `orbit-clipboard`; abschaltbar unter „Datenschutz“ |
 | System | Remotedesktop, Projizieren | fehlt | siehe Fernzugriff |
-| System | Info, Umbenennen des PCs | teilweise | Umbenennen fehlt (hostname1) |
+| System | Info, Umbenennen des PCs | vorhanden | hostname1 |
 | Bluetooth und Geräte | Bluetooth | vorhanden | |
 | Bluetooth und Geräte | Maus, Touchpad, Gesten | vorhanden | siehe Maus und Tastfeld |
-| Bluetooth und Geräte | Drucker und Scanner | fehlt | CUPS, SANE |
-| Bluetooth und Geräte | Kameras, Stift, Automatische Wiedergabe, USB | fehlt | UDisks2 für Wechselmedien; Rest ohne Debian-Standarddienst |
-| Netzwerk und Internet | WLAN, Ethernet, VPN, Flugmodus | vorhanden | VPN nur ein/aus |
-| Netzwerk und Internet | Mobiler Hotspot, Proxy, DFÜ, erweiterte Adaptereinstellungen | fehlt | NetworkManager |
+| Bluetooth und Geräte | Drucker und Scanner | teilweise | Drucker siehe oben; Scanner (SANE) fehlt |
+| Bluetooth und Geräte | Kameras, Stift, Automatische Wiedergabe, USB | teilweise | Wechselmedien und Android-Handys werden eingebunden |
+| Netzwerk und Internet | WLAN, Ethernet, VPN, Flugmodus | vorhanden | |
+| Netzwerk und Internet | Mobiler Hotspot, Proxy | vorhanden | DFÜ bewusst nicht |
 | Personalisierung | Hintergrund, Farben (Akzent), Sperrbildschirm-Hintergrund | teilweise | Sperrbildschirm nutzt den Hintergrund des Desktops |
-| Personalisierung | Designs, Hell/Dunkel | bewusst nicht | ein Design |
+| Personalisierung | Designs, Hell/Dunkel | teilweise | zwei dunkle Flächen, kein helles Design |
 | Personalisierung | Taskleiste: Suchfeld, Desktop-Umschalter, Fenstertitel, Uhr (24 h, Sekunden, Datum) | vorhanden | genau das, was die Leiste auswertet; wirkt sofort |
 | Personalisierung | Taskleiste: Symbole der Ecke | vorhanden | hinter dem Pfeil, Auswahl durch Ziehen |
-| Personalisierung | Taskleiste: Ausrichtung, automatisch ausblenden | fehlt | Leiste hat eine feste Anordnung |
+| Personalisierung | Taskleiste: oben oder unten, automatisch ausblenden | vorhanden | `[panel] position`, `auto_hide` |
 | Personalisierung | Start: angeheftete und zuletzt benutzte Programme | fehlt | das Startmenü verwaltet sie selbst (Kontextmenü) |
 | Personalisierung | Schriftarten | fehlt | fontconfig; die Oberfläche nutzt fest die Moritz-Schriften |
 | Personalisierung | Textgröße | vorhanden | |
@@ -122,18 +122,18 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Apps | Autostart: Liste, abschalten, Programm oder Befehl hinzufügen | vorhanden | `~/.config/autostart` nach XDG |
 | Apps | Installierte Apps, optionale Features | fehlt | gehört zum Softwareladen von PinkStarOS |
 | Konten | Eigene Infos (Bild, Name), Kennwort | vorhanden | |
-| Konten | Weitere Benutzer, Anmeldeoptionen (PIN, Fingerabdruck), E-Mail-Konten, Sicherung | fehlt | AccountsService, fprintd; Online-Dienste bewusst nicht |
+| Konten | Weitere Benutzer, Anmeldeoptionen (PIN, Fingerabdruck), E-Mail-Konten, Sicherung | teilweise | Benutzer vorhanden; Online-Dienste bewusst nicht |
 | Zeit und Sprache | Datum und Uhrzeit, Sprache und Region | vorhanden | |
 | Zeit und Sprache | Eingabe (Belegungen), Spracherkennung | teilweise | Belegungen vorhanden; Spracherkennung bewusst nicht |
 | Barrierefreiheit | Textgröße, Mauszeiger, Animationseffekte | vorhanden | |
 | Barrierefreiheit | Kontrastdesigns, Bildschirmlupe, Farbfilter, Einrastfunktion, Bildschirmtastatur | vorhanden | siehe oben |
-| Barrierefreiheit | Sprachausgabe, Untertitel | teilweise | siehe oben |
-| Datenschutz und Sicherheit | App-Berechtigungen, Geräteverschlüsselung, Mein Gerät suchen | fehlt | Portal-Berechtigungen; Verschlüsselung nur Anzeige (LUKS) |
+| Barrierefreiheit | Sprachausgabe, Untertitel | teilweise | Sprachausgabe vorhanden, Untertitel fehlen |
+| Datenschutz und Sicherheit | App-Berechtigungen, Geräteverschlüsselung, Mein Gerät suchen | teilweise | Berechtigungen vorhanden |
 | Windows Update | alle | bewusst nicht | Software-Updates sind nicht Teil dieses Auftrags |
 
 ## Reihenfolge für die Lücken
 
-1. Netzwerk: Proxy.
-2. Benutzer: Fingerabdruck.
-3. Akkus von Geräten, Speicherübersicht, Berechtigungen je Programm.
-4. Bildschirmleser (braucht Arbeit im Kit).
+1. Benutzer: Fingerabdruck, sobald ein Gerät mit Sensor da ist.
+2. Dateitypen je Programm in den Einstellungen.
+3. Automatisches Drehen des Bildschirms (iio-sensor-proxy).
+4. Scanner, Untertitel.

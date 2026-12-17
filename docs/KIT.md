@@ -86,6 +86,14 @@ fn main() -> Result<(), wayland::Error> {
 - Plastik über `theme.plastic(PlasticKind, VisualState)` und
   `p.plastic`; Senken über `p.sunken`; Panels über `p.raised`.
 
+## Vorlesen
+
+Mit `theme.speak` (Einstellung „Bildschirmleser“) liest das Kit vor, was den
+Fokus hat: Beschriftung, Art, Zustand, danach nur noch, was sich ändert. Ein
+eigenes Widget, das den Fokus nimmt, liefert dafür `Widget::speech`. Ohne
+eigenen Namen nimmt das Kit die Beschriftung davor. `App::announce` und
+`Runtime::say` sprechen, was kein Fokus verrät. Gesprochen wird über `spd-say`.
+
 ## Widgets
 
 | Widget | Kurz |

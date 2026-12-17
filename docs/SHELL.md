@@ -69,6 +69,10 @@ Strg+Umschalt+Esc öffnet den Taskmanager oder holt das vorhandene Fenster nach 
   Leiste oder zurück; die Auswahl steht unter `[panel] tray` in `desktop.toml`.
   Verlangt ein Programm Aufmerksamkeit, steht sein Symbol so lange in der
   Leiste. Ohne versteckte Symbole gibt es keinen Pfeil.
+- Warnungen (`model/warn.rs`): Akku fast leer und gleich leer (Stufen von
+  UPower), Akkus von Geräten, wenig Platz auf `/` oder im persönlichen
+  Ordner (unter 5 % und 5 GiB, alle zehn Minuten geprüft). Jede Stufe
+  meldet sich einmal; am Netzteil verschwindet die Meldung.
 - Uhr: Format aus `[panel]` (24 h, Sekunden, Datum). Ein Zeitgeber auf die
   nächste volle Minute, mit Sekundenanzeige auf die nächste Sekunde; sonst
   keine Weckrufe.
