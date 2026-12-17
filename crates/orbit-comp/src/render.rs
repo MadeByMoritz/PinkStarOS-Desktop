@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use crate::deco::theme::colors;
+use crate::deco::theme::{colors, Look};
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::damage::OutputDamageTracker;
@@ -148,6 +148,20 @@ where
         }
     }
 
+    // The light of a flash lies over everything, also over the lock screen.
+    if let Some(light) = comp.flash_light() {
+        comp.helpers
+            .flash_buffer
+            .update(out_geo.size, Color32F::new(1.0, 1.0, 1.0, 1.0));
+        elements.push(OutputElement::Solid(SolidColorRenderElement::from_buffer(
+            &comp.helpers.flash_buffer,
+            Point::<i32, Physical>::from((0, 0)),
+            s,
+            light,
+            Kind::Unspecified,
+        )));
+    }
+
     // Area selection for a screenshot: darken everything but the area.
     if comp
         .screenshots
@@ -257,7 +271,10 @@ where
     // Where a dragged window would land.
     if let Some((preview_output, rect)) = comp.drop_preview.clone() {
         if preview_output == name {
-            let [r, g, b, a] = colors::PINK.with_alpha(70).to_premultiplied_f32();
+            let [r, g, b, a] = Look::of(&comp.settings.desktop)
+                .accent
+                .with_alpha(70)
+                .to_premultiplied_f32();
             comp.preview_buffer
                 .update((rect.w, rect.h), Color32F::new(r, g, b, a));
             let loc = Point::<i32, Logical>::from((rect.x - out_geo.loc.x, rect.y - out_geo.loc.y))
@@ -394,7 +411,9 @@ fn selection_elements<R>(
         Rect::new(x0, y0, (x1 - x0).max(1), (y1 - y0).max(1))
     });
     let shade = [0.0, 0.0, 0.0, 0.45];
-    let [pr, pg, pb, pa] = colors::PINK.to_premultiplied_f32();
+    let [pr, pg, pb, pa] = Look::of(&comp.settings.desktop)
+        .accent
+        .to_premultiplied_f32();
     let mut pieces: Vec<(Rect, [f32; 4])> = Vec::new();
     match area {
         None => pieces.push((full, shade)),

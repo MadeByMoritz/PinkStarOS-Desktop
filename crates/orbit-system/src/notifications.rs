@@ -553,6 +553,20 @@ impl Model {
         self.apps.insert(key.to_owned(), settings);
     }
 
+    /// Exactly these applications show nothing.
+    pub(crate) fn set_muted(&mut self, keys: &[String]) {
+        for (key, settings) in &mut self.apps {
+            settings.enabled = !keys.contains(key);
+        }
+        for key in keys {
+            self.apps.entry(key.clone()).or_default().enabled = false;
+        }
+    }
+
+    pub(crate) fn set_default_timeout(&mut self, timeout: Duration) {
+        self.cfg.default_timeout = timeout;
+    }
+
     pub(crate) fn snapshot(&self, serving: Availability) -> NotificationState {
         NotificationState {
             serving,
@@ -894,6 +908,22 @@ impl Notifications {
     pub fn set_do_not_disturb(&self, on: bool) -> ActionId {
         self.change("notification-dnd", move |m, _| {
             m.set_dnd(on);
+            Vec::new()
+        })
+    }
+
+    /// Only these applications (desktop entry or name) are kept silent.
+    pub fn set_muted(&self, keys: Vec<String>) -> ActionId {
+        self.change("notification-mute", move |m, _| {
+            m.set_muted(&keys);
+            Vec::new()
+        })
+    }
+
+    /// How long a notification stays that leaves it to the desktop.
+    pub fn set_default_timeout(&self, timeout: Duration) -> ActionId {
+        self.change("notification-timeout", move |m, _| {
+            m.set_default_timeout(timeout);
             Vec::new()
         })
     }

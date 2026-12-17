@@ -30,6 +30,7 @@ use orbit_lock::lockauth::{LockAuth, Post};
 use orbit_lock::screen::{Effect, Spec};
 use orbit_lock::ui::{self, Shared, Surface};
 use orbit_settings::{DesktopSettings, InputSettings, Store};
+use orbit_shell::live;
 
 const SERVICE: &str = "orbit-lock";
 const APP_ID: &str = "org.pinkstaros.Lock";
@@ -138,9 +139,7 @@ fn theme(layouts: &[String]) -> Theme {
     let store = Store::from_env();
     let desktop = store.load::<DesktopSettings>().value;
     orbit_lock::messages::init(&desktop, layouts);
-    let mut theme = Theme::default();
-    theme.animation.enabled = desktop.appearance.animations;
-    theme
+    orbit_look::theme(&desktop)
 }
 
 fn layouts() -> Vec<String> {
@@ -213,6 +212,11 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
     };
     let spec = Spec {
         layouts,
+        screen_keyboard: Store::from_env()
+            .load::<DesktopSettings>()
+            .value
+            .accessibility
+            .screen_keyboard,
         ..Spec::default()
     };
     let auth_fx = auth_cell.clone();
@@ -225,6 +229,14 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
     *shared_slot.borrow_mut() = Some(shared.clone());
     complete_user(rt, &shared, name);
     ui::watch_system(rt, &shared);
+    if Store::from_env()
+        .load::<DesktopSettings>()
+        .value
+        .notifications
+        .on_lock_screen
+    {
+        follow_news(rt, &shared)?;
+    }
     if !o.preview {
         ui::on_idle(rt, &shared, BLANK_AFTER, |_| screen_off());
     }
@@ -254,6 +266,22 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
             Repeat::Stop
         })?;
     }
+    Ok(())
+}
+
+/// Names the programs that sent notifications since now.
+fn follow_news(rt: &mut Runtime, shared: &Shared) -> Result<(), wayland::Error> {
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let shared = shared.clone();
+    let news = rt.channel(move |rt, summary: orbit_shell::bridge::Summary| {
+        let (names, count) = orbit_lock::status::news_since(&summary, since);
+        ui::with_screen(rt, &shared, |screen, app| {
+            screen.set_news(app, &names, count);
+        });
+    })?;
+    live::follow_notifyd(live::BridgeWriter::default(), move |s| news.send(s));
     Ok(())
 }
 

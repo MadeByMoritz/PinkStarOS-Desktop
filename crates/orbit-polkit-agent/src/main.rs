@@ -15,7 +15,7 @@ use orbit_polkit::{channel_frontend, Agent, AgentConfig, AuthId, Bus};
 use orbit_polkit_agent::dialog::{AuthDialog, Input, SIZE};
 use orbit_polkit_agent::model::{Model, View};
 use orbit_settings::{language, Store};
-use orbit_shell::ui::common::shell_theme;
+use orbit_shell::ui::common::shine_through;
 use orbit_xdg::BaseDirs;
 use tracing_subscriber::EnvFilter;
 
@@ -141,7 +141,7 @@ fn main() -> ExitCode {
     let bus = std::env::var("ORBIT_POLKIT_BUS").map_or(Bus::System, Bus::Address);
     let result = wayland::run(|rt| {
         rt.stay_without_windows();
-        rt.set_theme(shell_theme(true));
+        orbit_look::follow(rt, shine_through)?;
         let st = Shared::default();
         rt.add_fd(events, move |rt, events| {
             for e in events.drain() {

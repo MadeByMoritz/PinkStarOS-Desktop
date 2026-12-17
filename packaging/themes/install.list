@@ -6,6 +6,7 @@
 #
 # Quelle                                                Ziel
 dist/themes/PinkStarOS/                                 /usr/share/themes/PinkStarOS/
+dist/themes/PinkStarOS-OLED/                            /usr/share/themes/PinkStarOS-OLED/
 packaging/themes/90_pinkstaros-theme.gschema.override   /usr/share/glib-2.0/schemas/90_pinkstaros-theme.gschema.override
 packaging/themes/gtk-3.0/settings.ini                   /etc/xdg/gtk-3.0/settings.ini
 packaging/themes/gtk-4.0/settings.ini                   /etc/xdg/gtk-4.0/settings.ini

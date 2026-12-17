@@ -423,8 +423,8 @@ impl Widget for OsdView {
             r.inflate(-1.0),
             rad - 1.0,
             Fill::Vertical(&[
-                (0.0, Rgba::rgb(0x34, 0x34, 0x3E).fade(0.94 * a)),
-                (1.0, Rgba::rgb(0x16, 0x16, 0x1B).fade(0.94 * a)),
+                (0.0, theme.shade(Rgba::rgb(0x34, 0x34, 0x3E)).fade(0.94 * a)),
+                (1.0, theme.shade(Rgba::rgb(0x16, 0x16, 0x1B)).fade(0.94 * a)),
             ]),
         );
         let d = p.dev(r.inflate(-1.0));
@@ -453,7 +453,7 @@ impl Widget for OsdView {
                         track.h - 2.0,
                     );
                     let stops = [
-                        (0.0, orbit_kit::theme::colors::PINK_HOT_TOP.fade(a)),
+                        (0.0, pal.pink.mix(pal.white, 0.42).fade(a)),
                         (0.5, pal.pink.fade(a)),
                         (1.0, pal.pink_dark.fade(a)),
                     ];

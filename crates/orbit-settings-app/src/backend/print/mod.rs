@@ -3,6 +3,7 @@
 //! changes go through its helper `cups-pk-helper`, which asks for a
 //! password by polkit. Everything here blocks and runs on the worker.
 
+mod driver;
 mod ipp;
 
 use std::collections::HashMap;
@@ -53,8 +54,13 @@ pub struct PrintJob {
 /// A printer that could be set up.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
+    /// Where it is; a bare name or address stands for a printer on the
+    /// network that is still to be asked.
     pub uri: String,
     pub title: String,
+    /// What it says about itself, if it does.
+    pub model: String,
+    pub id: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -198,6 +204,10 @@ fn user() -> String {
     std::env::var("USER").unwrap_or_default()
 }
 
+fn no_permission() -> String {
+    tr("Die Berechtigung fehlt.").to_owned()
+}
+
 fn failed() -> String {
     tr("Der Druckdienst hat das abgelehnt.").to_owned()
 }
@@ -234,7 +244,7 @@ where
             let text = e.to_string();
             Err(
                 if text.contains("NotPrivileged") || text.contains("Denied") {
-                    tr("Die Berechtigung fehlt.").to_owned()
+                    no_permission()
                 } else {
                     failed()
                 },
@@ -253,10 +263,17 @@ fn found(devices: &HashMap<String, String>) -> Vec<Found> {
             if !uri.contains("://") {
                 return None;
             }
-            let info = devices.get(&format!("device-info:{n}"));
+            let about = |what: &str| {
+                let value = devices.get(&format!("device-{what}:{n}"));
+                value.cloned().unwrap_or_default()
+            };
             Some(Found {
-                title: info.filter(|i| !i.is_empty()).unwrap_or(uri).clone(),
+                title: Some(about("info"))
+                    .filter(|i| !i.is_empty())
+                    .unwrap_or_else(|| uri.clone()),
                 uri: uri.clone(),
+                model: about("make-and-model"),
+                id: about("id"),
             })
         })
         .collect();
@@ -302,22 +319,39 @@ fn queue_name(title: &str, taken: &[Printer]) -> String {
         .unwrap_or_else(|| base.to_owned())
 }
 
-/// Sets a printer up without a driver, the way every printer of the last
-/// ten years understands (IPP Everywhere, AirPrint).
-fn add(new: &Found) -> Result<(), String> {
-    let name = queue_name(&new.title, &load().printers);
-    helper(
-        "PrinterAdd",
-        &(
-            name.as_str(),
-            new.uri.as_str(),
-            "everywhere",
-            new.title.as_str(),
-            "",
-        ),
-    )?;
+/// Sets a printer up in the best way that works and tells its name.
+fn add(new: &Found) -> Result<String, String> {
+    let (ways, model) = driver::choose(new);
+    // An address is no name for a printer when it has one.
+    let bare = !new.uri.contains("://") && new.title == new.uri;
+    let title = if bare && !model.is_empty() {
+        model.as_str()
+    } else {
+        new.title.as_str()
+    };
+    let name = queue_name(title, &load().printers);
+    let mut result = Err(tr("Für diesen Drucker gibt es hier keinen Treiber.").to_owned());
+    for way in ways {
+        tracing::info!(driver = %way.driver, "setting a printer up");
+        result = helper(
+            "PrinterAdd",
+            &(
+                name.as_str(),
+                way.uri.as_str(),
+                way.driver.as_str(),
+                title,
+                "",
+            ),
+        );
+        // Without permission another driver changes nothing.
+        if result.is_ok() || result == Err(no_permission()) {
+            break;
+        }
+    }
+    result?;
     helper("PrinterSetEnabled", &(name.as_str(), true))?;
-    helper("PrinterSetAcceptJobs", &(name.as_str(), true, ""))
+    helper("PrinterSetAcceptJobs", &(name.as_str(), true, ""))?;
+    Ok(title.to_owned())
 }
 
 /// A page with a frame, the name of the printer and a row of greys.
@@ -394,7 +428,7 @@ pub fn run(order: Order, emit: &mut dyn FnMut(Result<Answer, String>)) {
             return;
         }
         Order::Add(new) => {
-            add(&new).map(|()| Some(tr!("„{name}“ ist eingerichtet.", name = new.title)))
+            add(&new).map(|title| Some(tr!("„{name}“ ist eingerichtet.", name = title)))
         }
         Order::Remove(name) => helper("PrinterDelete", &(name.as_str(),)).map(|()| None),
         Order::Default(name) => helper("PrinterSetDefault", &(name.as_str(),)).map(|()| None),

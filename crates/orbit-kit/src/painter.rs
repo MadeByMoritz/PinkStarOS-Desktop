@@ -323,8 +323,8 @@ impl<'a> Painter<'a> {
         let theme = self.theme();
         let pal = &theme.palette;
         let stops = [
-            (0.0, Rgba::rgb(0x3A, 0x3A, 0x44)),
-            (0.5, Rgba::rgb(0x1C, 0x1C, 0x22)),
+            (0.0, theme.shade(Rgba::rgb(0x3A, 0x3A, 0x44))),
+            (0.5, theme.shade(Rgba::rgb(0x1C, 0x1C, 0x22))),
             (1.0, pal.ink),
         ];
         self.round_rect(r, 0.0, Fill::Vertical(&stops));

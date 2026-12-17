@@ -10,7 +10,7 @@ mod tokens;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use orbit_kit::theme::Theme;
+use orbit_kit::theme::{Theme, Tone};
 
 use crate::{Context, Result};
 use spec::Spec;
@@ -30,12 +30,18 @@ const PAGES: [(&str, &[&str]); 5] = [
     ("kvantum/kvconfig.in", &["Kvantum/{name}.kvconfig"]),
 ];
 
-/// Writes the theme to `dist/themes/<name>/` and returns that directory.
+/// Writes the theme to `dist/themes/<name>/` and its black variant to
+/// `dist/themes/<name>-OLED/`; returns the first directory.
 pub fn build(root: &Path) -> Result<PathBuf> {
+    let spec = Spec::load(&root.join("assets/themes/tokens.toml"))?;
+    build_tone(root, &spec.in_tone(Tone::Oled), Tone::Oled)?;
+    build_tone(root, &spec, Tone::Classic)
+}
+
+fn build_tone(root: &Path, spec: &Spec, tone: Tone) -> Result<PathBuf> {
     let src = root.join("assets/themes");
-    let spec = Spec::load(&src.join("tokens.toml"))?;
-    let theme = Theme::default();
-    let tokens = tokens::collect(&theme, &spec);
+    let theme = Theme::in_tone(tone);
+    let tokens = tokens::collect(&theme, spec);
     let out = root.join("dist/themes").join(&spec.theme.name);
     if out.exists() {
         fs::remove_dir_all(&out).context(|| format!("cannot remove {}", out.display()))?;
@@ -73,8 +79,8 @@ pub fn build(root: &Path) -> Result<PathBuf> {
             write(&out.join(gtk).join("assets").join(&name), &rendered)?;
         }
     }
-    let svg = kvantum::svg(&theme, &spec)
-        .map_err(|e| crate::Error::new(format!("Kvantum image: {e}")))?;
+    let svg =
+        kvantum::svg(&theme, spec).map_err(|e| crate::Error::new(format!("Kvantum image: {e}")))?;
     write(&out.join(format!("Kvantum/{0}.svg", spec.theme.name)), &svg)?;
     println!("wrote {}", out.display());
     Ok(out)
@@ -114,6 +120,11 @@ mod tests {
             "Kvantum/PinkStarOS.svg",
         ] {
             let text = fs::read_to_string(out.join(file)).unwrap_or_default();
+            let oled = scratch
+                .join("dist/themes/PinkStarOS-OLED")
+                .join(file.replace("Kvantum/PinkStarOS.", "Kvantum/PinkStarOS-OLED."));
+            let black = fs::read_to_string(oled).unwrap_or_default();
+            assert!(!black.is_empty() && black != text, "{file}");
             assert!(!text.is_empty(), "{file}");
             assert!(!text.contains("{{"), "{file}");
         }

@@ -20,6 +20,7 @@ orbit-picker = { path = "../orbit-picker" }
 orbit-kit.workspace = true
 orbit-ipc.workspace = true
 orbit-i18n = { path = "../orbit-i18n" }
+orbit-look = { path = "../orbit-look" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-system = { path = "../orbit-system" }
 orbit-netd = { path = "../orbit-netd" }

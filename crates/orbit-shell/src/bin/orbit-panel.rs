@@ -14,7 +14,7 @@ use orbit_shell::model::start::StartModel;
 use orbit_shell::panel::Panel;
 use orbit_shell::setup::{panel_settings, Startup};
 use orbit_shell::surface::{SurfaceId, Surfaces};
-use orbit_shell::ui::common::shell_theme;
+use orbit_shell::ui::common::shine_through;
 use orbit_shell::wayland::{Host, Windows};
 use orbit_system::{Config, System};
 use orbit_xdg::{AppIndex, BaseDirs};
@@ -147,7 +147,7 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
     let (system, events) =
         System::start(config).map_err(|e| wayland::Error::EventLoop(e.to_string()))?;
     let system = Rc::new(system);
-    rt.set_theme(shell_theme(start.settings.animations));
+    orbit_look::follow(rt, shine_through)?;
     rt.stay_without_windows();
     let bridge = BridgeWriter::default();
     let terminal = orbit_xdg::launch::default_terminal(&start.env);

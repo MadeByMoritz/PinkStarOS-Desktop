@@ -192,9 +192,19 @@ impl Widget for Backdrop {
 
     fn layout(&mut self, cx: &mut Cx<'_>, rect: Rect) {
         let kids = cx.children();
-        let bar_h = if kids.len() > 1 { BAR_HEIGHT } else { 0.0 };
+        let mut bar_h = if kids.len() > 1 { BAR_HEIGHT } else { 0.0 };
         if let Some(&bar) = kids.get(1) {
             cx.place(bar, Rect::new(rect.x, rect.bottom() - bar_h, rect.w, bar_h));
+        }
+        // The keyboard on the screen stands on the bar.
+        if let Some(&keyboard) = kids.get(2).filter(|k| !cx.is_hidden(**k)) {
+            let s = cx.measure(keyboard, Size::new(rect.w, rect.h));
+            let x = rect.x + ((rect.w - s.w) / 2.0).max(0.0).round();
+            cx.place(
+                keyboard,
+                Rect::new(x, rect.bottom() - bar_h - s.h, s.w.min(rect.w), s.h),
+            );
+            bar_h += s.h;
         }
         if let Some(&card) = kids.first() {
             let s = cx.measure(card, Size::new(rect.w - 32.0, rect.h - bar_h));

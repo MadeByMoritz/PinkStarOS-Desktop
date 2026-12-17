@@ -48,6 +48,7 @@ fn main() -> ExitCode {
     // The window lives as long as the loop; the handle keeps it alive.
     let mut keep = None;
     let result = wayland::run(|rt| {
+        orbit_look::follow(rt, |t| t)?;
         let komet = Komet::open(rt, args, config, path)?;
         komet.borrow_mut().preload_fonts(rt);
         keep = Some(komet);

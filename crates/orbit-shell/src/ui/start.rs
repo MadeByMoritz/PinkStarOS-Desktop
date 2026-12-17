@@ -154,15 +154,15 @@ impl Widget for StartMenu {
             inner,
             rad - 1.0,
             Fill::Vertical(&[
-                (0.0, Rgba::rgb(0x26, 0x26, 0x2E)),
-                (1.0, Rgba::rgb(0x1C, 0x1C, 0x22)),
+                (0.0, theme.shade(Rgba::rgb(0x26, 0x26, 0x2E))),
+                (1.0, theme.shade(Rgba::rgb(0x1C, 0x1C, 0x22))),
             ]),
         );
         // The right column sits on a darker panel, split by an etched line.
         let body_y = f.y + HEADER_H;
         let body_h = f.h - HEADER_H - FOOTER_H;
         let rc = Rect::new(f.right() - RIGHT_W, body_y, RIGHT_W - 1.0, body_h);
-        p.fill_rect(rc, Rgba::rgb(0x16, 0x16, 0x1B));
+        p.fill_rect(rc, theme.shade(Rgba::rgb(0x16, 0x16, 0x1B)));
         p.etched_v(rc.x - 1.0, body_y, body_h);
     }
 
@@ -240,9 +240,9 @@ impl Widget for UserHeader {
         let rad = theme.metrics.radius_large;
         // Night red to ink, like a lit title bar, with the pink accent line.
         let stops = [
-            (0.0, Rgba::rgb(0x5A, 0x14, 0x30)),
-            (0.55, Rgba::rgb(0x3A, 0x08, 0x18)),
-            (1.0, Rgba::rgb(0x14, 0x06, 0x0C)),
+            (0.0, theme.shade(Rgba::rgb(0x5A, 0x14, 0x30))),
+            (0.55, theme.shade(Rgba::rgb(0x3A, 0x08, 0x18))),
+            (1.0, theme.shade(Rgba::rgb(0x14, 0x06, 0x0C))),
         ];
         let face = Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 1.0);
         if let Some(path) =
@@ -323,8 +323,8 @@ impl Widget for Footer {
         let rad = theme.metrics.radius_large - 1.0;
         let face = Rect::new(r.x + 1.0, r.y, r.w - 2.0, r.h - 1.0);
         let stops = [
-            (0.0, Rgba::rgb(0x34, 0x34, 0x3E)),
-            (1.0, Rgba::rgb(0x14, 0x14, 0x19)),
+            (0.0, theme.shade(Rgba::rgb(0x34, 0x34, 0x3E))),
+            (1.0, theme.shade(Rgba::rgb(0x14, 0x14, 0x19))),
         ];
         let mut pb = orbit_kit::tiny_skia::PathBuilder::new();
         let (x, y, w, h) = (face.x, face.y, face.w, face.h);

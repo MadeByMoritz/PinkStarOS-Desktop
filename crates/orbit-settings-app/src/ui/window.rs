@@ -28,7 +28,6 @@ use crate::backend::{Backend, Done, Job, Later};
 use crate::catalog::{self, Category, Hit};
 use crate::ui::form::Builder;
 use crate::ui::pages::{self, to_pixmap, Ctx, Effects, Page, Pictures};
-use crate::ui::theme::theme_for;
 use crate::ui::widgets::frame::{Either, Frame, SIDEBAR_WIDTH};
 use crate::ui::widgets::row::FormRow;
 use crate::ui::widgets::scroll::PageScroll;
@@ -135,7 +134,7 @@ impl Shell {
         if changed {
             self.backend.language_changed();
         }
-        let theme = theme_for(&desktop);
+        let theme = orbit_look::theme(&desktop);
         if *rt.theme() != theme {
             rt.set_theme(theme);
         }
@@ -671,7 +670,7 @@ pub fn open(
     orbit_i18n::set_language(
         language.unwrap_or_else(|| orbit_i18n::resolve_from_env(desktop.locale.language.as_str())),
     );
-    rt.set_theme(theme_for(&desktop));
+    rt.set_theme(orbit_look::theme(&desktop));
 
     let category = options.category;
     let mut ids = None;

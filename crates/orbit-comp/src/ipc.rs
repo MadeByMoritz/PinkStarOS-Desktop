@@ -36,6 +36,8 @@ struct Conn {
     awake: bool,
     /// Shows the desktop to others.
     presents: bool,
+    /// Keys it holds down.
+    keys: Vec<u32>,
     dead: bool,
 }
 
@@ -193,6 +195,7 @@ impl Comp {
                 subscribed: false,
                 awake: false,
                 presents: false,
+                keys: Vec::new(),
                 dead: false,
             },
         );
@@ -208,7 +211,10 @@ impl Comp {
                         conn.flush();
                     }
                     if conn.dead {
-                        comp.ipc.conns.remove(&id);
+                        let gone = comp.ipc.conns.remove(&id);
+                        for code in gone.map(|c| c.keys).unwrap_or_default() {
+                            let _ = comp.type_key(code, false);
+                        }
                         comp.remove_virtuals(id);
                         comp.update_presenting();
                         return Ok(PostAction::Remove);
@@ -334,6 +340,18 @@ impl Comp {
                     Err(e) => Response::error(e),
                 }
             }
+            Request::Key { code, pressed } => match self.type_key(code, pressed) {
+                Ok(()) => {
+                    if let Some(conn) = self.ipc.conns.get_mut(&id) {
+                        conn.keys.retain(|k| *k != code);
+                        if pressed {
+                            conn.keys.push(code);
+                        }
+                    }
+                    Response::ok(None)
+                }
+                Err(e) => Response::error(e),
+            },
             Request::InjectKey { combo } => match self.inject_combo(&combo) {
                 Ok(()) => Response::ok(None),
                 Err(e) => Response::error(e),

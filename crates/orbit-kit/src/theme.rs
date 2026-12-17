@@ -188,6 +188,53 @@ impl Default for Palette {
     }
 }
 
+impl Palette {
+    pub fn in_tone(tone: Tone) -> Self {
+        let mut p = Self::default();
+        if tone == Tone::Classic {
+            return p;
+        }
+        for surface in [
+            &mut p.window,
+            &mut p.chrome_top,
+            &mut p.chrome_bottom,
+            &mut p.panel,
+            &mut p.field,
+            &mut p.field_alt,
+            &mut p.bevel_light,
+            &mut p.bevel_dark,
+            &mut p.raised_top,
+            &mut p.raised_mid,
+            &mut p.raised_bottom,
+            &mut p.selection_inactive,
+            &mut p.hover,
+            &mut p.tooltip,
+        ] {
+            *surface = tone.shade(*surface);
+        }
+        // Dark outlines are lost on black.
+        p.ink = Rgba::rgb(0, 0, 0);
+        p.outline = Rgba::rgb(0x30, 0x30, 0x38);
+        p.field_alt = Rgba::rgb(0x0A, 0x0A, 0x0C);
+        p.hover = Rgba::rgb(0x16, 0x16, 0x1A);
+        if tone == Tone::Contrast {
+            p.field_alt = Rgba::rgb(0, 0, 0);
+            p.outline = Rgba::rgb(0xD8, 0xD8, 0xE0);
+            p.outline_hover = colors::WHITE;
+            p.bevel_light = Rgba::rgb(0x70, 0x70, 0x7C);
+            p.hover = Rgba::rgb(0x30, 0x30, 0x38);
+            p.selection_inactive = Rgba::rgb(0x50, 0x50, 0x5C);
+            p.text = colors::WHITE;
+            p.text_dim = Rgba::rgb(0xE4, 0xE4, 0xEC);
+            p.text_disabled = Rgba::rgb(0xA0, 0xA0, 0xAE);
+            p.glass_top = colors::WHITE;
+            p.glass_mid = colors::WHITE;
+            p.glass_bottom = p.outline;
+        }
+        p
+    }
+}
+
 /// Sizes in logical pixels, all on the 4 px grid except hairlines.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Metrics {
@@ -392,9 +439,48 @@ pub struct RowSelection {
     pub text_shadow: Option<Rgba>,
 }
 
+/// How dark the surfaces are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Tone {
+    /// Graphite.
+    #[default]
+    Classic,
+    /// Black, with hints of graphite: pixels of OLED screens stay dark.
+    Oled,
+    /// Black, with bright outlines.
+    Contrast,
+}
+
+impl Tone {
+    /// A colour of the graphite surfaces as this tone shows it. Greys up to
+    /// that of a window turn black, darker ones than the middle get darker,
+    /// and everything bright stays.
+    pub fn shade(self, c: Rgba) -> Rgba {
+        const BLACK: f32 = 30.0;
+        const BRIGHT: f32 = 144.0;
+        let light = f32::from(c.r.max(c.g).max(c.b));
+        if self == Tone::Classic || light >= BRIGHT {
+            return c;
+        }
+        let t = ((light - BLACK) / (BRIGHT - BLACK)).max(0.0);
+        let wanted = match self {
+            Tone::Contrast => 0.0,
+            _ => BRIGHT * t.powf(1.6),
+        };
+        let part = |v: u8| (f32::from(v) * wanted / light.max(1.0)).round() as u8;
+        Rgba {
+            r: part(c.r),
+            g: part(c.g),
+            b: part(c.b),
+            a: c.a,
+        }
+    }
+}
+
 /// The complete look of the kit.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Theme {
+    pub tone: Tone,
     pub palette: Palette,
     pub metrics: Metrics,
     pub fonts: Fonts,
@@ -426,6 +512,20 @@ impl std::fmt::Display for ThemeError {
 impl std::error::Error for ThemeError {}
 
 impl Theme {
+    /// The default theme in another tone.
+    pub fn in_tone(tone: Tone) -> Self {
+        Self {
+            tone,
+            palette: Palette::in_tone(tone),
+            ..Self::default()
+        }
+    }
+
+    /// A surface colour of the classic look in the tone of this theme.
+    pub fn shade(&self, classic: Rgba) -> Rgba {
+        self.tone.shade(classic)
+    }
+
     /// The default theme with overrides from a TOML document:
     ///
     /// ```toml
@@ -810,6 +910,21 @@ mod tests {
         assert_eq!(parse_color("#FF3D8"), None);
         assert_eq!(parse_color("#GG3D81"), None);
         assert_eq!(parse_color("#ÄÄ3D81"), None);
+    }
+
+    #[test]
+    fn oled_is_black_and_keeps_what_is_bright() {
+        let t = Theme::in_tone(Tone::Oled);
+        let d = Theme::default();
+        assert!(t.palette.window.r <= 4 && t.palette.field.r == 0);
+        assert_eq!(t.palette.text, d.palette.text);
+        assert_eq!(t.palette.pink, d.palette.pink);
+        assert!(t.palette.raised_top.r > t.palette.raised_mid.r);
+        assert!(t.palette.raised_top.r < d.palette.raised_top.r);
+        // Greys keep their order.
+        let grey = |v| t.shade(Rgba::rgb(v, v, v)).r;
+        assert!((1..=255u8).all(|v| grey(v) >= grey(v - 1)));
+        assert_eq!(d.shade(Rgba::rgb(9, 8, 7)), Rgba::rgb(9, 8, 7));
     }
 
     #[test]

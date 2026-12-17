@@ -5,11 +5,16 @@
 
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
+use std::net::TcpStream;
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
 const SOCKET: &str = "/run/cups/cups.sock";
 const TIMEOUT: Duration = Duration::from_secs(15);
+/// A printer answers at once or not at all.
+const PRINTER_TIMEOUT: Duration = Duration::from_secs(4);
+/// More than any honest answer has; the list of drivers is the longest.
+const LARGEST: usize = 32 << 20;
 
 const OPERATION: u8 = 0x01;
 const END: u8 = 0x03;
@@ -17,6 +22,8 @@ const FIRST_VALUE: u8 = 0x10;
 const INTEGER: u8 = 0x21;
 const BOOLEAN: u8 = 0x22;
 const ENUM: u8 = 0x23;
+const TEXT_WITH_LANGUAGE: u8 = 0x35;
+const NAME_WITH_LANGUAGE: u8 = 0x36;
 const NAME: u8 = 0x42;
 const KEYWORD: u8 = 0x44;
 const URI: u8 = 0x45;
@@ -42,6 +49,17 @@ pub fn text(group: &Group, name: &str) -> String {
     }
 }
 
+/// All values of `name` as texts.
+pub fn texts(group: &Group, name: &str) -> Vec<String> {
+    let values = group.get(name).into_iter().flatten();
+    values
+        .filter_map(|v| match v {
+            Value::Text(t) => Some(t.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 pub fn number(group: &Group, name: &str) -> Option<i32> {
     match group.get(name).and_then(|v| v.first()) {
         Some(Value::Number(n)) => Some(*n),
@@ -57,7 +75,12 @@ pub struct Request {
 impl Request {
     /// A request for `operation`; texts of the answer come in English.
     pub fn new(operation: u16) -> Self {
-        let mut bytes = vec![2, 0];
+        Self::version(operation, [2, 0])
+    }
+
+    /// The same in an older version of the protocol.
+    pub fn version(operation: u16, version: [u8; 2]) -> Self {
+        let mut bytes = version.to_vec();
         bytes.extend(operation.to_be_bytes());
         bytes.extend(1u32.to_be_bytes());
         bytes.push(OPERATION);
@@ -120,6 +143,15 @@ impl Answer {
     }
 }
 
+/// The text of a value that names its language: two lengths with what they
+/// count.
+fn without_language(raw: &[u8]) -> Option<&[u8]> {
+    let (length, rest) = raw.split_first_chunk::<2>()?;
+    let rest = rest.get(usize::from(u16::from_be_bytes(*length))..)?;
+    let (length, rest) = rest.split_first_chunk::<2>()?;
+    rest.get(..usize::from(u16::from_be_bytes(*length)))
+}
+
 fn parse(bytes: &[u8]) -> Option<Answer> {
     let mut at = 8;
     let take = |at: &mut usize, n: usize| -> Option<&[u8]> {
@@ -161,6 +193,10 @@ fn parse(bytes: &[u8]) -> Option<Answer> {
         let value = match (tag, raw) {
             (INTEGER | ENUM, [a, b, c, d]) => Value::Number(i32::from_be_bytes([*a, *b, *c, *d])),
             (BOOLEAN, [b]) => Value::Bool(*b != 0),
+            // A text with its language in front.
+            (TEXT_WITH_LANGUAGE | NAME_WITH_LANGUAGE, raw) => {
+                Value::Text(String::from_utf8_lossy(without_language(raw)?).into_owned())
+            }
             // Names and texts; structures nobody asks for end up here, too.
             _ => Value::Text(String::from_utf8_lossy(raw).into_owned()),
         };
@@ -205,19 +241,51 @@ fn body(mut answer: &[u8]) -> Option<Vec<u8>> {
 
 /// Sends `request` with `document` to the print service.
 pub fn send(path: &str, request: Request, document: &[u8]) -> io::Result<Answer> {
-    let mut stream = UnixStream::connect(SOCKET)?;
+    let stream = UnixStream::connect(SOCKET)?;
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
-    let message = request.finish(document);
+    exchange(stream, "localhost", path, &request.finish(document))
+}
+
+/// Sends `request` to a printer itself.
+pub fn send_over(
+    stream: TcpStream,
+    host: &str,
+    path: &str,
+    request: Request,
+) -> io::Result<Answer> {
+    stream.set_read_timeout(Some(PRINTER_TIMEOUT))?;
+    stream.set_write_timeout(Some(PRINTER_TIMEOUT))?;
+    exchange(stream, host, path, &request.finish(b""))
+}
+
+fn exchange(
+    mut stream: impl Read + Write,
+    host: &str,
+    path: &str,
+    message: &[u8],
+) -> io::Result<Answer> {
     let head = format!(
-        "POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/ipp\r\n\
+        "POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/ipp\r\n\
          Content-Length: {}\r\nConnection: close\r\n\r\n",
         message.len()
     );
     stream.write_all(head.as_bytes())?;
-    stream.write_all(&message)?;
+    stream.write_all(message)?;
     let mut answer = Vec::new();
-    stream.read_to_end(&mut answer)?;
+    let mut part = [0u8; 4096];
+    loop {
+        match stream.read(&mut part) {
+            Ok(0) => break,
+            Ok(n) => answer.extend(&part[..n]),
+            // Old printers forget to hang up after a whole answer.
+            Err(_) if !answer.is_empty() => break,
+            Err(e) => return Err(e),
+        }
+        if answer.len() > LARGEST {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+    }
     body(&answer)
         .and_then(|b| parse(&b))
         .ok_or_else(|| io::ErrorKind::InvalidData.into())
@@ -261,6 +329,15 @@ mod tests {
         assert_eq!(text(&answer.groups[0], "printer-name"), "Buero");
         assert_eq!(number(&answer.groups[0], "printer-state"), Some(3));
         assert_eq!(answer.groups[0]["printer-state-reasons"].len(), 2);
+    }
+
+    #[test]
+    fn texts_lose_their_language() {
+        assert_eq!(
+            without_language(b"\0\x05en-us\0\x05Laser"),
+            Some(&b"Laser"[..])
+        );
+        assert_eq!(without_language(b"\0\x09en"), None);
     }
 
     #[test]

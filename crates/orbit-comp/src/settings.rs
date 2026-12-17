@@ -14,6 +14,7 @@ use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use tracing::{info, warn};
 
+use crate::deco::theme::Look;
 use crate::state::Comp;
 
 pub struct Settings {
@@ -138,6 +139,8 @@ impl Comp {
         if let Err(e) = handle.set_xkb_config(self, xkb) {
             warn!(%layout, %variant, "keyboard layout rejected, keeping the old one: {e:?}");
         }
+        self.start_num_lock();
+        self.tell_layout();
         handle.change_repeat_info(keyboard.repeat_rate as i32, keyboard.repeat_delay as i32);
         info!(%layout, %variant, rate = keyboard.repeat_rate, delay = keyboard.repeat_delay, "keyboard settings applied");
     }
@@ -166,9 +169,15 @@ impl Comp {
                     // Running animations end within 200 ms by themselves;
                     // the flag only decides about new ones.
                     let old_idle = self.settings.desktop.idle.clone();
+                    let old_look = Look::of(&self.settings.desktop);
+                    let old_access = self.settings.desktop.accessibility.clone();
                     self.settings.desktop = load(&self.settings.store);
                     self.refresh_xsettings();
                     self.follow_night();
+                    self.follow_access(&old_access);
+                    if old_look != Look::of(&self.settings.desktop) {
+                        self.relayout_all();
+                    }
                     if old_idle != self.settings.desktop.idle {
                         self.idle_settings_changed();
                     }

@@ -1620,6 +1620,11 @@ impl Cx<'_> {
     }
 
     /// Show or hide a child (pages of a tab view).
+    /// Whether a child takes no place right now.
+    pub fn is_hidden(&self, child: WidgetId) -> bool {
+        self.core.node(child).is_none_or(|n| n.props.hidden)
+    }
+
     pub fn set_hidden(&mut self, child: WidgetId, hidden: bool) {
         let changed = self.core.node_mut(child).is_some_and(|n| {
             let changed = n.props.hidden != hidden;

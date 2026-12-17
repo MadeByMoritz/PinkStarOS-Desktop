@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use orbit_i18n::tr;
 use orbit_kit::widgets::{
-    Button, Column, ComboBox, Label, LabelStyle, ListView, Slider, TextField, VecModel, VecRow,
+    Button, Column, ComboBox, Label, LabelStyle, ListView, Slider, Switch, TextField, VecModel,
+    VecRow,
 };
 use orbit_kit::{Action, ActionKind, App, WidgetId};
 use orbit_settings::{InputSettings, Keyboard as KeyboardSettings};
@@ -122,6 +123,8 @@ pub struct Keyboard {
     variants: Vec<String>,
     add_choice: Option<WidgetId>,
     add: Option<WidgetId>,
+    per_window: Option<WidgetId>,
+    num_lock: Option<WidgetId>,
     delay: Option<WidgetId>,
     delay_label: Option<WidgetId>,
     rate: Option<WidgetId>,
@@ -285,7 +288,10 @@ impl Keyboard {
         let line = b.line(row);
         self.first = Some(b.add(line, Button::new(tr("Als erste verwenden"))));
         self.remove = Some(b.add(line, Button::new(tr("Entfernen"))));
-        b.hint(row, tr("Die erste Belegung gilt nach der Anmeldung."));
+        b.hint(
+            row,
+            tr("Die erste Belegung gilt nach der Anmeldung. Super und Leertaste wechseln sie."),
+        );
 
         let row = b.row(s, "kb.variant");
         let variant = b.add(row, ComboBox::new(&[tr("Standard")]).width(WIDE));
@@ -305,6 +311,14 @@ impl Keyboard {
             .unwrap_or(0);
         self.add_choice = Some(b.add(line, ComboBox::new(&names).selected(de).width(WIDE)));
         self.add = Some(b.add(line, Button::new(tr("Hinzufügen"))));
+        let row = b.row(s, "kb.per_window");
+        self.per_window = Some(b.add(row, Switch::new("").on(k.layout_per_window)));
+        b.hint(
+            row,
+            tr("Beim Wechsel des Fensters kommt die Belegung zurück, die dort galt."),
+        );
+        let row = b.row(s, "kb.numlock");
+        self.num_lock = Some(b.add(row, Switch::new("").on(k.num_lock)));
         self.show_layouts(b.app, k, 0);
     }
 
@@ -552,6 +566,12 @@ impl Page for Keyboard {
                 if !added {
                     cx.note(tr("Diese Belegung steht schon in der Liste."));
                 }
+            }
+            ActionKind::Toggled(on) if src == self.per_window => {
+                cx.save::<InputSettings>(|s| s.keyboard.layout_per_window = *on);
+            }
+            ActionKind::Toggled(on) if src == self.num_lock => {
+                cx.save::<InputSettings>(|s| s.keyboard.num_lock = *on);
             }
             ActionKind::ValueChanged(v) if src == self.delay => {
                 let v = v.round() as u32;

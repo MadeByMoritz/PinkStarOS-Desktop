@@ -68,3 +68,6 @@
 "--socket braucht einen Pfad" = "--socket needs a path"
 "Anmeldedienst: {grund}" = "login service: {grund}"
 "erstes Bild {bild} ms, Speicher {speicher} MiB" = "first frame {bild} ms, memory {speicher} MiB"
+"Eine neue Meldung" = "One new notification"
+"{n} neue Meldungen" = "{n} new notifications"
+"Bildschirmtastatur" = "On-screen keyboard"

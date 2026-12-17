@@ -1,0 +1,18 @@
+[package]
+name = "orbit-look"
+description = "How the programs of Orbit look: the kit theme with accent colour, font size, contrast and animations of the settings, followed while they run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-kit.workspace = true
+orbit-settings = { path = "../orbit-settings" }
+tracing.workspace = true
+
+[lints]
+workspace = true

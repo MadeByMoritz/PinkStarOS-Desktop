@@ -284,6 +284,7 @@ mod tests {
             vec![Change {
                 file: "desktop.toml".into(),
                 sections: vec![
+                    "accessibility".into(),
                     "appearance".into(),
                     "default-apps".into(),
                     "drives".into(),
@@ -291,7 +292,8 @@ mod tests {
                     "locale".into(),
                     "night".into(),
                     "notifications".into(),
-                    "panel".into()
+                    "panel".into(),
+                    "sounds".into()
                 ],
             }]
         );
@@ -313,7 +315,7 @@ mod tests {
         // Removing a file means defaults for all its sections.
         std::fs::remove_file(store.path::<DesktopSettings>()).unwrap();
         let changes = wait(&mut watcher, Duration::from_secs(3));
-        assert_eq!(changes[0].sections.len(), 8);
+        assert_eq!(changes[0].sections.len(), 10);
     }
 
     #[test]

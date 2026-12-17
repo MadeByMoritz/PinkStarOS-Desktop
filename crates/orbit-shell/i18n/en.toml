@@ -169,8 +169,6 @@
 "Erlauben" = "Allow"
 "Code" = "Code"
 "Ablehnen" = "Reject"
-"Erste Belegung" = "First layout"
-"Belegungen werden in den Einstellungen festgelegt." = "Layouts are chosen in the settings."
 "Nicht stören" = "Do not disturb"
 "Keine Benachrichtigungen." = "No notifications."
 "und {n} weitere" = "and {n} more"
@@ -204,3 +202,4 @@
 "Displays werden gesucht …" = "Looking for displays …"
 "Weitere Symbole" = "More icons"
 "Als zweiter Bildschirm" = "As a second screen"
+"Super und Leertaste wechseln ebenfalls die Belegung." = "Super and Space switch the layout, too."

@@ -331,7 +331,7 @@ where
     R::TextureId: Send + Clone + 'static,
 {
     use crate::perf::{Part, Scope};
-    if let Some(fit) = comp.mirror_fit(output) {
+    if let Some(fit) = comp.mirror_fit(output).or_else(|| comp.zoom_fit(output)) {
         let elements = {
             let _scope = Scope::new(Part::Build);
             render::mirror_elements(comp, renderer, &fit, true)

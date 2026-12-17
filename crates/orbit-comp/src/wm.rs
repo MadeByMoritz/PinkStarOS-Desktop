@@ -252,6 +252,7 @@ impl Comp {
             info.shown_size = Some((committed.w, committed.h));
             let (shown_frame, shown_client) = info.display(p.rect, p.mode);
             if ssd {
+                let look = crate::deco::theme::Look::of(&self.settings.desktop);
                 let icon_px =
                     (f64::from(crate::deco::theme::metrics::ICON_SIZE) * scale).round() as u32;
                 let icon = self.icons.get(&info.app_id, icon_px);
@@ -264,6 +265,7 @@ impl Comp {
                         icon,
                         active,
                         maximized: p.mode == Mode::Maximized,
+                        look,
                     },
                 );
             }
@@ -618,6 +620,7 @@ impl Comp {
         any |= self.background.is_fading(output);
         self.closing.retain(|c| !c.anim.finished());
         any |= self.closing.iter().any(|c| c.output == output);
+        any |= self.flash_light().is_some();
         any
     }
 
@@ -751,6 +754,7 @@ impl Comp {
         }
         self.focused = id;
         self.apply_keyboard_focus();
+        self.layout_follows(previous, id);
         outputs.dedup();
         for o in outputs {
             self.relayout(&o);
@@ -1111,6 +1115,9 @@ impl Comp {
                 | Action::Lock
                 | Action::Logout
                 | Action::ScreenOff
+                | Action::Zoom(_)
+                | Action::Flash
+                | Action::Layout(_)
                 | Action::StopSharing
                 | Action::Emit(_)
                 | Action::ReloadConfig
@@ -1253,6 +1260,15 @@ impl Comp {
             }
             Action::Logout => {
                 self.begin_logout();
+                Ok(())
+            }
+            Action::Layout(step) => self.switch_layout(*step),
+            Action::Flash => {
+                self.flash();
+                Ok(())
+            }
+            Action::Zoom(step) => {
+                self.step_zoom(*step);
                 Ok(())
             }
             Action::ScreenOff => {
@@ -1603,6 +1619,7 @@ impl Comp {
             wayland_display: self.socket_name.clone(),
             xwayland_display: self.x_display,
             sharing: self.sharing(),
+            keyboard_layout: self.layout_told(),
         }
     }
 }

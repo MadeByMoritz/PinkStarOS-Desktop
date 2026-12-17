@@ -1266,6 +1266,7 @@ dependencies = [
  "cosmic-text",
  "orbit-i18n",
  "orbit-kit",
+ "orbit-look",
  "orbit-settings",
  "orbit-term",
  "orbit-xdg",
@@ -1645,6 +1646,7 @@ dependencies = [
  "num-traits",
  "orbit-i18n",
  "orbit-kit",
+ "orbit-look",
  "orbit-settings",
  "orbit-xdg",
  "serde",
@@ -1710,6 +1712,7 @@ dependencies = [
  "orbit-i18n",
  "orbit-ipc",
  "orbit-kit",
+ "orbit-look",
  "orbit-portal",
  "orbit-screencast",
  "orbit-settings",
@@ -1743,6 +1746,7 @@ dependencies = [
  "orbit-files",
  "orbit-i18n",
  "orbit-kit",
+ "orbit-look",
  "orbit-settings",
  "orbit-xdg",
  "png",
@@ -1795,6 +1799,7 @@ dependencies = [
  "orbit-files",
  "orbit-i18n",
  "orbit-kit",
+ "orbit-look",
  "orbit-picker",
  "orbit-settings",
  "orbit-xdg",
@@ -1838,12 +1843,23 @@ dependencies = [
  "orbit-i18n",
  "orbit-ipc",
  "orbit-kit",
+ "orbit-look",
+ "orbit-osk",
  "orbit-settings",
  "orbit-shell",
  "orbit-system",
  "tracing",
  "tracing-journald",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-look"
+version = "0.1.0"
+dependencies = [
+ "orbit-kit",
+ "orbit-settings",
+ "tracing",
 ]
 
 [[package]]
@@ -1858,6 +1874,20 @@ dependencies = [
  "tracing-subscriber",
  "zbus",
  "zruntime",
+]
+
+[[package]]
+name = "orbit-osk"
+version = "0.1.0"
+dependencies = [
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-kit",
+ "orbit-look",
+ "orbit-settings",
+ "tracing",
+ "tracing-subscriber",
+ "xkbcommon 0.9.0",
 ]
 
 [[package]]
@@ -1890,6 +1920,7 @@ dependencies = [
  "orbit-i18n",
  "orbit-kit",
  "orbit-lock",
+ "orbit-look",
  "orbit-polkit",
  "orbit-settings",
  "orbit-shell",
@@ -1911,6 +1942,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "tempfile",
+ "toml",
  "tracing",
  "zbus",
  "zruntime",
@@ -1972,6 +2004,7 @@ dependencies = [
  "orbit-i18n",
  "orbit-ipc",
  "orbit-kit",
+ "orbit-look",
  "orbit-netd",
  "orbit-picker",
  "orbit-settings",
@@ -1998,6 +2031,7 @@ dependencies = [
  "orbit-i18n",
  "orbit-ipc",
  "orbit-kit",
+ "orbit-look",
  "orbit-session",
  "orbit-settings",
  "orbit-system",
@@ -2021,6 +2055,7 @@ dependencies = [
  "orbit-i18n",
  "orbit-ipc",
  "orbit-kit",
+ "orbit-look",
  "orbit-settings",
  "orbit-xdg",
  "rustix 1.1.6",

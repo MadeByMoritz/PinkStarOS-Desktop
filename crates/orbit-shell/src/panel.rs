@@ -140,6 +140,8 @@ enum Cmd {
     CastTo(Display),
     CastStop,
     StopSharing,
+    /// Take this keyboard layout.
+    Layout(usize),
     Wifi {
         device: String,
         ap: String,
@@ -361,6 +363,8 @@ pub struct Panel {
     tray_drag: bool,
     /// Screens and windows programs watch live.
     sharing: Vec<Shared>,
+    /// The active keyboard layout.
+    layout: usize,
     cast: Cast,
     /// Screens by name.
     outputs: Vec<String>,
@@ -475,6 +479,7 @@ impl Panel {
             tray: TrayState::default(),
             tray_drag: false,
             sharing: Vec::new(),
+            layout: 0,
             cast: Cast::default(),
             outputs: Vec::new(),
             notes: Summary::default(),
@@ -695,7 +700,9 @@ impl Panel {
             PopupKind::Bluetooth => status::bluetooth(&self.bluetooth),
             PopupKind::Volume => status::volume(&self.audio),
             PopupKind::Battery => status::battery(&self.power),
-            PopupKind::Layout => status::keyboard_layout(&self.settings.keyboard_layouts, 0),
+            PopupKind::Layout => {
+                status::keyboard_layout(&self.settings.keyboard_layouts, self.layout)
+            }
             PopupKind::Bell => Some(status::bell(
                 self.notes.history.len(),
                 self.notes.do_not_disturb,
@@ -938,18 +945,9 @@ impl Panel {
         let clock_changed = settings.clock_24h != self.settings.clock_24h
             || settings.clock_seconds != self.settings.clock_seconds
             || settings.clock_date != self.settings.clock_date;
-        let anim = settings.animations != self.settings.animations;
         self.settings = settings;
         self.choose_terminal();
         self.apply_bar_options(s);
-        if anim {
-            let theme = crate::ui::common::shell_theme(self.settings.animations);
-            for id in [SurfaceId::Panel, SurfaceId::StartMenu] {
-                if let Some(app) = s.app(id) {
-                    app.set_theme(theme.clone());
-                }
-            }
-        }
         if clock_changed {
             self.refresh_clock(s, Instant::now());
         }
@@ -961,10 +959,24 @@ impl Panel {
 
     pub fn set_compositor_state(&mut self, s: &mut dyn Surfaces, state: orbit_ipc::StateData) {
         let sharing = state.sharing.clone();
+        let layout = state.keyboard_layout;
         self.outputs = state.outputs.iter().map(|o| o.name.clone()).collect();
         self.tasks.set_state(state);
         self.refresh_tasks(s);
         self.set_sharing(s, sharing);
+        self.set_layout(s, layout);
+    }
+
+    fn set_layout(&mut self, s: &mut dyn Surfaces, layout: u32) {
+        let layout = layout as usize;
+        if layout == self.layout {
+            return;
+        }
+        self.layout = layout;
+        if self.popup_kind() == Some(PopupKind::Layout) {
+            self.update_popup(s);
+        }
+        self.refresh_status(s);
     }
 
     fn set_sharing(&mut self, s: &mut dyn Surfaces, sharing: Vec<Shared>) {
@@ -993,6 +1005,10 @@ impl Panel {
         }
         if let orbit_ipc::Event::Sharing { sharing } = event {
             self.set_sharing(s, sharing.clone());
+            return;
+        }
+        if let orbit_ipc::Event::KeyboardLayout { active } = event {
+            self.set_layout(s, *active);
             return;
         }
         match event {
@@ -1962,7 +1978,7 @@ impl Panel {
             PopupKind::Volume => self.fill_volume(app, content, &mut filled),
             PopupKind::Battery => self.fill_battery(app, content, &mut filled),
             PopupKind::Bluetooth => self.fill_bluetooth(app, content, &mut filled.cmds),
-            PopupKind::Layout => self.fill_layout(app, content),
+            PopupKind::Layout => self.fill_layout(app, content, &mut filled.cmds),
             PopupKind::Bell => self.fill_bell(app, content, &mut filled.cmds),
             PopupKind::Clock => self.fill_clock(app, content, &mut filled.cmds),
             PopupKind::Tray => {
@@ -2614,20 +2630,20 @@ impl Panel {
         cmds.insert(stop, Cmd::StopSharing);
     }
 
-    fn fill_layout(&self, app: &mut App, content: WidgetId) {
+    fn fill_layout(&self, app: &mut App, content: WidgetId, cmds: &mut HashMap<WidgetId, Cmd>) {
         for (i, l) in self.settings.keyboard_layouts.iter().enumerate() {
-            app.add_child(
+            let row = app.add_child(
                 content,
                 ListRow::new(RowStyle::Entry, &l.to_uppercase())
                     .icon(IconRef::named("input-keyboard"))
-                    .subtitle(if i == 0 { tr("Erste Belegung") } else { "" })
-                    .current(i == 0),
+                    .current(i == self.layout),
             );
+            cmds.insert(row, Cmd::Layout(i));
         }
         Self::dim(
             app,
             content,
-            tr("Belegungen werden in den Einstellungen festgelegt."),
+            tr("Super und Leertaste wechseln ebenfalls die Belegung."),
         );
     }
 
@@ -2713,6 +2729,13 @@ impl Panel {
             (Cmd::StopSharing, ActionKind::Clicked) => {
                 self.backend
                     .compositor(&orbit_ipc::Action::StopSharing.to_string());
+            }
+            (Cmd::Layout(i), ActionKind::Clicked) => {
+                if let Ok(n) = u8::try_from(i + 1) {
+                    let step = orbit_ipc::LayoutStep::To(n);
+                    self.backend
+                        .compositor(&orbit_ipc::Action::Layout(step).to_string());
+                }
             }
             (Cmd::Scan(device), ActionKind::Clicked) => {
                 self.backend.system(SystemCommand::ScanWifi { device });

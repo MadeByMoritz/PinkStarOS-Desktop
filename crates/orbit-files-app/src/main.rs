@@ -34,7 +34,10 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let files = Files::new(opts);
-    let result = wayland::run(|rt| files.borrow_mut().install(rt));
+    let result = wayland::run(|rt| {
+        orbit_look::follow(rt, |t| t)?;
+        files.borrow_mut().install(rt)
+    });
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

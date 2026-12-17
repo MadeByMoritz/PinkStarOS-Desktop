@@ -56,6 +56,7 @@ impl Compat {
         XdgDialogState::new::<Comp>(dh);
         XdgToplevelTagManager::new::<Comp>(dh);
         PointerWarpManager::new::<Comp>(dh);
+        smithay::wayland::xdg_system_bell::XdgSystemBellState::new::<Comp>(dh);
         XWaylandKeyboardGrabState::new::<Comp>(dh);
         SecurityContextState::new::<Comp, _>(dh, crate::capture::trusted);
         Self {
@@ -246,6 +247,12 @@ impl XWaylandKeyboardGrabHandler for Comp {
         }
         let id = self.window_for_surface(surface)?;
         KeyboardFocus::of_window(&self.windows.get(&id)?.window)
+    }
+}
+
+impl smithay::wayland::xdg_system_bell::XdgSystemBellHandler for Comp {
+    fn ring(&mut self, _surface: Option<WlSurface>) {
+        self.bell();
     }
 }
 

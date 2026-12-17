@@ -16,7 +16,6 @@ use std::time::Duration;
 
 use orbit_auth::protocol::{Reply, Request, DEFAULT_SOCKET, SOCKET_ENV};
 use orbit_i18n::tr;
-use orbit_kit::theme::Theme;
 use orbit_kit::wayland::{self, Repeat, Runtime};
 use orbit_lock::flow::{Command, Flow, Mode, User};
 use orbit_lock::greeter::{Connection, Replies};
@@ -186,12 +185,10 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
         tracing::warn!("the login service runs in test mode");
     }
     let store = Store::from_env();
-    let mut theme = Theme::default();
     let desktop = store.load::<DesktopSettings>().value;
     let layouts = store.load::<InputSettings>().value.keyboard.layouts;
     orbit_lock::messages::init(&desktop, &layouts);
-    theme.animation.enabled = desktop.appearance.animations;
-    rt.set_theme(theme);
+    rt.set_theme(orbit_look::theme(&desktop));
     let users = login_tiles(welcome.users);
     let pictures: Vec<(usize, PathBuf)> = users
         .iter()
@@ -203,6 +200,7 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
         .as_ref()
         .and_then(|d| welcome.sessions.iter().position(|s| &s.id == d));
     let spec = Spec {
+        screen_keyboard: desktop.accessibility.screen_keyboard,
         sessions: welcome
             .sessions
             .into_iter()

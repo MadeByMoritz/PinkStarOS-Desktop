@@ -93,6 +93,7 @@ fn main() -> ExitCode {
     let mut service = None;
     let shown = wayland::run(|rt| {
         rt.stay_without_windows();
+        orbit_look::follow(rt, |t| t)?;
         chooser::install(rt)?;
         rt.add_fd(events, move |rt, events| {
             // The service outlives changes of the settings.

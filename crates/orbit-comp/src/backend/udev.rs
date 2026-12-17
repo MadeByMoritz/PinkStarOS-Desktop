@@ -134,8 +134,12 @@ impl UdevData {
     }
 
     /// Loads colour tables into every screen that can take them; `tables`
-    /// makes them for a number of steps.
-    pub fn set_colours(&mut self, tables: impl Fn(usize) -> [Vec<u16>; 3]) {
+    /// makes them for a number of steps. `matrix` mixes the colours before.
+    pub fn set_colours(
+        &mut self,
+        tables: impl Fn(usize) -> [Vec<u16>; 3],
+        matrix: Option<[[f64; 3]; 3]>,
+    ) {
         use smithay::reexports::drm::control::Device as _;
         let Some(gpu) = &self.gpu else {
             return;
@@ -150,6 +154,17 @@ impl UdevData {
             if let Err(e) = device.set_gamma(*crtc, &r, &g, &b) {
                 warn!(output = %surface.output.name(), "colours not set: {e}");
             }
+            if let Err(e) = set_matrix(device, *crtc, matrix) {
+                debug!(output = %surface.output.name(), "colour matrix not set: {e}");
+            }
+        }
+    }
+
+    pub fn show_leds(&mut self, leds: smithay::input::keyboard::LedState) {
+        for device in &mut self.input_devices {
+            if device.has_capability(DeviceCapability::Keyboard) {
+                device.led_update(leds.into());
+            }
         }
     }
 
@@ -158,6 +173,45 @@ impl UdevData {
             super::devices::configure(device, settings);
         }
     }
+}
+
+/// A number the way the kernel wants it in a colour matrix: sign and size,
+/// 32 bits behind the point.
+fn fixed(v: f64) -> u64 {
+    let size = (v.abs() * 2f64.powi(32)).round() as u64;
+    if v < 0.0 {
+        size | 1 << 63
+    } else {
+        size
+    }
+}
+
+/// Gives a screen its colour matrix; `None` takes it away.
+fn set_matrix(
+    device: &smithay::backend::drm::DrmDevice,
+    crtc: crtc::Handle,
+    matrix: Option<[[f64; 3]; 3]>,
+) -> std::io::Result<()> {
+    use smithay::reexports::drm::control::{property, Device as _};
+    let known = device.get_properties(crtc)?;
+    let Some(ctm) = known.iter().map(|(id, _)| *id).find(|id| {
+        device
+            .get_property(*id)
+            .is_ok_and(|p| p.name().to_bytes() == b"CTM")
+    }) else {
+        return Ok(());
+    };
+    let value = match matrix {
+        None => 0,
+        Some(rows) => {
+            let numbers: [u64; 9] = std::array::from_fn(|i| fixed(rows[i / 3][i % 3]));
+            match device.create_property_blob(&numbers)? {
+                property::Value::Blob(id) => id,
+                _ => 0,
+            }
+        }
+    };
+    device.set_property(crtc, ctm, value)
 }
 
 /// Second step of the start-up, run once the compositor state exists.
@@ -210,6 +264,7 @@ pub fn init(event_loop: &mut EventLoop<'static, Comp>) -> Result<(Backend, Finis
                     }
                     if device.has_capability(DeviceCapability::Keyboard) {
                         debug!(name = %device.name(), "keyboard added");
+                        device.led_update(comp.typing.leds.into());
                     }
                 } else if let InputEvent::DeviceRemoved { device } = &event {
                     if let Backend::Udev(data) = &mut comp.backend {
@@ -719,7 +774,7 @@ where
         .and_then(|ws| ws.active().fullscreen_window())
         .is_some()
         && !comp.lock.is_locked();
-    let mirror = comp.mirror_fit(output);
+    let mirror = comp.mirror_fit(output).or_else(|| comp.zoom_fit(output));
     let mut elements: Vec<OutputElement<R>> = Vec::new();
     let mut mirrored: Vec<render::MirrorElement<R>> = Vec::new();
     {

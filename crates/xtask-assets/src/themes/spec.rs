@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use orbit_kit::theme::{parse_color, Rgba};
+use orbit_kit::theme::{parse_color, Rgba, Tone};
 use serde::Deserialize;
 
 use crate::{Context, Error, Result};
@@ -65,6 +65,25 @@ impl Spec {
         let text =
             std::fs::read_to_string(path).context(|| format!("cannot read {}", path.display()))?;
         Self::parse(&text).map_err(|e| Error::new(format!("{}: {e}", path.display())))
+    }
+
+    /// The same for another tone of the kit, under a name of its own.
+    pub fn in_tone(&self, tone: Tone) -> Self {
+        let mut spec = self.clone();
+        spec.theme.name.push_str("-OLED");
+        let t = &mut spec.titlebar;
+        for value in [
+            &mut t.top,
+            &mut t.mid,
+            &mut t.bottom,
+            &mut t.button_top,
+            &mut t.button_mid,
+            &mut t.button_bottom,
+        ] {
+            let c = tone.shade(color(value));
+            *value = format!("#{:02X}{:02X}{:02X}", c.r, c.g, c.b);
+        }
+        spec
     }
 
     pub fn parse(text: &str) -> Result<Self> {

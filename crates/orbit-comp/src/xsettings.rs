@@ -17,6 +17,7 @@
 
 use std::os::fd::AsFd;
 
+use orbit_settings::ThemeChoice;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, Mode, PostAction};
 use tracing::{debug, info, warn};
@@ -38,10 +39,12 @@ pub enum Value {
 
 /// The settings to publish, in a stable order.
 pub fn settings(
+    theme: ThemeChoice,
     cursor_theme: &str,
     cursor_size: u32,
     animations: bool,
     scale: f64,
+    font_scale: f64,
 ) -> Vec<(String, Value)> {
     let s = |v: &str| Value::Str(v.to_owned());
     // GTK 3 only enlarges everything by whole numbers; what is left over
@@ -49,7 +52,7 @@ pub fn settings(
     let whole = scale.floor().max(1.0);
     let dpi = |scale: f64| Value::Int((96.0 * 1024.0 * scale).round() as i32);
     vec![
-        ("Net/ThemeName".into(), s("PinkStarOS")),
+        ("Net/ThemeName".into(), s(theme.toolkit_name())),
         ("Net/IconThemeName".into(), s("PinkStarOS")),
         ("Net/CursorBlink".into(), Value::Int(1)),
         ("Net/EnableEventSounds".into(), Value::Int(0)),
@@ -67,8 +70,8 @@ pub fn settings(
             Value::Int(i32::from(animations)),
         ),
         ("Gdk/WindowScalingFactor".into(), Value::Int(whole as i32)),
-        ("Gdk/UnscaledDPI".into(), dpi(scale / whole)),
-        ("Xft/DPI".into(), dpi(scale)),
+        ("Gdk/UnscaledDPI".into(), dpi(scale / whole * font_scale)),
+        ("Xft/DPI".into(), dpi(scale * font_scale)),
         ("Xft/Antialias".into(), Value::Int(1)),
         ("Xft/Hinting".into(), Value::Int(1)),
         ("Xft/HintStyle".into(), s("hintslight")),
@@ -301,17 +304,33 @@ impl XSettings {
 }
 
 impl Comp {
+    /// Hands the look on to programs of other makers when it changed.
+    pub fn tell_toolkits(&mut self) {
+        // Tests and the login screen leave the settings of the user alone.
+        if self.greeter || matches!(self.backend, crate::backend::Backend::Headless(_)) {
+            return;
+        }
+        let look = crate::toolkits::Look::new(&self.settings.desktop, self.config.cursor.size);
+        if self.told_look.as_ref() != Some(&look) {
+            self.told_look = Some(look.clone());
+            crate::toolkits::tell(look);
+        }
+    }
+
     pub fn xsettings_values(&self) -> Vec<(String, Value)> {
         settings(
+            self.settings.desktop.appearance.theme,
             self.cursor.theme_name(),
             self.config.cursor.size,
             self.animations_enabled(),
             self.x11_scale,
+            self.settings.desktop.appearance.font_scale,
         )
     }
 
     /// Publish changed values to X11 programs.
     pub fn refresh_xsettings(&mut self) {
+        self.tell_toolkits();
         let values = self.xsettings_values();
         if let Some(xs) = self.xsettings.as_mut() {
             xs.update(values);
@@ -349,8 +368,8 @@ mod tests {
 
     #[test]
     fn values_follow_settings() {
-        let on = settings("PinkStarOS", 24, true, 1.0);
-        let off = settings("Other", 32, false, 2.5);
+        let on = settings(ThemeChoice::Classic, "PinkStarOS", 24, true, 1.0, 1.0);
+        let off = settings(ThemeChoice::Oled, "Other", 32, false, 2.5, 1.0);
         let get = |list: &[(String, Value)], key: &str| {
             list.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
         };

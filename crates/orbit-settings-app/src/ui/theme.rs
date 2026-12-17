@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! The window theme from the appearance settings, so accent, font size and
-//! animations show here the moment they are chosen.
+//! The accent colours and font sizes on offer.
 
 use orbit_i18n::mark;
-use orbit_kit::theme::{Rgba, Theme};
-use orbit_settings::{DesktopSettings, Rgb};
+use orbit_settings::Rgb;
 
 /// The accent colours offered on the appearance page. Pink first: it is
 /// the default and the colour of the PinkStar.
@@ -43,63 +41,16 @@ pub fn accent_index(accent: Rgb) -> Option<usize> {
     ACCENTS.iter().position(|(_, c)| *c == accent)
 }
 
-pub fn rgba(c: Rgb) -> Rgba {
-    Rgba::rgb(c.r, c.g, c.b)
-}
-
-/// The kit theme with the user's accent, font size and animation choice.
-pub fn theme_for(settings: &DesktopSettings) -> Theme {
-    let mut t = Theme::default();
-    let look = &settings.appearance;
-    let accent = rgba(look.accent);
-    let black = Rgba::rgb(0, 0, 0);
-    let p = &mut t.palette;
-    p.pink = accent;
-    p.pink_light = accent.mix(p.white, 0.65);
-    p.pink_dark = accent.mix(black, 0.25);
-    p.wine = accent.mix(black, 0.55);
-    p.focus = accent;
-    let f = look.font_scale.clamp(0.5, 3.0) as f32;
-    for font in [
-        &mut t.fonts.ui,
-        &mut t.fonts.ui_bold,
-        &mut t.fonts.small,
-        &mut t.fonts.heading,
-        &mut t.fonts.mono,
-    ] {
-        font.size = (font.size * f * 2.0).round() / 2.0;
-    }
-    t.animation.enabled = look.animations;
-    t
-}
-
 #[cfg(test)]
 mod tests {
+    use orbit_settings::DesktopSettings;
+
     use super::*;
 
     #[test]
-    fn default_settings_keep_the_kit_theme() {
-        let t = theme_for(&DesktopSettings::default());
-        let d = Theme::default();
-        assert_eq!(t.palette.pink, d.palette.pink);
-        assert_eq!(t.fonts.ui, d.fonts.ui);
-        assert_eq!(
-            accent_index(DesktopSettings::default().appearance.accent),
-            Some(0)
-        );
-    }
-
-    #[test]
-    fn accent_and_font_size_change_the_theme() {
-        let mut s = DesktopSettings::default();
-        s.appearance.accent = ACCENTS[7].1;
-        s.appearance.font_scale = 1.25;
-        s.appearance.animations = false;
-        let t = theme_for(&s);
-        assert_eq!(t.palette.pink, Rgba::rgb(0x3D, 0x8B, 0xFF));
-        assert_eq!(t.palette.focus, t.palette.pink);
-        assert!(t.fonts.ui.size > Theme::default().fonts.ui.size);
-        assert!(!t.animation.enabled);
+    fn the_default_accent_is_offered_first() {
+        let accent = DesktopSettings::default().appearance.accent;
+        assert_eq!(accent_index(accent), Some(0));
     }
 
     #[test]

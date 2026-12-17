@@ -16,6 +16,7 @@ orbit-kit.workspace = true
 orbit-ipc.workspace = true
 orbit-xdg = { path = "../orbit-xdg" }
 orbit-system = { path = "../orbit-system" }
+orbit-look = { path = "../orbit-look" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-auth = { path = "../orbit-auth", default-features = false, features = ["accounts"] }
 serde.workspace = true

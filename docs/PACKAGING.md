@@ -95,7 +95,7 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 | `orbit-polkit-agent` | `orbit-polkit-agent` | `bin:orbit-polkit-agent` |
 | `orbit-files` | `orbit-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:orbit-files` |
 | `orbit-settings` | `orbit-settings`, Helfer `orbit-admin` für Änderungen mit Administratorrechten | `bin:orbit-settings`, `bin:orbit-admin` |
-| `orbit-shell` | `orbit-panel`, `orbit-notifyd` | `bin:orbit-panel bin:orbit-notifyd` |
+| `orbit-shell` | `orbit-panel`, `orbit-notifyd`, Bildschirmtastatur `orbit-osk` | `bin:orbit-panel bin:orbit-notifyd bin:orbit-osk` |
 | `orbit-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `orbit-sysmon`, `orbit-imageview`, `orbit-calc`, `orbit-lock` |
 
 Die Session-Datei kommt aus `orbit-session` und startet

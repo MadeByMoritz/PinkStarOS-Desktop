@@ -83,6 +83,7 @@ macro_rules! ignore_events {
 }
 
 ignore_events!(
+    super::XdgSystemBellV1,
     super::video::WlSubcompositor,
     super::video::WlSubsurface,
     super::video::ZwpIdleInhibitorV1,

@@ -84,6 +84,54 @@ pub mod colors {
     pub const CLOSE_HOT_TOP: Rgba = Rgba::rgb(0xFF, 0x8F, 0xB3);
 }
 
+/// What the user chose about the look of the frames.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Look {
+    pub accent: Rgba,
+    /// Black instead of graphite.
+    pub black: bool,
+    /// Black surfaces with bright outlines.
+    pub contrast: bool,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            accent: colors::PINK,
+            black: false,
+            contrast: false,
+        }
+    }
+}
+
+impl Look {
+    /// A colour of the graphite look the way the kit darkens it
+    /// (`Tone::Oled` there).
+    pub fn shade(&self, c: Rgba) -> Rgba {
+        let light = f32::from(c.r.max(c.g).max(c.b));
+        if !self.black || light >= 144.0 {
+            return c;
+        }
+        let wanted = 144.0 * ((light - 30.0) / 114.0).max(0.0).powf(1.6);
+        let part = |v: u8| (f32::from(v) * wanted / light.max(1.0)).round() as u8;
+        Rgba {
+            r: part(c.r),
+            g: part(c.g),
+            b: part(c.b),
+            a: c.a,
+        }
+    }
+
+    pub fn of(settings: &orbit_settings::DesktopSettings) -> Self {
+        let c = settings.appearance.accent;
+        Self {
+            accent: Rgba::rgb(c.r, c.g, c.b),
+            black: settings.appearance.theme == orbit_settings::ThemeChoice::Oled,
+            contrast: settings.accessibility.high_contrast,
+        }
+    }
+}
+
 /// Sizes in logical pixels. Everything sits on a 4 px grid.
 pub mod metrics {
     pub const GRID: i32 = 4;

@@ -5,6 +5,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use orbit_settings::access::ColourFilter;
 use orbit_settings::night::{colour, NightMode, DAYLIGHT};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
@@ -94,8 +95,17 @@ impl Comp {
     /// Gives every screen the colours of now, such as one just plugged in.
     pub fn apply_night(&mut self) {
         let temperature = self.night.temperature;
+        let filter = self.settings.desktop.accessibility.colour_filter;
         if let Backend::Udev(data) = &mut self.backend {
-            data.set_colours(|size| tables(temperature, size));
+            let shown = |size| {
+                let mut all = tables(temperature, size);
+                if filter == ColourFilter::Inverted {
+                    // Light for dark, whatever the colour of the evening.
+                    all.iter_mut().for_each(|t| t.reverse());
+                }
+                all
+            };
+            data.set_colours(shown, filter.matrix());
         }
     }
 }

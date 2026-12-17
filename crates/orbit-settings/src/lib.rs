@@ -19,12 +19,14 @@
 //! The files are `$XDG_CONFIG_HOME/pinkstaros/*.toml`; the [`Store`] reads and
 //! writes them.
 
+pub mod access;
 pub mod atomic;
 pub mod background;
 pub mod color;
 pub mod document;
 pub mod language;
 pub mod night;
+pub mod notify;
 pub mod sections;
 mod store;
 pub mod touchpad;
@@ -33,9 +35,10 @@ pub mod watch;
 pub use color::Rgb;
 pub use document::{Schema, Warning, WarningKind};
 pub use night::{Night, NightMode};
+pub use notify::{Notifications, Sounds};
 pub use sections::{
     Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Drives, Idle, InputSettings,
-    Keyboard, Language, Locale, Notifications, Panel, PanelPosition, Pointer, SettingsFile,
+    Keyboard, Language, Locale, Panel, PanelPosition, Pointer, SettingsFile, ThemeChoice,
     TouchpadScroll, WeekStart,
 };
 pub use store::{Loaded, Store};

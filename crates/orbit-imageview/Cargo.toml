@@ -21,6 +21,7 @@ gstreamer-allocators = "=0.25.4"
 orbit-picker = { path = "../orbit-picker" }
 orbit-kit.workspace = true
 orbit-i18n = { path = "../orbit-i18n" }
+orbit-look = { path = "../orbit-look" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-files = { path = "../orbit-files" }
 orbit-xdg = { path = "../orbit-xdg" }

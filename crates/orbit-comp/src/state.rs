@@ -206,6 +206,10 @@ pub struct Comp {
     pub swipe: Option<crate::swipe::Swipe>,
     pub rim: crate::rim::Rim,
     pub night: crate::night::NightLight,
+    pub helpers: crate::access::Helpers,
+    pub typing: crate::typing::Typing,
+    /// The look other programs were told last.
+    pub told_look: Option<crate::toolkits::Look>,
     pub toplevel_handles:
         HashMap<WinId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub idle: crate::idle::Idle,
@@ -453,6 +457,9 @@ impl Comp {
             swipe: None,
             rim: crate::rim::Rim::default(),
             night: crate::night::NightLight::default(),
+            helpers: crate::access::Helpers::default(),
+            typing: crate::typing::Typing::default(),
+            told_look: None,
             toplevel_handles: HashMap::new(),
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,

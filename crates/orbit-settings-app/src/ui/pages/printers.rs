@@ -146,7 +146,7 @@ impl Printers {
         let at = state.jobs.iter().position(|j| Some(j.id) == job);
         select_row(app, ids.jobs, at);
         let hint = if state.available {
-            tr("Drucker der letzten zehn Jahre gehen ohne Treiber, im Netzwerk und am Kabel.")
+            tr("Neue Drucker gehen ohne Treiber. Für ältere wird der passende gesucht, im Netzwerk und am Kabel.")
         } else {
             tr("Der Druckdienst läuft nicht. Dafür muss das Paket cups installiert sein.")
         };
@@ -163,15 +163,17 @@ impl Printers {
         if text.is_empty() {
             return;
         }
-        // A bare name or address means the usual place.
-        let uri = if text.contains("://") {
-            text.clone()
-        } else {
-            format!("ipp://{text}/ipp/print")
-        };
         self.busy = true;
         self.follow(app);
-        self.order(cx, Order::Add(Found { uri, title: text }));
+        self.order(
+            cx,
+            Order::Add(Found {
+                uri: text.clone(),
+                title: text,
+                model: String::new(),
+                id: String::new(),
+            }),
+        );
     }
 }
 

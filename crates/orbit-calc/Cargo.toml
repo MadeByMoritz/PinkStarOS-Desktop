@@ -13,6 +13,7 @@ publish.workspace = true
 orbit-kit.workspace = true
 orbit-i18n = { path = "../orbit-i18n" }
 orbit-xdg = { path = "../orbit-xdg" }
+orbit-look = { path = "../orbit-look" }
 orbit-settings = { path = "../orbit-settings" }
 serde.workspace = true
 toml.workspace = true

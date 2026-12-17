@@ -933,19 +933,6 @@ impl Backend {
             .ok_or_else(|| tr!("{id} ist nicht installiert", id = id))
     }
 
-    /// Desktop file IDs of the applications whose notifications are muted.
-    pub fn muted_apps(&self) -> std::collections::BTreeSet<String> {
-        crate::model::notify::muted(&self.files.text(TextFile::NotifyApps))
-    }
-
-    pub fn allow_notifications(&mut self, id: &str, allowed: bool) -> Result<(), String> {
-        let text = self.files.text(TextFile::NotifyApps);
-        self.files.write_text(
-            TextFile::NotifyApps,
-            &crate::model::notify::set(&text, id, allowed),
-        )
-    }
-
     /// A job as it runs here: system jobs succeed without effect in demo
     /// mode.
     pub fn runner(&self) -> Runner {
@@ -1270,16 +1257,5 @@ mod tests {
             .key_bindings()
             .iter()
             .any(|(k, v)| v == "terminal" && Combo::parse(k).ok() == Some(combo.clone())));
-    }
-
-    #[test]
-    fn notification_switches_persist() {
-        let mut b = Backend::demo(Vec::new());
-        b.allow_notifications("chat.desktop", false)
-            .unwrap_or_else(|e| panic!("{e}"));
-        assert!(b.muted_apps().contains("chat.desktop"));
-        b.allow_notifications("chat.desktop", true)
-            .unwrap_or_else(|e| panic!("{e}"));
-        assert!(b.muted_apps().is_empty());
     }
 }

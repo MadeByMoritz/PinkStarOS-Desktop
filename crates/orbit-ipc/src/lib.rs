@@ -9,7 +9,8 @@ mod action;
 pub mod client;
 
 pub use action::{
-    format_mode, parse_mode, quote_word, split_words, Action, Direction, OutputOp, ParseActionError,
+    format_mode, parse_mode, quote_word, split_words, Action, Direction, LayoutStep, OutputOp,
+    ParseActionError,
 };
 
 use serde::{Deserialize, Serialize};
@@ -65,6 +66,9 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         presented: bool,
     },
+    /// A key of a keyboard on the screen goes down or up. `code` is that of
+    /// the kernel (`KEY_A` is 30). Refused while the session is locked.
+    Key { code: u32, pressed: bool },
     /// Headless tests only: type a key combination like `Super+Left`;
     /// `Super-down` and `Super-up` only press or release.
     InjectKey { combo: String },
@@ -194,6 +198,12 @@ pub enum Event {
     LockFailed {
         reason: String,
     },
+    /// A program asks for attention with the bell.
+    Bell,
+    /// Another keyboard layout is active, counted from 0.
+    KeyboardLayout {
+        active: u32,
+    },
     /// A screenshot was saved (and put on the clipboard).
     ScreenshotSaved {
         path: String,
@@ -226,6 +236,9 @@ pub struct StateData {
     /// What programs watch live (screen sharing, recording).
     #[serde(default)]
     pub sharing: Vec<Shared>,
+    /// The active keyboard layout, counted from 0.
+    #[serde(default)]
+    pub keyboard_layout: u32,
 }
 
 /// A screen or a window whose picture a program gets all the time.

@@ -5,10 +5,11 @@
 use orbit_i18n::tr;
 use std::collections::BTreeSet;
 
-use orbit_kit::widgets::{Column, ComboBox, ListView, Switch, VecModel, VecRow};
+use orbit_kit::widgets::{Column, ComboBox, Label, ListView, Switch, VecModel, VecRow};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
 use orbit_settings::DesktopSettings;
 
+use super::display::{time_at, time_index, times};
 use super::{list_current, list_height, set_disabled, set_on, set_rows, Ctx, Page};
 use crate::model::format;
 use crate::ui::form::Builder;
@@ -41,6 +42,10 @@ pub struct Notifications {
     muted: BTreeSet<String>,
     dnd: Option<WidgetId>,
     timeout: Option<WidgetId>,
+    quiet: Option<WidgetId>,
+    from: Option<WidgetId>,
+    until: Option<WidgetId>,
+    locked: Option<WidgetId>,
     list: Option<WidgetId>,
     allow: Option<WidgetId>,
 }
@@ -78,15 +83,11 @@ impl Notifications {
             return;
         };
         let id = e.id.clone();
-        match cx.backend.allow_notifications(&id, allowed) {
-            Ok(()) => {
-                if allowed {
-                    self.muted.remove(&id);
-                } else {
-                    self.muted.insert(id);
-                }
-            }
-            Err(e) => cx.note(e),
+        cx.save::<DesktopSettings>(|d| d.notifications.set_muted(&id, !allowed));
+        if allowed {
+            self.muted.remove(&id);
+        } else {
+            self.muted.insert(id);
         }
         if let Some(list) = self.list {
             set_rows(app, list, self.rows());
@@ -112,6 +113,23 @@ impl Page for Notifications {
             ComboBox::new(&labels).selected(timeout_index(n.timeout_seconds)),
         ));
 
+        let row = b.row(s, "notify.quiet");
+        let line = b.line(row);
+        self.quiet = Some(b.add(line, Switch::new("").on(n.quiet_hours)));
+        let times = times();
+        b.add(line, Label::new(tr("von")));
+        let from = ComboBox::new(&times).selected(time_index(&n.quiet_from));
+        self.from = Some(b.add(line, from.width(96.0)));
+        b.add(line, Label::new(tr("bis")));
+        let until = ComboBox::new(&times).selected(time_index(&n.quiet_until));
+        self.until = Some(b.add(line, until.width(96.0)));
+        let row = b.row(s, "notify.lock");
+        self.locked = Some(b.add(row, Switch::new("").on(n.on_lock_screen)));
+        b.hint(
+            row,
+            tr("Genannt werden nur die Programme, nie der Inhalt der Meldungen."),
+        );
+
         let mut entries: Vec<Entry> = cx
             .backend
             .apps()
@@ -125,7 +143,7 @@ impl Page for Notifications {
             .collect();
         entries.sort_by_key(|e| e.name.to_lowercase());
         self.entries = entries;
-        self.muted = cx.backend.muted_apps();
+        self.muted = n.muted.iter().cloned().collect();
 
         let s = b.section(page, tr("Programme"));
         let row = b.row(s, "notify.apps");
@@ -154,6 +172,18 @@ impl Page for Notifications {
             ActionKind::Selected(Some(i)) if src == self.timeout => {
                 let s = TIMEOUTS.get(*i).copied().unwrap_or(5);
                 cx.save::<DesktopSettings>(|d| d.notifications.timeout_seconds = s);
+            }
+            ActionKind::Toggled(on) if src == self.quiet => {
+                cx.save::<DesktopSettings>(|d| d.notifications.quiet_hours = *on);
+            }
+            ActionKind::Selected(Some(i)) if src == self.from => {
+                cx.save::<DesktopSettings>(|d| d.notifications.quiet_from = time_at(*i));
+            }
+            ActionKind::Selected(Some(i)) if src == self.until => {
+                cx.save::<DesktopSettings>(|d| d.notifications.quiet_until = time_at(*i));
+            }
+            ActionKind::Toggled(on) if src == self.locked => {
+                cx.save::<DesktopSettings>(|d| d.notifications.on_lock_screen = *on);
             }
             ActionKind::Selected(_) if src == self.list => self.follow(app),
             ActionKind::Activated(i) if src == self.list => {

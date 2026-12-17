@@ -134,6 +134,12 @@ pub fn defaults() -> Vec<(String, String)> {
         ("Shift+Print", "screenshot-area"),
         ("Super+l", "lock"),
         ("Super+k", "emit cast-menu"),
+        ("Super+plus", "zoom in"),
+        ("Super+KP_Add", "zoom in"),
+        ("Super+minus", "zoom out"),
+        ("Super+KP_Subtract", "zoom out"),
+        ("Super+0", "zoom off"),
+        ("Super+space", "layout next"),
         ("XF86AudioRaiseVolume", "emit volume-up"),
         ("XF86AudioLowerVolume", "emit volume-down"),
         ("XF86AudioMute", "emit volume-mute"),
@@ -197,7 +203,7 @@ pub fn group(action: &str) -> Group {
         ["screenshot" | "screenshot-window" | "screenshot-area" | "lock" | "screen-off"
         | "logout" | "stop-sharing"]
         | ["emit", "cast-menu"]
-        | ["focus-output" | "move-to-output", _] => Group::Screen,
+        | ["focus-output" | "move-to-output" | "zoom", _] => Group::Screen,
         ["emit", "volume-up" | "volume-down" | "volume-mute" | "mic-mute" | "brightness-up"
         | "brightness-down"] => Group::Media,
         _ => Group::Other,
@@ -239,6 +245,11 @@ pub fn action_label(action: &str) -> String {
         ["emit", "cast-menu"] => tr("Auf ein Display übertragen"),
         ["stop-sharing"] => tr("Bildschirm nicht mehr teilen"),
         ["logout"] => tr("Abmelden"),
+        ["zoom", "in"] => tr("Bildschirm vergrößern"),
+        ["zoom", "out"] => tr("Bildschirm verkleinern"),
+        ["zoom", "off"] => tr("Vergrößerung aus"),
+        ["layout", "next"] => tr("Nächste Tastaturbelegung"),
+        ["layout", "previous"] => tr("Vorige Tastaturbelegung"),
         ["emit", "volume-up"] => tr("Lautstärke erhöhen"),
         ["emit", "volume-down"] => tr("Lautstärke verringern"),
         ["emit", "volume-mute"] => tr("Ton stummschalten"),

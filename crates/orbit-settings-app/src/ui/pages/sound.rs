@@ -6,6 +6,7 @@ use orbit_kit::widgets::{
     Button, CheckBox, ComboBox, Label, LabelStyle, ProgressBar, Slider, Switch,
 };
 use orbit_kit::{Action, ActionKind, App, WidgetId};
+use orbit_settings::DesktopSettings;
 use orbit_system::audio::{
     self, AudioCard, AudioDevice, AudioProfile, AudioState, Direction, PortAvailability,
 };
@@ -149,6 +150,10 @@ pub struct Sound {
     /// Buttons for a tone from the left and the right.
     tones: Vec<(WidgetId, Speaker)>,
     listen: Option<WidgetId>,
+    /// Sounds of the desktop itself.
+    notify: Option<WidgetId>,
+    bell: Option<WidgetId>,
+    loudness: Option<WidgetId>,
     level: Option<WidgetId>,
     /// Set while the microphone is listened to.
     listening: Option<Arc<AtomicBool>>,
@@ -304,6 +309,22 @@ impl Page for Sound {
             );
         }
 
+        let sounds = cx.load::<DesktopSettings>().sounds;
+        let s = b.section(page, tr("Töne"));
+        let row = b.row(s, "sound.notify");
+        self.notify = Some(b.add(row, Switch::new("").on(sounds.notifications)));
+        let row = b.row(s, "sound.bell");
+        self.bell = Some(b.add(row, Switch::new("").on(sounds.bell)));
+        b.hint(
+            row,
+            tr("Wenn ein Programm läutet, zum Beispiel das Terminal bei einer falschen Taste."),
+        );
+        let row = b.row(s, "sound.tones");
+        let slider = Slider::new(0.0, 100.0, f64::from(sounds.volume)).step(5.0);
+        let slider = b.add(row, slider);
+        min_width(b.app, slider, SLIDER_WIDTH);
+        self.loudness = Some(slider);
+
         let s = b.section(page, tr("Wiedergabe"));
         if a.playback.is_empty() {
             let row = b.row(s, "sound.streams");
@@ -352,6 +373,22 @@ impl Page for Sound {
                 }
                 return true;
             }
+        }
+        match &a.kind {
+            ActionKind::Toggled(on) if self.notify == Some(src) => {
+                cx.save::<DesktopSettings>(|d| d.sounds.notifications = *on);
+                return true;
+            }
+            ActionKind::Toggled(on) if self.bell == Some(src) => {
+                cx.save::<DesktopSettings>(|d| d.sounds.bell = *on);
+                return true;
+            }
+            ActionKind::ValueChanged(v) if self.loudness == Some(src) => {
+                let volume = v.round().clamp(0.0, 100.0) as u32;
+                cx.save::<DesktopSettings>(|d| d.sounds.volume = volume);
+                return true;
+            }
+            _ => {}
         }
         for (dir, side) in [
             (Direction::Output, self.output),

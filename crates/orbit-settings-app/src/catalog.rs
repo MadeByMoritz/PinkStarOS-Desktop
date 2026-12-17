@@ -227,6 +227,7 @@ pub const SETTINGS: &[Setting] = settings![
     "bg.fit", Appearance, mark("Anpassung"), mark("füllen einpassen strecken kacheln");
     "bg.color", Appearance, mark("Hintergrundfarbe"), mark("farbe einfarbig");
     "bg.color2", Appearance, mark("Verlaufsfarbe"), mark("verlauf unten zweite farbe");
+    "look.theme", Appearance, mark("Flächen"), mark("theme design dunkel schwarz oled klassisch graphit black");
     "look.accent", Appearance, mark("Akzentfarbe"), mark("farbe pink auswahl fokus");
     "look.animations", Appearance, mark("Animationen"), mark("bewegung übergänge effekte");
     "look.font_scale", Appearance, mark("Schriftgröße"), mark("schrift text größe skalierung");
@@ -241,6 +242,8 @@ pub const SETTINGS: &[Setting] = settings![
     "kb.layouts", Keyboard, mark("Belegungen"), mark("layout sprache tastatur");
     "kb.variant", Keyboard, mark("Variante"), mark("layout nodeadkeys");
     "kb.add", Keyboard, mark("Hinzufügen"), mark("belegung layout");
+    "kb.per_window", Keyboard, mark("Je Fenster merken"), mark("belegung layout programm einzeln");
+    "kb.numlock", Keyboard, mark("Num-Taste beim Start"), mark("numlock ziffernblock nummernblock");
     "kb.delay", Keyboard, mark("Verzögerung"), mark("wiederholung tastenwiederholung");
     "kb.rate", Keyboard, mark("Geschwindigkeit"), mark("wiederholung rate");
     "kb.test", Keyboard, mark("Testfeld"), mark("ausprobieren");
@@ -272,6 +275,9 @@ pub const SETTINGS: &[Setting] = settings![
     "sound.profile", Sound, mark("Betriebsart"), mark("stereo surround profil hdmi bluetooth");
     "sound.balance", Sound, mark("Balance"), mark("links rechts");
     "sound.test", Sound, mark("Testton"), mark("lautsprecher prüfen links rechts");
+    "sound.notify", Sound, mark("Ton bei Meldungen"), mark("benachrichtigung klang geräusch stumm");
+    "sound.bell", Sound, mark("Signalton"), mark("glocke piepen terminal fehler warnton");
+    "sound.tones", Sound, mark("Lautstärke der Töne"), mark("meldungen glocke leise laut");
     "sound.input", Sound, mark("Eingabegerät"), mark("mikrofon");
     "sound.input_volume", Sound, mark("Eingangspegel"), mark("mikrofon empfindlichkeit");
     "sound.input_port", Sound, mark("Anschluss"), mark("mikrofon headset buchse");
@@ -320,6 +326,16 @@ pub const SETTINGS: &[Setting] = settings![
     "mouse.cursor_size", Mouse, mark("Zeigergröße"), mark("mauszeiger cursor größe");
     "a11y.font", Accessibility, mark("Textgröße"), mark("schrift größer lesen");
     "a11y.cursor", Accessibility, mark("Zeigergröße"), mark("mauszeiger cursor größe");
+    "a11y.contrast", Accessibility, mark("Hoher Kontrast"), mark("schwarz weiß lesbar sehbehindert");
+    "a11y.zoom", Accessibility, mark("Lupe"), mark("vergrößern zoom bildschirmlupe");
+    "a11y.filter", Accessibility, mark("Farbfilter"), mark("farbenblind rot grün graustufen invertieren umkehren");
+    "a11y.reader", Accessibility, mark("Bildschirm vorlesen"), mark("screenreader orca blind sprachausgabe");
+    "a11y.flash", Accessibility, mark("Aufblitzen statt Ton"), mark("gehörlos taub blinken visuell");
+    "a11y.sticky", Accessibility, mark("Einrasttasten"), mark("strg umschalt alt einhändig sticky");
+    "a11y.slow", Accessibility, mark("Anschlagverzögerung"), mark("langsame tasten halten zittern");
+    "a11y.bounce", Accessibility, mark("Doppelte Anschläge"), mark("prellen zittern bounce");
+    "a11y.osk", Accessibility, mark("Bildschirmtastatur"), mark("touch tippen virtuell");
+    "a11y.mousekeys", Accessibility, mark("Tastaturmaus"), mark("ziffernblock zeiger bewegen nummernblock");
     "a11y.motion", Accessibility, mark("Bewegung reduzieren"), mark("animationen aus ruhig");
     "a11y.repeat", Accessibility, mark("Tastenwiederholung"), mark("taste halten wiederholen");
     "time.now", DateTime, mark("Aktuelle Zeit"), mark("uhrzeit datum");
@@ -342,6 +358,8 @@ pub const SETTINGS: &[Setting] = settings![
     "power.power_key", Power, mark("Ein/Aus-Taste"), mark("netzschalter power");
     "notify.dnd", Notifications, mark("Nicht stören"), mark("stumm ruhe");
     "notify.timeout", Notifications, mark("Anzeigedauer"), mark("sekunden dauer");
+    "notify.quiet", Notifications, mark("Ruhezeit"), mark("nacht stumm nicht stören zeitplan uhrzeit");
+    "notify.lock", Notifications, mark("Auf dem Sperrbildschirm"), mark("gesperrt anzeigen privat");
     "notify.apps", Notifications, mark("Programme"), mark("pro programm anwendung");
     "apps.browser", DefaultApps, mark("Webbrowser"), mark("internet http");
     "apps.mail", DefaultApps, mark("E-Mail"), mark("mailto post");

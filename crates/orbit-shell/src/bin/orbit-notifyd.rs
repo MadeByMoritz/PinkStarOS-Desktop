@@ -10,16 +10,18 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use orbit_kit::wayland::{self, Repeat, Runtime, SourceId, Window};
-use orbit_settings::{language, DesktopSettings, Store};
+use orbit_settings::{language, DesktopSettings, Notifications, Store};
 use orbit_shell::bridge::{self, LineBuffer};
+use orbit_shell::chime::{Chime, Sound};
 use orbit_shell::live::{self, IpcMessage, LiveServer};
+use orbit_shell::model::clock::LocalTime;
 use orbit_shell::notifyd::Notifyd;
 use orbit_shell::surface::SurfaceId;
-use orbit_shell::ui::common::shell_theme;
+use orbit_shell::ui::common::shine_through;
 use orbit_shell::wayland::{Host, Windows};
-use orbit_system::notifications::{NotificationEvent, ServerConfig};
+use orbit_system::notifications::{Notification, NotificationEvent, ServerConfig, Urgency};
 use orbit_system::{Config, Event, System};
-use orbit_xdg::BaseDirs;
+use orbit_xdg::{AppIndex, BaseDirs, Env};
 
 /// How long the panel's own volume changes keep the OSD quiet.
 const QUIET: Duration = Duration::from_millis(800);
@@ -30,6 +32,10 @@ struct State {
     clients: Vec<UnixStream>,
     timer: Option<(Instant, SourceId)>,
     store: Store,
+    settings: DesktopSettings,
+    /// Whether the quiet hours were on when last looked at.
+    quiet: bool,
+    chime: Chime,
 }
 
 type Shared = Rc<RefCell<State>>;
@@ -188,6 +194,7 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     let store = Store::from_base(&base);
     let settings: DesktopSettings = store.load().value;
     language::apply(&store);
+    let quiet = quiet_now(&settings.notifications);
     let config = Config {
         power: false,
         network: false,
@@ -195,7 +202,7 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         time: false,
         tray: None,
         notifications: Some(ServerConfig {
-            do_not_disturb: settings.notifications.do_not_disturb,
+            do_not_disturb: settings.notifications.do_not_disturb || quiet,
             default_timeout: Duration::from_secs(u64::from(
                 settings.notifications.timeout_seconds.max(1),
             )),
@@ -209,7 +216,7 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         System::start(config).map_err(|e| wayland::Error::EventLoop(e.to_string()))?;
     let system = Rc::new(system);
     let animations = settings.appearance.animations;
-    rt.set_theme(shell_theme(animations));
+    orbit_look::follow(rt, shine_through)?;
     let d = Notifyd::new(Box::new(LiveServer(Rc::clone(&system))), &base, animations);
     let st: Shared = Rc::new(RefCell::new(State {
         d,
@@ -217,7 +224,19 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         clients: Vec::new(),
         timer: None,
         store,
+        settings: settings.clone(),
+        quiet,
+        chime: Chime::new(),
     }));
+    system
+        .notifications()
+        .set_muted(muted_keys(&base, &settings.notifications));
+    let s = Rc::clone(&st);
+    let sys = Rc::clone(&system);
+    rt.add_timer(MINUTE, move |_| {
+        look_at_the_clock(&s, &sys);
+        Repeat::After(MINUTE)
+    })?;
     // Prime the OSD with the current levels; only changes show.
     let (audio, light) = (system.audio().state(), system.backlight().state());
     with(rt, &st, |d, h| {
@@ -229,12 +248,20 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     rt.add_fd(events, move |rt, events| {
         let list = events.drain();
         let mut changed = false;
+        let mut news = Vec::new();
         with(rt, &s, |d, h| {
             let now = Instant::now();
             for e in list {
                 match e {
                     Event::Notifications(n) => {
                         changed |= matches!(n, NotificationEvent::Changed(_));
+                        if let NotificationEvent::Arrived {
+                            notification,
+                            popup: true,
+                        } = &n
+                        {
+                            news.push(notification.clone());
+                        }
                         d.notification_event(h, n, now);
                     }
                     other => d.system_event(h, &other, now),
@@ -244,11 +271,19 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         if changed {
             broadcast(&s);
         }
+        for n in &news {
+            announce(&s.borrow(), n);
+        }
     })?;
     let s = Rc::clone(&st);
     let sys = Rc::clone(&system);
     let ipc = rt.channel(move |rt, m: IpcMessage| {
-        if let IpcMessage::Event(orbit_ipc::Event::Custom { name }) = m {
+        if matches!(m, IpcMessage::Event(orbit_ipc::Event::Bell)) {
+            let state = s.borrow();
+            if state.settings.sounds.bell {
+                state.chime.play(Sound::Bell, state.settings.sounds.volume);
+            }
+        } else if let IpcMessage::Event(orbit_ipc::Event::Custom { name }) = m {
             // The media keys arrive as compositor events. Changing the
             // level is all that is needed: the OSD follows the system.
             if !media_key(&sys, &name) {
@@ -261,9 +296,13 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     let store = Store::from_base(&base);
     match store.watch() {
         Ok(watcher) => {
+            let s = Rc::clone(&st);
+            let sys = Rc::clone(&system);
             rt.add_fd(watcher, move |_, w| {
                 if !w.dispatch().is_empty() {
                     language::apply(&store);
+                    let next: DesktopSettings = store.load().value;
+                    follow(&s, &sys, &base, next);
                 }
             })?;
         }
@@ -272,6 +311,100 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     serve(rt, &st)?;
     let _ = SurfaceId::Osd;
     Ok(())
+}
+
+const MINUTE: Duration = Duration::from_secs(60);
+
+/// Whether the quiet hours are on.
+fn quiet_now(n: &Notifications) -> bool {
+    LocalTime::now()
+        .and_then(|t| n.quiet(t.hour * 60 + t.minute))
+        .is_some_and(|(quiet, _)| quiet)
+}
+
+/// Switches do not disturb when the quiet hours begin or end. In between
+/// the user may switch it as they like. A timer that counts the time until
+/// then would stand still while the machine sleeps.
+fn look_at_the_clock(st: &Shared, system: &System) {
+    let mut state = st.borrow_mut();
+    let quiet = quiet_now(&state.settings.notifications);
+    if quiet != state.quiet {
+        state.quiet = quiet;
+        let on = quiet || state.settings.notifications.do_not_disturb;
+        system.notifications().set_do_not_disturb(on);
+    }
+}
+
+/// The names muted programs give themselves: that of their desktop file or
+/// the one people see.
+fn muted_keys(base: &BaseDirs, n: &Notifications) -> Vec<String> {
+    let mut keys = n.muted.clone();
+    if !keys.is_empty() {
+        let index = AppIndex::load(base, &Env::from_process());
+        for entry in index.all() {
+            let id = entry.id.as_deref().unwrap_or_default();
+            if n.is_muted(id.strip_suffix(".desktop").unwrap_or(id)) {
+                keys.push(entry.name.clone());
+            }
+        }
+    }
+    keys
+}
+
+/// Applies changed settings.
+fn follow(st: &Shared, system: &System, base: &BaseDirs, next: DesktopSettings) {
+    let mut state = st.borrow_mut();
+    let old = std::mem::replace(&mut state.settings, next);
+    let (old, new) = (&old.notifications, &state.settings.notifications);
+    let server = system.notifications();
+    if old.timeout_seconds != new.timeout_seconds {
+        server.set_default_timeout(Duration::from_secs(u64::from(new.timeout_seconds)));
+    }
+    if old.muted != new.muted {
+        server.set_muted(muted_keys(base, new));
+    }
+    let hours = |n: &Notifications| (n.quiet_hours, n.quiet_from.clone(), n.quiet_until.clone());
+    if hours(old) != hours(new) {
+        let quiet = quiet_now(new);
+        server.set_do_not_disturb(quiet || new.do_not_disturb);
+        state.quiet = quiet;
+    } else if old.do_not_disturb != new.do_not_disturb {
+        // Also within the quiet hours the user has the last word.
+        server.set_do_not_disturb(new.do_not_disturb);
+    }
+    let animations = state.settings.appearance.animations;
+    state.d.set_animations(animations);
+}
+
+/// Makes a notification heard, and seen by who cannot hear it.
+fn announce(state: &State, n: &Notification) {
+    if state.settings.accessibility.flash {
+        flash();
+    }
+    let sounds = &state.settings.sounds;
+    if !sounds.notifications || n.suppress_sound {
+        return;
+    }
+    let sound = match &n.sound_file {
+        Some(file) => Sound::File(orbit_xdg::uri::uri_to_path(file).unwrap_or_else(|| file.into())),
+        None if n.urgency == Urgency::Critical => Sound::Critical,
+        None => Sound::Message,
+    };
+    state.chime.play(sound, sounds.volume);
+}
+
+/// Lights the screens up.
+fn flash() {
+    let request = orbit_ipc::Request::Action {
+        action: "flash".into(),
+    };
+    let sent = orbit_ipc::socket_path()
+        .ok_or_else(|| std::io::ErrorKind::NotFound.into())
+        .and_then(|path| orbit_ipc::client::Client::connect(&path))
+        .and_then(|mut c| c.request(&request));
+    if let Err(e) = sent {
+        tracing::debug!(error = %e, "the screens do not light up");
+    }
 }
 
 /// Step of one press of a volume or brightness key.

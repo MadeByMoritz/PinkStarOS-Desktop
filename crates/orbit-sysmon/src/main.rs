@@ -41,7 +41,12 @@ fn main() -> ExitCode {
         Ok(s) => s,
         Err(_) => None,
     };
-    if orbit_kit::wayland::run(move |rt| ui::install(rt, store, socket)).is_err() {
+    if orbit_kit::wayland::run(move |rt| {
+        orbit_look::follow(rt, |t| t)?;
+        ui::install(rt, store, socket)
+    })
+    .is_err()
+    {
         eprintln!("{}", tr("Taskmanager konnte nicht gestartet werden"));
         return ExitCode::FAILURE;
     }

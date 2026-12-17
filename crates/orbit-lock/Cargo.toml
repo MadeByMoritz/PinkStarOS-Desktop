@@ -13,6 +13,8 @@ publish.workspace = true
 orbit-kit.workspace = true
 orbit-i18n = { path = "../orbit-i18n" }
 orbit-auth = { path = "../orbit-auth" }
+orbit-look = { path = "../orbit-look" }
+orbit-osk = { path = "../orbit-osk" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-shell = { path = "../orbit-shell" }
 orbit-system = { path = "../orbit-system" }

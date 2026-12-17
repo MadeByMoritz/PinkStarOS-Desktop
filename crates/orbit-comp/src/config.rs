@@ -647,6 +647,12 @@ pub fn default_binding_text() -> Vec<(String, String)> {
         ("Shift+Print", "screenshot-area"),
         ("Super+l", "lock"),
         ("Super+k", "emit cast-menu"),
+        ("Super+plus", "zoom in"),
+        ("Super+KP_Add", "zoom in"),
+        ("Super+minus", "zoom out"),
+        ("Super+KP_Subtract", "zoom out"),
+        ("Super+0", "zoom off"),
+        ("Super+space", "layout next"),
         // Media keys: the shell changes the level and shows it on screen.
         ("XF86AudioRaiseVolume", "emit volume-up"),
         ("XF86AudioLowerVolume", "emit volume-down"),

@@ -7,7 +7,6 @@ pub mod display;
 pub mod format;
 pub mod keys;
 pub mod locale;
-pub mod notify;
 pub mod password;
 pub mod picture;
 pub mod shortcuts;

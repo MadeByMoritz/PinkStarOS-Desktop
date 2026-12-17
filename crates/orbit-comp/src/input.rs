@@ -94,7 +94,7 @@ impl Comp {
 
     fn on_key<B: InputBackend>(&mut self, event: B::KeyboardKeyEvent) {
         let time = Event::<B>::time(&event);
-        self.handle_key(event.key_code(), event.state(), time);
+        self.help_key(event.key_code(), event.state(), time);
     }
 
     /// Feed one key press or release through bindings and to the client.
@@ -184,6 +184,8 @@ impl Comp {
                 }
             },
         );
+        // Options of xkb switch the layout by keys of their own.
+        self.tell_layout();
         if let Some(Some(action)) = action {
             if let Err(e) = self.run_action(&action) {
                 warn!(action = %action, "action failed: {e}");
@@ -252,12 +254,12 @@ impl Comp {
         }
         if press {
             for code in &codes {
-                self.handle_key(*code, KeyState::Pressed, InputTime::now());
+                self.help_key(*code, KeyState::Pressed, InputTime::now());
             }
         }
         if release {
             for code in codes.iter().rev() {
-                self.handle_key(*code, KeyState::Released, InputTime::now());
+                self.help_key(*code, KeyState::Released, InputTime::now());
             }
         }
         Ok(())
@@ -355,7 +357,7 @@ impl Comp {
     /// Relative motion (mice, touchpads): honours pointer locks and
     /// confinements of the focused surface and reports the raw motion to
     /// clients that asked for it (games).
-    fn pointer_relative(
+    pub(crate) fn pointer_relative(
         &mut self,
         delta: Point<f64, Logical>,
         unaccel: Point<f64, Logical>,

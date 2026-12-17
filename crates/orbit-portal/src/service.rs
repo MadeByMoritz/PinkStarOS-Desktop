@@ -519,16 +519,24 @@ impl Account {
     }
 }
 
-fn load_settings(dir: &std::path::Path) -> orbit_settings::DesktopSettings {
-    orbit_settings::Store::new(dir)
+fn load_table(dir: &std::path::Path) -> settings::SettingsTable {
+    let desktop = orbit_settings::Store::new(dir)
         .load::<orbit_settings::DesktopSettings>()
-        .value
+        .value;
+    let compositor = std::fs::read_to_string(dir.join(COMPOSITOR.file_name)).unwrap_or_default();
+    settings::table(&desktop, settings::cursor_size(&compositor))
 }
 
-/// Re-reads `desktop.toml` on every change and announces what differs.
+/// The file of the compositor, which holds the size of the pointer.
+const COMPOSITOR: orbit_settings::Schema = orbit_settings::Schema {
+    file_name: "compositor.toml",
+    migrations: &[],
+};
+
+/// Reads the settings again on every change and announces what differs.
 async fn watch_settings(conn: Connection, core: Arc<Core>, dir: PathBuf) {
     let schema = <orbit_settings::DesktopSettings as orbit_settings::SettingsFile>::SCHEMA;
-    let mut watcher = match orbit_settings::Watcher::new(&dir, &[schema]) {
+    let mut watcher = match orbit_settings::Watcher::new(&dir, &[schema, COMPOSITOR]) {
         Ok(w) => w,
         Err(e) => {
             tracing::warn!(error = %e, "settings are not watched");
@@ -559,7 +567,7 @@ async fn watch_settings(conn: Connection, core: Arc<Core>, dir: PathBuf) {
         if watcher.dispatch().is_empty() {
             continue;
         }
-        let new = settings::table(&load_settings(&dir));
+        let new = load_table(&dir);
         let changed = {
             let mut table = lock(&core.settings);
             let c = settings::changes(&table, &new);
@@ -604,7 +612,7 @@ impl Service {
         let core = Arc::new(Core {
             frontend: config.frontend.clone(),
             next_id: AtomicU64::new(1),
-            settings: Mutex::new(settings::table(&load_settings(&settings_dir))),
+            settings: Mutex::new(load_table(&settings_dir)),
             screenshot: config.screenshot.clone(),
             casts: Casts::new(config.screencast.clone()),
             accounts_bus: config.accounts_bus.clone(),

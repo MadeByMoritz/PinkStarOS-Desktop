@@ -9,7 +9,7 @@ use tiny_skia::Pixmap;
 
 use super::paint::{self, Bevel};
 use super::text::{FontSpec, TextRenderer};
-use super::theme::{colors, metrics, Rgba};
+use super::theme::{colors, metrics, Look, Rgba};
 
 /// A button in the title bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -44,17 +44,27 @@ pub struct FrameStyle {
     pub maximized: bool,
     pub hovered: Option<Button>,
     pub pressed: Option<Button>,
+    pub look: Look,
 }
 
 /// Bevel colours of the border.
-pub fn bevel(_active: bool) -> Bevel {
-    // Active and inactive frames share the black look; only the pink accent
-    // line and the brighter title mark the active window.
+///
+/// Active and inactive frames share the black look; only the accent line and
+/// the brighter title mark the active window.
+pub fn bevel(look: Look) -> Bevel {
+    if look.contrast {
+        return Bevel {
+            outline: colors::WHITE,
+            light: Rgba::rgb(0, 0, 0),
+            face: Rgba::rgb(0, 0, 0),
+            shadow: Rgba::rgb(0, 0, 0),
+        };
+    }
     Bevel {
         outline: colors::INK,
-        light: colors::GRAPHITE_LIGHT,
-        face: colors::GRAPHITE_FACE,
-        shadow: colors::INK,
+        light: look.shade(colors::GRAPHITE_LIGHT),
+        face: look.shade(colors::GRAPHITE_FACE),
+        shadow: look.shade(colors::INK),
     }
 }
 
@@ -133,7 +143,8 @@ pub fn paint_titlebar(
     let mut pixmap = paint::pixmap_for(width, height, scale)?;
     let (w, h) = (width as f32, height as f32);
     let r = metrics::CORNER_RADIUS;
-    let bevel = bevel(style.active);
+    let contrast = style.look.contrast;
+    let bevel = bevel(style.look);
     // Parts are painted as a slice of a wider bar whose other corner lies
     // outside the pixmap.
     let (x0, vw) = match part {
@@ -144,55 +155,62 @@ pub fn paint_titlebar(
 
     let outer = paint::rounded_top_rect(x0, 0.0, vw, h, r)?;
     paint::fill_path(&mut pixmap, &outer, bevel.outline, scale);
-    let stops: [(f32, Rgba); 3] = [
-        (0.0, colors::GRAPHITE_TOP),
-        (0.5, colors::GRAPHITE_MID),
-        (1.0, colors::INK),
-    ];
+    let stops: [(f32, Rgba); 3] = if contrast {
+        [0.0, 0.5, 1.0].map(|at| (at, bevel.face))
+    } else {
+        [
+            (0.0, style.look.shade(colors::GRAPHITE_TOP)),
+            (0.5, style.look.shade(colors::GRAPHITE_MID)),
+            (1.0, style.look.shade(colors::INK)),
+        ]
+    };
     let inner = paint::rounded_top_rect(x0 + 1.0, 1.0, vw - 2.0, h - 2.0, r - 1.0)?;
     paint::fill_path_vgradient(&mut pixmap, &inner, 1.0, h - 1.0, &stops, scale);
 
-    // Soft sheen on the upper half, then the crisp gloss line on top.
-    let sheen = paint::rounded_top_rect(x0 + 1.0, 1.0, vw - 2.0, (h / 2.0).floor() - 1.0, r - 1.0)?;
-    paint::fill_path_vgradient(
-        &mut pixmap,
-        &sheen,
-        1.0,
-        h / 2.0,
-        &[
-            (0.0, colors::WHITE.with_alpha(40)),
-            (1.0, colors::WHITE.with_alpha(0)),
-        ],
-        scale,
-    );
-    let gloss = if style.active { 110 } else { 80 };
-    paint::fill_rect(
-        &mut pixmap,
-        x0 + r - 1.0,
-        1.0,
-        vw - 2.0 * (r - 1.0),
-        1.0,
-        colors::WHITE.with_alpha(gloss),
-        scale,
-    );
-    paint::fill_rect(
-        &mut pixmap,
-        x0 + 1.0,
-        r,
-        1.0,
-        h - r - 1.0,
-        bevel.light.with_alpha(160),
-        scale,
-    );
-    paint::fill_rect(
-        &mut pixmap,
-        x0 + vw - 2.0,
-        r,
-        1.0,
-        h - r - 1.0,
-        bevel.shadow.with_alpha(200),
-        scale,
-    );
+    if !contrast {
+        // Soft sheen on the upper half, then the crisp gloss line on top.
+        let sheen =
+            paint::rounded_top_rect(x0 + 1.0, 1.0, vw - 2.0, (h / 2.0).floor() - 1.0, r - 1.0)?;
+        paint::fill_path_vgradient(
+            &mut pixmap,
+            &sheen,
+            1.0,
+            h / 2.0,
+            &[
+                (0.0, colors::WHITE.with_alpha(40)),
+                (1.0, colors::WHITE.with_alpha(0)),
+            ],
+            scale,
+        );
+        let gloss = if style.active { 110 } else { 80 };
+        paint::fill_rect(
+            &mut pixmap,
+            x0 + r - 1.0,
+            1.0,
+            vw - 2.0 * (r - 1.0),
+            1.0,
+            colors::WHITE.with_alpha(gloss),
+            scale,
+        );
+        paint::fill_rect(
+            &mut pixmap,
+            x0 + 1.0,
+            r,
+            1.0,
+            h - r - 1.0,
+            bevel.light.with_alpha(160),
+            scale,
+        );
+        paint::fill_rect(
+            &mut pixmap,
+            x0 + vw - 2.0,
+            r,
+            1.0,
+            h - r - 1.0,
+            bevel.shadow.with_alpha(200),
+            scale,
+        );
+    }
     if style.active {
         let accent = metrics::ACCENT_LINE as f32;
         paint::fill_rect(
@@ -201,7 +219,7 @@ pub fn paint_titlebar(
             h - accent,
             vw - 2.0,
             accent,
-            colors::PINK,
+            style.look.accent,
             scale,
         );
     } else {
@@ -240,7 +258,14 @@ pub fn paint_titlebar(
             let (color, shadow) = if style.active {
                 (colors::WHITE, colors::INK.with_alpha(200))
             } else {
-                (colors::INACTIVE_TEXT, colors::INK.with_alpha(200))
+                (
+                    if contrast {
+                        colors::WHITE.mix(colors::INK, 0.12)
+                    } else {
+                        colors::INACTIVE_TEXT
+                    },
+                    colors::INK.with_alpha(200),
+                )
             };
             text.draw_line(
                 &mut pixmap,
@@ -282,20 +307,27 @@ fn paint_button(pixmap: &mut Pixmap, button: Button, area: Area, style: &FrameSt
     let pressed = style.pressed == Some(button);
     let close_hot = button == Button::Close && (hovered || pressed);
 
+    let look = style.look;
+    let Look {
+        accent, contrast, ..
+    } = look;
+    let black = Rgba::rgb(0, 0, 0);
     let (outline, mut top, mut mid, mut bottom, glyph) = if close_hot {
         (
-            colors::WINE,
-            colors::CLOSE_HOT_TOP,
-            colors::PINK,
-            colors::PINK_DARK,
+            accent.mix(black, 0.55),
+            accent.mix(colors::WHITE, 0.42),
+            accent,
+            accent.mix(black, 0.25),
             colors::WHITE,
         )
+    } else if contrast {
+        (colors::WHITE, black, black, black, colors::WHITE)
     } else {
         (
             colors::INK,
-            colors::BUTTON_TOP,
-            colors::GRAPHITE_FACE,
-            colors::BUTTON_BOTTOM,
+            look.shade(colors::BUTTON_TOP),
+            look.shade(colors::GRAPHITE_FACE),
+            look.shade(colors::BUTTON_BOTTOM),
             if style.active {
                 colors::WHITE
             } else {
@@ -333,7 +365,7 @@ fn paint_button(pixmap: &mut Pixmap, button: Button, area: Area, style: &FrameSt
             scale,
         );
     }
-    if !pressed {
+    if !pressed && (!contrast || close_hot) {
         if let Some(gloss) = paint::rounded_rect(x + 2.0, y + 2.0, s - 4.0, s / 2.0 - 2.0, 3.0) {
             paint::fill_path_vgradient(
                 pixmap,
@@ -421,9 +453,9 @@ fn paint_glyph(
 /// Paint a vertical border piece of `height` logical pixels. Left is lit
 /// outside, right is in shadow; the inner edge is inverted so the client
 /// looks inset.
-pub fn paint_side(height: i32, scale: f32, active: bool, right: bool) -> Option<Pixmap> {
+pub fn paint_side(height: i32, scale: f32, look: Look, right: bool) -> Option<Pixmap> {
     let mut pixmap = paint::pixmap_for(metrics::BORDER, height, scale)?;
-    let b = bevel(active);
+    let b = bevel(look);
     let columns = if right {
         [b.light, b.face, b.shadow, b.outline]
     } else {
@@ -437,9 +469,9 @@ pub fn paint_side(height: i32, scale: f32, active: bool, right: bool) -> Option<
 
 /// Paint the bottom border spanning the full frame width, with mitred
 /// corners.
-pub fn paint_bottom(width: i32, scale: f32, active: bool) -> Option<Pixmap> {
+pub fn paint_bottom(width: i32, scale: f32, look: Look) -> Option<Pixmap> {
     let mut pixmap = paint::pixmap_for(width, metrics::BORDER, scale)?;
-    let b = bevel(active);
+    let b = bevel(look);
     let w = width as f32;
     let left = [b.outline, b.light, b.face, b.shadow];
     let right = [b.light, b.face, b.shadow, b.outline];
@@ -470,7 +502,7 @@ pub fn paint_bottom(width: i32, scale: f32, active: bool) -> Option<Pixmap> {
 /// The bottom border as three pieces that fit every frame width: the two
 /// mitred corners and one column of the straight part between them, which
 /// the compositor stretches.
-pub fn paint_bottom_pieces(scale: f32, active: bool) -> Option<[Pixmap; 3]> {
+pub fn paint_bottom_pieces(scale: f32, look: Look) -> Option<[Pixmap; 3]> {
     let b = metrics::BORDER;
     // The strip must end on a whole device pixel, otherwise its last column
     // is only partly covered and the right corner shines through. With
@@ -480,7 +512,7 @@ pub fn paint_bottom_pieces(scale: f32, active: bool) -> Option<[Pixmap; 3]> {
         (px - px.round()).abs() < 1e-3
     };
     let straight = (1..=20).find(|n| whole(2 * b + n)).unwrap_or(1);
-    let strip = paint_bottom(2 * b + straight, scale, active)?;
+    let strip = paint_bottom(2 * b + straight, scale, look)?;
     let corner = ((b as f32 * scale).round() as i32).max(1);
     let width = strip.width() as i32;
     let cut = |from: i32, to: i32| {
@@ -536,6 +568,7 @@ mod tests {
             maximized: false,
             hovered: None,
             pressed: None,
+            look: Look::default(),
         }
     }
 
@@ -592,6 +625,24 @@ mod tests {
     }
 
     #[test]
+    fn the_look_of_the_settings_shows() {
+        let mut text = TextRenderer::new();
+        let mut st = style(true);
+        st.look = Look {
+            accent: Rgba::rgb(0x3D, 0x8B, 0xFF),
+            contrast: true,
+            black: false,
+        };
+        let Some(p) = paint_titlebar(&mut text, 200, 1.0, &cap(""), &st, Part::Full) else {
+            panic!("titlebar");
+        };
+        let rgb = |x, y| p.pixel(x, y).map(|c| (c.red(), c.green(), c.blue()));
+        assert_eq!(rgb(60, 27), Some((0x3D, 0x8B, 0xFF)));
+        assert_eq!(rgb(60, 0), Some((255, 255, 255)));
+        assert_eq!(rgb(60, 14), Some((0, 0, 0)));
+    }
+
+    #[test]
     fn titlebar_scales() {
         let mut text = TextRenderer::new();
         let p = paint_titlebar(&mut text, 100, 2.0, &cap("x"), &style(true), Part::Full);
@@ -601,23 +652,23 @@ mod tests {
     #[test]
     fn borders_have_expected_sizes() {
         assert_eq!(
-            paint_side(50, 1.0, true, false).map(|p| (p.width(), p.height())),
+            paint_side(50, 1.0, Look::default(), false).map(|p| (p.width(), p.height())),
             Some((4, 50))
         );
         assert_eq!(
-            paint_bottom(90, 1.5, false).map(|p| (p.width(), p.height())),
+            paint_bottom(90, 1.5, Look::default()).map(|p| (p.width(), p.height())),
             Some((135, 6))
         );
-        assert!(paint_bottom(0, 1.0, true).is_none());
+        assert!(paint_bottom(0, 1.0, Look::default()).is_none());
     }
 
     #[test]
     fn bottom_pieces_rebuild_the_full_border() {
         for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
-            let Some([left, middle, right]) = paint_bottom_pieces(scale, true) else {
+            let Some([left, middle, right]) = paint_bottom_pieces(scale, Look::default()) else {
                 panic!("pieces");
             };
-            let Some(full) = paint_bottom(60, scale, true) else {
+            let Some(full) = paint_bottom(60, scale, Look::default()) else {
                 panic!("bottom");
             };
             let corner = (4.0 * scale) as u32;
@@ -637,10 +688,10 @@ mod tests {
 
     #[test]
     fn bottom_corner_is_mitred() {
-        let Some(p) = paint_bottom(20, 1.0, true) else {
+        let Some(p) = paint_bottom(20, 1.0, Look::default()) else {
             panic!("bottom");
         };
-        let b = bevel(true);
+        let b = bevel(Look::default());
         let rgb = |x, y| p.pixel(x, y).map(|c| (c.red(), c.green(), c.blue()));
         let outline = Some((b.outline.r, b.outline.g, b.outline.b));
         assert_eq!(rgb(0, 0), outline);

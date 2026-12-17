@@ -4,6 +4,7 @@
 //! The crate is a library plus a thin binary so that the window layout and
 //! other backend independent parts can be tested and reused on their own.
 
+pub mod access;
 pub mod activation;
 pub mod anim;
 pub mod app;
@@ -39,7 +40,9 @@ pub mod settings;
 pub mod state;
 pub mod swipe;
 pub mod tablet;
+pub mod toolkits;
 pub mod touch;
+pub mod typing;
 pub mod virt;
 pub mod watch;
 pub mod window;

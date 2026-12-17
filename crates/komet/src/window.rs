@@ -18,8 +18,8 @@ use orbit_kit::widgets::{
     Button, ButtonKind, Label, LabelStyle, Menu, MenuItem, MessageDialog, MessageKind, TextField,
 };
 use orbit_kit::{Action, ActionKind, WidgetId};
-use orbit_settings::{language, Store};
-use orbit_term::PtyCommand;
+use orbit_settings::{language, DesktopSettings, Store, ThemeChoice};
+use orbit_term::{PtyCommand, Rgb};
 use orbit_xdg::BaseDirs;
 
 use crate::args::Args;
@@ -88,6 +88,8 @@ pub struct Komet {
     fonts: Rc<RefCell<Fonts>>,
     config: Config,
     config_path: Option<PathBuf>,
+    /// The desktop has its black theme.
+    black: bool,
     fixed_title: Option<String>,
     /// Points added to the configured font size (Ctrl+Plus/Minus).
     zoom: f32,
@@ -120,7 +122,24 @@ fn with(weak: &Weak<RefCell<Komet>>, f: impl FnOnce(&mut Komet)) {
     }
 }
 
+/// Whether the desktop has its black theme.
+fn black_theme(store: &Store) -> bool {
+    let desktop = store.load::<DesktopSettings>().value;
+    desktop.appearance.theme == ThemeChoice::Oled || desktop.accessibility.high_contrast
+}
+
 impl Komet {
+    /// The emulation's settings. On the black theme the terminal is black,
+    /// too, unless its own file names a colour.
+    fn core(&self) -> orbit_term::Config {
+        let mut core = self.config.core();
+        if self.black && self.config.colors.background.is_none() {
+            core.scheme.background = Rgb::hex(0);
+            core.scheme.cursor_text = Rgb::hex(0);
+        }
+        core
+    }
+
     fn settings(&self) -> ViewSettings {
         ViewSettings {
             font_size: self.config.font.size,
@@ -182,6 +201,7 @@ impl Komet {
                 fonts,
                 config,
                 config_path,
+                black: black_theme(&Store::from_base(&BaseDirs::from_process())),
                 fixed_title: args.title.clone(),
                 zoom: 0.0,
                 window_active: false,
@@ -262,13 +282,22 @@ impl Komet {
         };
         let weak = self.me.clone();
         let added = rt.add_fd(watcher, move |rt, w| {
-            if !w.dispatch().is_empty() && language::apply(&store) {
-                with(&weak, |k| {
+            if w.dispatch().is_empty() {
+                return;
+            }
+            let new_language = language::apply(&store);
+            with(&weak, |k| {
+                if new_language {
                     if let Some(app) = rt.ui(k.win) {
                         label_search(app, &k.ids);
                     }
-                });
-            }
+                }
+                let black = black_theme(&store);
+                if black != k.black {
+                    k.black = black;
+                    k.refresh_views(rt, false);
+                }
+            });
         });
         if let Err(e) = added {
             tracing::warn!("the language is not followed live: {e}");
@@ -312,7 +341,13 @@ impl Komet {
         if family_changed {
             self.fonts.borrow_mut().set_family(&self.config.font.family);
         }
-        let core = self.config.core();
+        self.refresh_views(rt, opacity_changed);
+        self.ensure_blink(rt);
+    }
+
+    /// Gives every tab the colours and settings in effect.
+    fn refresh_views(&self, rt: &mut Runtime, opacity_changed: bool) {
+        let core = self.core();
         let settings = self.settings();
         let views: Vec<WidgetId> = self.tabs.iter().map(|t| t.view).collect();
         let win = self.win;
@@ -330,7 +365,6 @@ impl Komet {
                 app.with_widget::<TermView, _>(view, |v, cx| v.apply(cx, &core, settings));
             }
         }
-        self.ensure_blink(rt);
     }
 
     // ---- access to the widgets ----
@@ -381,12 +415,7 @@ impl Komet {
     }
 
     fn new_tab(&mut self, rt: &mut Runtime, command: PtyCommand) {
-        let mut view = TermView::spawn(
-            &command,
-            self.config.core(),
-            self.settings(),
-            self.fonts.clone(),
-        );
+        let mut view = TermView::spawn(&command, self.core(), self.settings(), self.fonts.clone());
         let fds = view.session().map(|s| {
             (
                 s.pty_fd().try_clone_to_owned(),
@@ -490,6 +519,7 @@ impl Komet {
                     self.refresh_title(rt, index);
                 }
                 ViewEvent::Bell => {
+                    rt.ring(self.win);
                     let (bar, win, active) = (self.ids.tab_bar, self.win, self.window_active);
                     if let Some(app) = rt.ui(win) {
                         app.with_widget::<TabBar, _>(bar, |t, cx| t.set_bell(cx, index));

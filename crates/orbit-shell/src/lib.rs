@@ -11,6 +11,7 @@
 pub mod backend;
 pub mod bridge;
 pub mod cast;
+pub mod chime;
 pub mod headless;
 pub mod icons;
 pub mod live;

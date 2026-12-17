@@ -16,15 +16,12 @@ use orbit_settings::{SettingsFile, Store};
 pub enum TextFile {
     /// Outputs, key bindings and the input mirror of the compositor.
     Compositor,
-    /// Per-application notification switches.
-    NotifyApps,
 }
 
 impl TextFile {
     pub fn file_name(self) -> &'static str {
         match self {
             TextFile::Compositor => "compositor.toml",
-            TextFile::NotifyApps => "notifications-apps.toml",
         }
     }
 }
@@ -179,11 +176,11 @@ mod tests {
             9
         );
         files
-            .write_text(TextFile::NotifyApps, "x = 1\n")
+            .write_text(TextFile::Compositor, "x = 1\n")
             .unwrap_or_else(|e| panic!("{e}"));
-        let on_disk = std::fs::read_to_string(dir.path().join("notifications-apps.toml"))
+        let on_disk = std::fs::read_to_string(dir.path().join("compositor.toml"))
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(on_disk, "x = 1\n");
-        assert_eq!(files.text(TextFile::NotifyApps), "x = 1\n");
+        assert_eq!(files.text(TextFile::Compositor), "x = 1\n");
     }
 }

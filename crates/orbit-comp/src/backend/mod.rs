@@ -545,6 +545,13 @@ pub fn apply_input_config(comp: &mut Comp) {
     comp.follow_touchpad();
 }
 
+/// Lights caps, num and scroll lock on the keyboards.
+pub fn show_leds(comp: &mut Comp, leds: smithay::input::keyboard::LedState) {
+    if let Backend::Udev(data) = &mut comp.backend {
+        data.show_leds(leds);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

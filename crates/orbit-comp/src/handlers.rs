@@ -547,6 +547,10 @@ impl SeatHandler for Comp {
         set_primary_focus(&self.dh, seat, client);
     }
 
+    fn led_state_changed(&mut self, _seat: &Seat<Self>, leds: smithay::input::keyboard::LedState) {
+        self.show_leds(leds);
+    }
+
     fn cursor_image(&mut self, _seat: &Seat<Self>, image: CursorImageStatus) {
         self.cursor_status = image;
         self.redraw_pointer_outputs();

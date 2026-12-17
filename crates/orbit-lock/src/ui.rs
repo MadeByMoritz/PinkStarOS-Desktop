@@ -135,14 +135,17 @@ pub fn open(
     let fx = effects.clone();
     rt.on_action(primary, move |rt, action| {
         let language = orbit_i18n::language();
-        let out = {
+        let (out, typed) = {
             let mut ui = s.borrow_mut();
             ui.last_action = Instant::now();
             let Some(app) = rt.ui(primary) else {
                 return;
             };
-            ui.screen.action(app, &action)
+            (ui.screen.action(app, &action), ui.screen.take_typed())
         };
+        for key in typed {
+            rt.inject(primary, Event::Key(key));
+        }
         if orbit_i18n::language() != language {
             for &(window, root) in &s.borrow().others {
                 if let Some(app) = rt.ui(window) {

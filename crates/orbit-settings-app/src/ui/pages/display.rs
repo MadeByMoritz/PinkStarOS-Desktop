@@ -107,15 +107,22 @@ const NIGHT_MODES: [(NightMode, &str); 3] = [
 ];
 
 /// Times are offered in steps of so many minutes.
+/// The time at a place among them.
+pub(super) fn time_at(index: usize) -> String {
+    night::time_text(index as u32 * TIME_STEP)
+}
+
 const TIME_STEP: u32 = 30;
 
-fn times() -> Vec<String> {
+/// The times of a day on offer.
+pub(super) fn times() -> Vec<String> {
     (0..24 * 60 / TIME_STEP)
         .map(|i| night::time_text(i * TIME_STEP))
         .collect()
 }
 
-fn time_index(text: &str) -> usize {
+/// The place of an `HH:MM` among them.
+pub(super) fn time_index(text: &str) -> usize {
     (night::minutes(text).unwrap_or(0) / TIME_STEP) as usize
 }
 
@@ -168,7 +175,6 @@ impl NightControls {
 
     /// Whether the action was for one of these.
     fn action(&self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
-        let time = |i: usize| night::time_text(i as u32 * TIME_STEP);
         let src = a.source;
         match &a.kind {
             ActionKind::Selected(Some(i)) if src == self.mode => {
@@ -177,10 +183,10 @@ impl NightControls {
                 }
             }
             ActionKind::Selected(Some(i)) if src == self.from => {
-                cx.save::<DesktopSettings>(|s| s.night.from = time(*i));
+                cx.save::<DesktopSettings>(|s| s.night.from = time_at(*i));
             }
             ActionKind::Selected(Some(i)) if src == self.until => {
-                cx.save::<DesktopSettings>(|s| s.night.until = time(*i));
+                cx.save::<DesktopSettings>(|s| s.night.until = time_at(*i));
             }
             ActionKind::ValueChanged(v) if src == self.warmth => {
                 let (low, high) = (*TEMPERATURES.start(), *TEMPERATURES.end());

@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 orbit-xdg = { path = "../orbit-xdg" }
+orbit-look = { path = "../orbit-look" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-i18n = { path = "../orbit-i18n" }
 orbit-kit.workspace = true

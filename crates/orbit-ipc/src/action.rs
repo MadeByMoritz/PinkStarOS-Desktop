@@ -231,11 +231,26 @@ pub enum Action {
     Logout,
     /// Turn all screens off until the next input.
     ScreenOff,
+    /// The magnifier: closer (`true`), back, or off.
+    Zoom(Option<bool>),
+    /// Another keyboard layout.
+    Layout(LayoutStep),
+    /// Lights the screens up for a moment, for who cannot hear a sound.
+    Flash,
     /// End all screen sharing.
     StopSharing,
     /// Change one screen (by name) and remember it in `compositor.toml`.
     Output(String, OutputOp),
     Quit,
+}
+
+/// Which keyboard layout to take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LayoutStep {
+    Next,
+    Previous,
+    /// By its place in the settings, counted from 1.
+    To(u8),
 }
 
 /// Error for an action string that cannot be parsed.
@@ -431,6 +446,18 @@ impl FromStr for Action {
             "logout" => no_arg(Action::Logout),
             "screen-off" => no_arg(Action::ScreenOff),
             "stop-sharing" => no_arg(Action::StopSharing),
+            "flash" => no_arg(Action::Flash),
+            "layout" => Ok(Action::Layout(match rest {
+                "next" => LayoutStep::Next,
+                "previous" => LayoutStep::Previous,
+                _ => LayoutStep::To(parse_index(arg, 4, "layout")?),
+            })),
+            "zoom" => match rest {
+                "in" => Ok(Action::Zoom(Some(true))),
+                "out" => Ok(Action::Zoom(Some(false))),
+                "off" => Ok(Action::Zoom(None)),
+                _ => Err(ParseActionError("zoom wants in, out or off".into())),
+            },
             "output" => match split_words(rest)?.split_first() {
                 Some((name, op)) if !name.is_empty() => {
                     Ok(Action::Output(name.clone(), parse_output_op(op)?))
@@ -485,6 +512,15 @@ impl fmt::Display for Action {
             Action::Logout => f.write_str("logout"),
             Action::ScreenOff => f.write_str("screen-off"),
             Action::StopSharing => f.write_str("stop-sharing"),
+            Action::Flash => f.write_str("flash"),
+            Action::Layout(LayoutStep::Next) => f.write_str("layout next"),
+            Action::Layout(LayoutStep::Previous) => f.write_str("layout previous"),
+            Action::Layout(LayoutStep::To(n)) => write!(f, "layout {n}"),
+            Action::Zoom(step) => f.write_str(match step {
+                Some(true) => "zoom in",
+                Some(false) => "zoom out",
+                None => "zoom off",
+            }),
             Action::Output(name, op) => write!(f, "output {} {op}", quote_word(name)),
             Action::Quit => f.write_str("quit"),
         }
@@ -581,6 +617,13 @@ mod tests {
             Action::Logout,
             Action::ScreenOff,
             Action::StopSharing,
+            Action::Zoom(Some(true)),
+            Action::Zoom(Some(false)),
+            Action::Zoom(None),
+            Action::Flash,
+            Action::Layout(LayoutStep::Next),
+            Action::Layout(LayoutStep::Previous),
+            Action::Layout(LayoutStep::To(2)),
             Action::ReloadConfig,
             Action::Quit,
             Action::Unminimize,

@@ -441,8 +441,8 @@ fn is_opaque(p: &Pixmap) -> bool {
 fn paint_checker(p: &mut Painter<'_>, r: Rect) {
     const CELL: f32 = 8.0;
     let (a, b) = (
-        crate::theme::Rgba::rgb(0x3A, 0x3A, 0x44),
-        crate::theme::Rgba::rgb(0x2C, 0x2C, 0x34),
+        p.theme().shade(crate::theme::Rgba::rgb(0x3A, 0x3A, 0x44)),
+        p.theme().shade(crate::theme::Rgba::rgb(0x2C, 0x2C, 0x34)),
     );
     p.fill_rect(r, a);
     let cols = (r.w / CELL).ceil() as usize;

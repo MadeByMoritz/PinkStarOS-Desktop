@@ -30,6 +30,7 @@ use std::os::fd::AsFd;
 use std::time::{Duration, Instant};
 
 use smithay_client_toolkit::activation::ActivationState;
+use smithay_client_toolkit::reexports::protocols::xdg::system_bell::v1::client::xdg_system_bell_v1::XdgSystemBellV1;
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::data_device_manager::DataDeviceManagerState;
 use smithay_client_toolkit::output::OutputState;
@@ -302,6 +303,7 @@ struct Globals {
     data_manager: Option<DataDeviceManagerState>,
     primary_manager: Option<PrimarySelectionManagerState>,
     activation: Option<ActivationState>,
+    bell: Option<XdgSystemBellV1>,
     session_lock: SessionLockState,
     viewporter: Option<WpViewporter>,
     fractional: Option<WpFractionalScaleManagerV1>,
@@ -370,6 +372,7 @@ where
         data_manager: DataDeviceManagerState::bind(&globals, &qh).ok(),
         primary_manager: PrimarySelectionManagerState::bind(&globals, &qh).ok(),
         activation: ActivationState::bind(&globals, &qh).ok(),
+        bell: globals.bind(&qh, 1..=1, Ignore).ok(),
         session_lock: SessionLockState::new(&globals, &qh),
         viewporter: globals.bind(&qh, 1..=1, Ignore).ok(),
         fractional: globals.bind(&qh, 1..=1, Ignore).ok(),
@@ -578,14 +581,26 @@ impl Runtime {
         self.request_activation(w);
     }
 
+    /// Rings the bell of the desktop for `w`. How it sounds or shows is up
+    /// to the settings.
+    pub fn ring(&self, w: Window) {
+        if let (Some(bell), Some(e)) = (&self.g.bell, self.entry(w)) {
+            bell.ring(Some(e.surface()));
+        }
+    }
+
     pub fn theme(&self) -> &Theme {
         &self.theme
     }
 
-    /// Change the theme of every window and of windows opened later.
+    /// Changes the theme of all windows, open and to come. A window that
+    /// lets the desktop shine through keeps doing so.
     pub fn set_theme(&mut self, theme: Theme) {
         for e in self.windows.iter_mut().filter_map(|s| s.entry.as_mut()) {
-            e.app.set_theme(theme.clone());
+            let mut own = theme.clone();
+            let alpha = e.app.theme().palette.window.a;
+            own.palette.window = own.palette.window.with_alpha(alpha);
+            e.app.set_theme(own);
         }
         self.theme = theme;
     }

@@ -21,6 +21,7 @@ orbit-kit.workspace = true
 orbit-ipc.workspace = true
 orbit-portal = { path = "../orbit-portal" }
 orbit-screencast = { path = "../orbit-screencast" }
+orbit-look = { path = "../orbit-look" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-xdg = { path = "../orbit-xdg" }
 serde_json.workspace = true

@@ -8,7 +8,7 @@
 
 use crate::deco::text::FontSpec;
 use crate::deco::text::TextRenderer;
-use crate::deco::theme::metrics;
+use crate::deco::theme::{metrics, Look};
 use crate::deco::titlebar::{self, Button, FrameStyle, Part};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::memory::{
@@ -57,7 +57,7 @@ fn piece(pixmap: &Pixmap, opaque: bool) -> Piece {
 
 /// The wide left title bar part, reused while the frame width changes.
 struct LeftPart {
-    key: (String, Option<u64>, bool, u64),
+    key: (String, Option<u64>, bool, u64, Look),
     buffer: MemoryRenderBuffer,
     /// Logical width it was painted for.
     width: i32,
@@ -71,6 +71,7 @@ pub struct Caption<'a> {
     pub icon: Option<&'a Pixmap>,
     pub active: bool,
     pub maximized: bool,
+    pub look: Look,
 }
 
 /// Cached frame of one window.
@@ -79,9 +80,9 @@ pub struct Decoration {
     left: Option<LeftPart>,
     right: Option<(FrameStyle, u64, Piece)>,
     /// One row of the left and right border; stretched to the frame height.
-    sides: Option<((bool, u64), Piece, Piece)>,
+    sides: Option<((Look, u64), Piece, Piece)>,
     /// Bottom border: left corner, one stretched column, right corner.
-    bottom: Option<((bool, u64), [Piece; 3])>,
+    bottom: Option<((Look, u64), [Piece; 3])>,
     natural: Option<(String, f32)>,
     /// How many pieces were painted so far.
     painted: u64,
@@ -110,6 +111,7 @@ impl Decoration {
             maximized: caption.maximized,
             hovered: self.hovered,
             pressed: self.pressed,
+            look: caption.look,
         };
         let left_w = (frame.w - titlebar::RIGHT_PART).max(1);
 
@@ -130,6 +132,7 @@ impl Decoration {
             caption.icon.map(icon_id),
             caption.active,
             sb,
+            caption.look,
         );
         let repaint_left = match &self.left {
             None => true,
@@ -181,18 +184,18 @@ impl Decoration {
 
         // The borders are painted once per look and stretched to the frame
         // (nine-patch), so a resize neither paints nor uploads them again.
-        let border_key = (caption.active, sb);
+        let border_key = (caption.look, sb);
         if !matches!(&self.sides, Some((k, _, _)) if *k == border_key) {
             if let (Some(l), Some(r)) = (
-                titlebar::paint_side(1, s, caption.active, false),
-                titlebar::paint_side(1, s, caption.active, true),
+                titlebar::paint_side(1, s, caption.look, false),
+                titlebar::paint_side(1, s, caption.look, true),
             ) {
                 self.painted += 2;
                 self.sides = Some((border_key, piece(&l, true), piece(&r, true)));
             }
         }
         if !matches!(&self.bottom, Some((k, _)) if *k == border_key) {
-            if let Some([l, m, r]) = titlebar::paint_bottom_pieces(s, caption.active) {
+            if let Some([l, m, r]) = titlebar::paint_bottom_pieces(s, caption.look) {
                 self.painted += 3;
                 self.bottom = Some((
                     border_key,
@@ -387,6 +390,7 @@ mod tests {
             icon: None,
             active,
             maximized: false,
+            look: Look::default(),
         }
     }
 

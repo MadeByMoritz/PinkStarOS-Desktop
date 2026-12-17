@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use orbit_i18n::tr;
+use orbit_system::tone::{self, Note};
 
-const RATE: u32 = 48_000;
 /// Samples per second and per measurement of the microphone.
 const METER_RATE: usize = 16_000;
 const METER_BLOCK: usize = METER_RATE / 15;
@@ -22,41 +22,23 @@ pub enum Speaker {
     Right,
 }
 
-/// A stereo sound file with three short notes on one side.
-fn wave(speaker: Speaker) -> Vec<u8> {
-    let length = RATE * 9 / 10;
-    let mut samples: Vec<i16> = Vec::new();
-    for n in 0..length {
-        let third = length / 3;
-        let (note, at) = (n / third, n % third);
-        let pitch = [523.25, 659.25, 783.99][note.min(2) as usize];
-        let t = f64::from(at) / f64::from(RATE);
-        // Soft at both ends, so it does not click.
-        let edge = f64::from(at.min(third - at)) / (f64::from(RATE) * 0.02);
-        let value = (t * pitch * std::f64::consts::TAU).sin() * 0.35 * edge.min(1.0);
-        let value = (value * f64::from(i16::MAX)) as i16;
-        samples.extend(match speaker {
-            Speaker::Left => [value, 0],
-            Speaker::Right => [0, value],
-        });
-    }
-    let data: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-    let size = data.len() as u32;
-    let mut out = Vec::with_capacity(data.len() + 44);
-    out.extend(b"RIFF");
-    out.extend((36 + size).to_le_bytes());
-    out.extend(b"WAVEfmt ");
-    out.extend(16u32.to_le_bytes());
-    out.extend(1u16.to_le_bytes());
-    out.extend(2u16.to_le_bytes());
-    out.extend(RATE.to_le_bytes());
-    out.extend((RATE * 4).to_le_bytes());
-    out.extend(4u16.to_le_bytes());
-    out.extend(16u16.to_le_bytes());
-    out.extend(b"data");
-    out.extend(size.to_le_bytes());
-    out.extend(data);
-    out
+/// Three short notes on one side.
+fn notes(speaker: Speaker) -> Vec<[i16; 2]> {
+    let note = |pitch, start| Note {
+        pitch,
+        start,
+        length: 0.5,
+    };
+    tone::chime(
+        &[note(523.25, 0.0), note(659.25, 0.3), note(783.99, 0.6)],
+        0.4,
+    )
+    .into_iter()
+    .map(|[value, _]| match speaker {
+        Speaker::Left => [value, 0],
+        Speaker::Right => [0, value],
+    })
+    .collect()
 }
 
 /// Plays the tone on the default device; blocks until it is over.
@@ -66,16 +48,12 @@ pub fn play(speaker: Speaker, cache: &Path) -> Result<(), String> {
         Speaker::Right => "tone-right.wav",
     });
     std::fs::create_dir_all(cache)
-        .and_then(|()| std::fs::write(&file, wave(speaker)))
+        .and_then(|()| std::fs::write(&file, tone::wave(&notes(speaker))))
         .map_err(|e| e.to_string())?;
-    let played = Command::new("pw-play")
-        .arg(&file)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    match played {
-        Ok(status) if status.success() => Ok(()),
-        _ => Err(tr("Der Testton ließ sich nicht abspielen.").to_owned()),
+    if tone::play(&file, 1.0) {
+        Ok(())
+    } else {
+        Err(tr("Der Testton ließ sich nicht abspielen.").to_owned())
     }
 }
 
@@ -128,19 +106,7 @@ mod tests {
 
     #[test]
     fn the_tone_is_on_one_side_only() {
-        let left = wave(Speaker::Left);
-        assert_eq!(&left[..4], b"RIFF");
-        let frames: Vec<[i16; 2]> = left[44..]
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| {
-                [
-                    i16::from_le_bytes([b[0], b[1]]),
-                    i16::from_le_bytes([b[2], b[3]]),
-                ]
-            })
-            .collect();
+        let frames = notes(Speaker::Left);
         assert!(frames.iter().any(|f| f[0].abs() > 5000));
         assert!(frames.iter().all(|f| f[1] == 0));
     }

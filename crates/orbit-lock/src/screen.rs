@@ -8,11 +8,13 @@
 use orbit_auth::protocol::Reply;
 use orbit_auth::Secret;
 use orbit_i18n::{language, mark, set_language, tr, tr_text, Language};
+use orbit_kit::event::{KeyEvent, Keysym, Modifiers};
 use orbit_kit::layout::{CrossAlign, Flex, Spacer};
 use orbit_kit::widgets::{
     Button, ButtonKind, ComboBox, Label, LabelStyle, Menu, MenuItem, MessageDialog, MessageKind,
 };
 use orbit_kit::{Action, ActionKind, App, Placement, WidgetId};
+use orbit_osk::{register_icons as register_icons_of_keys, Keyboard, Legends, Stroke};
 use orbit_system::network::NetworkState;
 
 use crate::avatar::Picture;
@@ -36,6 +38,18 @@ pub struct Spec {
     pub power: bool,
     /// Configured keyboard layouts, the first one is active.
     pub layouts: Vec<String>,
+    /// The keyboard on the screen shows at once.
+    pub screen_keyboard: bool,
+}
+
+impl Spec {
+    fn keyboard(&self) -> orbit_settings::Keyboard {
+        let mut keyboard = orbit_settings::Keyboard::default();
+        if !self.layouts.is_empty() {
+            keyboard.layouts = self.layouts.clone();
+        }
+        keyboard
+    }
 }
 
 /// What the program has to do.
@@ -68,11 +82,15 @@ struct Ids {
     wait: WidgetId,
     submit: WidgetId,
     session: Option<WidgetId>,
+    news: WidgetId,
     battery: WidgetId,
     network: WidgetId,
     power: Option<WidgetId>,
     language: WidgetId,
     keyboard: Option<WidgetId>,
+    /// The keyboard on the screen and its button.
+    osk: WidgetId,
+    osk_button: WidgetId,
 }
 
 /// See the module documentation.
@@ -88,9 +106,13 @@ pub struct Screen {
     battery_tip: Option<String>,
     /// Kept to name it again in another language.
     network: NetworkState,
+    news: (Vec<String>, usize),
     caps: bool,
     badge_user: Option<usize>,
     focused_stage: Option<Stage>,
+    /// Layout of the keyboard on the screen.
+    osk_layout: usize,
+    typed: Vec<KeyEvent>,
 }
 
 fn user_label(user: &User) -> &str {
@@ -134,6 +156,7 @@ fn register_icons(app: &mut App) {
     fallback!("view-reveal", "actions/view-reveal");
     fallback!("view-conceal", "actions/view-reveal");
     fallback!("keyboard-layout", "devices/input-keyboard");
+    fallback!("input-keyboard", "devices/input-keyboard");
     fallback!("network-wired", "devices/network-wired");
     fallback!("network-wireless", "devices/network-wireless");
     fallback!("login_offline", "status/badge-off.24");
@@ -259,16 +282,21 @@ impl Screen {
                 Indicator::new("keyboard-layout", &first.to_uppercase()),
             )
         });
+        let osk_button = app.add_child(bar, Button::tool("input-keyboard"));
         let gap = app.add_child(bar, Spacer::flexible());
         app.update_props(gap, |p| p.flex = 1.0);
+        let news = app.add_child(bar, Indicator::new("notification-new", ""));
         let network = app.add_child(bar, Indicator::new("network-offline", ""));
         let battery = app.add_child(bar, Indicator::new("battery-good", ""));
-        for id in [network, battery] {
+        for id in [news, network, battery] {
             app.update_props(id, |p| p.hidden = true);
         }
         let power = spec
             .power
             .then(|| app.add_child(bar, Button::tool("system-shutdown")));
+        register_icons_of_keys(app);
+        let osk = app.add_child(root, Keyboard::new(Legends::new(&spec.keyboard())));
+        app.update_props(osk, |p| p.hidden = !spec.screen_keyboard);
         app.set_root(root);
         let ids = Ids {
             root,
@@ -284,11 +312,14 @@ impl Screen {
             wait,
             submit,
             session,
+            news,
             battery,
             network,
             power,
             language,
             keyboard,
+            osk,
+            osk_button,
         };
         let mut screen = Self {
             flow,
@@ -300,10 +331,13 @@ impl Screen {
             power_menu: None,
             layouts: spec.layouts.clone(),
             network: NetworkState::default(),
+            news: (Vec::new(), 0),
             battery_tip: None,
             caps: false,
             badge_user: None,
             focused_stage: None,
+            osk_layout: 0,
+            typed: Vec::new(),
         };
         screen.translate_bar(app);
         screen.sync(app);
@@ -360,6 +394,13 @@ impl Screen {
         set_indicator(app, self.ids.battery, battery);
     }
 
+    /// Programs that sent notifications since the session was locked, with
+    /// how many there are.
+    pub fn set_news(&mut self, app: &mut App, programs: &[String], count: usize) {
+        self.news = (programs.to_vec(), count);
+        set_indicator(app, self.ids.news, status::news(programs, count));
+    }
+
     pub fn set_network(&mut self, app: &mut App, network: NetworkState) {
         self.network = network;
         set_indicator(app, self.ids.network, status::network(&self.network));
@@ -384,7 +425,19 @@ impl Screen {
         let ids = self.ids;
         let mut effects = Vec::new();
         let mut cmds = Vec::new();
+        if a.source == ids.osk {
+            if let Some(stroke) = Stroke::of(&a.kind) {
+                self.stroke(app, &stroke);
+            }
+            return effects;
+        }
         match &a.kind {
+            ActionKind::Clicked if a.source == ids.osk_button => {
+                let hidden = app.props(ids.osk).is_some_and(|p| p.hidden);
+                app.update_props(ids.osk, |p| p.hidden = !hidden);
+                app.repaint_all();
+                self.focused_stage = None;
+            }
             ActionKind::Clicked if a.source == ids.more => {
                 app.with_widget::<UserTiles, _>(ids.tiles, |t, cx| t.next_page(cx));
                 app.set_focus(Some(ids.tiles));
@@ -457,11 +510,58 @@ impl Screen {
         effects
     }
 
+    /// A key of the keyboard on the screen. What it writes goes the way of
+    /// the keys of a real keyboard.
+    fn stroke(&mut self, app: &mut App, stroke: &Stroke) {
+        let osk = self.ids.osk;
+        match stroke {
+            Stroke::Key {
+                code,
+                pressed: true,
+            } => {
+                let keysym = match code {
+                    14 => Keysym::BACKSPACE,
+                    28 => Keysym::RETURN,
+                    1 => Keysym::ESCAPE,
+                    15 => Keysym::TAB,
+                    103 => Keysym::UP,
+                    105 => Keysym::LEFT,
+                    106 => Keysym::RIGHT,
+                    108 => Keysym::DOWN,
+                    111 => Keysym::DELETE,
+                    _ => {
+                        let text = app.with_widget::<Keyboard, _>(osk, |k, _| k.text(*code));
+                        let typed = text.unwrap_or_default();
+                        self.typed.extend(typed.chars().map(KeyEvent::typed));
+                        return;
+                    }
+                };
+                self.typed.push(KeyEvent::press(keysym, Modifiers::NONE));
+            }
+            Stroke::Key { .. } => {}
+            Stroke::Layout => {
+                self.osk_layout = (self.osk_layout + 1) % self.layouts.len().max(1);
+                let layout = self.osk_layout;
+                app.with_widget::<Keyboard, _>(osk, |k, cx| k.set_layout(cx, layout));
+            }
+            Stroke::Hide => {
+                app.update_props(osk, |p| p.hidden = true);
+                app.repaint_all();
+            }
+        }
+    }
+
+    /// What the keyboard on the screen typed since the last call.
+    pub fn take_typed(&mut self) -> Vec<KeyEvent> {
+        std::mem::take(&mut self.typed)
+    }
+
     fn translate_bar(&self, app: &mut App) {
         let ids = self.ids;
         let mut tip =
             |id, text: &str| app.update_props(id, |p| p.tooltip = Some(tr_text(text).into()));
         tip(ids.language, mark("Sprache"));
+        tip(ids.osk_button, mark("Bildschirmtastatur"));
         if let Some(id) = ids.power {
             tip(id, mark("Ein/Aus"));
         }
@@ -486,6 +586,7 @@ impl Screen {
             tip(ids.battery, text);
         }
         set_indicator(app, ids.network, status::network(&self.network));
+        set_indicator(app, ids.news, status::news(&self.news.0, self.news.1));
     }
 
     // Only change presentation. Rebuilding the view would lose input and
@@ -699,6 +800,7 @@ mod tests {
     fn setup(users: Vec<User>, mode: Mode) -> (App, Screen) {
         let mut app = App::new(Theme::default(), Size::new(1024.0, 700.0), 1.0).unwrap();
         let spec = Spec {
+            screen_keyboard: false,
             sessions: vec![("a".into(), "A".into()), ("b".into(), "B".into())],
             default_session: Some(1),
             power: true,
@@ -785,6 +887,7 @@ mod tests {
     fn unlisted_default_keeps_the_configured_command() {
         let mut app = App::new(Theme::default(), Size::new(800.0, 600.0), 1.0).unwrap();
         let spec = Spec {
+            screen_keyboard: false,
             sessions: vec![("other".into(), "Other".into())],
             default_session: None,
             power: false,

@@ -34,7 +34,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Anzeigen | HDR, variable Bildwiederholrate | fehlt | Compositor |
 | Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `orbit-system` |
 | Ton | Balance, Betriebsart und Anschluss des Geräts, Testton links/rechts, Pegel des Mikrofons | vorhanden | Testton und Pegel über `pw-play`, `pw-record` |
-| Ton | Warntöne des Desktops | fehlt | Klangthema nach XDG |
+| Ton | Töne bei Meldungen und Signalton, Lautstärke dafür | vorhanden | `[sounds]`; `orbit-notifyd` erzeugt und spielt sie |
 | Energie | Akkustand mit Restzeit, Energieprofil | vorhanden | UPower, power-profiles-daemon |
 | Energie | Bildschirm aus nach, Sperren nach | vorhanden | `[idle]` in `desktop.toml`, der Compositor wertet es aus |
 | Energie | Sperren vor Bereitschaft/Ruhezustand und beim Zuklappen | vorhanden | immer an (Compositor), wird als Hinweis gezeigt |
@@ -43,12 +43,13 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Energie | Akkus von Geräten | fehlt | UPower-Geräteliste |
 | Multitasking | Kachelmodus, Arbeitsflächen | teilweise | Tastenkürzel dafür sind einstellbar; Schalter für aktive Ecken, Anzahl der Arbeitsflächen fehlen (Compositor hat feste neun) |
 | Darstellung | Hintergrund (Motive, eigenes Bild, Füllart, Farbe, Verlauf, Wechsel), Akzentfarbe | vorhanden | |
+| Darstellung | Flächen: klassisch (Graphit) oder OLED-Schwarz | vorhanden | `[appearance] theme`; GTK und Qt über `PinkStarOS-OLED` |
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |
 | Apps | Standardprogramme (Browser, E-Mail, Dateien, Editor, Terminal, Bilder, Musik, Video) | vorhanden | `mimeapps.list`, `[default-apps]` |
 | Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | fehlt | Dateitypen: `mimeapps.list`; Berechtigungen: Portal-Berechtigungsspeicher |
 | Apps | Wechselmedien (Aktion beim Einstecken) | teilweise | Einbinden und Hinweis mit Öffnen und Auswerfen (`orbit-automount`), keine Auswahl je Medium |
-| Benachrichtigungen | Nicht stören, Anzeigedauer, je Programm an/aus | vorhanden | `desktop.toml`, `notifications-apps.toml` |
-| Benachrichtigungen | Auf dem Sperrbildschirm zeigen | fehlt | Sperrbildschirm zeigt noch keine |
+| Benachrichtigungen | Nicht stören, Ruhezeit, Anzeigedauer, je Programm an/aus | vorhanden | `[notifications]` in `desktop.toml` |
+| Benachrichtigungen | Auf dem Sperrbildschirm zeigen | vorhanden | nennt die Programme, nie den Inhalt |
 | Suche | Suchorte, Suchanbieter | fehlt | die Suche des Startmenüs kennt nur Programme |
 | Online-Konten | alle | bewusst nicht | nicht Teil dieses Auftrags |
 | Freigabe | Dateifreigabe, Medienfreigabe, Fernanmeldung | fehlt | SSH: systemd-Unit `ssh.service` über systemd1 (braucht polkit); Dateien: Samba/WebDAV wären neue Dienste |
@@ -60,14 +61,15 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Tastatur | Tastenkürzel ansehen, ändern, abschalten, einzeln und alle zurücksetzen, Konflikte | vorhanden | `[keys]` in `compositor.toml` |
 | Tastatur | Eigene Tastenkürzel für Programme und Befehle anlegen | vorhanden | `spawn <befehl>` in `[keys]` |
 | Tastatur | Compose-Taste, Feststelltaste, Taste zum Wechseln der Belegung | vorhanden | XKB-Optionen in `[keyboard] options` |
-| Tastatur | Belegung je Fenster | fehlt | Compositor |
+| Tastatur | Belegung je Fenster, Num-Taste beim Start | vorhanden | `[keyboard]`, Umschalten mit Super+Leertaste oder in der Leiste |
 | Farbe | Farbprofile | fehlt | colord; der Compositor wendet noch keine Profile an |
 | Drucker | Suchen, hinzufügen (ohne Treiber), Standard, anhalten, entfernen, Testseite, Aufträge ansehen und abbrechen | vorhanden | eigener IPP-Client (`backend/print`), Änderungen über `cups-pk-helper`; mit `ippeveprinter` geprüft |
-| Drucker | Ältere Drucker, die einen Treiber brauchen | teilweise | über `system-config-printer` |
+| Drucker | Ältere Drucker | vorhanden | `print/driver.rs` fragt den Drucker und wählt unter den Treibern von CUPS; Modell, sonst PostScript oder PCL |
 | Barrierefreiheit | Textgröße, Zeigergröße, Bewegung reduzieren, Tastenwiederholung aus | vorhanden | eigene Seite, dieselben Werte wie auf den Fachseiten |
-| Barrierefreiheit | Hoher Kontrast | fehlt | braucht ein zweites Theme im Kit |
-| Barrierefreiheit | Einrastfunktion, langsame Tasten, Springtasten, Maustasten | fehlt | XKB-AccessX im Compositor |
-| Barrierefreiheit | Bildschirmleser, Vergrößerung, Bildschirmtastatur, optische Warnsignale | fehlt | AT-SPI im Kit bzw. Zoom im Compositor |
+| Barrierefreiheit | Hoher Kontrast | vorhanden | `orbit-look`, gilt in allen Programmen und Fensterrahmen |
+| Barrierefreiheit | Einrastfunktion, langsame Tasten, Springtasten, Maustasten | vorhanden | `orbit-comp/src/access.rs` |
+| Barrierefreiheit | Lupe, Farbfilter, Bildschirmtastatur, Aufblitzen | vorhanden | Compositor, `orbit-osk` |
+| Barrierefreiheit | Bildschirmleser | teilweise | Schalter vorhanden, unsere Programme geben noch nichts an AT-SPI |
 | Datenschutz und Sicherheit | Bildschirmsperre (Zeiten) | vorhanden | unter „Energie“ |
 | Datenschutz und Sicherheit | Ortung, Kamera, Mikrofon, Dateiverlauf, Papierkorb leeren, Diagnose | fehlt | Portal-Berechtigungsspeicher; Verlauf und Papierkorb im Dateimanager |
 | Datenschutz und Sicherheit | Thunderbolt, Secure Boot | fehlt | bolt bzw. Anzeige aus `/sys/firmware/efi` |
@@ -93,7 +95,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System | Anzeige: HDR | fehlt | Compositor |
 | System | Sound: Geräte, Lautstärke, Lautstärkemixer | vorhanden | |
 | System | Benachrichtigungen, Nicht stören | vorhanden | |
-| System | Fokus (Zeitplan für Nicht stören) | fehlt | Zeitplan im Benachrichtigungsdienst der Shell |
+| System | Fokus (Zeitplan für Nicht stören) | vorhanden | Ruhezeit |
 | System | Netzbetrieb und Akku: Energiemodus, Bildschirm aus, Sperren | vorhanden | |
 | System | Akkuverbrauch je App, Energiesparmodus ab Schwelle | fehlt | UPower-Verlauf; Schwelle über power-profiles-daemon |
 | System | Speicher (Belegung, Aufräumen) | fehlt | Anzeige ginge aus statvfs; Aufräumen gehört in den Dateimanager |
@@ -123,16 +125,15 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Zeit und Sprache | Datum und Uhrzeit, Sprache und Region | vorhanden | |
 | Zeit und Sprache | Eingabe (Belegungen), Spracherkennung | teilweise | Belegungen vorhanden; Spracherkennung bewusst nicht |
 | Barrierefreiheit | Textgröße, Mauszeiger, Animationseffekte | vorhanden | |
-| Barrierefreiheit | Kontrastdesigns, Bildschirmlupe, Farbfilter, Sprachausgabe, Untertitel, Einrastfunktion, Bildschirmtastatur | fehlt | siehe oben |
+| Barrierefreiheit | Kontrastdesigns, Bildschirmlupe, Farbfilter, Einrastfunktion, Bildschirmtastatur | vorhanden | siehe oben |
+| Barrierefreiheit | Sprachausgabe, Untertitel | teilweise | siehe oben |
 | Datenschutz und Sicherheit | App-Berechtigungen, Geräteverschlüsselung, Mein Gerät suchen | fehlt | Portal-Berechtigungen; Verschlüsselung nur Anzeige (LUKS) |
 | Windows Update | alle | bewusst nicht | Software-Updates sind nicht Teil dieses Auftrags |
 
 ## Reihenfolge für die Lücken
 
-1. Netzwerk: Proxy.
-2. Benutzer: Fingerabdruck.
-3. Tastatur: Belegung je Fenster; Tastaturhilfen (AccessX).
-4. Ton: Warntöne.
-5. Akkus von Geräten.
-6. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit
-   und im Compositor).
+1. Anzeige: HDR und Farbprofile.
+2. Netzwerk: Proxy.
+3. Benutzer: Fingerabdruck.
+4. Akkus von Geräten, Speicherübersicht, Berechtigungen je Programm.
+5. Bildschirmleser (braucht Arbeit im Kit).

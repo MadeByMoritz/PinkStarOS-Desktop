@@ -25,9 +25,14 @@ pub const PANEL_HEIGHT: f32 = ORB;
 /// a layer surface only covers what its widgets paint: the orb rises over
 /// the desktop, popups keep their soft shadow.
 pub fn shell_theme(animations: bool) -> Theme {
-    let mut t = Theme::default();
-    t.palette.window = t.palette.window.with_alpha(0);
+    let mut t = shine_through(Theme::default());
     t.animation.enabled = animations;
+    t
+}
+
+/// Makes the theme of the user one for shell surfaces.
+pub fn shine_through(mut t: Theme) -> Theme {
+    t.palette.window = t.palette.window.with_alpha(0);
     t
 }
 
@@ -217,8 +222,8 @@ pub fn popup_surface(p: &mut Painter<'_>, r: Rect) {
     let theme = p.theme();
     p.shadow(r, theme.metrics.radius_large);
     let stops = [
-        (0.0, Rgba::rgb(0x2E, 0x2E, 0x37)),
-        (1.0, Rgba::rgb(0x1E, 0x1E, 0x25)),
+        (0.0, theme.shade(Rgba::rgb(0x2E, 0x2E, 0x37))),
+        (1.0, theme.shade(Rgba::rgb(0x1E, 0x1E, 0x25))),
     ];
     p.round_rect(
         r,

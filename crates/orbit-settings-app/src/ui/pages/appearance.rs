@@ -8,13 +8,15 @@ use orbit_kit::geom::Size;
 use orbit_kit::widgets::{Button, ComboBox, Switch, TextField};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
 use orbit_settings::background::{group_of, Background, Fit, Mode};
-use orbit_settings::{BackgroundSettings, DesktopSettings, Rgb};
+use orbit_settings::{BackgroundSettings, DesktopSettings, Rgb, ThemeChoice};
 
 use super::{set_choice, set_disabled, set_hidden, set_on, set_text, Ctx, Page};
+use orbit_look::rgba;
+
 use crate::backend::{Done, Job};
 use crate::model::picture::{self, Problem};
 use crate::ui::form::Builder;
-use crate::ui::theme::{accent_index, font_scale_index, rgba, ACCENTS, FONT_SCALES};
+use crate::ui::theme::{accent_index, font_scale_index, ACCENTS, FONT_SCALES};
 use crate::ui::widgets::swatches::Swatches;
 use crate::ui::widgets::thumbs::{Cell, ThumbGrid};
 use crate::ui::widgets::titlebar::WindowPreview;
@@ -104,10 +106,16 @@ pub struct Appearance {
     fit: Option<WidgetId>,
     color: Option<WidgetId>,
     color2: Option<WidgetId>,
+    theme: Option<WidgetId>,
     accent: Option<WidgetId>,
     font: Option<WidgetId>,
     animations: Option<WidgetId>,
 }
+
+const THEMES: [(ThemeChoice, &str); 2] = [
+    (ThemeChoice::Classic, mark("Klassisch")),
+    (ThemeChoice::Oled, mark("OLED-Schwarz")),
+];
 
 fn color_index(c: Rgb) -> Option<usize> {
     COLORS.iter().position(|x| *x == c)
@@ -309,6 +317,14 @@ impl Page for Appearance {
 
         let look = cx.load::<DesktopSettings>().appearance;
         let s = b.section(page, tr("Darstellung"));
+        let row = b.row(s, "look.theme");
+        let themes = THEMES.map(|(_, name)| tr(name));
+        let chosen = THEMES.iter().position(|(t, _)| *t == look.theme);
+        self.theme = Some(b.add(row, ComboBox::new(&themes).selected(chosen.unwrap_or(0))));
+        b.hint(
+            row,
+            tr("Schwarz spart auf OLED-Bildschirmen Strom. Andere Programme übernehmen es beim nächsten Start."),
+        );
         let row = b.row(s, "look.accent");
         let accents = ACCENTS.iter().map(|(_, c)| rgba(*c)).collect();
         self.accent = Some(b.add(row, Swatches::new(accents, accent_index(look.accent))));
@@ -358,6 +374,11 @@ impl Page for Appearance {
                 });
                 if let Some(saved) = saved {
                     self.show(app, &saved.background);
+                }
+            }
+            ActionKind::Selected(Some(i)) if src == self.theme => {
+                if let Some(&(theme, _)) = THEMES.get(*i) {
+                    cx.save_desktop(|d| d.appearance.theme = theme);
                 }
             }
             ActionKind::Toggled(on) if src == self.neutral => {

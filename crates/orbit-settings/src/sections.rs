@@ -18,10 +18,12 @@
 use orbit_i18n::{mark, tr, tr_text};
 use serde::{Deserialize, Serialize};
 
+use crate::access::{Access, ACCESS_DOCS};
 use crate::background::{Background, BACKGROUND_DOCS};
 use crate::color::Rgb;
 use crate::document::{take_section, Schema};
 use crate::night::{Night, NIGHT_DOCS};
+use crate::notify::{Notifications, Sounds, NOTIFICATIONS_DOCS, SOUNDS_DOCS};
 use crate::touchpad::{Gestures, Touchpad, GESTURES_DOCS, TOUCHPAD_DOCS};
 
 /// A settings file with typed sections.
@@ -80,7 +82,7 @@ fn warn_unknown(doc: &toml::Table, notes: &mut Vec<String>) {
     }
 }
 
-fn clamp_u32(
+pub(crate) fn clamp_u32(
     value: &mut u32,
     range: std::ops::RangeInclusive<u32>,
     what: &str,
@@ -118,10 +120,32 @@ pub(crate) fn clamp_f64(
     }
 }
 
+/// The surfaces of windows and the panel.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    /// Graphite.
+    #[default]
+    Classic,
+    /// Black, for OLED screens and dark rooms.
+    Oled,
+}
+
+impl ThemeChoice {
+    /// Name of the theme for GTK and Qt with these surfaces.
+    pub fn toolkit_name(self) -> &'static str {
+        match self {
+            ThemeChoice::Classic => "PinkStarOS",
+            ThemeChoice::Oled => "PinkStarOS-OLED",
+        }
+    }
+}
+
 /// Look of the whole desktop.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Appearance {
+    pub theme: ThemeChoice,
     /// Accent colour (focus line, selection, switches).
     pub accent: Rgb,
     /// Short transitions in the compositor and the shell.
@@ -133,6 +157,7 @@ pub struct Appearance {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
+            theme: ThemeChoice::default(),
             accent: Rgb::new(0xFF, 0x3D, 0x81),
             animations: true,
             font_scale: 1.0,
@@ -153,6 +178,10 @@ impl Appearance {
 }
 
 const APPEARANCE_DOCS: &[(&str, &str)] = &[
+    (
+        "theme",
+        mark("Flächen: \"classic\" (Graphit) oder \"oled\" (Schwarz)."),
+    ),
     (
         "accent",
         mark("Akzentfarbe als #RRGGBB (Fokuslinie, Auswahl, Schalter)."),
@@ -303,47 +332,6 @@ const PANEL_DOCS: &[(&str, &str)] = &[
     (
         "week_starts",
         mark("Erster Tag der Woche im Kalender: \"monday\", \"saturday\" oder \"sunday\"."),
-    ),
-];
-
-/// Desktop notifications.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Notifications {
-    /// Only critical notifications pop up; the rest is collected silently.
-    pub do_not_disturb: bool,
-    /// How long a normal notification stays, in seconds.
-    pub timeout_seconds: u32,
-}
-
-impl Default for Notifications {
-    fn default() -> Self {
-        Self {
-            do_not_disturb: false,
-            timeout_seconds: 5,
-        }
-    }
-}
-
-impl Notifications {
-    fn validate(&mut self, notes: &mut Vec<String>) {
-        clamp_u32(
-            &mut self.timeout_seconds,
-            1..=120,
-            "[notifications] timeout_seconds",
-            notes,
-        );
-    }
-}
-
-const NOTIFICATIONS_DOCS: &[(&str, &str)] = &[
-    (
-        "do_not_disturb",
-        mark("Nicht stören: nur kritische Meldungen erscheinen."),
-    ),
-    (
-        "timeout_seconds",
-        mark("Anzeigedauer normaler Meldungen in Sekunden, 1 bis 120."),
     ),
 ];
 
@@ -512,6 +500,10 @@ pub struct Keyboard {
     pub repeat_delay: u32,
     /// Repeats per second.
     pub repeat_rate: u32,
+    /// Num lock is on after the start.
+    pub num_lock: bool,
+    /// Every window keeps its own layout.
+    pub layout_per_window: bool,
 }
 
 impl Default for Keyboard {
@@ -522,6 +514,8 @@ impl Default for Keyboard {
             options: String::new(),
             repeat_delay: 600,
             repeat_rate: 25,
+            num_lock: false,
+            layout_per_window: false,
         }
     }
 }
@@ -594,6 +588,11 @@ const KEYBOARD_DOCS: &[(&str, &str)] = &[
     (
         "repeat_rate",
         mark("Wiederholungen pro Sekunde (0 bis 100, 0 = aus)."),
+    ),
+    ("num_lock", mark("Num-Taste nach dem Start eingeschaltet.")),
+    (
+        "layout_per_window",
+        mark("Jedes Fenster behält seine eigene Belegung."),
     ),
 ];
 
@@ -709,6 +708,8 @@ pub struct DesktopSettings {
     pub default_apps: DefaultApps,
     pub drives: Drives,
     pub night: Night,
+    pub accessibility: Access,
+    pub sounds: Sounds,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -746,6 +747,8 @@ impl SettingsFile for DesktopSettings {
             default_apps: take_section(doc, "default-apps", notes),
             drives: take_section(doc, "drives", notes),
             night: take_section(doc, "night", notes),
+            accessibility: take_section(doc, "accessibility", notes),
+            sounds: take_section(doc, "sounds", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
@@ -753,6 +756,8 @@ impl SettingsFile for DesktopSettings {
         s.idle.validate(notes);
         s.default_apps.validate(notes);
         s.night.validate(notes);
+        s.accessibility.validate(notes);
+        s.sounds.validate(notes);
         warn_unknown(doc, notes);
         s
     }
@@ -780,6 +785,8 @@ impl SettingsFile for DesktopSettings {
         )?;
         write_section(&mut out, "drives", &self.drives, DRIVES_DOCS)?;
         write_section(&mut out, "night", &self.night, NIGHT_DOCS)?;
+        write_section(&mut out, "accessibility", &self.accessibility, ACCESS_DOCS)?;
+        write_section(&mut out, "sounds", &self.sounds, SOUNDS_DOCS)?;
         Ok(out)
     }
 }

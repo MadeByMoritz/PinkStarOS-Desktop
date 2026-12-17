@@ -442,6 +442,7 @@ mod tests {
             wayland_display: "wayland-1".into(),
             xwayland_display: None,
             sharing: Vec::new(),
+            keyboard_layout: 0,
             locked: false,
         });
         m

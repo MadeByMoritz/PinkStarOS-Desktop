@@ -23,12 +23,15 @@ use zbus::{OwnedVariant, Variant};
 pub const APPEARANCE: &str = "org.freedesktop.appearance";
 /// Namespace of the GNOME interface keys.
 pub const GNOME_INTERFACE: &str = "org.gnome.desktop.interface";
+/// Where GTK programs look for high contrast.
+pub const GNOME_A11Y: &str = "org.gnome.desktop.a11y.interface";
 
 /// Fonts and themes fixed by the design (docs/DESIGN.md).
 const UI_FONT: &str = "Moritz Beat 10.5";
 const MONO_FONT: &str = "Moritz Code 10.5";
 const CURSOR_THEME: &str = "PinkStarOS";
-const CURSOR_SIZE: i32 = 24;
+/// The size of the pointer when `compositor.toml` names none.
+pub const CURSOR_SIZE: i32 = 24;
 const ICON_THEME: &str = "PinkStarOS";
 
 /// One plain setting value; kept as data so tests and change detection can
@@ -67,8 +70,18 @@ impl SettingValue {
 /// All settings: namespace → key → value.
 pub type SettingsTable = BTreeMap<&'static str, BTreeMap<&'static str, SettingValue>>;
 
-/// The table for the given desktop settings.
-pub fn table(s: &DesktopSettings) -> SettingsTable {
+/// The size of the pointer in the text of `compositor.toml`.
+pub fn cursor_size(text: &str) -> i32 {
+    text.parse::<toml::Table>()
+        .ok()
+        .and_then(|t| t.get("cursor")?.get("size")?.as_integer())
+        .and_then(|n| i32::try_from(n).ok())
+        .filter(|n| (1..=512).contains(n))
+        .unwrap_or(CURSOR_SIZE)
+}
+
+/// The table for the given desktop settings and size of the pointer.
+pub fn table(s: &DesktopSettings, cursor_size: i32) -> SettingsTable {
     let a = &s.appearance;
     let mut t = SettingsTable::new();
     let accent = SettingValue::Rgb(
@@ -81,7 +94,10 @@ pub fn table(s: &DesktopSettings) -> SettingsTable {
         BTreeMap::from([
             ("color-scheme", SettingValue::U32(1)),
             ("accent-color", accent),
-            ("contrast", SettingValue::U32(0)),
+            (
+                "contrast",
+                SettingValue::U32(u32::from(s.accessibility.high_contrast)),
+            ),
             (
                 "reduced-motion",
                 SettingValue::U32(u32::from(!a.animations)),
@@ -92,15 +108,26 @@ pub fn table(s: &DesktopSettings) -> SettingsTable {
         GNOME_INTERFACE,
         BTreeMap::from([
             ("color-scheme", SettingValue::Str("prefer-dark".into())),
+            (
+                "gtk-theme",
+                SettingValue::Str(a.theme.toolkit_name().into()),
+            ),
             ("font-name", SettingValue::Str(UI_FONT.into())),
             ("document-font-name", SettingValue::Str(UI_FONT.into())),
             ("monospace-font-name", SettingValue::Str(MONO_FONT.into())),
             ("cursor-theme", SettingValue::Str(CURSOR_THEME.into())),
-            ("cursor-size", SettingValue::I32(CURSOR_SIZE)),
+            ("cursor-size", SettingValue::I32(cursor_size)),
             ("icon-theme", SettingValue::Str(ICON_THEME.into())),
             ("text-scaling-factor", SettingValue::F64(a.font_scale)),
             ("enable-animations", SettingValue::Bool(a.animations)),
         ]),
+    );
+    t.insert(
+        GNOME_A11Y,
+        BTreeMap::from([(
+            "high-contrast",
+            SettingValue::Bool(s.accessibility.high_contrast),
+        )]),
     );
     t
 }
@@ -140,7 +167,7 @@ mod tests {
 
     #[test]
     fn defaults_are_dark_and_pink() {
-        let t = table(&DesktopSettings::default());
+        let t = table(&DesktopSettings::default(), CURSOR_SIZE);
         assert_eq!(t[APPEARANCE]["color-scheme"], SettingValue::U32(1));
         assert_eq!(
             t[APPEARANCE]["accent-color"],
@@ -158,6 +185,13 @@ mod tests {
     }
 
     #[test]
+    fn the_size_of_the_pointer_comes_from_the_compositor() {
+        assert_eq!(cursor_size("version = 3\n[cursor]\nsize = 48\n"), 48);
+        assert_eq!(cursor_size("[cursor]\nsize = -3\n"), CURSOR_SIZE);
+        assert_eq!(cursor_size("[["), CURSOR_SIZE);
+    }
+
+    #[test]
     fn patterns() {
         assert!(matches("", APPEARANCE));
         assert!(matches("org.freedesktop.*", APPEARANCE));
@@ -169,11 +203,11 @@ mod tests {
     #[test]
     fn detects_changes() {
         let mut s = DesktopSettings::default();
-        let old = table(&s);
-        assert!(changes(&old, &table(&s)).is_empty());
+        let old = table(&s, CURSOR_SIZE);
+        assert!(changes(&old, &table(&s, CURSOR_SIZE)).is_empty());
         s.appearance.animations = false;
         s.appearance.accent = Rgb::new(0, 0, 255);
-        let c = changes(&old, &table(&s));
+        let c = changes(&old, &table(&s, CURSOR_SIZE));
         let keys: Vec<_> = c.iter().map(|(ns, k, _)| (*ns, *k)).collect();
         assert_eq!(
             keys,
