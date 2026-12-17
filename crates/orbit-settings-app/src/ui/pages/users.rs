@@ -11,12 +11,15 @@ use std::sync::Arc;
 use image::RgbaImage;
 use orbit_auth::users::AVATARS;
 use orbit_kit::geom::{Insets, Size};
-use orbit_kit::layout::{CrossAlign, Flex, Surface};
-use orbit_kit::widgets::{Button, ButtonKind, Image, Label, LabelStyle, ProgressBar, TextField};
-use orbit_kit::{Action, ActionKind, App, WidgetId};
+use orbit_kit::layout::{CrossAlign, Flex, Surface, Wrap};
+use orbit_kit::widgets::{
+    Button, ButtonKind, ComboBox, Image, Label, LabelStyle, MessageDialog, MessageKind,
+    ProgressBar, Switch, TextField,
+};
+use orbit_kit::{Action, ActionKind, App, Placement, WidgetId};
 
 use super::{set_disabled, set_hidden, set_text, to_image, to_pixmap, Ctx, Page};
-use crate::backend::accounts::{Avatar, User};
+use crate::backend::accounts::{self, Avatar, Change, User};
 use crate::backend::{Done, Job};
 use crate::model::crop::{self, AVATAR_SIZE};
 use crate::model::password::{self, Strength};
@@ -151,6 +154,34 @@ pub struct Users {
     naming: Option<String>,
     passwords: Option<Passwords>,
     changing: bool,
+    /// Controls of the other accounts: login, UID, kind, removing.
+    others: Vec<Other>,
+    autologin: Option<WidgetId>,
+    /// Login names behind the choice of who is signed in by itself.
+    logins: Vec<String>,
+    create: Option<Create>,
+    /// The question before an account is removed.
+    asking: Option<(WidgetId, u32)>,
+}
+
+#[derive(Debug, Clone)]
+struct Other {
+    login: String,
+    uid: u32,
+    kind: WidgetId,
+    remove: WidgetId,
+}
+
+/// The form for a new account.
+#[derive(Debug, Clone, Copy)]
+struct Create {
+    login: WidgetId,
+    name: WidgetId,
+    password: WidgetId,
+    repeat: WidgetId,
+    admin: WidgetId,
+    add: WidgetId,
+    note: WidgetId,
 }
 
 impl Users {
@@ -168,7 +199,7 @@ impl Users {
     }
 
     /// Fills the list of accounts; the signed-in user comes first.
-    fn show_accounts(&self, app: &mut App, cx: &Ctx<'_>) {
+    fn show_accounts(&mut self, app: &mut App, cx: &Ctx<'_>) {
         let Some(column) = self.accounts else {
             return;
         };
@@ -185,16 +216,162 @@ impl Users {
             .cloned()
             .collect();
         users.insert(0, me.clone());
+        self.others.clear();
         for user in &users {
-            let line = app.add_child(column, Flex::row().spacing(12.0).cross(CrossAlign::Center));
+            let line = app.add_child(column, Wrap::new().spacing(12.0));
             app.add_child(line, avatar_image(&user.avatar, LIST_AVATAR));
             let names = app.add_child(line, Flex::column().spacing(2.0));
+            app.update_props(names, |p| {
+                p.min.w = 140.0;
+                p.flex = 1.0;
+            });
             app.add_child(names, Label::new(user.display_name()));
             app.add_child(
                 names,
                 Label::new(&account_detail(user, &me.login)).style(LabelStyle::Dim),
             );
+            let kinds = [tr("Standard"), tr("Administrator")];
+            let kind = ComboBox::new(&kinds).selected(usize::from(user.admin));
+            let kind = app.add_child(line, kind.width(150.0));
+            let remove = app.add_child(line, Button::new(tr("Entfernen")));
+            if user.login == me.login {
+                // Nobody takes the rights or the account from under
+                // themselves.
+                set_disabled(app, kind, true);
+                set_disabled(app, remove, true);
+            } else {
+                self.others.push(Other {
+                    login: user.login.clone(),
+                    uid: user.uid,
+                    kind,
+                    remove,
+                });
+            }
         }
+        self.logins = users.iter().map(|u| u.login.clone()).collect();
+        let mut names = vec![tr("Niemand").to_owned()];
+        names.extend(users.iter().map(|u| u.display_name().to_owned()));
+        let chosen = cx.backend.autologin();
+        let at = self.logins.iter().position(|l| Some(l) == chosen.as_ref());
+        if let Some(id) = self.autologin {
+            app.with_widget::<ComboBox, _>(id, |w, c| {
+                w.set_items(c, &names, Some(at.map_or(0, |i| i + 1)));
+            });
+        }
+    }
+
+    fn ask_remove(&mut self, app: &mut App, other: &Other) {
+        let text = tr!(
+            "Soll das Konto „{name}“ entfernt werden? Mit den Dateien ist auch der ganze persönliche Ordner weg.",
+            name = other.login
+        );
+        let question = MessageDialog::new(MessageKind::Warning, tr("Konto entfernen"), &text)
+            .buttons(&[
+                tr("Konto und Dateien"),
+                tr("Nur das Konto"),
+                tr("Abbrechen"),
+            ])
+            .default_button(2)
+            .cancel_button(2);
+        let popup = app.open_popup(question, Placement::Center);
+        app.set_focus(Some(popup));
+        self.asking = Some((popup, other.uid));
+    }
+
+    /// Handles the answer to the question; returns whether it was one.
+    fn answer(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        let Some((popup, uid)) = self.asking.filter(|(popup, _)| *popup == a.source) else {
+            return false;
+        };
+        let chosen = match a.kind {
+            ActionKind::Activated(i) => Some(i),
+            ActionKind::Cancelled | ActionKind::PopupClosed => Some(2),
+            _ => None,
+        };
+        if let Some(i) = chosen {
+            self.asking = None;
+            if a.kind != ActionKind::PopupClosed {
+                app.close_popup(popup);
+            }
+            if i < 2 {
+                cx.out
+                    .jobs
+                    .push(Job::Account(Change::Delete { uid, files: i == 0 }));
+            }
+        }
+        true
+    }
+
+    fn add_account(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
+        let Some(c) = self.create else { return };
+        let text = |id| {
+            app.widget::<TextField>(id)
+                .map(|w| w.text().to_owned())
+                .unwrap_or_default()
+        };
+        let (login, name) = (text(c.login).trim().to_owned(), text(c.name));
+        let (password, repeat) = (text(c.password), text(c.repeat));
+        let admin = app.widget::<Switch>(c.admin).is_some_and(Switch::is_on);
+        let problem = accounts::login_problem(&login, &cx.backend.snap.users)
+            .or_else(|| name_problem(&name))
+            .or_else(|| {
+                password
+                    .is_empty()
+                    .then(|| tr("Das Konto braucht ein Passwort."))
+            })
+            .or_else(|| {
+                (password != repeat).then(|| tr("Die beiden Passwörter sind nicht gleich."))
+            });
+        Self::inline(app, Some(c.note), problem.unwrap_or_default());
+        if problem.is_some() {
+            return;
+        }
+        set_disabled(app, c.add, true);
+        cx.out.jobs.push(Job::Account(Change::Create {
+            login,
+            real_name: name.trim().to_owned(),
+            password,
+            admin,
+        }));
+    }
+
+    /// Controls for who is signed in by itself and for new accounts.
+    fn build_manage(&mut self, b: &mut Builder<'_>, page: WidgetId, s: WidgetId) {
+        let row = b.row(s, "user.autologin");
+        self.autologin = Some(b.add(row, ComboBox::new(&[tr("Niemand")]).width(FIELD)));
+        b.hint(
+            row,
+            tr("Nach dem Einschalten geht es ohne Passwort los. Wer das Gerät in die Hand bekommt, kommt dann an alle Dateien dieses Kontos."),
+        );
+        let s = b.section(page, tr("Konto hinzufügen"));
+        let row = b.row(s, "user.create");
+        let field = |b: &mut Builder<'_>, hint: &str, secret: bool| {
+            let field = TextField::new("").placeholder(hint).password(secret);
+            b.add(row, field.width(FIELD))
+        };
+        let login = field(b, tr("Anmeldename, zum Beispiel kim"), false);
+        let name = field(b, tr("Vor- und Nachname"), false);
+        let password = field(b, tr("Passwort"), true);
+        let repeat = field(b, tr("Passwort wiederholen"), true);
+        let admin = b.add(
+            row,
+            Switch::new(tr("Darf das System verändern (Administrator)")),
+        );
+        let note = b.text(row, "");
+        set_hidden(b.app, note, true);
+        let add = b.add(
+            row,
+            Button::new(tr("Konto anlegen")).kind(ButtonKind::Default),
+        );
+        self.create = Some(Create {
+            login,
+            name,
+            password,
+            repeat,
+            admin,
+            add,
+            note,
+        });
     }
 
     fn inline(app: &mut App, id: Option<WidgetId>, text: &str) {
@@ -562,6 +739,7 @@ impl Page for Users {
         let column = b.add(s, Flex::column().spacing(12.0));
         b.mark("user.accounts", column);
         self.accounts = Some(column);
+        self.build_manage(b, page, s);
         self.show_accounts(b.app, cx);
         if cx.backend.snap.users.is_empty() {
             cx.out.jobs.push(Job::LoadUsers);
@@ -569,10 +747,35 @@ impl Page for Users {
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        if self.answer(app, cx, a) {
+            return true;
+        }
         let src = Some(a.source);
         let crop = self.crop;
         let pw = self.passwords;
+        let new = self.create;
         match &a.kind {
+            ActionKind::Selected(Some(i)) if src == self.autologin => {
+                let user = i.checked_sub(1).and_then(|i| self.logins.get(i).cloned());
+                if user != cx.backend.autologin() {
+                    cx.out.jobs.push(Job::Account(Change::Autologin(user)));
+                }
+            }
+            ActionKind::Selected(Some(i)) if self.others.iter().any(|o| Some(o.kind) == src) => {
+                if let Some(o) = self.others.iter().find(|o| Some(o.kind) == src) {
+                    cx.out.jobs.push(Job::Account(Change::Admin {
+                        login: o.login.clone(),
+                        admin: *i == 1,
+                    }));
+                }
+            }
+            ActionKind::Clicked if self.others.iter().any(|o| Some(o.remove) == src) => {
+                if let Some(o) = self.others.iter().find(|o| Some(o.remove) == src).cloned() {
+                    self.ask_remove(app, &o);
+                }
+            }
+            ActionKind::Clicked if src == new.map(|c| c.add) => self.add_account(app, cx),
+            ActionKind::Submitted(_) if src == new.map(|c| c.repeat) => self.add_account(app, cx),
             ActionKind::Selected(Some(i)) if src == self.grid => self.choose(app, cx, *i),
             ActionKind::Clicked if src == crop.map(|c| c.apply) => self.apply_crop(app, cx),
             ActionKind::Clicked if src == crop.map(|c| c.cancel) => {
@@ -692,6 +895,22 @@ impl Page for Users {
                     }
                 }
             }
+            Done::Account(result) => {
+                if let Some(c) = self.create {
+                    set_disabled(app, c.add, false);
+                    match result {
+                        Ok(()) => {
+                            for id in [c.login, c.name, c.password, c.repeat] {
+                                app.with_widget::<TextField, _>(id, |w, wcx| w.set_text(wcx, ""));
+                            }
+                            cx.note(tr("Die Konten sind geändert."));
+                        }
+                        Err(e) => cx.note(e.clone()),
+                    }
+                }
+                // Shows what holds now, also after a refusal.
+                self.show_accounts(app, cx);
+            }
             Done::RealName(result) => {
                 let naming = self.naming.take();
                 match (result, naming) {
@@ -750,6 +969,8 @@ mod tests {
             login: "kim".into(),
             real_name: "Kim".into(),
             avatar: Avatar::Builtin(AVATARS[0]),
+            uid: 1000,
+            admin: true,
         };
         assert_eq!(account_detail(&u, "kim"), "kim · angemeldet");
         assert_eq!(account_detail(&u, "robin"), "kim");

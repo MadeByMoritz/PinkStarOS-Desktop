@@ -14,7 +14,7 @@ use orbit_kit::{ActionKind, Cx, Widget};
 
 use super::common::{draw_icon, faded_plastic, popup_surface, IconRef, Press, Pressed};
 use super::tray;
-use crate::model::calendar::{MonthGrid, WEEKDAY_SHORT};
+use crate::model::calendar::MonthGrid;
 
 /// How a row looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -492,9 +492,13 @@ impl Widget for CalendarView {
             pal.text_disabled,
             Align::Center,
         );
-        for (i, d) in WEEKDAY_SHORT.iter().enumerate() {
+        for (i, (d, weekend)) in self.grid.weekdays().into_iter().enumerate() {
             let cr = Rect::new(r.x + WEEK_W + i as f32 * CELL_W, top, CELL_W, CELL_H);
-            let color = if i >= 5 { pal.pink_light } else { pal.text_dim };
+            let color = if weekend {
+                pal.pink_light
+            } else {
+                pal.text_dim
+            };
             p.text(
                 cr,
                 tr(d),

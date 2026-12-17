@@ -10,11 +10,13 @@
 
 pub mod about;
 pub mod accounts;
+pub mod admin;
 pub mod apps;
 pub mod clock;
 pub mod compositor;
 pub mod demo;
 pub mod dns;
+pub mod hostname;
 pub mod locale;
 pub mod logind;
 pub mod password;
@@ -672,6 +674,22 @@ impl Backend {
         )
     }
 
+    /// Sets the clock to the local time `local`, in seconds.
+    pub fn set_clock(&mut self, local: i64) -> Option<Category> {
+        // The offset at that time; a second look settles it around the
+        // hours when summer time begins or ends.
+        let first = local - i64::from(clock::utc_offset(local).unwrap_or(0));
+        let utc = local - i64::from(clock::utc_offset(first).unwrap_or(0));
+        let at =
+            std::time::UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(utc).unwrap_or(0));
+        self.act(
+            Category::DateTime,
+            mark("Uhrzeit"),
+            |s| s.time().set_time(at),
+            |_| {},
+        )
+    }
+
     pub fn set_ntp(&mut self, on: bool) -> Option<Category> {
         self.act(
             Category::DateTime,
@@ -776,6 +794,14 @@ impl Backend {
             TextFile::Compositor,
             &compositor::apply_key_edits(&text, edits),
         )
+    }
+
+    /// Who is signed in after switching on.
+    pub fn autologin(&self) -> Option<String> {
+        if self.is_demo() {
+            return None;
+        }
+        accounts::autologin()
     }
 
     /// Programs that start with the session.
@@ -936,6 +962,10 @@ pub enum Job {
     LoadUsers,
     LoadLocale,
     LoadHandling,
+    /// Lid and power button, as keys and values of logind.
+    SetHandling(Vec<(&'static str, &'static str)>),
+    Account(accounts::Change),
+    Hostname(String),
     /// New assignments for the system locale.
     SetLocale(Vec<String>),
     Password {
@@ -968,6 +998,10 @@ pub enum Done {
     Users(Vec<User>),
     Locale(LocaleState),
     Handling(logind::Handling),
+    HandlingSet(Result<(), String>),
+    Account(Result<(), String>),
+    /// The new name of the machine.
+    Hostname(Result<String, String>),
     /// The assignments in effect after a change, or why it failed.
     LocaleSet(Result<Vec<String>, String>),
     Password(Outcome),
@@ -1042,6 +1076,32 @@ impl Runner {
             Job::LoadUser(user) => emit(Done::User(accounts::complete(user))),
             Job::LoadHandling if self.demo => emit(Done::Handling(demo::handling())),
             Job::LoadHandling => emit(Done::Handling(logind::load())),
+            Job::SetHandling(_) if self.demo => emit(Done::HandlingSet(Ok(()))),
+            Job::SetHandling(pairs) => {
+                let pairs: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                let args = std::iter::once("logind").chain(pairs.iter().map(String::as_str));
+                emit(Done::HandlingSet(admin::run(&args.collect::<Vec<_>>())));
+                emit(Done::Handling(logind::load()));
+            }
+            Job::Account(_) if self.demo => emit(Done::Account(Ok(()))),
+            Job::Account(change) => {
+                let result = accounts::change(&change);
+                let changed = result.is_ok();
+                emit(Done::Account(result));
+                if changed {
+                    emit(Done::Users(accounts::list()));
+                }
+            }
+            Job::Hostname(name) => {
+                let result = if self.demo {
+                    Ok(())
+                } else {
+                    hostname::set(&name)
+                };
+                emit(Done::Hostname(
+                    result.map(|()| hostname::network_name(&name)),
+                ));
+            }
             Job::LoadLocale if self.demo => emit(Done::Locale(demo::locale())),
             Job::LoadLocale => emit(Done::Locale(locale::load())),
             Job::SetLocale(entries) if self.demo => emit(Done::LocaleSet(Ok(entries))),

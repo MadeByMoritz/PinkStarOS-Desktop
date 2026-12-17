@@ -36,7 +36,7 @@ pub use night::{Night, NightMode};
 pub use sections::{
     Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Drives, Idle, InputSettings,
     Keyboard, Language, Locale, Notifications, Panel, PanelPosition, Pointer, SettingsFile,
-    TouchpadScroll,
+    TouchpadScroll, WeekStart,
 };
 pub use store::{Loaded, Store};
 pub use touchpad::{CircleScroll, ClickMethod, Gestures, Side, Touchpad, TouchpadUse};

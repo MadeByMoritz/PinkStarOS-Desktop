@@ -85,12 +85,24 @@ pub struct MonthGrid {
     pub year: i32,
     pub month: u32,
     pub weeks: Vec<Week>,
+    /// Days between Monday and the first column.
+    shift: u32,
 }
 
 impl MonthGrid {
     pub fn new(year: i32, month: u32, today: Option<(i32, u32, u32)>) -> MonthGrid {
+        Self::starting(year, month, today, 0)
+    }
+
+    /// With weeks that start `shift` days after Monday.
+    pub fn starting(
+        year: i32,
+        month: u32,
+        today: Option<(i32, u32, u32)>,
+        shift: u32,
+    ) -> MonthGrid {
         let first = days_from_civil(year, month, 1);
-        let start = first - i64::from(weekday(year, month, 1));
+        let start = first - i64::from((weekday(year, month, 1) + 7 - shift) % 7);
         let weeks = (0..6)
             .map(|w| {
                 let days = std::array::from_fn(|d| {
@@ -102,27 +114,43 @@ impl MonthGrid {
                         day: dd,
                         current: m == month && y == year,
                         today: today == Some((y, m, dd)),
-                        weekend: d >= 5,
+                        weekend: weekday(y, m, dd) >= 5,
                     }
                 });
-                let (y, m, d) = civil_from_days(start + w * 7);
+                // The number is that of the Monday in the row.
+                let monday = i64::from((7 - shift) % 7);
+                let (y, m, d) = civil_from_days(start + w * 7 + monday);
                 Week {
                     number: iso_week(y, m, d),
                     days,
                 }
             })
             .collect();
-        MonthGrid { year, month, weeks }
+        MonthGrid {
+            year,
+            month,
+            weeks,
+            shift,
+        }
     }
 
     /// The grid of the previous (`-1`) or next (`1`) month.
     pub fn step(&self, delta: i32, today: Option<(i32, u32, u32)>) -> MonthGrid {
         let index = self.year * 12 + self.month as i32 - 1 + delta;
-        MonthGrid::new(
+        MonthGrid::starting(
             index.div_euclid(12),
             (index.rem_euclid(12) + 1) as u32,
             today,
+            self.shift,
         )
+    }
+
+    /// Short names over the columns, with whether the day is a weekend.
+    pub fn weekdays(&self) -> [(&'static str, bool); 7] {
+        std::array::from_fn(|i| {
+            let d = (i + self.shift as usize) % 7;
+            (WEEKDAY_SHORT[d], d >= 5)
+        })
     }
 
     /// `Dezember 2026`.
@@ -201,5 +229,17 @@ mod tests {
         assert_eq!((n.year, n.month), (2027, 1));
         let p = MonthGrid::new(2026, 1, None).step(-1, None);
         assert_eq!((p.year, p.month), (2025, 12));
+    }
+
+    #[test]
+    fn weeks_can_start_on_sunday() {
+        let g = MonthGrid::starting(2026, 12, None, 6);
+        // 1 December 2026 is a Tuesday: Sunday and Monday come before it.
+        assert_eq!(g.weeks[0].days[0].day, 29);
+        assert_eq!(g.weeks[0].days[2].day, 1);
+        assert_eq!(g.weeks[0].number, 49);
+        assert!(g.weeks[0].days[0].weekend && !g.weeks[0].days[1].weekend);
+        assert_eq!(g.weekdays()[0], ("So", true));
+        assert_eq!(g.step(1, None).weekdays()[0].0, "So");
     }
 }

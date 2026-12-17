@@ -5,10 +5,11 @@ use orbit_i18n::{mark, tr};
 use std::rc::Rc;
 
 use orbit_kit::widgets::{
-    Button, Column, ComboBox, Label, LabelStyle, ListView, Switch, TextField, VecModel, VecRow,
+    Button, Column, ComboBox, Label, LabelStyle, ListView, SpinBox, Switch, TextField, VecModel,
+    VecRow,
 };
 use orbit_kit::{Action, ActionKind, App, WidgetId};
-use orbit_settings::{DesktopSettings, Language};
+use orbit_settings::{DesktopSettings, Language, WeekStart};
 use orbit_system::time::{TimeState, TimeZone};
 
 use super::{
@@ -22,6 +23,8 @@ use crate::model::locale::{self, REGIONS};
 use crate::ui::form::Builder;
 
 const ZONE_ROWS: usize = 6;
+
+const WEEK_STARTS: [WeekStart; 3] = [WeekStart::Monday, WeekStart::Saturday, WeekStart::Sunday];
 
 /// The languages of the desktop. Their own names are not translated, so
 /// everyone finds theirs.
@@ -88,6 +91,10 @@ pub struct DateTime {
     apply: Option<WidgetId>,
     list: Option<WidgetId>,
     available: bool,
+    /// Day, month, year, hour and minute for setting the clock.
+    fields: Vec<WidgetId>,
+    set_clock: Option<WidgetId>,
+    week: Option<WidgetId>,
     language: Option<WidgetId>,
     formats: Option<WidgetId>,
     locale_note: Option<WidgetId>,
@@ -104,6 +111,31 @@ impl DateTime {
         if let Some(id) = self.date {
             set_text(app, id, &format::date(now));
         }
+    }
+
+    /// The clock is set by hand only while nothing else sets it.
+    fn show_fields(&self, app: &mut App, ntp: bool) {
+        for id in self.fields.iter().copied().chain(self.set_clock) {
+            set_disabled(app, id, ntp || !self.available);
+        }
+    }
+
+    fn set_by_hand(&self, app: &App, cx: &mut Ctx<'_>) {
+        let values: Vec<i64> = self
+            .fields
+            .iter()
+            .filter_map(|id| app.widget::<SpinBox>(*id))
+            .map(|s| s.value().round() as i64)
+            .collect();
+        let [d, m, y, h, min] = values[..] else {
+            return;
+        };
+        let Some(days) = format::days_of(y as i32, m as u32, d as u32) else {
+            cx.note(tr("Diesen Tag gibt es nicht."));
+            return;
+        };
+        let now = cx.backend.set_clock(days * 86_400 + h * 3600 + min * 60);
+        cx.changed(now);
     }
 
     fn zone_text(cx: &Ctx<'_>) -> String {
@@ -281,6 +313,41 @@ impl Page for DateTime {
         self.ntp = Some(ntp);
         self.sync = Some(b.hint(row, sync_text(&t)));
 
+        let row = b.row(s, "time.set");
+        let line = b.line(row);
+        let (y, m, d) = format::ymd(cx.backend.local_now());
+        let y = i32::try_from(y).unwrap_or(2000);
+        let (h, min, _) = format::time_of_day(cx.backend.local_now());
+        for (low, high, value, width) in [
+            (1.0, 31.0, f64::from(d), 64.0),
+            (1.0, 12.0, f64::from(m), 64.0),
+            (2000.0, 2099.0, f64::from(y), 84.0),
+            (0.0, 23.0, f64::from(h), 64.0),
+            (0.0, 59.0, f64::from(min), 64.0),
+        ] {
+            let id = b.add(line, SpinBox::new(low, high, value));
+            b.app.update_props(id, |p| {
+                p.min.w = width;
+                p.max.w = width;
+            });
+            self.fields.push(id);
+        }
+        self.set_clock = Some(b.add(line, Button::new(tr("Stellen"))));
+        b.hint(
+            row,
+            tr("Tag, Monat, Jahr, Stunde und Minute. Geht nur, solange die Uhr nicht automatisch gestellt wird."),
+        );
+        self.show_fields(b.app, t.ntp);
+
+        let row = b.row(s, "time.week");
+        let days = [tr("Montag"), tr("Samstag"), tr("Sonntag")];
+        let start = cx.load::<DesktopSettings>().panel.week_starts;
+        let at = WEEK_STARTS.iter().position(|w| *w == start);
+        self.week = Some(b.add(
+            row,
+            ComboBox::new(&days).selected(at.unwrap_or(0)).width(240.0),
+        ));
+
         let row = b.row(s, "time.24h");
         let h24 = cx.load::<DesktopSettings>().panel.clock_24h;
         self.h24 = Some(b.add(row, Switch::new("").on(h24)));
@@ -335,6 +402,12 @@ impl Page for DateTime {
                 let now = cx.backend.set_ntp(*on);
                 cx.changed(now);
             }
+            ActionKind::Clicked if src == self.set_clock => self.set_by_hand(app, cx),
+            ActionKind::Selected(Some(i)) if src == self.week => {
+                if let Some(day) = WEEK_STARTS.get(*i) {
+                    cx.save::<DesktopSettings>(|d| d.panel.week_starts = *day);
+                }
+            }
             ActionKind::Toggled(on) if src == self.h24 => {
                 cx.save::<DesktopSettings>(|d| d.panel.clock_24h = *on);
                 self.show_clock(app, cx);
@@ -386,6 +459,7 @@ impl Page for DateTime {
         if let Some(id) = self.ntp {
             set_on(app, id, t.ntp);
         }
+        self.show_fields(app, t.ntp);
         if let Some(id) = self.sync {
             set_text(app, id, sync_text(&t));
         }

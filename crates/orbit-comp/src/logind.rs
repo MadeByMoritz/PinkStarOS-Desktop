@@ -7,8 +7,7 @@
 //! and the inhibitor is released once the screen is locked, so the machine
 //! never wakes up showing the desktop. A missing lock program releases the
 //! inhibitor at once: a suspend is never blocked. After waking up
-//! (`PrepareForSleep(false)`) the inhibitor is taken again. The compositor
-//! itself never asks for a suspend.
+//! (`PrepareForSleep(false)`) the inhibitor is taken again.
 
 use orbit_system::power::{InhibitId, PowerEvent};
 use orbit_system::{Bus, Config, Event, System};
@@ -24,6 +23,17 @@ pub struct Logind {
 }
 
 impl Logind {
+    /// The machine runs on its battery.
+    pub fn on_battery(&self) -> bool {
+        self.system.power().state().on_battery
+    }
+
+    /// Puts the machine to sleep; only the idle time of the settings asks
+    /// for it.
+    pub fn suspend(&self) {
+        self.system.power().suspend();
+    }
+
     fn take_delay(&mut self) {
         if self.sleep_delay.is_none() {
             self.sleep_delay = Some(self.system.power().inhibit(
@@ -122,7 +132,8 @@ impl Comp {
                 }
                 self.activity();
             }
-            _ => {}
+            // Mains and battery have idle times of their own.
+            _ => self.arm_idle_timer(),
         }
     }
 }

@@ -586,6 +586,8 @@ impl Widget for TaskList {
 pub struct BarButton {
     icon: Option<IconRef>,
     text: Option<String>,
+    /// Short text right of the icon.
+    label: Option<String>,
     badge: usize,
     open: bool,
     width: f32,
@@ -598,6 +600,7 @@ impl BarButton {
         Self {
             icon: Some(icon),
             text: None,
+            label: None,
             badge: 0,
             open: false,
             width: 28.0,
@@ -635,6 +638,14 @@ impl BarButton {
         }
     }
 
+    pub fn set_label(&mut self, cx: &mut Cx<'_>, label: Option<String>) {
+        if self.label != label {
+            self.label = label;
+            cx.request_layout();
+            cx.request_paint();
+        }
+    }
+
     pub fn set_badge(&mut self, cx: &mut Cx<'_>, count: usize) {
         if self.badge != count {
             self.badge = count;
@@ -651,8 +662,12 @@ impl BarButton {
 }
 
 impl Widget for BarButton {
-    fn measure(&mut self, _cx: &mut Cx<'_>, _avail: Size) -> Size {
-        Size::new(self.width, 32.0)
+    fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
+        let label = self.label.as_ref().map_or(0.0, |l| {
+            let font = cx.theme().fonts.small;
+            cx.text_width(l, font).ceil() + 5.0
+        });
+        Size::new(self.width + label, 32.0)
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
@@ -670,7 +685,18 @@ impl Widget for BarButton {
             let tr = Rect::new(r.x, r.y + shift, r.w, r.h);
             p.text_shadowed(tr, text, font, pal.text, Some(pal.ink), Align::Center);
         } else if let Some(icon) = &self.icon {
-            let ir = centered(r.translate(0.0, shift), 24.0);
+            let face = Rect::new(r.x, r.y, self.width.min(r.w), r.h);
+            let ir = centered(face.translate(0.0, shift), 24.0);
+            if let Some(label) = &self.label {
+                let at = Rect::new(face.right(), r.y + shift, r.right() - face.right(), r.h);
+                p.text(
+                    at,
+                    label,
+                    theme.fonts.small,
+                    theme.palette.text,
+                    Align::Start,
+                );
+            }
             draw_icon(p, ir, icon, 1.0);
             if self.badge > 0 {
                 badge(p, ir, self.badge);

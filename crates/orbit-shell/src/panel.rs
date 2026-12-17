@@ -83,6 +83,10 @@ pub struct PanelSettings {
     pub task_titles: bool,
     /// Programs whose symbols are always visible.
     pub tray: Vec<String>,
+    /// The charge next to the battery symbol.
+    pub battery_percent: bool,
+    /// Days from Monday to the first day of a calendar week.
+    pub week_shift: u32,
     pub animations: bool,
     pub keyboard_layouts: Vec<String>,
     pub terminal: String,
@@ -99,6 +103,8 @@ impl Default for PanelSettings {
             show_desktops: true,
             task_titles: true,
             tray: Vec::new(),
+            battery_percent: false,
+            week_shift: 0,
             animations: true,
             keyboard_layouts: Vec::new(),
             terminal: String::new(),
@@ -708,6 +714,12 @@ impl Panel {
             .map(|&(k, id)| (k, id, self.indicator(k)))
             .collect();
         let count = self.notes.history.len();
+        let charge = self
+            .power
+            .battery
+            .as_ref()
+            .filter(|_| self.settings.battery_percent)
+            .map(|b| status::percent(b.percentage.clamp(0.0, 100.0) / 100.0));
         let open = self.popup.as_ref().map(|p| p.kind);
         let Some(app) = self.bar_app(s) else {
             return;
@@ -727,6 +739,9 @@ impl Panel {
                     }
                     if kind == PopupKind::Bell {
                         w.set_badge(cx, count);
+                    }
+                    if kind == PopupKind::Battery {
+                        w.set_label(cx, charge.clone());
                     }
                     w.set_open(cx, open == Some(kind));
                 });
@@ -1545,7 +1560,9 @@ impl Panel {
         };
         if kind == PopupKind::Clock {
             let today = LocalTime::now().map(|t| (t.year, t.month, t.day));
-            self.calendar = today.map(|(y, m, d)| MonthGrid::new(y, m, Some((y, m, d))));
+            let shift = self.settings.week_shift;
+            self.calendar =
+                today.map(|(y, m, d)| MonthGrid::starting(y, m, Some((y, m, d)), shift));
         }
         let Some(app) = s.app(SurfaceId::Panel) else {
             return;
@@ -2829,8 +2846,11 @@ impl Panel {
             }
             (Cmd::Calendar, ActionKind::ValueChanged(v)) => {
                 let today = LocalTime::now().map(|t| (t.year, t.month, t.day));
+                let shift = self.settings.week_shift;
                 let grid = match (&self.calendar, v as i32) {
-                    (_, 0) | (None, _) => today.map(|(y, m, _)| MonthGrid::new(y, m, today)),
+                    (_, 0) | (None, _) => {
+                        today.map(|(y, m, _)| MonthGrid::starting(y, m, today, shift))
+                    }
                     (Some(g), d) => Some(g.step(d, today)),
                 };
                 if let (Some(grid), Some(p)) = (grid, &self.popup) {

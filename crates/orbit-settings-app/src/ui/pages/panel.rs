@@ -20,16 +20,18 @@ pub enum Option_ {
     Clock24h,
     Seconds,
     Date,
+    Battery,
 }
 
 impl Option_ {
-    pub const ALL: [Option_; 6] = [
+    pub const ALL: [Option_; 7] = [
         Option_::Search,
         Option_::Desktops,
         Option_::Titles,
         Option_::Clock24h,
         Option_::Seconds,
         Option_::Date,
+        Option_::Battery,
     ];
 
     /// The catalog key of the row.
@@ -41,6 +43,7 @@ impl Option_ {
             Option_::Clock24h => "clock.24h",
             Option_::Seconds => "clock.seconds",
             Option_::Date => "clock.date",
+            Option_::Battery => "panel.battery",
         }
     }
 
@@ -52,6 +55,7 @@ impl Option_ {
             Option_::Clock24h => p.clock_24h,
             Option_::Seconds => p.clock_seconds,
             Option_::Date => p.clock_date,
+            Option_::Battery => p.battery_percent,
         }
     }
 
@@ -63,6 +67,7 @@ impl Option_ {
             Option_::Clock24h => p.clock_24h = on,
             Option_::Seconds => p.clock_seconds = on,
             Option_::Date => p.clock_date = on,
+            Option_::Battery => p.battery_percent = on,
         }
     }
 
@@ -76,7 +81,7 @@ impl Option_ {
             )),
             Option_::Titles => Some(tr("Ohne Titel zeigt die Fensterliste nur die Symbole.")),
             Option_::Date => Some(tr("Das Datum steht unter der Uhrzeit.")),
-            Option_::Clock24h | Option_::Seconds => None,
+            Option_::Clock24h | Option_::Seconds | Option_::Battery => None,
         }
     }
 }
@@ -94,7 +99,7 @@ impl Page for Panel {
         let clock = b.section(page, tr("Uhr"));
         for option in Option_::ALL {
             let section = match option {
-                Option_::Search | Option_::Desktops | Option_::Titles => bar,
+                Option_::Search | Option_::Desktops | Option_::Titles | Option_::Battery => bar,
                 Option_::Clock24h | Option_::Seconds | Option_::Date => clock,
             };
             let row = b.row(section, option.key());

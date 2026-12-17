@@ -56,3 +56,7 @@
 "Wärmere Farben: \"off\", \"schedule\" (von \"from\" bis \"until\"), \"always\"." = "Warmer colours: \"off\", \"schedule\" (from \"from\" until \"until\"), \"always\"."
 "Beginn und Ende als Uhrzeit, z. B. \"20:00\"." = "Start and end as a time, e.g. \"20:00\"."
 "Farbtemperatur in Kelvin, 1800 (sehr warm) bis 6400 (kaum)." = "Colour temperature in kelvin, 1800 (very warm) to 6400 (hardly)."
+"Akkustand in Prozent neben dem Symbol." = "Battery charge in percent next to the symbol."
+"Erster Tag der Woche im Kalender: \"monday\", \"saturday\" oder \"sunday\"." = "First day of the week in the calendar: \"monday\", \"saturday\" or \"sunday\"."
+"Bereitschaft im Akkubetrieb nach so vielen Minuten, 0 = nie." = "Sleep on battery after this many minutes, 0 = never."
+"Bereitschaft am Netzteil nach so vielen Minuten, 0 = nie." = "Sleep when plugged in after this many minutes, 0 = never."

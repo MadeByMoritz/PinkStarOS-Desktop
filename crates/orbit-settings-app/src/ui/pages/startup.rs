@@ -145,7 +145,7 @@ impl Page for Startup {
         self.add_program = Some(b.add(line, Button::new(tr("Hinzufügen"))));
         let row = b.row(s, "startup.command");
         let line = b.line(row);
-        let field = b.add(line, TextField::new("").placeholder("~/skript.sh"));
+        let field = b.add(line, TextField::new("").placeholder(tr("Befehl")));
         min_width(b.app, field, 200.0);
         self.command = Some(field);
         self.add_command = Some(b.add(line, Button::new(tr("Hinzufügen"))));

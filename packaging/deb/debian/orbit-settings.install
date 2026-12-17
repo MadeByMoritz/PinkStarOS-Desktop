@@ -1,1 +1,3 @@
 usr/bin/orbit-settings
+usr/bin/orbit-admin usr/libexec/
+packaging/settings/org.pinkstaros.admin.policy usr/share/polkit-1/actions/

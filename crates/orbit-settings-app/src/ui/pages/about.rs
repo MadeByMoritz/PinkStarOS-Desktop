@@ -3,11 +3,12 @@
 
 use orbit_i18n::tr;
 use orbit_kit::layout::{CrossAlign, Flex};
-use orbit_kit::widgets::{Button, Image, Label, LabelStyle, TextArea};
+use orbit_kit::widgets::{Button, Image, Label, LabelStyle, TextArea, TextField};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
 
 use super::{set_hidden, Ctx, Page};
 use crate::backend::about::About as Facts;
+use crate::backend::{Done, Job};
 use crate::model::format;
 use crate::ui::form::Builder;
 
@@ -25,6 +26,8 @@ pub struct About {
     show_license: Option<WidgetId>,
     license: Option<WidgetId>,
     copy_link: Option<WidgetId>,
+    name: Option<WidgetId>,
+    save_name: Option<WidgetId>,
 }
 
 /// Zero stands for a value that could not be read.
@@ -106,9 +109,17 @@ impl Page for About {
         }
 
         let s = b.section(page, tr("Gerät"));
-        for (i, (label, value)) in rows.iter().enumerate().skip(3) {
+        let row = b.row(s, "about.name");
+        let line = b.line(row);
+        self.name = Some(b.add(line, TextField::new(&a.device).width(240.0)));
+        self.save_name = Some(b.add(line, Button::new(tr("Umbenennen"))));
+        b.hint(
+            row,
+            tr("So heißt das Gerät im Netzwerk und für Bluetooth. Laufende Programme kennen den neuen Namen erst nach dem Neustart."),
+        );
+        for (i, (label, value)) in rows.iter().enumerate().skip(4) {
             let (row, content) = b.row_with(s, label);
-            if i == 3 {
+            if i == 4 {
                 b.mark("about.hardware", row);
             }
             b.text(content, value);
@@ -137,10 +148,22 @@ impl Page for About {
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
-        if a.kind != ActionKind::Clicked {
+        let src = Some(a.source);
+        let rename = matches!(a.kind, ActionKind::Submitted(_)) && src == self.name;
+        if a.kind != ActionKind::Clicked && !rename {
             return false;
         }
-        let src = Some(a.source);
+        if rename || src == self.save_name {
+            let name = self
+                .name
+                .and_then(|id| app.widget::<TextField>(id))
+                .map(|f| f.text().trim().to_owned())
+                .unwrap_or_default();
+            if name != cx.backend.snap.about.device {
+                cx.out.jobs.push(Job::Hostname(name));
+            }
+            return true;
+        }
         if src == self.copy {
             app.copy(report(&cx.backend.snap.about));
             cx.note(tr("Die Angaben liegen in der Zwischenablage."));
@@ -164,6 +187,17 @@ impl Page for About {
             return false;
         }
         true
+    }
+
+    fn done(&mut self, _app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
+        match done {
+            Done::Hostname(Ok(name)) => {
+                cx.backend.snap.about.device = name.clone();
+                cx.note(tr!("Das Gerät heißt jetzt {name}.", name = name));
+            }
+            Done::Hostname(Err(e)) => cx.note(e.clone()),
+            _ => {}
+        }
     }
 
     fn refresh(&mut self, _app: &mut App, _cx: &mut Ctx<'_>) {}

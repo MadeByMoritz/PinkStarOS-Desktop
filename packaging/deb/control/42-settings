@@ -1,10 +1,11 @@
-# requires: bin:orbit-settings
+# requires: bin:orbit-settings bin:orbit-admin
 # optional: packaging/settings/*.desktop usr/share/applications/
 Package: orbit-settings
 Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+ pkexec,
 Conflicts:
  pinkstaros-settings,
 Replaces:

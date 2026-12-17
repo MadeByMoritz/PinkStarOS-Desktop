@@ -345,12 +345,15 @@ fn user() -> User {
         login: "kim".into(),
         real_name: "Kim Beispiel".into(),
         avatar: Avatar::Builtin("planet"),
+        uid: 1000,
+        admin: true,
     }
 }
 
 pub fn handling() -> super::logind::Handling {
     super::logind::Handling {
         lid: Some("suspend".into()),
+        lid_plugged_in: None,
         power_key: Some("poweroff".into()),
     }
 }
@@ -370,11 +373,15 @@ pub fn users() -> Vec<User> {
             login: "robin".into(),
             real_name: "Robin Muster".into(),
             avatar: Avatar::Builtin("cat"),
+            uid: 1001,
+            admin: false,
         },
         User {
             login: "gast".into(),
             real_name: String::new(),
             avatar: Avatar::Builtin("star"),
+            uid: 1002,
+            admin: false,
         },
     ]
 }

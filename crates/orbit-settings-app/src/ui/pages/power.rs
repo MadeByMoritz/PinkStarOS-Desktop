@@ -8,10 +8,15 @@ use orbit_kit::{Action, ActionKind, App, WidgetId};
 use orbit_settings::DesktopSettings;
 use orbit_system::power::{Battery, BatteryState, PowerProfile, PowerState};
 
-use super::{min_width, set_text, Ctx, Page};
-use crate::backend::{logind, Job};
+use super::{min_width, set_choice, set_disabled, set_text, Ctx, Page};
+use crate::backend::{logind, Done, Job};
 use crate::model::format;
 use crate::ui::form::Builder;
+
+/// Keys of logind for the lid on battery, on mains, and the power button.
+const LID: &str = "HandleLidSwitch";
+const LID_MAINS: &str = "HandleLidSwitchExternalPower";
+const POWER_KEY: &str = "HandlePowerKey";
 
 /// Idle times offered, in minutes; 0 is never.
 const MINUTES: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
@@ -92,22 +97,30 @@ pub struct Power {
     profile: Option<WidgetId>,
     lock: Option<WidgetId>,
     screen_off: Option<WidgetId>,
-    lid: Option<WidgetId>,
-    power_key: Option<WidgetId>,
+    suspend_battery: Option<WidgetId>,
+    suspend_mains: Option<WidgetId>,
+    /// Choices of what logind does, with its keys.
+    handling: Vec<(&'static str, WidgetId)>,
 }
 
 impl Power {
     fn show_handling(&self, app: &mut App, cx: &Ctx<'_>) {
-        let handling = cx.backend.snap.handling.clone().unwrap_or_default();
-        for (id, action) in [
-            (self.lid, handling.lid),
-            (self.power_key, handling.power_key),
-        ] {
-            if let Some(id) = id {
-                let text =
-                    action.map_or_else(|| tr("Unbekannt").to_owned(), |a| logind::action_label(&a));
-                set_text(app, id, &text);
-            }
+        let h = cx.backend.snap.handling.clone().unwrap_or_default();
+        for (key, id) in &self.handling {
+            let value = match *key {
+                LID => &h.lid,
+                // Nothing of its own means what holds on battery.
+                LID_MAINS => h
+                    .lid_plugged_in
+                    .as_ref()
+                    .map_or(&h.lid, |_| &h.lid_plugged_in),
+                _ => &h.power_key,
+            };
+            let at = logind::ACTIONS
+                .iter()
+                .position(|a| value.as_deref() == Some(a));
+            set_choice(app, *id, at);
+            set_disabled(app, *id, value.is_none());
         }
     }
 }
@@ -187,14 +200,41 @@ impl Page for Power {
             tr("Vor der Bereitschaft und dem Ruhezustand wird der Bildschirm immer gesperrt, auch beim Zuklappen."),
         );
 
-        let s = b.section(page, tr("Tasten und Deckel"));
-        let row = b.row(s, "power.lid");
-        self.lid = Some(b.add(row, Label::new("")));
-        let row = b.row(s, "power.power_key");
-        self.power_key = Some(b.add(row, Label::new("")));
+        let s = b.section(page, tr("Bereitschaft"));
+        if state.battery.is_some() {
+            let row = b.row(s, "power.suspend_battery");
+            let at = minutes_index(idle.suspend_on_battery_after_minutes);
+            self.suspend_battery = Some(b.add(row, ComboBox::new(&labels).selected(at)));
+        }
+        let row = b.row(s, "power.suspend_mains");
+        let at = minutes_index(idle.suspend_plugged_in_after_minutes);
+        self.suspend_mains = Some(b.add(row, ComboBox::new(&labels).selected(at)));
         b.hint(
             row,
-            tr("Beides legt das System in logind.conf fest; ändern kann es nur ein Administrator."),
+            tr("Das Gerät schläft nach dieser Zeit ohne Eingabe ein, außer ein Video oder eine Übertragung läuft."),
+        );
+
+        let s = b.section(page, tr("Tasten und Deckel"));
+        let actions: Vec<String> = logind::ACTIONS
+            .iter()
+            .map(|a| logind::action_label(a))
+            .collect();
+        self.handling.clear();
+        for (row_key, key) in [
+            ("power.lid", LID),
+            ("power.lid_mains", LID_MAINS),
+            ("power.power_key", POWER_KEY),
+        ] {
+            if key == LID_MAINS && state.battery.is_none() {
+                continue;
+            }
+            let row = b.row(s, row_key);
+            self.handling
+                .push((key, b.add(row, ComboBox::new(&actions))));
+        }
+        b.hint(
+            s,
+            tr("Gilt für alle Benutzer des Geräts; ändern braucht das Passwort eines Administrators."),
         );
         self.show_handling(b.app, cx);
         if cx.backend.snap.handling.is_none() {
@@ -219,9 +259,34 @@ impl Page for Power {
                 let m = MINUTES.get(*i).copied().unwrap_or(0);
                 cx.save::<DesktopSettings>(|d| d.idle.screen_off_after_minutes = m);
             }
+            ActionKind::Selected(Some(i)) if src == self.suspend_battery => {
+                let m = MINUTES.get(*i).copied().unwrap_or(0);
+                cx.save::<DesktopSettings>(|d| d.idle.suspend_on_battery_after_minutes = m);
+            }
+            ActionKind::Selected(Some(i)) if src == self.suspend_mains => {
+                let m = MINUTES.get(*i).copied().unwrap_or(0);
+                cx.save::<DesktopSettings>(|d| d.idle.suspend_plugged_in_after_minutes = m);
+            }
+            ActionKind::Selected(Some(i)) => {
+                let Some((key, _)) = self.handling.iter().find(|(_, id)| Some(*id) == src) else {
+                    return false;
+                };
+                if let Some(value) = logind::ACTIONS.get(*i) {
+                    cx.out.jobs.push(Job::SetHandling(vec![(*key, *value)]));
+                }
+            }
             _ => return false,
         }
         true
+    }
+
+    fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
+        if let Done::HandlingSet(result) = done {
+            if let Err(e) = result {
+                cx.note(e.clone());
+            }
+            self.show_handling(app, cx);
+        }
     }
 
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {

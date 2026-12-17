@@ -27,6 +27,7 @@ use crate::state::Comp;
 pub enum IdleAction {
     Lock,
     ScreenOff,
+    Suspend,
 }
 
 /// The idle times in effect.
@@ -34,15 +35,17 @@ pub enum IdleAction {
 pub struct Timeouts {
     pub lock: Option<Duration>,
     pub screen_off: Option<Duration>,
+    pub suspend: Option<Duration>,
 }
 
 impl Timeouts {
     /// From `[idle]` minutes (0 = never) and the length of one minute.
-    pub fn from_minutes(lock: u32, screen_off: u32, minute: Duration) -> Self {
+    pub fn from_minutes(lock: u32, screen_off: u32, suspend: u32, minute: Duration) -> Self {
         let d = |m: u32| (m > 0).then(|| minute * m);
         Self {
             lock: d(lock),
             screen_off: d(screen_off),
+            suspend: d(suspend),
         }
     }
 }
@@ -52,6 +55,7 @@ impl Timeouts {
 pub struct Done {
     pub locked: bool,
     pub screen_off: bool,
+    pub suspended: bool,
 }
 
 /// The next thing to do: either act now or wait until an instant.
@@ -71,8 +75,11 @@ pub fn next(now: Instant, last_input: Instant, timeouts: Timeouts, done: Done) -
     if let (Some(t), false) = (timeouts.screen_off, done.screen_off) {
         pending.push((last_input + t, IdleAction::ScreenOff));
     }
-    // Lock before blanking when both are due at once.
-    pending.sort_by_key(|(at, action)| (*at, *action == IdleAction::ScreenOff));
+    if let (Some(t), false) = (timeouts.suspend, done.suspended) {
+        pending.push((last_input + t, IdleAction::Suspend));
+    }
+    // Lock before blanking before sleeping when they are due at once.
+    pending.sort_by_key(|(at, action)| (*at, *action as u8));
     match pending.first() {
         Some((at, action)) if *at <= now => Next::Act(*action),
         Some((at, _)) => Next::Wait(*at),
@@ -128,9 +135,17 @@ impl Idle {
 impl Comp {
     fn idle_timeouts(&self) -> Timeouts {
         let idle = &self.settings.desktop.idle;
+        let on_battery = self.logind.as_ref().is_some_and(|l| l.on_battery());
+        let suspend = if on_battery {
+            idle.suspend_on_battery_after_minutes
+        } else {
+            idle.suspend_plugged_in_after_minutes
+        };
         Timeouts::from_minutes(
             idle.lock_after_minutes,
             idle.screen_off_after_minutes,
+            // The login screen has no settings of its own for this.
+            if self.greeter { 0 } else { suspend },
             self.idle.minute,
         )
     }
@@ -214,6 +229,13 @@ impl Comp {
                     self.idle.done.screen_off = true;
                     info!("idle: screens off");
                     self.set_screen_power(false);
+                }
+                Next::Act(IdleAction::Suspend) => {
+                    self.idle.done.suspended = true;
+                    info!("idle: suspending");
+                    if let Some(logind) = &self.logind {
+                        logind.suspend();
+                    }
                 }
                 Next::Wait(_) => {
                     if self.idle.timer.is_none() {
@@ -348,7 +370,7 @@ mod tests {
     #[test]
     fn waits_for_the_first_deadline_then_acts_in_order() {
         let t0 = Instant::now();
-        let both = Timeouts::from_minutes(5, 10, MIN);
+        let both = Timeouts::from_minutes(5, 10, 0, MIN);
         assert_eq!(
             next(t0, t0, both, Done::default()),
             Next::Wait(t0 + MIN * 5)
@@ -360,7 +382,7 @@ mod tests {
         );
         let locked = Done {
             locked: true,
-            screen_off: false,
+            ..Done::default()
         };
         assert_eq!(
             next(later, t0, both, locked),
@@ -369,19 +391,35 @@ mod tests {
         let all = Done {
             locked: true,
             screen_off: true,
+            suspended: false,
         };
         assert_eq!(next(later, t0, both, all), Next::Nothing);
     }
 
     #[test]
+    fn sleep_comes_last_and_once() {
+        let t0 = Instant::now();
+        let all = Timeouts::from_minutes(5, 5, 5, MIN);
+        let mut done = Done::default();
+        let late = t0 + MIN * 6;
+        assert_eq!(next(late, t0, all, done), Next::Act(IdleAction::Lock));
+        done.locked = true;
+        assert_eq!(next(late, t0, all, done), Next::Act(IdleAction::ScreenOff));
+        done.screen_off = true;
+        assert_eq!(next(late, t0, all, done), Next::Act(IdleAction::Suspend));
+        done.suspended = true;
+        assert_eq!(next(late, t0, all, done), Next::Nothing);
+    }
+
+    #[test]
     fn zero_means_never() {
         let t0 = Instant::now();
-        let none = Timeouts::from_minutes(0, 0, MIN);
+        let none = Timeouts::from_minutes(0, 0, 0, MIN);
         assert_eq!(
             next(t0 + MIN * 1000, t0, none, Done::default()),
             Next::Nothing
         );
-        let off_only = Timeouts::from_minutes(0, 3, MIN);
+        let off_only = Timeouts::from_minutes(0, 3, 0, MIN);
         assert_eq!(
             next(t0, t0, off_only, Done::default()),
             Next::Wait(t0 + MIN * 3)
@@ -391,7 +429,7 @@ mod tests {
     #[test]
     fn same_deadline_locks_first() {
         let t0 = Instant::now();
-        let same = Timeouts::from_minutes(4, 4, MIN);
+        let same = Timeouts::from_minutes(4, 4, 0, MIN);
         assert_eq!(
             next(t0 + MIN * 4, t0, same, Done::default()),
             Next::Act(IdleAction::Lock)

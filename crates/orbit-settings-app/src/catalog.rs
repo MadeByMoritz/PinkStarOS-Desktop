@@ -226,6 +226,7 @@ pub const SETTINGS: &[Setting] = settings![
     "panel.search", Panel, mark("Suchfeld"), mark("suche leiste");
     "panel.desktops", Panel, mark("Desktop-Umschalter"), mark("arbeitsflächen wechseln leiste");
     "panel.titles", Panel, mark("Fenstertitel"), mark("fensterliste symbole titel");
+    "panel.battery", Panel, mark("Akkustand in Prozent"), mark("batterie ladung anzeigen");
     "clock.24h", Panel, mark("24-Stunden-Format"), mark("uhr am pm");
     "clock.seconds", Panel, mark("Sekunden anzeigen"), mark("uhr");
     "clock.date", Panel, mark("Datum anzeigen"), mark("uhr kalender");
@@ -255,6 +256,8 @@ pub const SETTINGS: &[Setting] = settings![
     "user.name", Users, mark("Vollständiger Name"), mark("realname anzeigename");
     "user.password", Users, mark("Passwort ändern"), mark("kennwort");
     "user.accounts", Users, mark("Alle Konten"), mark("benutzer liste konten");
+    "user.autologin", Users, mark("Automatisch anmelden"), mark("ohne passwort autologin einschalten");
+    "user.create", Users, mark("Neues Konto"), mark("benutzer hinzufügen anlegen familie gast");
     "sound.output", Sound, mark("Ausgabegerät"), mark("lautsprecher kopfhörer");
     "sound.output_volume", Sound, mark("Lautstärke"), mark("laut leise");
     "sound.input", Sound, mark("Eingabegerät"), mark("mikrofon");
@@ -300,6 +303,8 @@ pub const SETTINGS: &[Setting] = settings![
     "time.now", DateTime, mark("Aktuelle Zeit"), mark("uhrzeit datum");
     "time.zone", DateTime, mark("Zeitzone"), mark("region ort");
     "time.ntp", DateTime, mark("Automatisch stellen"), mark("ntp zeitabgleich internet");
+    "time.set", DateTime, mark("Von Hand stellen"), mark("uhrzeit datum ändern");
+    "time.week", DateTime, mark("Woche beginnt am"), mark("kalender wochenanfang montag sonntag");
     "time.24h", DateTime, mark("24-Stunden-Format"), mark("uhr am pm");
     "locale.language", DateTime, mark("Sprache"), mark("deutsch englisch language");
     "locale.formats", DateTime, mark("Formate"), mark("region datum zahlen währung einheiten");
@@ -308,7 +313,10 @@ pub const SETTINGS: &[Setting] = settings![
     "power.lock", Power, mark("Sperren nach"), mark("bildschirmsperre leerlauf");
     "power.screen_off", Power, mark("Bildschirm aus nach"), mark("abschalten leerlauf");
     "power.lock_sleep", Power, mark("Vor dem Ruhezustand"), mark("sperren zuklappen bereitschaft");
+    "power.suspend_battery", Power, mark("Im Akkubetrieb nach"), mark("bereitschaft schlafen automatisch standby");
+    "power.suspend_mains", Power, mark("Am Netzteil nach"), mark("bereitschaft schlafen automatisch standby");
     "power.lid", Power, mark("Beim Zuklappen"), mark("deckel laptop");
+    "power.lid_mains", Power, mark("Zuklappen am Netzteil"), mark("deckel laptop");
     "power.power_key", Power, mark("Ein/Aus-Taste"), mark("netzschalter power");
     "notify.dnd", Notifications, mark("Nicht stören"), mark("stumm ruhe");
     "notify.timeout", Notifications, mark("Anzeigedauer"), mark("sekunden dauer");
@@ -325,6 +333,7 @@ pub const SETTINGS: &[Setting] = settings![
     "startup.list", Startup, mark("Programme"), mark("anmelden login starten abschalten");
     "startup.program", Startup, mark("Programm"), mark("hinzufügen anmelden starten");
     "startup.command", Startup, mark("Befehl"), mark("hinzufügen skript anmelden starten");
+    "about.name", About, mark("Gerätename"), mark("hostname umbenennen computername");
     "about.system", About, mark("System"), mark("version os");
     "about.hardware", About, mark("Gerät"), mark("hardware prozessor speicher grafik");
     "about.license", About, mark("Lizenz"), mark("mol lizenzen rechtliches");

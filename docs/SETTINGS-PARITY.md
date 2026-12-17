@@ -36,8 +36,9 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Energie | Akkustand mit Restzeit, Energieprofil | vorhanden | UPower, power-profiles-daemon |
 | Energie | Bildschirm aus nach, Sperren nach | vorhanden | `[idle]` in `desktop.toml`, der Compositor wertet es aus |
 | Energie | Sperren vor Bereitschaft/Ruhezustand und beim Zuklappen | vorhanden | immer an (Compositor), wird als Hinweis gezeigt |
-| Energie | Verhalten von Deckel und Ein/Aus-Taste | teilweise | Anzeige aus logind; ändern geht nur über `logind.conf` (root) |
-| Energie | Automatische Bereitschaft, Akkustand in Prozent in der Leiste, Akkus von Geräten | fehlt | Bereitschaft: `[idle]` plus logind `Suspend`; Geräteakkus: UPower-Geräteliste |
+| Energie | Verhalten von Deckel (Akku, Netzteil) und Ein/Aus-Taste | vorhanden | `orbit-admin` über pkexec schreibt `logind.conf.d` |
+| Energie | Automatische Bereitschaft (Akku, Netzteil), Akkustand in Prozent in der Leiste | vorhanden | `[idle]`, `[panel] battery_percent` |
+| Energie | Akkus von Geräten | fehlt | UPower-Geräteliste |
 | Multitasking | Kachelmodus, Arbeitsflächen | teilweise | Tastenkürzel dafür sind einstellbar; Schalter für aktive Ecken, Anzahl der Arbeitsflächen fehlen (Compositor hat feste neun) |
 | Darstellung | Hintergrund (Motive, eigenes Bild, Füllart, Farbe, Verlauf, Wechsel), Akzentfarbe | vorhanden | |
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |
@@ -69,13 +70,15 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Datenschutz und Sicherheit | Thunderbolt, Secure Boot | fehlt | bolt bzw. Anzeige aus `/sys/firmware/efi` |
 | System: Region und Sprache | Sprache der eigenen Programme, Systemsprache, Formate | vorhanden | `[locale]`, locale1 |
 | System: Datum und Zeit | Automatische Zeit, Zeitzone mit Suche, 24-Stunden-Format | vorhanden | timedate1 |
-| System: Datum und Zeit | Zeit von Hand stellen, automatische Zeitzone, Wochenbeginn, Wochennummern | fehlt | `timedate1.SetTime`; Zeitzone: GeoClue; Wochenbeginn braucht Kalender im Kit und in der Leiste |
+| System: Datum und Zeit | Zeit von Hand stellen, Wochenbeginn, Wochennummern | vorhanden | `timedate1.SetTime`, `[panel] week_starts` |
+| System: Datum und Zeit | Automatische Zeitzone | fehlt | braucht einen Ortungsdienst (GeoClue) |
 | System: Benutzer | Eigenes Bild (Vorlagen, Datei, Zuschnitt), Name, Passwort mit Stärke | vorhanden | AccountsService, PAM; ohne AccountsService Bild nach `~/.face` |
-| System: Benutzer | Liste aller Konten | vorhanden | nur Anzeige |
-| System: Benutzer | Konten anlegen, löschen, Administrator, automatische Anmeldung, Fingerabdruck | fehlt | AccountsService `CreateUser`/`DeleteUser`/`SetAccountType`/`SetAutomaticLogin`; fprintd |
+| System: Benutzer | Konten anlegen, löschen, Administrator | vorhanden | AccountsService |
+| System: Benutzer | Automatische Anmeldung nach dem Einschalten | vorhanden | `/etc/pinkstaros/autologin`, gelesen von `orbit-greeterd`; am Gerät ungeprüft |
+| System: Benutzer | Fingerabdruck | fehlt | fprintd |
 | System: Fernzugriff | Bildschirmfreigabe, Fernanmeldung | fehlt | braucht einen RDP/VNC-Dienst und das ScreenCast-Portal |
 | System: Info | Name des Geräts, System, Kernel, Prozessor, Speicher, Grafik, Platz, kopieren, Lizenzen | vorhanden | |
-| System: Info | Gerätenamen ändern | fehlt | hostname1 `SetStaticHostname` |
+| System: Info | Gerätenamen ändern | vorhanden | hostname1 |
 | System: Software-Updates | alle | bewusst nicht | nicht Teil dieses Auftrags |
 
 ## Windows 11
@@ -125,10 +128,10 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 1. Netzwerk: IP/DNS von Hand, automatisch verbinden, verstecktes Netzwerk,
    VPN-Import.
-2. Benutzer: Konten anlegen und löschen, automatische Anmeldung.
+2. Benutzer: Fingerabdruck.
 3. Tastatur: Belegung je Fenster; Tastaturhilfen (AccessX).
 4. Ton: Geräteprofil, Balance, Pegelanzeige, Testton.
-5. Info: Gerätenamen ändern; Datum: Zeit von Hand.
+5. Akkus von Geräten.
 6. Drucker über IPP.
 7. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit
    und im Compositor).

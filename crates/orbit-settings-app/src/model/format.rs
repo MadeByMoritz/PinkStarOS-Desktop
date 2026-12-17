@@ -98,6 +98,18 @@ pub fn civil(days: i64) -> (i64, u32, u32) {
     (year, month as u32, day as u32)
 }
 
+/// Year, month and day of `local_seconds`.
+pub fn ymd(local_seconds: i64) -> (i64, u32, u32) {
+    civil(local_seconds.div_euclid(86_400))
+}
+
+/// Days from 1970 to a date, `None` for one the calendar does not have.
+pub fn days_of(year: i32, month: u32, day: u32) -> Option<i64> {
+    // 1 January, give or take a few days for the leap years.
+    let start = ((f64::from(year) - 1970.0) * 365.2425) as i64;
+    (start - 3..start + 370).find(|d| civil(*d) == (i64::from(year), month, day))
+}
+
 /// "Mi., 14. Mai 2025" for local seconds since the epoch.
 pub fn date(local_seconds: i64) -> String {
     let days = local_seconds.div_euclid(86_400);
@@ -235,5 +247,19 @@ mod tests {
         assert_eq!(utc_offset(7200), "UTC+2");
         assert_eq!(utc_offset(-18_000), "UTC-5");
         assert_eq!(utc_offset(19_800), "UTC+5:30");
+    }
+
+    #[test]
+    fn dates_and_days_belong_together() {
+        assert_eq!(days_of(1970, 1, 1), Some(0));
+        assert_eq!(days_of(2026, 12, 17), Some(20_804));
+        assert_eq!(
+            days_of(2028, 2, 29).map(|d| ymd(d * 86_400)),
+            Some((2028, 2, 29))
+        );
+        assert_eq!(days_of(2026, 2, 29), None);
+        for year in 2000..2100 {
+            assert!(days_of(year, 1, 1).is_some() && days_of(year, 12, 31).is_some());
+        }
     }
 }

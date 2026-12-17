@@ -57,6 +57,8 @@ pub enum ClientInput {
 pub enum Input {
     /// The daemon is ready.
     Started,
+    /// The daemon is ready, and this user is signed in without a question.
+    SignIn(String, LaunchSpec),
     /// A front end connected (credentials already checked).
     Connected(ConnId),
     /// A front end request.
@@ -78,6 +80,8 @@ pub enum Action {
     SpawnGreeter(WorkerId),
     /// Start a worker that authenticates (user `None`: PAM asks).
     SpawnAuth(WorkerId, Option<String>),
+    /// Start a worker for a session that needs no password.
+    SpawnSession(WorkerId, String),
     /// Send to a worker.
     ToWorker(WorkerId, ToWorker),
     /// Send to a front end.
@@ -198,6 +202,12 @@ impl Machine {
         let mut out = Vec::new();
         match input {
             Input::Started => self.spawn_greeter(&mut out),
+            Input::SignIn(user, spec) => {
+                let id = self.new_worker();
+                self.session = Some(id);
+                out.push(Action::SpawnSession(id, user));
+                out.push(Action::ToWorker(id, ToWorker::Launch(spec)));
+            }
             Input::Connected(id) => {
                 if self.client.is_some() {
                     out.push(Action::Reply(
@@ -664,6 +674,22 @@ mod tests {
             };
             greeter = g;
         }
+    }
+
+    #[test]
+    fn after_an_automatic_login_comes_the_login_screen() {
+        let mut m = Machine::new(true, false);
+        let out = m.handle(Input::SignIn("kim".into(), spec()));
+        assert_eq!(
+            out,
+            [
+                Action::SpawnSession(1, "kim".into()),
+                Action::ToWorker(1, ToWorker::Launch(spec()))
+            ]
+        );
+        // Also when the session could not start at all.
+        let out = m.handle(Input::WorkerExited(1, Duration::from_millis(5)));
+        assert_eq!(out, [Action::SpawnGreeter(2)]);
     }
 
     #[test]

@@ -11,6 +11,7 @@ use orbit_auth::users::{self, accounts::AccountsError, accounts::AccountsService
 use orbit_i18n::tr;
 
 use super::thumbs;
+use zbus::proxy::MethodFlags;
 
 const DEST: &str = "org.freedesktop.Accounts";
 const PATH: &str = "/org/freedesktop/Accounts";
@@ -23,6 +24,9 @@ pub struct User {
     pub login: String,
     pub real_name: String,
     pub avatar: Avatar,
+    pub uid: u32,
+    /// May change the system.
+    pub admin: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -52,6 +56,8 @@ pub fn from_passwd() -> User {
     User {
         real_name: pw.map(|p| p.real_name().to_owned()).unwrap_or_default(),
         avatar: Avatar::Builtin(users::default_avatar(&login)),
+        admin: is_admin(&read_groups(), &login),
+        uid,
         login,
     }
 }
@@ -88,6 +94,7 @@ fn with_face(mut user: User) -> User {
 /// Everyone who can sign in, from AccountsService or, without it, the
 /// password database.
 pub fn list() -> Vec<User> {
+    let groups = read_groups();
     let (accounts, _) = users::login_users();
     accounts
         .into_iter()
@@ -100,10 +107,126 @@ pub fn list() -> Vec<User> {
             User {
                 avatar: picture.unwrap_or(Avatar::Builtin(a.default_avatar())),
                 real_name: a.real_name,
+                uid: users::lookup_user(&a.name).map_or(u32::MAX, |p| p.uid),
+                admin: is_admin(&groups, &a.name),
                 login: a.name,
             }
         })
         .collect()
+}
+
+fn read_groups() -> String {
+    std::fs::read_to_string("/etc/group").unwrap_or_default()
+}
+
+/// Whether `login` is in a group that may change the system; `groups` is
+/// the text of `/etc/group`.
+fn is_admin(groups: &str, login: &str) -> bool {
+    groups.lines().any(|line| {
+        let mut fields = line.split(':');
+        matches!(fields.next(), Some("sudo" | "wheel"))
+            && fields
+                .nth(2)
+                .is_some_and(|members| members.split(',').any(|m| m == login))
+    })
+}
+
+/// Why `name` cannot be the login name of a new account.
+pub fn login_problem(name: &str, taken: &[User]) -> Option<&'static str> {
+    let mut letters = name.chars();
+    let fine = letters.next().is_some_and(|c| c.is_ascii_lowercase())
+        && letters.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_'))
+        && name.len() <= 32;
+    if !fine {
+        Some(tr("Der Anmeldename beginnt mit einem kleinen Buchstaben und besteht aus a bis z, 0 bis 9, - und _."))
+    } else if taken.iter().any(|u| u.login == name) || users::lookup_user(name).is_some() {
+        Some(tr("Diesen Anmeldenamen gibt es schon."))
+    } else {
+        None
+    }
+}
+
+/// A change to the accounts of the machine.
+#[derive(Debug, Clone)]
+pub enum Change {
+    Create {
+        login: String,
+        real_name: String,
+        password: String,
+        admin: bool,
+    },
+    Delete {
+        uid: u32,
+        /// The home folder goes with it.
+        files: bool,
+    },
+    Admin {
+        login: String,
+        admin: bool,
+    },
+    /// Who is signed in after switching on.
+    Autologin(Option<String>),
+}
+
+/// Calls a method of the account service that may ask for a password.
+async fn asking<B, R>(proxy: &zbus::Proxy<'_>, method: &str, body: &B) -> zbus::Result<R>
+where
+    B: serde::Serialize + zbus::DynamicType,
+    R: for<'d> zbus::wire::DynamicDeserialize<'d>,
+{
+    proxy
+        .call_with_flags(method, MethodFlags::ALLOW_INTERACTIVE_AUTH, body)
+        .await?
+        .ok_or(zbus::Error::InvalidReply)
+}
+
+/// Carries out `change`; blocks while a password is asked for.
+pub fn change(change: &Change) -> Result<(), String> {
+    if let Change::Autologin(user) = change {
+        let args: Vec<&str> = match user {
+            Some(name) => vec!["autologin", "user", name],
+            None => vec!["autologin", "off"],
+        };
+        return super::admin::run(&args);
+    }
+    let call = zbus::block_on(async {
+        let conn = zbus::Connection::system().await?;
+        let accounts = zbus::Proxy::new(&conn, DEST, PATH, IFACE).await?;
+        match change {
+            Change::Create {
+                login,
+                real_name,
+                password,
+                admin,
+            } => {
+                let hash = super::password::hash(password)
+                    .ok_or_else(|| zbus::Error::Failure("crypt".into()))?;
+                let body = (login.as_str(), real_name.as_str(), i32::from(*admin));
+                let path: zbus::OwnedObjectPath = asking(&accounts, "CreateUser", &body).await?;
+                let user = zbus::Proxy::new(&conn, DEST, path.as_str(), USER_IFACE).await?;
+                let () = asking(&user, "SetPassword", &(hash.as_str(), "")).await?;
+            }
+            Change::Delete { uid, files } => {
+                let () = asking(&accounts, "DeleteUser", &(i64::from(*uid), *files)).await?;
+            }
+            Change::Admin { login, admin } => {
+                let path: zbus::OwnedObjectPath =
+                    accounts.call("FindUserByName", &(login.as_str(),)).await?;
+                let user = zbus::Proxy::new(&conn, DEST, path.as_str(), USER_IFACE).await?;
+                let () = asking(&user, "SetAccountType", &(i32::from(*admin),)).await?;
+            }
+            Change::Autologin(_) => {}
+        }
+        Ok::<(), zbus::Error>(())
+    });
+    call.map_err(|e| explain(&e.to_string()))
+}
+
+/// Who is signed in after switching on, from the file of the login daemon.
+pub fn autologin() -> Option<String> {
+    let text = std::fs::read_to_string("/etc/pinkstaros/autologin").ok()?;
+    let name = text.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 fn explain(e: &str) -> String {
@@ -165,6 +288,8 @@ mod tests {
             login: "kim".into(),
             real_name: " ".into(),
             avatar: Avatar::Builtin("star"),
+            uid: 1000,
+            admin: false,
         };
         assert_eq!(u.display_name(), "kim");
         u.real_name = "Kim Beispiel".into();
@@ -178,6 +303,24 @@ mod tests {
         write_face(home.path(), b"zwei").unwrap_or_else(|e| panic!("{e}"));
         let face = users::face_file(home.path()).unwrap_or_else(|| panic!("no face"));
         assert_eq!(std::fs::read(face).unwrap_or_default(), b"zwei");
+    }
+
+    #[test]
+    fn administrators_are_in_the_group() {
+        let groups = "root:x:0:\nsudo:x:27:kim,robin\nkino:x:1001:gast\n";
+        assert!(is_admin(groups, "robin"));
+        assert!(!is_admin(groups, "gast"));
+        assert!(!is_admin(groups, "ki"));
+    }
+
+    #[test]
+    fn login_names_follow_the_rules_of_the_system() {
+        for good in ["kim-beispiel", "k", "kim_2"] {
+            assert_eq!(login_problem(good, &[]), None, "{good}");
+        }
+        for bad in ["", "Kim", "2kim", "kim beispiel", "jörg", "-kim", "root"] {
+            assert!(login_problem(bad, &[]).is_some(), "{bad}");
+        }
     }
 
     #[test]

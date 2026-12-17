@@ -234,6 +234,20 @@ pub struct Panel {
     /// Programs whose symbols are always visible, in this order. The others
     /// are behind the arrow.
     pub tray: Vec<String>,
+    /// The charge in percent next to the battery.
+    pub battery_percent: bool,
+    /// First day of the week in the calendar.
+    pub week_starts: WeekStart,
+}
+
+/// First day of a week.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WeekStart {
+    #[default]
+    Monday,
+    Saturday,
+    Sunday,
 }
 
 impl Default for Panel {
@@ -248,6 +262,8 @@ impl Default for Panel {
             show_desktops: true,
             task_titles: true,
             tray: Vec::new(),
+            battery_percent: false,
+            week_starts: WeekStart::Monday,
         }
     }
 }
@@ -279,6 +295,14 @@ const PANEL_DOCS: &[(&str, &str)] = &[
     (
         "tray",
         mark("Programme, deren Symbole immer sichtbar sind; die anderen stehen hinter dem Pfeil."),
+    ),
+    (
+        "battery_percent",
+        mark("Akkustand in Prozent neben dem Symbol."),
+    ),
+    (
+        "week_starts",
+        mark("Erster Tag der Woche im Kalender: \"monday\", \"saturday\" oder \"sunday\"."),
     ),
 ];
 
@@ -329,6 +353,9 @@ const NOTIFICATIONS_DOCS: &[(&str, &str)] = &[
 pub struct Idle {
     pub lock_after_minutes: u32,
     pub screen_off_after_minutes: u32,
+    /// Minutes until the machine sleeps on battery and on mains.
+    pub suspend_on_battery_after_minutes: u32,
+    pub suspend_plugged_in_after_minutes: u32,
 }
 
 impl Default for Idle {
@@ -336,6 +363,8 @@ impl Default for Idle {
         Self {
             lock_after_minutes: 10,
             screen_off_after_minutes: 15,
+            suspend_on_battery_after_minutes: 0,
+            suspend_plugged_in_after_minutes: 0,
         }
     }
 }
@@ -354,6 +383,18 @@ impl Idle {
             "[idle] screen_off_after_minutes",
             notes,
         );
+        clamp_u32(
+            &mut self.suspend_on_battery_after_minutes,
+            0..=720,
+            "[idle] suspend_on_battery_after_minutes",
+            notes,
+        );
+        clamp_u32(
+            &mut self.suspend_plugged_in_after_minutes,
+            0..=720,
+            "[idle] suspend_plugged_in_after_minutes",
+            notes,
+        );
     }
 }
 
@@ -365,6 +406,14 @@ const IDLE_DOCS: &[(&str, &str)] = &[
     (
         "screen_off_after_minutes",
         mark("Bildschirm aus nach so vielen Minuten, 0 = nie."),
+    ),
+    (
+        "suspend_on_battery_after_minutes",
+        mark("Bereitschaft im Akkubetrieb nach so vielen Minuten, 0 = nie."),
+    ),
+    (
+        "suspend_plugged_in_after_minutes",
+        mark("Bereitschaft am Netzteil nach so vielen Minuten, 0 = nie."),
     ),
 ];
 

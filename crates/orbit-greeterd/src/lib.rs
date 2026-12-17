@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! `orbit-greeterd`: the login daemon of PinkStarOS. See `docs/LOGIN.md`.
 
+pub mod autologin;
 pub mod config;
 pub mod daemon;
 pub mod machine;

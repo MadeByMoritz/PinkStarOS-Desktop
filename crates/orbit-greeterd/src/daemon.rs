@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::time::{Duration, Instant};
@@ -21,6 +21,7 @@ use orbit_auth::protocol::{
 };
 use orbit_auth::users;
 
+use crate::autologin;
 use crate::config::Config;
 use crate::machine::{Action, ClientInput, ConnId, Input, Machine, WorkerId};
 use crate::sessions::{self, Session};
@@ -103,7 +104,13 @@ pub fn run(opts: Options) -> i32 {
         test_mode = exec.opts.test_mode,
         "greeter daemon ready"
     );
-    let mut pending = vec![Input::Started];
+    let mut pending = vec![match exec.automatic() {
+        Some((user, spec)) => {
+            tracing::info!(%user, "signing in without a password, as configured");
+            Input::SignIn(user, spec)
+        }
+        None => Input::Started,
+    }];
     loop {
         for input in pending.drain(..) {
             for action in machine.handle(input) {
@@ -248,6 +255,24 @@ impl Executor {
             Request::PowerOff => ClientInput::PowerOff,
             Request::Reboot => ClientInput::Reboot,
         })
+    }
+
+    /// Who is signed in without a password, once after the machine started.
+    fn automatic(&self) -> Option<(String, LaunchSpec)> {
+        if self.opts.test_mode {
+            return None;
+        }
+        let user = autologin::user(Path::new(autologin::PATH))?;
+        // Signing out leads to the login screen, and so does a restart of
+        // this daemon.
+        if !autologin::first_time(Path::new(autologin::MARKER)) {
+            return None;
+        }
+        if users::lookup_user(&user).is_none_or(|u| u.uid < autologin::FIRST_USER) {
+            tracing::warn!(%user, "cannot sign in without a password: no such user");
+            return None;
+        }
+        Some((user, self.resolve_session(None)?))
     }
 
     fn sessions(&self) -> Vec<Session> {
@@ -430,6 +455,22 @@ impl Executor {
                     vt,
                     seat: SEAT.into(),
                 };
+                self.spawn_worker(id, start);
+            }
+            Action::SpawnSession(id, user) => {
+                let start = StartSpec {
+                    service: cfg.login_service.clone(),
+                    user: Some(user),
+                    authenticate: false,
+                    class: SessionClass::User,
+                    vt,
+                    seat: SEAT.into(),
+                };
+                if let Some(vt) = vt {
+                    if let Err(e) = system::activate_vt(vt) {
+                        tracing::warn!(vt, error = %e, "cannot switch to the session VT");
+                    }
+                }
                 self.spawn_worker(id, start);
             }
             Action::ToWorker(id, msg) => self.send_worker(id, &msg),
