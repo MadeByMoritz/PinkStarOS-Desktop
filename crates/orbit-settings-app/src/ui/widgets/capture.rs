@@ -114,6 +114,8 @@ pub struct KeyCapture {
     layout: String,
     recorder: Option<Recorder>,
     held: Modifiers,
+    /// What an empty field says.
+    empty: &'static str,
 }
 
 impl KeyCapture {
@@ -125,7 +127,13 @@ impl KeyCapture {
             layout: layout.to_owned(),
             recorder: None,
             held: Modifiers::default(),
+            empty: tr("Aus"),
         }
+    }
+
+    pub fn placeholder(mut self, text: &'static str) -> Self {
+        self.empty = text;
+        self
     }
 
     pub fn set_text(&mut self, cx: &mut Cx<'_>, text: &str) {
@@ -168,7 +176,7 @@ impl Widget for KeyCapture {
         let (text, color, font) = if self.recorder.is_some() {
             (held_label(self.held), pal.text, fonts.ui_bold)
         } else if self.text.is_empty() {
-            (tr("Aus").to_owned(), pal.text_dim, fonts.ui)
+            (self.empty.to_owned(), pal.text_dim, fonts.ui)
         } else {
             (self.text.clone(), pal.text, fonts.ui)
         };

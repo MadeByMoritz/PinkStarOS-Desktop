@@ -11,5 +11,7 @@ pub mod notify;
 pub mod password;
 pub mod picture;
 pub mod shortcuts;
+pub mod startup;
 pub mod tomledit;
 pub mod xkb;
+pub mod xkboptions;

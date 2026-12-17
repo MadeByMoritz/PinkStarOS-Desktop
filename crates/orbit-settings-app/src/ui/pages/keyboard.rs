@@ -13,8 +13,10 @@ use orbit_settings::{InputSettings, Keyboard as KeyboardSettings};
 use super::{
     list_current, list_height, min_width, select_row, set_disabled, set_rows, set_text, Ctx, Page,
 };
+use crate::backend::command_words;
 use crate::model::shortcuts::{self, Combo, Row};
 use crate::model::xkb::{self, Layout};
+use crate::model::xkboptions::{self, Choice};
 use crate::ui::form::Builder;
 use crate::ui::widgets::capture::KeyCapture;
 
@@ -131,6 +133,13 @@ pub struct Keyboard {
     reset: Option<WidgetId>,
     disable: Option<WidgetId>,
     reset_all: Option<WidgetId>,
+    /// Choices among the XKB options with their widgets.
+    options: Vec<(Choice, WidgetId)>,
+    /// Desktop file IDs behind the programs a shortcut can start.
+    programs: Vec<String>,
+    program: Option<WidgetId>,
+    command: Option<WidgetId>,
+    custom: Option<WidgetId>,
 }
 
 impl Keyboard {
@@ -261,14 +270,7 @@ impl Keyboard {
         let taken = shortcuts::conflict(&self.file, &combo, &row.action);
         let edits = shortcuts::assign(&self.file, &row.action, &combo);
         self.edit(app, cx, &edits);
-        if let Some(other) = taken {
-            cx.note(tr!(
-                "{kombination} gehörte zu „{alt}“ und gilt jetzt für „{neu}“.",
-                kombination = combo.label(),
-                alt = shortcuts::action_label(&other),
-                neu = row.label
-            ));
-        }
+        self.tell_taken(cx, &combo, taken, &row.label);
     }
 
     fn build_layouts(&mut self, b: &mut Builder<'_>, page: WidgetId, k: &KeyboardSettings) {
@@ -341,7 +343,125 @@ impl Keyboard {
         );
     }
 
-    fn build_shortcuts(&mut self, b: &mut Builder<'_>, page: WidgetId, k: &KeyboardSettings) {
+    fn build_keys(&mut self, b: &mut Builder<'_>, page: WidgetId, k: &KeyboardSettings) {
+        let s = b.section(page, tr("Besondere Tasten"));
+        for (key, choice, hint) in [
+            ("kb.switch", xkboptions::SWITCH, tr("Wechselt zwischen den Belegungen aus der Liste oben.")),
+            ("kb.compose", xkboptions::COMPOSE, tr("Nacheinander gedrückt ergibt sie mit zwei weiteren Tasten ein Zeichen, zum Beispiel Compose, o, c ein ©.")),
+            ("kb.caps", xkboptions::CAPS, ""),
+        ] {
+            let row = b.row(s, key);
+            let combo = ComboBox::new(&choice.labels()).width(WIDE);
+            let id = b.add(row, combo);
+            // A value from the file that is not on the list stays unnamed.
+            super::set_choice(b.app, id, choice.index(&k.options));
+            if !hint.is_empty() {
+                b.hint(row, hint);
+            }
+            self.options.push((choice, id));
+        }
+    }
+
+    /// The form for a shortcut that starts a program or a command.
+    fn build_custom(&mut self, b: &mut Builder<'_>, s: WidgetId, cx: &mut Ctx<'_>, layout: &str) {
+        let mut programs: Vec<(String, String)> = cx
+            .backend
+            .apps()
+            .in_menu()
+            .map(|a| (a.name.clone(), a.id.clone()))
+            .collect();
+        programs.sort_by_key(|(name, _)| name.to_lowercase());
+        let (mut names, mut ids): (Vec<String>, Vec<String>) = programs.into_iter().unzip();
+        names.insert(0, tr("Eigener Befehl").to_owned());
+        ids.insert(0, String::new());
+        self.programs = ids;
+        let row = b.row(s, "kb.custom");
+        self.program = Some(b.add(row, ComboBox::new(&names).selected(0).width(WIDE)));
+        let field = b.add(
+            row,
+            TextField::new("").placeholder(tr("Befehl")).width(WIDE),
+        );
+        self.command = Some(field);
+        self.custom = Some(b.add(
+            row,
+            KeyCapture::new("", layout).placeholder(tr("Hier klicken und Tasten drücken")),
+        ));
+        b.hint(
+            row,
+            tr("Programm oder Befehl wählen, dann ins Feld darunter klicken und die Tasten drücken. Danach steht es in der Liste oben; Abschalten entfernt es wieder."),
+        );
+    }
+
+    /// Gives the program or command of the form the keys `config`.
+    fn add_custom(&mut self, app: &mut App, cx: &mut Ctx<'_>, config: &str) {
+        let clear = |app: &mut App, id: Option<WidgetId>| {
+            if let Some(id) = id {
+                app.with_widget::<KeyCapture, _>(id, |w, cx| w.set_text(cx, ""));
+            }
+        };
+        clear(app, self.custom);
+        if config.is_empty() {
+            return;
+        }
+        let program = self
+            .program
+            .and_then(|id| app.widget::<ComboBox>(id))
+            .and_then(ComboBox::selection)
+            .and_then(|i| self.programs.get(i).cloned())
+            .unwrap_or_default();
+        let action = if program.is_empty() {
+            let text = self
+                .command
+                .and_then(|id| app.widget::<TextField>(id))
+                .map(|f| f.text().trim().to_owned())
+                .unwrap_or_default();
+            if text.is_empty() {
+                cx.note(tr("Erst einen Befehl eingeben oder ein Programm wählen."));
+                return;
+            }
+            command_words(&text).map(|w| orbit_ipc::Action::Spawn(w).to_string())
+        } else {
+            cx.backend.launch_action(&program)
+        };
+        let (action, combo) = match (action, Combo::parse(config)) {
+            (Ok(a), Ok(c)) => (a, c),
+            (Err(e), _) | (_, Err(e)) => {
+                cx.note(e);
+                return;
+            }
+        };
+        let taken = shortcuts::conflict(&self.file, &combo, &action);
+        let edits = shortcuts::assign(&self.file, &action, &combo);
+        self.edit(app, cx, &edits);
+        let at = self.rows.iter().position(|r| r.action == action);
+        if let Some(list) = self.shortcuts {
+            select_row(app, list, at);
+        }
+        self.show_shortcut(app);
+        if let Some(id) = self.command {
+            app.with_widget::<TextField, _>(id, |w, cx| w.set_text(cx, ""));
+        }
+        self.tell_taken(cx, &combo, taken, &shortcuts::action_label(&action));
+    }
+
+    fn tell_taken(&self, cx: &mut Ctx<'_>, combo: &Combo, taken: Option<String>, new: &str) {
+        if let Some(other) = taken {
+            cx.note(tr!(
+                "{kombination} gehörte zu „{alt}“ und gilt jetzt für „{neu}“.",
+                kombination = combo.label(),
+                alt = shortcuts::action_label(&other),
+                neu = new
+            ));
+        }
+    }
+
+    fn build_shortcuts(
+        &mut self,
+        b: &mut Builder<'_>,
+        page: WidgetId,
+        cx: &mut Ctx<'_>,
+        k: &KeyboardSettings,
+    ) {
         let s = b.section(page, tr("Tastenkürzel"));
         let list = b.add(
             s,
@@ -364,6 +484,7 @@ impl Keyboard {
             s,
             tr("Aktion wählen, ins Feld klicken und die neue Tastenkombination drücken. Eine Tastenkombination, die schon zu einer anderen Aktion gehört, wechselt zur gewählten Aktion; die Statuszeile nennt die Aktion, die sie verliert. Änderungen gelten sofort."),
         );
+        self.build_custom(b, s, cx, layout);
         select_row(b.app, list, Some(0));
         self.show_shortcut(b.app);
     }
@@ -381,7 +502,8 @@ impl Page for Keyboard {
         };
         self.build_layouts(b, page, &k);
         self.build_repeat(b, page, &k);
-        self.build_shortcuts(b, page, &k);
+        self.build_keys(b, page, &k);
+        self.build_shortcuts(b, page, cx, &k);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
@@ -444,6 +566,24 @@ impl Page for Keyboard {
                 if let Some(id) = self.rate_label {
                     set_text(app, id, &per_second(v));
                 }
+            }
+            ActionKind::Selected(Some(i))
+                if self.options.iter().any(|(_, id)| Some(*id) == src) =>
+            {
+                if let Some((choice, _)) = self.options.iter().find(|(_, id)| Some(*id) == src) {
+                    cx.save::<InputSettings>(|s| {
+                        s.keyboard.options = choice.set(&s.keyboard.options, *i);
+                    });
+                }
+            }
+            ActionKind::Selected(Some(i)) if src == self.program => {
+                if let Some(id) = self.command {
+                    super::set_hidden(app, id, *i != 0);
+                }
+            }
+            ActionKind::TextChanged(config) if src == self.custom => {
+                let config = config.clone();
+                self.add_custom(app, cx, &config);
             }
             ActionKind::Selected(_) if src == self.shortcuts => self.show_shortcut(app),
             ActionKind::Activated(_) if src == self.shortcuts => {

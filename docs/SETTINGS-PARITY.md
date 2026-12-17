@@ -55,8 +55,9 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Tastatur | Eingabequellen: hinzufügen, entfernen, Reihenfolge, Variante | vorhanden | XKB-Regelliste |
 | Tastatur | Tastenwiederholung mit Testfeld | vorhanden | |
 | Tastatur | Tastenkürzel ansehen, ändern, abschalten, einzeln und alle zurücksetzen, Konflikte | vorhanden | `[keys]` in `compositor.toml` |
-| Tastatur | Eigene Tastenkürzel für Befehle anlegen | fehlt | `spawn <befehl>` kennt der Compositor schon; es fehlt nur der Dialog |
-| Tastatur | Compose-Taste, Taste für Sonderzeichen, Belegung je Fenster | fehlt | XKB-Optionen (`[keyboard] options` gibt es schon) |
+| Tastatur | Eigene Tastenkürzel für Programme und Befehle anlegen | vorhanden | `spawn <befehl>` in `[keys]` |
+| Tastatur | Compose-Taste, Feststelltaste, Taste zum Wechseln der Belegung | vorhanden | XKB-Optionen in `[keyboard] options` |
+| Tastatur | Belegung je Fenster | fehlt | Compositor |
 | Farbe | Farbprofile | fehlt | colord; der Compositor wendet noch keine Profile an |
 | Drucker | Drucker anzeigen, hinzufügen, Warteschlange | fehlt | CUPS über IPP (`localhost:631`): lesen ginge mit einem kleinen IPP-Client ohne libcups; Plan: erst Liste und Aufträge, dann Hinzufügen über `CUPS-Add-Modify-Printer` |
 | Barrierefreiheit | Textgröße, Zeigergröße, Bewegung reduzieren, Tastenwiederholung aus | vorhanden | eigene Seite, dieselben Werte wie auf den Fachseiten |
@@ -109,7 +110,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Personalisierung | Schriftarten | fehlt | fontconfig; die Oberfläche nutzt fest die Moritz-Schriften |
 | Personalisierung | Textgröße | vorhanden | |
 | Apps | Standard-Apps | vorhanden | |
-| Apps | Installierte Apps, optionale Features, Autostart | fehlt | Autostart: lesen und schalten kann `orbit_xdg::autostart` schon, es fehlt die Seite |
+| Apps | Autostart: Liste, abschalten, Programm oder Befehl hinzufügen | vorhanden | `~/.config/autostart` nach XDG |
+| Apps | Installierte Apps, optionale Features | fehlt | gehört zum Softwareladen von PinkStarOS |
 | Konten | Eigene Infos (Bild, Name), Kennwort | vorhanden | |
 | Konten | Weitere Benutzer, Anmeldeoptionen (PIN, Fingerabdruck), E-Mail-Konten, Sicherung | fehlt | AccountsService, fprintd; Online-Dienste bewusst nicht |
 | Zeit und Sprache | Datum und Uhrzeit, Sprache und Region | vorhanden | |
@@ -124,9 +126,9 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 1. Netzwerk: IP/DNS von Hand, automatisch verbinden, verstecktes Netzwerk,
    VPN-Import.
 2. Benutzer: Konten anlegen und löschen, automatische Anmeldung.
-3. Tastatur: eigene Tastenkürzel, Compose-Taste; Tastaturhilfen (AccessX).
+3. Tastatur: Belegung je Fenster; Tastaturhilfen (AccessX).
 4. Ton: Geräteprofil, Balance, Pegelanzeige, Testton.
-5. Info: Gerätenamen ändern; Datum: Zeit von Hand; Autostart.
+5. Info: Gerätenamen ändern; Datum: Zeit von Hand.
 6. Drucker über IPP.
 7. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit
    und im Compositor).

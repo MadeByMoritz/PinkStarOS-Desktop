@@ -68,9 +68,8 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
    (`orbit-netd`) oder NetworkManager. Der Rest (`wfd.rs`) steht. Braucht
    einen Empfänger zum Testen; vor Versuchen mit der echten Funkkarte fragen.
    Displays, die über das Netz eine PIN verlangen, gehen noch nicht.
-2. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): eigene Tastenkürzel,
-   Drucker, Konten anlegen, VPN anlegen, Hotspot, Bedienungshilfen, Autostart
-   (`orbit_xdg::autostart` liest und schaltet schon, es fehlt die Seite).
+2. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): Konten, VPN, Hotspot,
+   Ton, Energie, Drucker, dann Bedienungshilfen.
 3. Verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone).
 4. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
 5. HDR, explizite GPU-Synchronisation, Farbprofile.

@@ -28,16 +28,16 @@ use std::rc::Rc;
 use image::RgbaImage;
 use orbit_i18n::{mark, tr};
 use orbit_ipc::client::Client;
-use orbit_ipc::{HeadInfo, Request};
+use orbit_ipc::{Action, HeadInfo, Request};
 use orbit_settings::background::{self, Catalog};
-use orbit_settings::Store;
+use orbit_settings::{language, Store};
 use orbit_system::audio::{AudioState, Direction};
 use orbit_system::bluetooth::{BluetoothEvent, BluetoothState};
 use orbit_system::network::{Enterprise, NetworkEvent, NetworkState};
 use orbit_system::power::{PowerEvent, PowerProfile, PowerState};
 use orbit_system::time::{self, TimeState, TimeZone};
 use orbit_system::{ActionId, Config, Event, EventReceiver, System};
-use orbit_xdg::{BaseDirs, UserDir, UserDirs};
+use orbit_xdg::{autostart, BaseDirs, UserDir, UserDirs};
 
 use crate::catalog::Category;
 use crate::files::{Files, TextFile};
@@ -45,6 +45,7 @@ use crate::model::defaults::Kind;
 use crate::model::display::{self, Output};
 use crate::model::password::Outcome;
 use crate::model::shortcuts::Edit;
+use crate::model::startup::Startup;
 use crate::model::xkb::{self, Layout};
 use crate::ui::pages::wifi_login::Pick;
 use about::About;
@@ -78,6 +79,26 @@ pub struct Snapshot {
     pub about: About,
 }
 
+fn not_saved(e: std::io::Error) -> String {
+    tr!("Nicht gespeichert: {fehler}", fehler = e)
+}
+
+/// The words of a typed command line, with `~` for the home folder.
+pub fn command_words(line: &str) -> Result<Vec<String>, String> {
+    let words = orbit_ipc::split_words(line)
+        .ok()
+        .filter(|w| !w.is_empty())
+        .ok_or_else(|| tr("Diesen Befehl kann ich nicht lesen.").to_owned())?;
+    let home = std::env::var("HOME").unwrap_or_default();
+    Ok(words
+        .into_iter()
+        .map(|w| match w.strip_prefix("~/") {
+            Some(rest) => format!("{home}/{rest}"),
+            None => w,
+        })
+        .collect())
+}
+
 enum Mode {
     Demo,
     Real {
@@ -109,6 +130,8 @@ pub struct Backend {
     backgrounds: Option<Rc<Catalog>>,
     /// Fixed local time for screenshots.
     frozen_clock: Option<(i64, i32)>,
+    /// Programs of the demo session.
+    startup: Vec<Startup>,
 }
 
 /// Human name of a connector such as `eDP-1`.
@@ -248,6 +271,7 @@ impl Backend {
             zones: None,
             backgrounds: None,
             frozen_clock: None,
+            startup: Vec::new(),
         };
         (backend, events)
     }
@@ -267,6 +291,7 @@ impl Backend {
             zones: None,
             backgrounds: None,
             frozen_clock: None,
+            startup: demo::startup(),
         }
     }
 
@@ -751,6 +776,103 @@ impl Backend {
             TextFile::Compositor,
             &compositor::apply_key_edits(&text, edits),
         )
+    }
+
+    /// Programs that start with the session.
+    pub fn startup(&self) -> Vec<Startup> {
+        if self.is_demo() {
+            return self.startup.clone();
+        }
+        let env = language::environment(&Store::from_base(&BaseDirs::from_process()));
+        let locale = orbit_xdg::Locale::from_env(&env);
+        let mut list: Vec<Startup> =
+            autostart::list(&BaseDirs::from_process(), &env, locale.as_ref())
+                .into_iter()
+                .map(|a| Startup {
+                    file: a.file,
+                    name: a.entry.name,
+                    icon: a.entry.icon,
+                    command: a.entry.exec.unwrap_or_default(),
+                    enabled: a.enabled,
+                    own: a.own,
+                })
+                .collect();
+        list.sort_by_key(|s| s.name.to_lowercase());
+        list
+    }
+
+    pub fn set_startup(&mut self, file: &str, on: bool) -> Result<(), String> {
+        if self.is_demo() {
+            for s in self.startup.iter_mut().filter(|s| s.file == file) {
+                s.enabled = on;
+            }
+            return Ok(());
+        }
+        autostart::set_enabled(&BaseDirs::from_process(), file, on).map_err(not_saved)
+    }
+
+    /// Adds the installed program `id`; returns the name of its entry.
+    pub fn add_startup_program(&mut self, id: &str) -> Result<String, String> {
+        if self.is_demo() {
+            let apps = &self.apps().list;
+            let app = apps.iter().find(|a| a.id == id).cloned();
+            let app = app.ok_or_else(|| tr!("{id} ist nicht installiert", id = id))?;
+            self.startup.retain(|s| s.file != id);
+            self.startup.push(Startup {
+                file: id.to_owned(),
+                name: app.name,
+                icon: app.icon,
+                command: String::new(),
+                enabled: true,
+                own: true,
+            });
+            return Ok(id.to_owned());
+        }
+        let path = self
+            .apps()
+            .path(id)
+            .ok_or_else(|| tr!("{id} ist nicht installiert", id = id))?;
+        autostart::add_program(&BaseDirs::from_process(), &path).map_err(not_saved)
+    }
+
+    /// Adds a command line; returns the name of its entry.
+    pub fn add_startup_command(&mut self, line: &str) -> Result<String, String> {
+        let words = command_words(line)?;
+        let name = words
+            .first()
+            .and_then(|w| w.rsplit('/').next())
+            .unwrap_or_default()
+            .to_owned();
+        if self.is_demo() {
+            let file = format!("{name}.desktop");
+            self.startup.retain(|s| s.file != file);
+            self.startup.push(Startup {
+                file: file.clone(),
+                name,
+                icon: None,
+                command: line.to_owned(),
+                enabled: true,
+                own: true,
+            });
+            return Ok(file);
+        }
+        autostart::add_command(&BaseDirs::from_process(), &name, &words).map_err(not_saved)
+    }
+
+    pub fn remove_startup(&mut self, file: &str) -> Result<(), String> {
+        if self.is_demo() {
+            self.startup.retain(|s| s.file != file);
+            return Ok(());
+        }
+        autostart::remove(&BaseDirs::from_process(), file).map_err(not_saved)
+    }
+
+    /// The action that starts the program `id` from a shortcut.
+    pub fn launch_action(&mut self, id: &str) -> Result<String, String> {
+        self.apps()
+            .command(id)
+            .map(|words| Action::Spawn(words).to_string())
+            .ok_or_else(|| tr!("{id} ist nicht installiert", id = id))
     }
 
     /// Desktop file IDs of the applications whose notifications are muted.

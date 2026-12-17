@@ -24,6 +24,7 @@ use super::locale::LocaleState;
 use super::Snapshot;
 use crate::model::defaults::{App, Kind};
 use crate::model::display::{Mode, Output};
+use crate::model::startup::Startup;
 
 const WIFI: &str = "/demo/wifi";
 const WIRED: &str = "/demo/wired";
@@ -386,6 +387,36 @@ fn app(id: &str, name: &str, icon: &str, categories: &[&str], types: &[&str]) ->
         categories: categories.iter().map(|s| (*s).to_owned()).collect(),
         mime_types: types.iter().map(|s| (*s).to_owned()).collect(),
     }
+}
+
+/// Programs that start with the demo session.
+pub fn startup() -> Vec<Startup> {
+    let entry = |file: &str, name: &str, icon: &str, command: &str, enabled, own| Startup {
+        file: file.into(),
+        name: name.into(),
+        icon: Some(icon.into()),
+        command: command.into(),
+        enabled,
+        own,
+    };
+    vec![
+        entry(
+            "print-applet.desktop",
+            "Druckerstatus",
+            "printer",
+            "system-config-printer-applet",
+            true,
+            false,
+        ),
+        entry(
+            "notizen.desktop",
+            "Notizen",
+            "notes-app",
+            "notizen --leise",
+            false,
+            true,
+        ),
+    ]
 }
 
 pub fn apps() -> Apps {

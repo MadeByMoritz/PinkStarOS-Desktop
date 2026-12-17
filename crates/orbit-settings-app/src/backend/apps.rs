@@ -7,10 +7,12 @@
 //! application as a double click in the file manager.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use orbit_i18n::tr;
 use orbit_settings::{language, DesktopSettings};
-use orbit_xdg::{AppIndex, BaseDirs, MimeApps, MimeDb};
+use orbit_xdg::launch::commands_for_entry;
+use orbit_xdg::{AppIndex, BaseDirs, DesktopEntry, Env, LaunchOptions, MimeApps, MimeDb};
 
 use crate::files::Files;
 use crate::model::defaults::{App, Kind};
@@ -24,6 +26,8 @@ pub struct Apps {
     pub list: Vec<App>,
     current: HashMap<Kind, String>,
     store: Store,
+    /// The desktop files behind `list`; empty in the demo.
+    entries: HashMap<String, DesktopEntry>,
 }
 
 fn from_entry(e: &orbit_xdg::DesktopEntry) -> Option<App> {
@@ -69,6 +73,11 @@ impl Apps {
             list,
             current,
             store: Store::Real(mimeapps),
+            entries: index
+                .all()
+                .iter()
+                .filter_map(|e| Some((e.id.clone()?, e.clone())))
+                .collect(),
         }
     }
 
@@ -81,12 +90,37 @@ impl Apps {
                 .map(|(k, id)| (*k, (*id).to_owned()))
                 .collect(),
             store: Store::Memory,
+            entries: HashMap::new(),
         }
     }
 
     /// Desktop file ID of the current default.
     pub fn current(&self, kind: Kind) -> Option<&str> {
         self.current.get(&kind).map(String::as_str)
+    }
+
+    /// The programs the start menu offers, without services and helpers.
+    pub fn in_menu(&self) -> impl Iterator<Item = &App> {
+        let hidden = |id: &str| self.entries.get(id).is_some_and(|e| e.no_display);
+        self.list.iter().filter(move |a| !hidden(&a.id))
+    }
+
+    /// The desktop file of a program.
+    pub fn path(&self, id: &str) -> Option<PathBuf> {
+        self.entries.get(id).map(|e| e.path.clone())
+    }
+
+    /// The command that starts a program, with its terminal if it needs one.
+    pub fn command(&self, id: &str) -> Option<Vec<String>> {
+        let Some(entry) = self.entries.get(id) else {
+            let known = self.list.iter().any(|a| a.id == id);
+            return known.then(|| vec![id.trim_end_matches(".desktop").to_owned()]);
+        };
+        let env = Env::from_process();
+        let options = LaunchOptions::default();
+        let commands = commands_for_entry(entry, None, &[], &options, &env).ok()?;
+        let first = commands.into_iter().next()?;
+        Some(std::iter::once(first.program).chain(first.args).collect())
     }
 
     pub fn candidates(&self, kind: Kind) -> Vec<&App> {

@@ -23,11 +23,12 @@ pub enum Category {
     Power,
     Notifications,
     DefaultApps,
+    Startup,
     About,
 }
 
 impl Category {
-    pub const ALL: [Category; 15] = [
+    pub const ALL: [Category; 16] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -42,6 +43,7 @@ impl Category {
         Category::Power,
         Category::Notifications,
         Category::DefaultApps,
+        Category::Startup,
         Category::About,
     ];
 
@@ -66,6 +68,7 @@ impl Category {
             Category::Power => tr("Energie"),
             Category::Notifications => tr("Benachrichtigungen"),
             Category::DefaultApps => tr("Standardprogramme"),
+            Category::Startup => tr("Autostart"),
             Category::About => tr("Über PinkStarOS"),
         }
     }
@@ -87,6 +90,7 @@ impl Category {
             Category::Power => tr("Akku, Energieprofil, Sperren und Bildschirm."),
             Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
             Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
+            Category::Startup => tr("Programme, die beim Anmelden starten."),
             Category::About => tr("System, Version, Hardware und Lizenzen."),
         }
     }
@@ -107,6 +111,7 @@ impl Category {
             Category::Power => "preferences-system-power",
             Category::Notifications => "preferences-system-notifications",
             Category::DefaultApps => "preferences-desktop-default-applications",
+            Category::Startup => "media-playback-start",
             Category::About => "help-about",
         }
     }
@@ -128,6 +133,7 @@ impl Category {
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
             Category::DefaultApps => "standardprogramme",
+            Category::Startup => "autostart",
             Category::About => "ueber",
         }
     }
@@ -149,6 +155,7 @@ impl Category {
             Category::Power => "power",
             Category::Notifications => "notifications",
             Category::DefaultApps => "default-apps",
+            Category::Startup => "startup",
             Category::About => "about",
         }
     }
@@ -179,6 +186,7 @@ impl Category {
             Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
             Category::Notifications => tr("meldungen nicht stören"),
             Category::DefaultApps => tr("browser mail standard öffnen mit standardanwendungen"),
+            Category::Startup => tr("starten anmelden hochfahren login"),
             Category::About => tr("system version hardware info lizenz"),
         }
     }
@@ -227,6 +235,10 @@ pub const SETTINGS: &[Setting] = settings![
     "kb.delay", Keyboard, mark("Verzögerung"), mark("wiederholung tastenwiederholung");
     "kb.rate", Keyboard, mark("Geschwindigkeit"), mark("wiederholung rate");
     "kb.test", Keyboard, mark("Testfeld"), mark("ausprobieren");
+    "kb.switch", Keyboard, mark("Belegung wechseln"), mark("umschalten tasten sprache layout");
+    "kb.compose", Keyboard, mark("Compose-Taste"), mark("sonderzeichen akzente zusammensetzen");
+    "kb.caps", Keyboard, mark("Feststelltaste"), mark("caps lock strg esc");
+    "kb.custom", Keyboard, mark("Eigenes Tastenkürzel"), mark("befehl programm starten hinzufügen");
     "kb.shortcuts", Keyboard, mark("Tastenkürzel"), mark("shortcut kombination super");
     "display.arrangement", Display, mark("Anordnung"), mark("monitore position");
     "display.scale", Display, mark("Skalierung"), mark("zoom dpi hidpi");
@@ -310,6 +322,9 @@ pub const SETTINGS: &[Setting] = settings![
     "apps.video", DefaultApps, mark("Videos"), mark("film video");
     "apps.terminal", DefaultApps, mark("Terminal"), mark("konsole shell");
     "drives.automount", DefaultApps, mark("Beim Einstecken einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
+    "startup.list", Startup, mark("Programme"), mark("anmelden login starten abschalten");
+    "startup.program", Startup, mark("Programm"), mark("hinzufügen anmelden starten");
+    "startup.command", Startup, mark("Befehl"), mark("hinzufügen skript anmelden starten");
     "about.system", About, mark("System"), mark("version os");
     "about.hardware", About, mark("Gerät"), mark("hardware prozessor speicher grafik");
     "about.license", About, mark("Lizenz"), mark("mol lizenzen rechtliches");

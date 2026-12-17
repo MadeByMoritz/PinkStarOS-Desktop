@@ -320,6 +320,20 @@ impl Row {
     }
 }
 
+/// Actions without a shortcut of their own that are worth one.
+const FURTHER: [&str; 10] = [
+    "keep-above",
+    "swap left",
+    "swap right",
+    "desktop previous",
+    "desktop next",
+    "focus-output left",
+    "focus-output right",
+    "move-to-output left",
+    "move-to-output right",
+    "screen-off",
+];
+
 fn default_combos(action: &str) -> Vec<Combo> {
     defaults()
         .into_iter()
@@ -328,13 +342,17 @@ fn default_combos(action: &str) -> Vec<Combo> {
         .collect()
 }
 
-/// Every action of the defaults in their order, then the actions only the
-/// file mentions.
+/// Every action of the defaults in their order, further ones that have no
+/// shortcut yet, then the actions only the file mentions.
 pub fn rows(file: &[(String, String)]) -> Vec<Row> {
     let eff = effective(file);
     let mut actions: Vec<String> = Vec::new();
     let named = defaults().into_iter().map(|(_, a)| a);
-    for a in named.chain(eff.iter().map(|(_, a)| a.clone())) {
+    let further = FURTHER.iter().map(|a| (*a).to_owned());
+    for a in named
+        .chain(further)
+        .chain(eff.iter().map(|(_, a)| a.clone()))
+    {
         if !actions.contains(&a) {
             actions.push(a);
         }
@@ -517,7 +535,13 @@ mod tests {
             assert!(Combo::parse(&c).is_ok(), "{c}");
         }
         let rows = rows(&[]);
-        assert!(rows.iter().all(|r| r.is_default && !r.combos.is_empty()));
+        assert!(rows
+            .iter()
+            .all(|r| r.is_default && r.combos.is_empty() == FURTHER.contains(&r.action.as_str())));
+        for action in FURTHER {
+            assert!(action.parse::<orbit_ipc::Action>().is_ok(), "{action}");
+            assert_ne!(action_label(action), action);
+        }
         assert_eq!(row(&rows, "close").combos.len(), 2);
         assert_eq!(row(&rows, "terminal").label, "Terminal öffnen");
         assert_eq!(

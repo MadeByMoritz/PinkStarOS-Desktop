@@ -22,6 +22,7 @@ mod notifications;
 mod panel;
 mod power;
 mod sound;
+mod startup;
 pub mod users;
 pub mod wifi_login;
 
@@ -183,6 +184,7 @@ pub fn create(category: Category) -> Box<dyn Page> {
         Category::Power => Box::new(power::Power::default()),
         Category::Notifications => Box::new(notifications::Notifications::default()),
         Category::DefaultApps => Box::new(defaults::DefaultApps::default()),
+        Category::Startup => Box::new(startup::Startup::default()),
         Category::About => Box::new(about::About::default()),
     }
 }
