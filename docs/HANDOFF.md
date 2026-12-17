@@ -57,8 +57,6 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
 - `mzed` (MoritzEdit, eigenes Repo) fängt SIGHUP und SIGTERM ab, beendet sich
   aber nicht und läuft ohne Terminal mit voller Last weiter. Komet räumt solche
   Programme inzwischen ab; der Fehler selbst gehört in `mzed` behoben.
-- Nach dem Abmelden bleibt `at-spi2-registryd` (`--use-gnome-session`) stehen.
-  Damit hält logind die alte Sitzung offen (`loginctl list-sessions`).
 - `komet::zsh_prompt` und
   `orbit-files::errors_are_reported_and_job_continues` schlagen auf dem
   Laptop fehl, wenn die Tests aus einer root-Sitzung über einen

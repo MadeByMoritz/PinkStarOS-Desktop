@@ -27,7 +27,7 @@ use orbit_ipc::client::Client as Ipc;
 use orbit_ipc::{Request, StateData};
 use orbit_session::bus::Bus;
 use orbit_session::supervise::{Exit, Policy, Restart, Supervisor};
-use orbit_session::{config, env, files};
+use orbit_session::{config, env, files, leftovers};
 use orbit_settings::{language, DesktopSettings, Store};
 use orbit_xdg::{BaseDirs, Env};
 use rustix::event::{poll, PollFd, PollFlags};
@@ -431,6 +431,7 @@ fn run() -> Result<ExitCode, String> {
         bus.unexport(env::SESSION_ONLY);
         bus.stop(DESKTOP_SERVICES);
     }
+    leftovers::end();
     info!("session ended");
     Ok(match comp_status {
         Some(Exit::Success) => ExitCode::SUCCESS,
