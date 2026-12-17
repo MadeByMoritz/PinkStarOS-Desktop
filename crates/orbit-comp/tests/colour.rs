@@ -6,13 +6,17 @@ mod common;
 use common::*;
 use wayland_client::{delegate_noop, Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::color_management::v1::client::{
+    wp_color_management_output_v1::WpColorManagementOutputV1,
     wp_color_management_surface_v1::WpColorManagementSurfaceV1,
     wp_color_manager_v1::{self as manager, Primaries, RenderIntent, TransferFunction},
     wp_image_description_creator_params_v1::WpImageDescriptionCreatorParamsV1,
+    wp_image_description_info_v1::{self as info, WpImageDescriptionInfoV1},
     wp_image_description_v1::{self as description, WpImageDescriptionV1},
 };
 
 delegate_noop!(App: ignore WpColorManagementSurfaceV1);
+delegate_noop!(App: ignore WpColorManagementOutputV1);
+delegate_noop!(App: ignore wayland_client::protocol::wl_output::WlOutput);
 delegate_noop!(App: ignore WpImageDescriptionCreatorParamsV1);
 
 impl Dispatch<manager::WpColorManagerV1, ()> for App {
@@ -40,6 +44,48 @@ impl Dispatch<WpImageDescriptionV1, ()> for App {
     ) {
         app.keymaps.push(format!("{event:?}"));
     }
+}
+
+impl Dispatch<WpImageDescriptionInfoV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &WpImageDescriptionInfoV1,
+        event: info::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.keymaps.push(format!("info {event:?}"));
+    }
+}
+
+/// What Chromium does with every screen when it starts.
+#[test]
+fn programs_can_ask_for_the_colours_of_a_screen() {
+    let Some(comp) = start_hdr("ask", &[]) else {
+        return;
+    };
+    let mut w = open_window(&comp, "ask");
+    let qh = w.queue.handle();
+    let global = |w: &Window, wanted: &str| {
+        let found = w.app.globals.iter().find(|(_, i)| i == wanted);
+        found
+            .map(|(n, _)| *n)
+            .unwrap_or_else(|| panic!("no {wanted}"))
+    };
+    let manager: manager::WpColorManagerV1 =
+        w.registry
+            .bind(global(&w, "wp_color_manager_v1"), 1, &qh, ());
+    let output = w.registry.bind(global(&w, "wl_output"), 4, &qh, ());
+    let screen = manager.get_output(&output, &qh, ());
+    let description = screen.get_image_description(&qh, ());
+    description.get_information(&qh, ());
+    w.sync();
+    let told = |w: &Window, what: &str| w.app.keymaps.iter().any(|e| e.starts_with(what));
+    assert!(told(&w, "info Primaries"), "{:?}", w.app.keymaps);
+    assert!(told(&w, "info Done"), "{:?}", w.app.keymaps);
+    // It is still there.
+    assert_eq!(state(&comp).windows.len(), 1);
 }
 
 fn describe(w: &mut Window, curve: TransferFunction, primaries: Primaries) {

@@ -123,6 +123,11 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
   Repo, Skripte oder Logs.
 - Sichtbares selbst am Bild prüfen, auf Deutsch und Englisch. Ehrlich sagen,
   was ungeprüft ist.
+- Vor jeder Installation Chromium in einer Testsitzung **mit Grafikkarte**
+  öffnen (`--headless`, Gruppe `render`). Ohne sie fehlen Farbverwaltung und
+  dmabuf, und Fehler darin beenden am Laptop die ganze Sitzung.
+- Ereignisse, die ihr Objekt beenden (`type="destructor"`), nie in der Anfrage
+  schicken, die es anlegt, sondern über `insert_idle`.
 - GitHub Actions laufen nicht (Minuten aufgebraucht). Vor jedem Push lokal die
   Prüfungen aus [AGENTS.md](../AGENTS.md).
 - Headless ansehen: `dev/shot.sh`; auf einer eigenen Konsole: `dev/show.sh`,

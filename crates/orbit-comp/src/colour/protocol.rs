@@ -620,7 +620,7 @@ pub struct DescriptionData {
 impl Dispatch2<WpImageDescriptionV1, Comp> for DescriptionData {
     fn request(
         &self,
-        _state: &mut Comp,
+        state: &mut Comp,
         _client: &Client,
         resource: &WpImageDescriptionV1,
         request: description_v1::Request,
@@ -642,8 +642,13 @@ impl Dispatch2<WpImageDescriptionV1, Comp> for DescriptionData {
             return;
         }
         let info = data_init.init(information, InfoData);
-        tell(&info, &known.description);
-        info.done();
+        let description = known.description.clone();
+        // `done` ends the object, which has to exist until this request is
+        // through: the library gives up the whole compositor otherwise.
+        state.lh.insert_idle(move |_| {
+            tell(&info, &description);
+            info.done();
+        });
     }
 }
 
