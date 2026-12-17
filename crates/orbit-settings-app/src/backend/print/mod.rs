@@ -253,6 +253,35 @@ where
     }
 }
 
+/// Some printers answer the search with a name that only they know. Such an
+/// address gets the name they use in the local network, or goes if the same
+/// model was found in another way.
+fn reachable(list: Vec<Found>, known: impl Fn(&str) -> bool) -> Vec<Found> {
+    let (mut good, lost): (Vec<Found>, Vec<Found>) = list
+        .into_iter()
+        .partition(|f| driver::host(&f.uri).is_none_or(&known));
+    for mut f in lost {
+        if !f.model.is_empty() && good.iter().any(|g| g.model == f.model) {
+            continue;
+        }
+        let name = driver::host(&f.uri).unwrap_or_default().to_owned();
+        let local = format!("{}.local", name.replace('_', "-"));
+        if known(&local) {
+            f.uri = f.uri.replacen(&name, &local, 1);
+        }
+        good.push(f);
+    }
+    good.sort_by_key(|f| f.title.to_lowercase());
+    good
+}
+
+fn resolves(name: &str) -> bool {
+    use std::net::ToSocketAddrs;
+    (name, 0)
+        .to_socket_addrs()
+        .is_ok_and(|mut a| a.next().is_some())
+}
+
 /// `device-uri:0`, `device-info:0` … as printers.
 fn found(devices: &HashMap<String, String>) -> Vec<Found> {
     let mut out: Vec<Found> = devices
@@ -294,10 +323,11 @@ fn search() -> Result<Vec<Found>, String> {
             )
             .await
     });
-    call.map(|(_, devices)| found(&devices)).map_err(|e| {
-        tracing::debug!("DevicesGet: {e}");
-        tr("Die Suche nach Druckern ging nicht. Läuft der Druckdienst?").to_owned()
-    })
+    call.map(|(_, devices)| reachable(found(&devices), resolves))
+        .map_err(|e| {
+            tracing::debug!("DevicesGet: {e}");
+            tr("Die Suche nach Druckern ging nicht. Läuft der Druckdienst?").to_owned()
+        })
 }
 
 /// A queue name from a title: CUPS takes no blanks, `/` or `#`.
@@ -470,6 +500,24 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].title, "Laser im Flur");
         assert_eq!(list[1].title, "usb://Hersteller/Modell");
+    }
+
+    #[test]
+    fn names_nobody_knows_are_replaced() {
+        let printer = |uri: &str, model: &str| Found {
+            uri: uri.into(),
+            title: model.into(),
+            model: model.into(),
+            id: String::new(),
+        };
+        let known = |name: &str| matches!(name, "BRN-1.local" | "10.0.0.7");
+        let broken = printer("lpd://BRN_1/BINARY_P1", "Laser");
+        let bonjour = printer("dnssd://Laser._pdl-datastream._tcp.local/", "Laser");
+        let fine = printer("socket://10.0.0.7:9100", "Tinte");
+        let list = reachable(vec![broken.clone(), bonjour.clone(), fine.clone()], known);
+        assert_eq!(list, [bonjour, fine]);
+        let list = reachable(vec![broken], known);
+        assert_eq!(list[0].uri, "lpd://BRN-1.local/BINARY_P1");
     }
 
     #[test]
