@@ -211,8 +211,15 @@ pub fn forget(uid: &str) -> zbus::Result<()> {
 
 /// Whether the user closed the question for the password or has no right.
 pub fn refused(e: &zbus::Error) -> bool {
-    matches!(e, zbus::Error::MethodError(name, _, _)
-        if name.as_str().ends_with(".AccessDenied") || name.as_str().contains("NotAuthorized"))
+    use zbus::fdo::Error as E;
+    match e {
+        zbus::Error::FDO(e) => matches!(
+            **e,
+            E::AccessDenied(_) | E::AuthFailed(_) | E::InteractiveAuthorizationRequired(_)
+        ),
+        zbus::Error::MethodError(name, _, _) => name.as_str().contains("NotAuthorized"),
+        _ => false,
+    }
 }
 
 /// Calls `changed` whenever a device comes, goes or is allowed, on a thread

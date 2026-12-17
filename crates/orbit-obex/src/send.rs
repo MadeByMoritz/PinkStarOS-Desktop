@@ -160,8 +160,8 @@ pub fn send(address: &str, files: &[PathBuf]) -> zbus::Result<bool> {
         Err(Stop::Unreachable(e)) => {
             tracing::warn!(error = %e, "not sent");
             let title = tr!("„{gerät}“ ist nicht erreichbar", gerät = device);
-            let missing = matches!(e, zbus::Error::MethodError(name, _, _)
-                if name.as_str().ends_with(".ServiceUnknown"));
+            let missing = matches!(&e, zbus::Error::FDO(e)
+                if matches!(**e, zbus::fdo::Error::ServiceUnknown(_)));
             let body = if missing {
                 tr("Dafür fehlt das Paket bluez-obexd.")
             } else {
