@@ -48,6 +48,7 @@ impl Default for SessionConfig {
             parts: vec![
                 part("panel", "orbit-panel"),
                 part("notifications", "orbit-notifyd"),
+                part("clipboard", "orbit-clipboard"),
                 part("passwords", "orbit-polkit-agent"),
                 part("drives", "orbit-automount"),
             ],

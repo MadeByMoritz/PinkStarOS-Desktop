@@ -1797,6 +1797,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit-clipboard"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-kit",
+ "orbit-look",
+ "orbit-settings",
+ "orbit-shell",
+ "orbit-xdg",
+ "rustix 1.1.6",
+ "tracing",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
 name = "orbit-comp"
 version = "0.1.0"
 dependencies = [

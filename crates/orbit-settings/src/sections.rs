@@ -335,6 +335,25 @@ const PANEL_DOCS: &[(&str, &str)] = &[
     ),
 ];
 
+/// What was copied before.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Clipboard {
+    /// Super+V shows the last copies.
+    pub history: bool,
+}
+
+impl Default for Clipboard {
+    fn default() -> Self {
+        Self { history: true }
+    }
+}
+
+const CLIPBOARD_DOCS: &[(&str, &str)] = &[(
+    "history",
+    mark("Super+V zeigt, was zuletzt kopiert wurde. Gemerkt wird es nur bis zum Abmelden."),
+)];
+
 /// Locking and blanking when the user is away. Zero means never.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -710,6 +729,7 @@ pub struct DesktopSettings {
     pub night: Night,
     pub accessibility: Access,
     pub sounds: Sounds,
+    pub clipboard: Clipboard,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -749,6 +769,7 @@ impl SettingsFile for DesktopSettings {
             night: take_section(doc, "night", notes),
             accessibility: take_section(doc, "accessibility", notes),
             sounds: take_section(doc, "sounds", notes),
+            clipboard: take_section(doc, "clipboard", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
@@ -787,6 +808,7 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "night", &self.night, NIGHT_DOCS)?;
         write_section(&mut out, "accessibility", &self.accessibility, ACCESS_DOCS)?;
         write_section(&mut out, "sounds", &self.sounds, SOUNDS_DOCS)?;
+        write_section(&mut out, "clipboard", &self.clipboard, CLIPBOARD_DOCS)?;
         Ok(out)
     }
 }

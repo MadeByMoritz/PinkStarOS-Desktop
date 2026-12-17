@@ -81,3 +81,4 @@
 "Jedes Fenster behält seine eigene Belegung." = "Every window keeps its own layout."
 "Num-Taste nach dem Start eingeschaltet." = "Num Lock is on after the start."
 "Flächen: \"classic\" (Graphit) oder \"oled\" (Schwarz)." = "Surfaces: \"classic\" (graphite) or \"oled\" (black)."
+"Super+V zeigt, was zuletzt kopiert wurde. Gemerkt wird es nur bis zum Abmelden." = "Super+V shows what was copied last. It is remembered only until logout."

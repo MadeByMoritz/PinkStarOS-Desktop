@@ -65,17 +65,16 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
 
 ## Als Nächstes
 
-1. Miracast ohne gemeinsames Netz: Wi-Fi Direct über wpa_supplicant
-   (`orbit-netd`) oder NetworkManager. Der Rest (`wfd.rs`) steht. Braucht
-   einen Empfänger zum Testen; vor Versuchen mit der echten Funkkarte fragen.
-   Displays, die über das Netz eine PIN verlangen, gehen noch nicht.
-2. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md): Konten, VPN, Hotspot,
-   Ton, Energie, Drucker, dann Bedienungshilfen.
-3. Verschlüsselte Laufwerke (LUKS, BitLocker), Handys (MTP, PTP, iPhone).
-4. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
-5. HDR, explizite GPU-Synchronisation, Farbprofile.
+1. Lücken aus [SETTINGS-PARITY.md](SETTINGS-PARITY.md).
+2. Bildschirmleser: das Kit gibt noch nichts an AT-SPI.
+3. Anmeldebild übernimmt Skalierung und Anordnung der Bildschirme.
+4. Am Gerät prüfen: HDR, Farbprofile, Miracast über Wi-Fi Direct (braucht
+   einen Empfänger; vor Versuchen mit der echten Funkkarte fragen), ein
+   echtes Android-Handy.
+5. Verschlüsselte Laufwerke (LUKS, BitLocker).
 6. Arbeitsspeicher (Ziel: Compositor und Shell unter 150 MB), Dauerlauf über
-   24 Stunden.
+   24 Stunden mit der Endfassung.
+7. Handy-App: [HANDY.md](HANDY.md). Wird hier nur geplant.
 
 ## Entscheidungen von Moritz, die gelten
 

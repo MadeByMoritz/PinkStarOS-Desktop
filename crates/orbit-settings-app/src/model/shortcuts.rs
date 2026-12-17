@@ -134,6 +134,7 @@ pub fn defaults() -> Vec<(String, String)> {
         ("Shift+Print", "screenshot-area"),
         ("Super+l", "lock"),
         ("Super+k", "emit cast-menu"),
+        ("Super+v", "emit clipboard-menu"),
         ("Super+plus", "zoom in"),
         ("Super+KP_Add", "zoom in"),
         ("Super+minus", "zoom out"),
@@ -195,7 +196,9 @@ impl Group {
 pub fn group(action: &str) -> Group {
     let words: Vec<&str> = action.split_whitespace().collect();
     match words.as_slice() {
-        ["terminal"] | ["spawn", ..] | ["emit", "start-menu-toggle"] => Group::Programs,
+        ["terminal"] | ["spawn", ..] | ["emit", "start-menu-toggle" | "clipboard-menu"] => {
+            Group::Programs
+        }
         ["close" | "fullscreen" | "maximize" | "minimize" | "unminimize" | "toggle-tiling"
         | "toggle-floating" | "keep-above" | "activate"]
         | ["opacity" | "focus" | "move" | "swap" | "resize", _] => Group::Windows,
@@ -243,6 +246,7 @@ pub fn action_label(action: &str) -> String {
         ["lock"] => tr("Bildschirm sperren"),
         ["screen-off"] => tr("Bildschirm ausschalten"),
         ["emit", "cast-menu"] => tr("Auf ein Display übertragen"),
+        ["emit", "clipboard-menu"] => tr("Verlauf der Zwischenablage"),
         ["stop-sharing"] => tr("Bildschirm nicht mehr teilen"),
         ["logout"] => tr("Abmelden"),
         ["zoom", "in"] => tr("Bildschirm vergrößern"),

@@ -23,6 +23,11 @@ command = ["orbit-panel"]
 name = "notifications"
 command = ["orbit-notifyd"]
 
+# Behält Kopiertes, wenn sein Programm endet; Super+V zeigt den Verlauf.
+[[part]]
+name = "clipboard"
+command = ["orbit-clipboard"]
+
 # Fragt nach dem Passwort, wenn ein Programm Administratorrechte braucht.
 [[part]]
 name = "passwords"
