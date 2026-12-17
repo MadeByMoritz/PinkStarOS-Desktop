@@ -8,7 +8,7 @@ Orbit ist der Desktop von PinkStarOS: eigener Compositor (Smithay), eigene
 Shell, eigener Login-Manager, eigene Programme, alles in Rust mit eigenem
 Widget-Kit, Basis Debian 13. Auf dem Entwicklungs-Laptop läuft er als einziger
 Desktop; die Pakete kommen aus `dev/deb` ([PACKAGING.md](PACKAGING.md)).
-Installiert sind dort alle 24 Pakete vom 17.12.2026.
+Installiert sind dort alle 24 Pakete vom 17.12.2026, 17:30 Uhr.
 
 Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 
