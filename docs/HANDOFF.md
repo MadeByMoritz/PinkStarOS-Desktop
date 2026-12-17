@@ -25,7 +25,7 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 | Bildschirm teilen | `pinkstar-portal`, `pinkstar-screencast` | Symbol in der Leiste nur, solange geteilt wird; Beenden dort. Das Hinweisfenster von Chromium blendet der Compositor aus (`capture.rs`, `is_sharing_notice`) |
 | Auf ein Display übertragen | `pinkstar-cast`, `pinkstar-shell/src/cast.rs` | Mod+K. Solange der Desktop zu sehen ist, zeigt er ein neutrales Hintergrundbild (`[background] neutral_on_display`). Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Gespiegelt, einzelnes Fenster oder zweiter Bildschirm (`virt.rs` im Compositor, lebt so lange wie die IPC-Verbindung). Miracast über das Netz (MS-MICE: Windows-PCs, viele Beamer): `mice.rs` klopft an, `wfd.rs` spricht RTSP, H.264 und AAC als MPEG-TS. Ohne Fernseher: `cargo run -p pinkstar-cast --example display` und `--example miracast_display` |
 | Laufwerke | `pinkstar-automount` | Einbinden beim Einstecken, `/usb1`, `/usb2` … über `pinkstar-usb-links`. NTFS, exFAT, FAT, HFS+, APFS (nur lesen), Linux-Formate. Ohne Stick: `modprobe dummy_hcd; modprobe g_mass_storage file=abbild.img removable=1` |
-| Touchpad | `pinkstar-touchpad`, `pinkstar-comp/src/{rim,swipe}.rs` | Scrollen im Kreis am Rand (Dienst `pinkstar-touchpadd`, gestartet über seinen Socket, liest nur mit), Wischen mit drei und vier Fingern. Alles Übrige macht libinput (`backend/devices.rs`) |
+| Touchpad | `pinkstar-touchpad`, `pinkstar-comp/src/{rim,swipe}.rs` | Scrollen im Kreis am Rand (Dienst `pinkstar-touchpadd`, gestartet über seinen Socket, liest nur mit), Wischen mit drei Fingern (vier erkennt nicht jedes Touchpad). Alles Übrige macht libinput (`backend/devices.rs`) |
 | Netz | `pinkstar-system`, `pinkstar-netd` | NetworkManager, iwd, ConnMan oder `pinkstar-netd` für das, was der Debian-Installer einrichtet. Firmen- und Schulnetze (802.1X) mit eigener CA. DNS über systemd-resolved |
 | Sprache | `pinkstar-i18n` | [I18N.md](I18N.md) |
 | Themen, Icons, Schriften | `assets/`, `xtask-assets` | [THEMES.md](THEMES.md), [COLORS.md](COLORS.md) |
@@ -34,13 +34,10 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 
 Headless oder mit Attrappen geprüft, am Gerät noch nie:
 
-- zweiter Bildschirm (Moduswechsel, Spiegeln, Ein- und Ausstecken), variable
+- zweiter Monitor am Kabel (Hauptbildschirm, Moduswechsel, Spiegeln, Ein- und Ausstecken), variable
   Bildrate, Touchscreen, Grafiktablett
 - Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
-- Drehung, Hauptbildschirm und Nachtmodus
-- Mindestgrößen beim Kacheln, Dienste starten und stoppen im Taskmanager
-  (Kennwortabfrage über polkit)
-- Scrollen im Kreis an einem runden Touchpad, Wischgesten
+- Scrollen im Kreis an einem runden Touchpad, japanische Tastatur
 - HFS+ an einem echten Datenträger
 - Schulnetz mit 802.1X (gegen hostapd geprüft, nicht gegen die Schule)
 - Drucken, abgelaufenes Passwort beim Anmelden
@@ -48,6 +45,12 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
   in einem Namensraum: `/dev/rfkill` gilt für das ganze Gerät, der Versuch hat
   WLAN und Bluetooth abgeschaltet
 - Bildbetrachter: Hardwaredekodierung, Wechsel der Tonspur
+
+Am 17.12.2026 am Laptop von Moritz bestätigt: Übertragen auf den Fernseher mit
+Ton, Trennen, neutraler Hintergrund und zweiter Bildschirm (ohne Leiste, so
+gewollt), Nachtmodus, Drehung samt Rücknahme nach 15 s, Wischen mit drei Fingern,
+Kacheln mit Mindestgrößen, kleine Fenster, Taskmanager mit Diensten und
+Kennwortabfrage, Pfeil der Leiste, Papierkorb.
 
 ## Bekannte Fehler
 

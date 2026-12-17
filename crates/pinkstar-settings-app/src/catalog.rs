@@ -279,10 +279,6 @@ pub const SETTINGS: &[Setting] = settings![
     "gesture.3r", Mouse, mark("3 Finger nach rechts"), mark("wischen geste touchpad");
     "gesture.3u", Mouse, mark("3 Finger nach oben"), mark("wischen geste touchpad");
     "gesture.3d", Mouse, mark("3 Finger nach unten"), mark("wischen geste touchpad");
-    "gesture.4l", Mouse, mark("4 Finger nach links"), mark("wischen geste touchpad");
-    "gesture.4r", Mouse, mark("4 Finger nach rechts"), mark("wischen geste touchpad");
-    "gesture.4u", Mouse, mark("4 Finger nach oben"), mark("wischen geste touchpad");
-    "gesture.4d", Mouse, mark("4 Finger nach unten"), mark("wischen geste touchpad");
     "mouse.test", Mouse, mark("Testfeld"), mark("ausprobieren klick doppelklick");
     "mouse.cursor_size", Mouse, mark("Zeigergröße"), mark("mauszeiger cursor größe");
     "a11y.font", Accessibility, mark("Textgröße"), mark("schrift größer lesen");

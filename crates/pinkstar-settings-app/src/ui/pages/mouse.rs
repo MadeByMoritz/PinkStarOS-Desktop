@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Mouse, touchpad and the stick between the keys, the size of the pointer,
-//! and what swipes with several fingers do.
+//! and what swipes with three fingers do.
 
 use pinkstar_i18n::{mark, tr};
 use pinkstar_kit::widgets::{ComboBox, Label, LabelStyle, Slider, Switch};
@@ -79,15 +79,11 @@ const SWIPES: [&str; 16] = [
 ];
 
 /// Rows of the gestures section: key, fingers, side.
-const GESTURES: [(&str, u32, Side); 8] = [
+const GESTURES: [(&str, u32, Side); 4] = [
     ("gesture.3l", 3, Side::Left),
     ("gesture.3r", 3, Side::Right),
     ("gesture.3u", 3, Side::Up),
     ("gesture.3d", 3, Side::Down),
-    ("gesture.4l", 4, Side::Left),
-    ("gesture.4r", 4, Side::Right),
-    ("gesture.4u", 4, Side::Up),
-    ("gesture.4d", 4, Side::Down),
 ];
 
 /// Index of the offered size closest to `size`.

@@ -105,7 +105,7 @@ In `input.toml`:
 | `[touchpad] enabled` | `always`, `without-mouse` (aus, solange eine Maus steckt) oder `never` |
 | `[touchpad] circle_scroll` | Scrollen im Kreis am Rand: `automatic` (runde Touchpads), `on`, `off` |
 | `[touchpad] edge_scroll`, `scroll_speed`, `speed`, `click`, `tap_drag`, `drag_lock`, `disable_while_typing` | Rand statt zwei Finger, Tempo, Klickart, Ziehen, Ruhe beim Tippen |
-| `[gestures] three_left` … `four_down` | Wischen mit drei oder vier Fingern: eine Aktion wie bei `[keys]` |
+| `[gestures] three_left`, `three_right`, `three_up`, `three_down` | Wischen mit drei Fingern: eine Aktion wie bei `[keys]` |
 
 Alles davon steht auch in den Einstellungen unter „Maus und Touchpad“.
 

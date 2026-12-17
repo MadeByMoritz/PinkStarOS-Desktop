@@ -28,8 +28,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 300 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
 | Anzeigen | Auflösung, Bildwiederholrate | vorhanden | aus den Modi, die der Bildschirm meldet |
 | Anzeigen | Spiegeln, Bildschirm aus | vorhanden | je Bildschirm „Inhalt“ und „Eingeschaltet“ |
-| Anzeigen | Hauptbildschirm, Drehung | vorhanden | `primary`, `rotation` in `[[output]]`; am Gerät ungeprüft |
-| Anzeigen | Nachtmodus mit Zeitplan und Stärke | vorhanden | `[night]` in `desktop.toml`, Gammakurve der Grafikkarte; am Gerät ungeprüft |
+| Anzeigen | Hauptbildschirm, Drehung | vorhanden | `primary`, `rotation` in `[[output]]` |
+| Anzeigen | Nachtmodus mit Zeitplan und Stärke | vorhanden | `[night]` in `desktop.toml`, Gammakurve der Grafikkarte |
 | Anzeigen | HDR, variable Bildwiederholrate | fehlt | Compositor |
 | Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `pinkstar-system` |
 | Ton | Balance, Profil/Anschluss des Geräts, Testton, Warnton, Pegelanzeige | fehlt | Karten-Profile und Peak-Monitor des Tondienstes; Testton braucht eine Wiedergabe-Bibliothek |

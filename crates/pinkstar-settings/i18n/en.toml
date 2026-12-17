@@ -47,7 +47,7 @@
 "Drücken: \"areas\": rechts unten ist die rechte Taste, \"fingers\": zwei Finger sind\ndie rechte Taste, \"automatic\": was zum Gerät passt." = "Pressing: \"areas\": the lower right is the right button, \"fingers\": two fingers are\nthe right button, \"automatic\": what fits the device."
 "Am rechten Rand scrollen statt mit zwei Fingern." = "Scroll at the right edge instead of with two fingers."
 "Mit einem Finger am Rand im Kreis scrollen: \"automatic\" (nur auf runden Touchpads),\n\"on\", \"off\"." = "Scroll with one finger in circles along the rim: \"automatic\" (only on round touchpads),\n\"on\", \"off\"."
-"Wischen mit drei oder vier Fingern. Aktionen wie bei den Tastenkürzeln in\ncompositor.toml, leer schaltet ab." = "Swiping with three or four fingers. Actions as for the shortcuts in\ncompositor.toml, empty switches off."
+"Wischen mit drei Fingern. Aktionen wie bei den Tastenkürzeln in\ncompositor.toml, leer schaltet ab." = "Swiping with three fingers. Actions as for the shortcuts in\ncompositor.toml, empty switches off."
 "Linke und rechte Taste vertauschen." = "Swap the left and right buttons."
 "Schnelle Bewegungen gehen weiter; false: eins zu eins." = "Fast movements go further; false: one to one."
 "Faktor für das Mausrad, 0.2 bis 5.0." = "Factor for the mouse wheel, 0.2 to 5.0."

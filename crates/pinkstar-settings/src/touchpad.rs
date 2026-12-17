@@ -121,10 +121,6 @@ pub struct Gestures {
     pub three_right: String,
     pub three_up: String,
     pub three_down: String,
-    pub four_left: String,
-    pub four_right: String,
-    pub four_up: String,
-    pub four_down: String,
 }
 
 impl Default for Gestures {
@@ -135,10 +131,6 @@ impl Default for Gestures {
             three_right: text("desktop previous"),
             three_up: text("emit start-menu-toggle"),
             three_down: text("minimize"),
-            four_left: text("move right"),
-            four_right: text("move left"),
-            four_up: text("maximize"),
-            four_down: text("unminimize"),
         }
     }
 }
@@ -151,10 +143,6 @@ impl Gestures {
             (3, Side::Right) => &self.three_right,
             (3, Side::Up) => &self.three_up,
             (3, Side::Down) => &self.three_down,
-            (4, Side::Left) => &self.four_left,
-            (4, Side::Right) => &self.four_right,
-            (4, Side::Up) => &self.four_up,
-            (4, Side::Down) => &self.four_down,
             _ => return None,
         };
         (!text.trim().is_empty()).then_some(text.as_str())
@@ -166,10 +154,6 @@ impl Gestures {
             (3, Side::Right) => &mut self.three_right,
             (3, Side::Up) => &mut self.three_up,
             (3, Side::Down) => &mut self.three_down,
-            (4, Side::Left) => &mut self.four_left,
-            (4, Side::Right) => &mut self.four_right,
-            (4, Side::Up) => &mut self.four_up,
-            (4, Side::Down) => &mut self.four_down,
             _ => return None,
         })
     }
@@ -191,7 +175,7 @@ impl Side {
 pub(crate) const GESTURES_DOCS: &[(&str, &str)] = &[
     (
         "three_left",
-        mark("Wischen mit drei oder vier Fingern. Aktionen wie bei den Tastenkürzeln in\ncompositor.toml, leer schaltet ab."),
+        mark("Wischen mit drei Fingern. Aktionen wie bei den Tastenkürzeln in\ncompositor.toml, leer schaltet ab."),
     ),
 ];
 
@@ -202,17 +186,15 @@ mod tests {
     #[test]
     fn every_swipe_has_its_place() {
         let mut g = Gestures::default();
-        for fingers in [3, 4] {
-            for side in Side::ALL {
-                let name = format!("{fingers} {side:?}");
-                if let Some(a) = g.action_mut(fingers, side) {
-                    a.clone_from(&name);
-                }
-                assert_eq!(g.action(fingers, side), Some(name.as_str()));
+        for side in Side::ALL {
+            let name = format!("{side:?}");
+            if let Some(a) = g.action_mut(3, side) {
+                a.clone_from(&name);
             }
+            assert_eq!(g.action(3, side), Some(name.as_str()));
         }
         g.three_up.clear();
         assert_eq!(g.action(3, Side::Up), None);
-        assert_eq!(g.action(5, Side::Up), None);
+        assert_eq!(g.action(4, Side::Up), None);
     }
 }

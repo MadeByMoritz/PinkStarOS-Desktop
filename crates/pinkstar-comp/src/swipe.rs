@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
-//! Swipes with three or four fingers that do something on the desktop. Those
-//! nobody has set up go to the programs.
+//! Swipes with three fingers that do something on the desktop. Those with
+//! more fingers, which many touchpads cannot tell, go to the programs, as do
+//! all if none is set up.
 
 use pinkstar_ipc::Action;
 use pinkstar_settings::{Gestures, Side};
@@ -106,19 +107,19 @@ mod tests {
         assert_eq!(s.moved(-30.0, 10.0), None);
         assert_eq!(s.moved(-45.0, 20.0), Some(Side::Left));
         assert_eq!(s.moved(-200.0, 0.0), None);
-        assert_eq!(Swipe::new(4).moved(5.0, -90.0), Some(Side::Up));
-        assert_eq!(Swipe::new(4).moved(5.0, 90.0), Some(Side::Down));
+        assert_eq!(Swipe::new(3).moved(5.0, -90.0), Some(Side::Up));
+        assert_eq!(Swipe::new(3).moved(5.0, 90.0), Some(Side::Down));
     }
 
     #[test]
     fn unused_fingers_belong_to_the_programs() {
         let mut g = Gestures::default();
-        assert!(taken(&g, 3) && taken(&g, 4) && !taken(&g, 5));
+        assert!(taken(&g, 3) && !taken(&g, 4));
         for side in Side::ALL {
-            if let Some(a) = g.action_mut(4, side) {
+            if let Some(a) = g.action_mut(3, side) {
                 a.clear();
             }
         }
-        assert!(taken(&g, 3) && !taken(&g, 4));
+        assert!(!taken(&g, 3));
     }
 }
