@@ -3,12 +3,12 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 rust-version = "1.100"
 authors = ["Moritz Eckhard Nickel"]
 license-file = "LICENSE"
-repository = "https://github.com/MadeByMoritz/PinkStarOS-Desktop"
+repository = "https://github.com/MadeByMoritz/orbit"
 publish = false
 
 [workspace.dependencies]

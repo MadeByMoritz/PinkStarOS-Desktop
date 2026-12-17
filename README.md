@@ -8,7 +8,8 @@ Orbit ist für PinkStarOS gemacht, Basis ist Debian 13. Quelltext und
 [Lizenz](LICENSE) sind offen, er lässt sich also auch anderswo einsetzen;
 geprüft wird er nur dort.
 
-Orbit ist im Aufbau und läuft täglich auf einem Laptop.
+Version 1.0.0 läuft täglich auf einem Laptop. Was an echten Geräten noch nicht
+geprüft ist, steht in [docs/HANDOFF.md](docs/HANDOFF.md).
 
 | Thema | Dokument |
 |---|---|
@@ -31,8 +32,23 @@ Programme.
 
 ## Installieren
 
-Für Debian 13 (amd64) als `.deb`-Pakete, `orbit-desktop` zieht alles andere
-nach. Bauen und Einrichten: [docs/PACKAGING.md](docs/PACKAGING.md).
+Für Debian 13 (amd64), am besten eine frische Installation ohne anderen
+Desktop. Das Archiv mit allen Paketen steht bei den
+[Veröffentlichungen](https://github.com/MadeByMoritz/orbit/releases):
+
+    wget https://github.com/MadeByMoritz/orbit/releases/download/v1.0.0/orbit-1.0.0-amd64.tar.gz
+    tar xf orbit-1.0.0-amd64.tar.gz
+    sudo apt update
+    sudo apt install ./orbit-1.0.0-amd64/*.deb
+    sudo systemctl enable --now orbit-greeterd.service
+
+`orbit-desktop` zieht alles andere aus Debian nach. Der letzte Befehl schaltet
+das Anmeldebild ein; ein vorhandener Anmeldemanager (gdm, sddm, lightdm) muss
+vorher abgeschaltet sein. Ein Browser ist nicht dabei: `sudo apt install chromium`.
+
+Update: neuere Pakete genauso installieren, danach ab- und wieder anmelden.
+
+Selbst bauen: [docs/PACKAGING.md](docs/PACKAGING.md).
 
 ## Bedienung
 

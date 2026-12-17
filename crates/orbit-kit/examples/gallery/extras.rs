@@ -329,7 +329,7 @@ pub fn about(app: &mut App, _t: Instant) {
             description: "Zeigt Prozesse, Leistung, Datenträger und Sensoren des Rechners.".into(),
             copyright: "© 2026 Moritz Eckhard Nickel".into(),
             license: "Lizenz: MOL 1.0".into(),
-            website: "github.com/MadeByMoritz/PinkStarOS-Desktop".into(),
+            website: "github.com/MadeByMoritz/orbit".into(),
         }),
         Placement::Center,
     );

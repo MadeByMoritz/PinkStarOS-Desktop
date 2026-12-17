@@ -8,7 +8,7 @@ Orbit ist der Desktop von PinkStarOS: eigener Compositor (Smithay), eigene
 Shell, eigener Login-Manager, eigene Programme, alles in Rust mit eigenem
 Widget-Kit, Basis Debian 13. Auf dem Entwicklungs-Laptop läuft er als einziger
 Desktop; die Pakete kommen aus `dev/deb` ([PACKAGING.md](PACKAGING.md)).
-Installiert sind dort alle 24 Pakete vom 17.12.2026, 17:30 Uhr.
+Version 1.0.0 ist am 17.12.2026 veröffentlicht.
 
 Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 
@@ -92,8 +92,7 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
   Umgebungsvariablen `ORBIT_*`. PinkStarOS bleibt der Name des Systems: in
   sichtbaren Texten, in `~/.config/pinkstaros`, in den IDs der Programme
   (`pinkstaros-files.desktop`) und der D-Bus-Namen (`org.pinkstaros.*`). Das
-  Repo benennt Moritz auf GitHub selbst um; danach die Adresse in `Cargo.toml`,
-  `packaging/deb` und `assets/themes` anpassen.
+  Repo heißt `MadeByMoritz/orbit`.
 - **Aussehen:** dunkel, plastische Knöpfe, Pink nur als Akzent. Gewählter Tab
   mit pinkem Unterstrich, Auswahl in Listen dezent. Nichts nebenbei umbauen.
 - **Kein Ausführen-Fenster**, kein Autostart im Taskmanager: Befehle startet

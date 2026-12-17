@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: PinkStarOS Desktop
 Upstream-Contact: Moritz Eckhard Nickel <166907943+moritz-eckhard-nickel@users.noreply.github.com>
-Source: https://github.com/MadeByMoritz/PinkStarOS-Desktop
+Source: https://github.com/MadeByMoritz/orbit
 Comment:
  The programs are written in Rust and link the Rust crates of Cargo.lock
  statically. Each crate keeps its own license (only MIT, Apache-2.0, BSD,
