@@ -22,13 +22,14 @@ pub enum Category {
     DateTime,
     Power,
     Notifications,
+    Printers,
     DefaultApps,
     Startup,
     About,
 }
 
 impl Category {
-    pub const ALL: [Category; 16] = [
+    pub const ALL: [Category; 17] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -42,6 +43,7 @@ impl Category {
         Category::DateTime,
         Category::Power,
         Category::Notifications,
+        Category::Printers,
         Category::DefaultApps,
         Category::Startup,
         Category::About,
@@ -67,6 +69,7 @@ impl Category {
             Category::DateTime => tr("Datum, Zeit und Sprache"),
             Category::Power => tr("Energie"),
             Category::Notifications => tr("Benachrichtigungen"),
+            Category::Printers => tr("Drucker"),
             Category::DefaultApps => tr("Standardprogramme"),
             Category::Startup => tr("Autostart"),
             Category::About => tr("Über PinkStarOS"),
@@ -89,6 +92,7 @@ impl Category {
             Category::DateTime => tr("Uhrzeit, Zeitzone, Sprache und Formate."),
             Category::Power => tr("Akku, Energieprofil, Sperren und Bildschirm."),
             Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
+            Category::Printers => tr("Drucker einrichten, Aufträge ansehen und abbrechen."),
             Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
             Category::Startup => tr("Programme, die beim Anmelden starten."),
             Category::About => tr("System, Version, Hardware und Lizenzen."),
@@ -110,6 +114,7 @@ impl Category {
             Category::DateTime => "preferences-system-time",
             Category::Power => "preferences-system-power",
             Category::Notifications => "preferences-system-notifications",
+            Category::Printers => "printer",
             Category::DefaultApps => "preferences-desktop-default-applications",
             Category::Startup => "media-playback-start",
             Category::About => "help-about",
@@ -132,6 +137,7 @@ impl Category {
             Category::DateTime => "zeit",
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
+            Category::Printers => "drucker",
             Category::DefaultApps => "standardprogramme",
             Category::Startup => "autostart",
             Category::About => "ueber",
@@ -154,6 +160,7 @@ impl Category {
             Category::DateTime => "datetime",
             Category::Power => "power",
             Category::Notifications => "notifications",
+            Category::Printers => "printers",
             Category::DefaultApps => "default-apps",
             Category::Startup => "startup",
             Category::About => "about",
@@ -185,6 +192,7 @@ impl Category {
             Category::DateTime => tr("uhr zeitzone ntp datum sprache region format"),
             Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
             Category::Notifications => tr("meldungen nicht stören"),
+            Category::Printers => tr("drucken papier tinte toner warteschlange"),
             Category::DefaultApps => tr("browser mail standard öffnen mit standardanwendungen"),
             Category::Startup => tr("starten anmelden hochfahren login"),
             Category::About => tr("system version hardware info lizenz"),
@@ -344,6 +352,10 @@ pub const SETTINGS: &[Setting] = settings![
     "apps.video", DefaultApps, mark("Videos"), mark("film video");
     "apps.terminal", DefaultApps, mark("Terminal"), mark("konsole shell");
     "drives.automount", DefaultApps, mark("Beim Einstecken einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
+    "print.printers", Printers, mark("Eingerichtet"), mark("drucker standard testseite anhalten");
+    "print.jobs", Printers, mark("Aufträge"), mark("warteschlange drucken abbrechen dokument");
+    "print.add", Printers, mark("Suchen"), mark("neuer drucker finden airprint usb netzwerk");
+    "print.address", Printers, mark("Adresse"), mark("ip ipp drucker von hand");
     "startup.list", Startup, mark("Programme"), mark("anmelden login starten abschalten");
     "startup.program", Startup, mark("Programm"), mark("hinzufügen anmelden starten");
     "startup.command", Startup, mark("Befehl"), mark("hinzufügen skript anmelden starten");

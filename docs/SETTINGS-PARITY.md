@@ -17,12 +17,13 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | WLAN | Ein/Aus, Netzwerke mit Signal und Sicherheit, verbinden mit Passwort, trennen, vergessen, neu suchen | vorhanden | NetworkManager über `orbit-system` |
 | WLAN | Flugmodus | vorhanden | schaltet WLAN und Mobilfunk |
 | WLAN | Firmennetzwerke (802.1X) mit eigenem CA-Zertifikat | vorhanden | alle Netzdienste |
-| WLAN | Verstecktes Netzwerk, Hotspot, QR-Code | fehlt | NetworkManager `AddAndActivateConnection` mit AP-Einstellungen |
+| WLAN | Verstecktes Netzwerk, Hotspot, QR-Code | vorhanden | nur mit NetworkManager; am Gerät ungeprüft |
 | Netzwerk | Kabelverbindung: Zustand, Geschwindigkeit, Adresse | vorhanden | nur Anzeige |
 | Netzwerk | IP, Gateway, DNS je Verbindung ansehen | vorhanden | Abschnitt „Verbindungsdetails“ |
-| Netzwerk | IP/DNS von Hand setzen, automatisch verbinden, getaktet | fehlt | NetworkManager `Settings.Connection.Update` |
+| Netzwerk | IP/DNS von Hand setzen, automatisch verbinden, getaktet | vorhanden | `nmcli` |
 | Netzwerk | VPN ein/aus | vorhanden | gespeicherte VPN- und WireGuard-Profile |
-| Netzwerk | VPN anlegen/importieren, Proxy | fehlt | NetworkManager `Settings.AddConnection`; Proxy über die Portal-Einstellungen |
+| Netzwerk | VPN aus Datei (WireGuard, OpenVPN) | vorhanden | `nmcli connection import` |
+| Netzwerk | Proxy | fehlt | Umgebung der Sitzung und gsettings |
 | Bluetooth | Ein/Aus, Geräte mit Typ und Akku, suchen, koppeln, verbinden, trennen, entfernen | vorhanden | BlueZ über `orbit-system`; Code-Abfrage beim Koppeln übernimmt die Leiste |
 | Bluetooth | Dateien senden | bewusst nicht | OBEX gehört in den Dateimanager |
 | Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 300 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
@@ -61,7 +62,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Tastatur | Compose-Taste, Feststelltaste, Taste zum Wechseln der Belegung | vorhanden | XKB-Optionen in `[keyboard] options` |
 | Tastatur | Belegung je Fenster | fehlt | Compositor |
 | Farbe | Farbprofile | fehlt | colord; der Compositor wendet noch keine Profile an |
-| Drucker | Drucker anzeigen, hinzufügen, Warteschlange | fehlt | CUPS über IPP (`localhost:631`): lesen ginge mit einem kleinen IPP-Client ohne libcups; Plan: erst Liste und Aufträge, dann Hinzufügen über `CUPS-Add-Modify-Printer` |
+| Drucker | Suchen, hinzufügen (ohne Treiber), Standard, anhalten, entfernen, Testseite, Aufträge ansehen und abbrechen | vorhanden | eigener IPP-Client (`backend/print`), Änderungen über `cups-pk-helper`; mit `ippeveprinter` geprüft |
+| Drucker | Ältere Drucker, die einen Treiber brauchen | teilweise | über `system-config-printer` |
 | Barrierefreiheit | Textgröße, Zeigergröße, Bewegung reduzieren, Tastenwiederholung aus | vorhanden | eigene Seite, dieselben Werte wie auf den Fachseiten |
 | Barrierefreiheit | Hoher Kontrast | fehlt | braucht ein zweites Theme im Kit |
 | Barrierefreiheit | Einrastfunktion, langsame Tasten, Springtasten, Maustasten | fehlt | XKB-AccessX im Compositor |
@@ -127,12 +129,10 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 ## Reihenfolge für die Lücken
 
-1. Netzwerk: IP/DNS von Hand, automatisch verbinden, verstecktes Netzwerk,
-   VPN-Import.
+1. Netzwerk: Proxy.
 2. Benutzer: Fingerabdruck.
 3. Tastatur: Belegung je Fenster; Tastaturhilfen (AccessX).
 4. Ton: Warntöne.
 5. Akkus von Geräten.
-6. Drucker über IPP.
-7. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit
+6. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit
    und im Compositor).

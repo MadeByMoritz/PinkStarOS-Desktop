@@ -21,6 +21,7 @@ use super::accounts::{Avatar, User};
 use super::apps::Apps;
 use super::describe_connector;
 use super::locale::LocaleState;
+use super::print::{PrintJob, Printer, Printing, State};
 use super::Snapshot;
 use crate::model::defaults::{App, Kind};
 use crate::model::display::{Mode, Output};
@@ -393,6 +394,39 @@ fn app(id: &str, name: &str, icon: &str, categories: &[&str], types: &[&str]) ->
         icon: Some(icon.into()),
         categories: categories.iter().map(|s| (*s).to_owned()).collect(),
         mime_types: types.iter().map(|s| (*s).to_owned()).collect(),
+    }
+}
+
+/// Printers of the demo.
+pub fn printing() -> Printing {
+    let printer = |name: &str, location: &str, state, troubles: &[&str], default| Printer {
+        name: name.into(),
+        title: name.into(),
+        location: location.into(),
+        model: String::new(),
+        state,
+        troubles: troubles.iter().map(|t| (*t).to_owned()).collect(),
+        default,
+    };
+    Printing {
+        available: true,
+        printers: vec![
+            printer(
+                "Laser",
+                "Flur",
+                State::Printing,
+                &["toner-low-warning"],
+                true,
+            ),
+            printer("Fotodrucker", "Arbeitszimmer", State::Idle, &[], false),
+        ],
+        jobs: vec![PrintJob {
+            id: 7,
+            title: "Einladung.pdf".into(),
+            printer: "Laser".into(),
+            user: "kim".into(),
+            printing: true,
+        }],
     }
 }
 

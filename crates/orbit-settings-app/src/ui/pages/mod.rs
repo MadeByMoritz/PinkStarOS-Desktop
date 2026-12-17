@@ -22,6 +22,7 @@ mod network;
 mod notifications;
 mod panel;
 mod power;
+mod printers;
 mod sound;
 mod startup;
 pub mod users;
@@ -186,6 +187,7 @@ pub fn create(category: Category) -> Box<dyn Page> {
         Category::Notifications => Box::new(notifications::Notifications::default()),
         Category::DefaultApps => Box::new(defaults::DefaultApps::default()),
         Category::Startup => Box::new(startup::Startup::default()),
+        Category::Printers => Box::new(printers::Printers::default()),
         Category::About => Box::new(about::About::default()),
     }
 }

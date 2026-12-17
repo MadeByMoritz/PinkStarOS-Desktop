@@ -22,6 +22,7 @@ pub mod logind;
 pub mod nm;
 pub mod password;
 mod pick;
+pub mod print;
 pub mod thumbs;
 pub mod tone;
 
@@ -999,6 +1000,7 @@ pub enum Job {
     Account(accounts::Change),
     Hostname(String),
     Net(nm::Order),
+    Print(print::Order),
     /// A tone from one loudspeaker.
     Tone(tone::Speaker),
     /// Tell how loud the microphone is while the flag is set.
@@ -1040,6 +1042,7 @@ pub enum Done {
     /// The new name of the machine.
     Hostname(Result<String, String>),
     Net(Result<nm::Answer, String>),
+    Print(Result<print::Answer, String>),
     Tone(Result<(), String>),
     /// Loudness of the microphone from 0 to 1.
     Level(f32),
@@ -1152,6 +1155,10 @@ impl Runner {
             }
             Job::Net(_) if self.demo => emit(Done::Net(Ok(nm::Answer::Nothing))),
             Job::Net(order) => emit(Done::Net(nm::run(order))),
+            Job::Print(_) if self.demo => {
+                emit(Done::Print(Ok(print::Answer::State(demo::printing()))));
+            }
+            Job::Print(order) => print::run(order, &mut |a| emit(Done::Print(a))),
             Job::Tone(speaker) => {
                 let result = match &self.cache {
                     Some(dir) => tone::play(speaker, dir),
