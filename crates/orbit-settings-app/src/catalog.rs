@@ -17,12 +17,15 @@ pub enum Category {
     Sound,
     Network,
     Bluetooth,
+    Sharing,
     Mouse,
     Accessibility,
     DateTime,
     Power,
     Notifications,
     Privacy,
+    Security,
+    Search,
     Storage,
     Printers,
     DefaultApps,
@@ -31,7 +34,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 19] = [
+    pub const ALL: [Category; 22] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -40,12 +43,15 @@ impl Category {
         Category::Sound,
         Category::Network,
         Category::Bluetooth,
+        Category::Sharing,
         Category::Mouse,
         Category::Accessibility,
         Category::DateTime,
         Category::Power,
         Category::Notifications,
         Category::Privacy,
+        Category::Security,
+        Category::Search,
         Category::Storage,
         Category::Printers,
         Category::DefaultApps,
@@ -68,12 +74,15 @@ impl Category {
             Category::Sound => tr("Ton"),
             Category::Network => tr("Netzwerk und WLAN"),
             Category::Bluetooth => tr("Bluetooth"),
+            Category::Sharing => tr("Freigaben"),
             Category::Mouse => tr("Maus und Touchpad"),
             Category::Accessibility => tr("Barrierefreiheit"),
             Category::DateTime => tr("Datum, Zeit und Sprache"),
             Category::Power => tr("Energie"),
             Category::Notifications => tr("Benachrichtigungen"),
             Category::Privacy => tr("Datenschutz"),
+            Category::Security => tr("Gerätesicherheit"),
+            Category::Search => tr("Suche"),
             Category::Storage => tr("Speicher"),
             Category::Printers => tr("Drucker"),
             Category::DefaultApps => tr("Standardprogramme"),
@@ -93,12 +102,15 @@ impl Category {
             Category::Sound => tr("Geräte, Lautstärke und laufende Wiedergaben."),
             Category::Network => tr("WLAN, kabelgebundene Verbindungen, VPN und Flugmodus."),
             Category::Bluetooth => tr("Geräte suchen, koppeln und verbinden."),
+            Category::Sharing => tr("Was andere Rechner im Netzwerk hier dürfen."),
             Category::Mouse => tr("Zeigergeschwindigkeit, Scrollrichtung und Tippen."),
             Category::Accessibility => tr("Textgröße, Zeigergröße, Bewegung und Tippen."),
             Category::DateTime => tr("Uhrzeit, Zeitzone, Sprache und Formate."),
             Category::Power => tr("Akku, Energieprofil, Sperren und Bildschirm."),
             Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
             Category::Privacy => tr("Verlauf und was Programme dürfen."),
+            Category::Security => tr("Geprüfter Start und Geräte an Thunderbolt."),
+            Category::Search => tr("Was die Suche im Startmenü findet."),
             Category::Storage => tr("Platz auf den Laufwerken und was ihn belegt."),
             Category::Printers => tr("Drucker einrichten, Aufträge ansehen und abbrechen."),
             Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
@@ -117,12 +129,15 @@ impl Category {
             Category::Sound => "preferences-desktop-sound",
             Category::Network => "preferences-system-network",
             Category::Bluetooth => "preferences-bluetooth",
+            Category::Sharing => "network-workgroup",
             Category::Mouse => "preferences-desktop-mouse",
             Category::Accessibility => "preferences-desktop-accessibility",
             Category::DateTime => "preferences-system-time",
             Category::Power => "preferences-system-power",
             Category::Notifications => "preferences-system-notifications",
             Category::Privacy => "security-high",
+            Category::Security => "system-lock-screen",
+            Category::Search => "system-search",
             Category::Storage => "drive-harddisk",
             Category::Printers => "printer",
             Category::DefaultApps => "preferences-desktop-default-applications",
@@ -142,12 +157,15 @@ impl Category {
             Category::Sound => "ton",
             Category::Network => "netzwerk",
             Category::Bluetooth => "bluetooth",
+            Category::Sharing => "freigaben",
             Category::Mouse => "maus",
             Category::Accessibility => "barrierefreiheit",
             Category::DateTime => "zeit",
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
             Category::Privacy => "datenschutz",
+            Category::Security => "sicherheit",
+            Category::Search => "suche",
             Category::Storage => "speicher",
             Category::Printers => "drucker",
             Category::DefaultApps => "standardprogramme",
@@ -167,12 +185,15 @@ impl Category {
             Category::Sound => "sound",
             Category::Network => "network",
             Category::Bluetooth => "bt",
+            Category::Sharing => "sharing",
             Category::Mouse => "mouse",
             Category::Accessibility => "accessibility",
             Category::DateTime => "datetime",
             Category::Power => "power",
             Category::Notifications => "notifications",
             Category::Privacy => "privacy",
+            Category::Security => "security",
+            Category::Search => "search",
             Category::Storage => "storage",
             Category::Printers => "printers",
             Category::DefaultApps => "default-apps",
@@ -199,6 +220,7 @@ impl Category {
             Category::Sound => tr("audio lautstärke lautsprecher mikrofon"),
             Category::Network => tr("wlan wifi internet ethernet lan flugmodus vpn"),
             Category::Bluetooth => tr("kopfhörer headset funk"),
+            Category::Sharing => tr("teilen freigeben samba smb ssh netzwerk fernanmeldung server"),
             Category::Mouse => tr("zeiger touchpad scrollen"),
             Category::Accessibility => {
                 tr("bedienungshilfen sehen schrift kontrast zeiger tastatur")
@@ -207,6 +229,8 @@ impl Category {
             Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
             Category::Notifications => tr("meldungen nicht stören"),
             Category::Privacy => tr("berechtigungen kamera mikrofon verlauf privat"),
+            Category::Security => tr("sicherheit schutz uefi secure boot thunderbolt usb4"),
+            Category::Search => tr("suchen finden startmenü index suchorte suchanbieter"),
             Category::Storage => tr("festplatte speicherplatz aufräumen papierkorb voll"),
             Category::Printers => tr("drucken papier tinte toner warteschlange"),
             Category::DefaultApps => tr("browser mail standard öffnen mit standardanwendungen"),
@@ -252,6 +276,7 @@ pub const SETTINGS: &[Setting] = settings![
     "panel.hide", Panel, mark("Automatisch ausblenden"), mark("verstecken verschwinden oled platz");
     "panel.search", Panel, mark("Suchfeld"), mark("suche leiste");
     "panel.desktops", Panel, mark("Desktop-Umschalter"), mark("arbeitsflächen wechseln leiste");
+    "desktops.count", Panel, mark("Anzahl der Desktops"), mark("arbeitsflächen virtuelle multitasking");
     "panel.titles", Panel, mark("Fenstertitel"), mark("fensterliste symbole titel");
     "panel.battery", Panel, mark("Akkustand in Prozent"), mark("batterie ladung anzeigen");
     "clock.24h", Panel, mark("24-Stunden-Format"), mark("uhr am pm");
@@ -276,6 +301,7 @@ pub const SETTINGS: &[Setting] = settings![
     "display.mirror", Display, mark("Inhalt"), mark("spiegeln duplizieren klonen beamer");
     "display.mode", Display, mark("Auflösung"), mark("modus pixel");
     "display.refresh", Display, mark("Bildwiederholrate"), mark("hertz hz");
+    "display.auto_rotate", Display, mark("Automatisch drehen"), mark("lagesensor drehsperre tablet");
     "display.rotation", Display, mark("Ausrichtung"), mark("drehen hochformat querformat rotation kopf pivot");
     "display.primary", Display, mark("Hauptbildschirm"), mark("primär leiste taskleiste monitor");
     "display.profile", Display, mark("Farbprofil"), mark("icc icm kalibrieren farben farbraum srgb p3");
@@ -287,6 +313,7 @@ pub const SETTINGS: &[Setting] = settings![
     "user.avatar", Users, mark("Benutzerbild"), mark("avatar foto bild");
     "user.name", Users, mark("Vollständiger Name"), mark("realname anzeigename");
     "user.password", Users, mark("Passwort ändern"), mark("kennwort");
+    "user.finger", Users, mark("Fingerabdruck"), mark("sensor fprintd biometrie entsperren touch id");
     "user.accounts", Users, mark("Alle Konten"), mark("benutzer liste konten");
     "user.autologin", Users, mark("Automatisch anmelden"), mark("ohne passwort autologin einschalten");
     "user.create", Users, mark("Neues Konto"), mark("benutzer hinzufügen anlegen familie gast");
@@ -322,6 +349,7 @@ pub const SETTINGS: &[Setting] = settings![
     "net.details", Network, mark("Verbindungsdetails"), mark("ip adresse gateway dns");
     "bt.power", Bluetooth, mark("Bluetooth"), mark("funk");
     "bt.devices", Bluetooth, mark("Geräte"), mark("koppeln verbinden headset");
+    "bt.receive", Bluetooth, mark("Dateien annehmen"), mark("empfangen obex senden übertragen");
     "mouse.speed", Mouse, mark("Zeigergeschwindigkeit"), mark("maus beschleunigung");
     "mouse.acceleration", Mouse, mark("Beschleunigung"), mark("maus flach linear spiele präzision");
     "mouse.wheel", Mouse, mark("Mausrad"), mark("scrollen geschwindigkeit zeilen");
@@ -344,6 +372,10 @@ pub const SETTINGS: &[Setting] = settings![
     "gesture.3r", Mouse, mark("3 Finger nach rechts"), mark("wischen geste touchpad");
     "gesture.3u", Mouse, mark("3 Finger nach oben"), mark("wischen geste touchpad");
     "gesture.3d", Mouse, mark("3 Finger nach unten"), mark("wischen geste touchpad");
+    "corner.tl", Mouse, mark("Oben links"), mark("aktive ecken bildschirmecke");
+    "corner.tr", Mouse, mark("Oben rechts"), mark("aktive ecken bildschirmecke");
+    "corner.bl", Mouse, mark("Unten links"), mark("aktive ecken bildschirmecke");
+    "corner.br", Mouse, mark("Unten rechts"), mark("aktive ecken bildschirmecke");
     "mouse.test", Mouse, mark("Testfeld"), mark("ausprobieren klick doppelklick");
     "mouse.cursor_size", Mouse, mark("Zeigergröße"), mark("mauszeiger cursor größe");
     "a11y.font", Accessibility, mark("Textgröße"), mark("schrift größer lesen");
@@ -362,6 +394,7 @@ pub const SETTINGS: &[Setting] = settings![
     "a11y.repeat", Accessibility, mark("Tastenwiederholung"), mark("taste halten wiederholen");
     "time.now", DateTime, mark("Aktuelle Zeit"), mark("uhrzeit datum");
     "time.zone", DateTime, mark("Zeitzone"), mark("region ort");
+    "time.zone_auto", DateTime, mark("Nach dem Standort"), mark("zeitzone automatisch reise geoclue ortung");
     "time.ntp", DateTime, mark("Automatisch stellen"), mark("ntp zeitabgleich internet");
     "time.set", DateTime, mark("Von Hand stellen"), mark("uhrzeit datum ändern");
     "time.week", DateTime, mark("Woche beginnt am"), mark("kalender wochenanfang montag sonntag");
@@ -382,6 +415,16 @@ pub const SETTINGS: &[Setting] = settings![
     "privacy.clipboard", Privacy, mark("Zwischenablage"), mark("kopieren verlauf super v einfügen");
     "privacy.recent", Privacy, mark("Zuletzt geöffnet"), mark("dateien verlauf liste leeren");
     "privacy.apps", Privacy, mark("Berechtigungen"), mark("kamera mikrofon standort erlauben verbieten");
+    "security.boot", Security, mark("Secure Boot"), mark("uefi bios sicherer start signatur mokutil");
+    "security.guard", Security, mark("Schutz"), mark("thunderbolt usb4 dma iommu speicher");
+    "security.thunderbolt", Security, mark("Geräte"), mark("thunderbolt usb4 dock egpu bolt erlauben freigeben");
+    "share.ssh", Sharing, mark("Anmelden mit SSH"), mark("fernanmeldung fernzugriff terminal server openssh");
+    "share.files", Sharing, mark("Ordner freigeben"), mark("samba smb windows dateifreigabe teilen");
+    "share.folders", Sharing, mark("Freigegebene Ordner"), mark("samba dateifreigabe verzeichnis teilen");
+    "share.password", Sharing, mark("Passwort"), mark("samba freigabe zugang");
+    "search.settings", Search, mark("Einstellungen finden"), mark("startmenü suchanbieter");
+    "search.files", Search, mark("Dateien finden"), mark("startmenü dateisuche dokumente suchanbieter");
+    "search.folders", Search, mark("Durchsuchte Ordner"), mark("suchorte verzeichnis ort hinzufügen");
     "storage.drives", Storage, mark("Laufwerke"), mark("festplatte ssd frei belegt platz");
     "storage.home", Storage, mark("Belegt von"), mark("ordner größe downloads bilder");
     "storage.trash", Storage, mark("Papierkorb"), mark("leeren löschen aufräumen");
@@ -399,7 +442,12 @@ pub const SETTINGS: &[Setting] = settings![
     "apps.music", DefaultApps, mark("Musik"), mark("audio");
     "apps.video", DefaultApps, mark("Videos"), mark("film video");
     "apps.terminal", DefaultApps, mark("Terminal"), mark("konsole shell");
-    "drives.automount", DefaultApps, mark("Beim Einstecken einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
+    "apps.types", DefaultApps, mark("Programm"), mark("dateitypen endung öffnen mit zuordnung mime");
+    "drives.automount", DefaultApps, mark("Automatisch einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
+    "drives.disk", DefaultApps, mark("USB-Laufwerke"), mark("wechselmedien einstecken automatische wiedergabe öffnen fragen ignorieren");
+    "drives.card", DefaultApps, mark("Speicherkarten"), mark("wechselmedien einstecken automatische wiedergabe sd karte");
+    "drives.disc", DefaultApps, mark("CD, DVD und Blu-ray"), mark("wechselmedien einlegen automatische wiedergabe");
+    "drives.phone", DefaultApps, mark("Handys und Kameras"), mark("wechselmedien android mtp einstecken");
     "print.printers", Printers, mark("Eingerichtet"), mark("drucker standard testseite anhalten");
     "print.jobs", Printers, mark("Aufträge"), mark("warteschlange drucken abbrechen dokument");
     "print.add", Printers, mark("Suchen"), mark("neuer drucker finden airprint usb netzwerk");
@@ -496,6 +544,40 @@ pub fn search(query: &str) -> Vec<Hit> {
     out
 }
 
+/// The best `count` hits for a list without the tree around them, as the
+/// start menu shows it.
+pub fn best(query: &str, count: usize) -> Vec<Hit> {
+    let q = fold(query.trim());
+    if q.is_empty() {
+        return Vec::new();
+    }
+    let mut hits: Vec<(u8, Hit)> = search(query)
+        .into_iter()
+        .map(|h| {
+            let score = match h {
+                Hit::Category(c) => score(&q, c.title()).max(score(&q, c.keywords()).min(2)),
+                Hit::Setting(s) => score(&q, tr(s.label)).max(score(&q, tr(s.keywords)).min(2)),
+            };
+            (score, h)
+        })
+        // A page also leads the list of its rows without matching itself.
+        .filter(|(s, _)| *s > 0)
+        .collect();
+    hits.sort_by_key(|(s, h)| (std::cmp::Reverse(*s), matches!(h, Hit::Setting(_))));
+    hits.into_iter().take(count).map(|(_, h)| h).collect()
+}
+
+/// A hit as a line for other programs: what to start the settings with,
+/// the icon, the name and the page it is on, with tabs between.
+pub fn line(hit: Hit) -> String {
+    let page = hit.category();
+    let (target, label) = match hit {
+        Hit::Category(c) => (c.slug(), c.title()),
+        Hit::Setting(s) => (s.key, tr(s.label)),
+    };
+    format!("{target}\t{}\t{label}\t{}", page.icon(), page.title())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -565,5 +647,20 @@ mod tests {
         assert_eq!(score("zeit", "Aktuelle Zeit"), 3);
         assert_eq!(score("zeit", "Bildschirmzeit"), 2);
         assert_eq!(score("zeit", "Akku"), 0);
+    }
+
+    #[test]
+    fn the_best_hits_come_without_the_tree() {
+        let hits = best("wlan", 4);
+        assert_eq!(hits.first(), Some(&Hit::Category(Category::Network)));
+        // The page of a row is no hit of its own.
+        let hits = best("sekunden", 4);
+        assert!(matches!(hits.first(), Some(Hit::Setting(s)) if s.key == "clock.seconds"));
+        assert!(best("e", 4).len() == 4);
+        assert!(best(" ", 4).is_empty());
+        assert_eq!(
+            line(Hit::Category(Category::Sound)),
+            "ton\tpreferences-desktop-sound\tTon\tTon"
+        );
     }
 }

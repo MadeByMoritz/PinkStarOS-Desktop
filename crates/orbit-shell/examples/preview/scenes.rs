@@ -8,6 +8,7 @@ use orbit_kit::event::{Event, KeyEvent, Keysym, Modifiers, MouseButton, ScrollDe
 use orbit_kit::geom::Point;
 use orbit_kit::tiny_skia::Pixmap;
 use orbit_shell::backend::Recorder;
+use orbit_shell::find::{FileHit, Found, SettingHit};
 use orbit_shell::headless::Headless;
 use orbit_shell::model::osd::OsdKind;
 use orbit_shell::model::start::{Item, Power};
@@ -408,9 +409,36 @@ fn startmenu_search(
     st.press(SurfaceId::StartMenu, Keysym::BACKSPACE);
     st.press(SurfaceId::StartMenu, Keysym::BACKSPACE);
     st.press(SurfaceId::StartMenu, Keysym::BACKSPACE);
+    st.typed(SurfaceId::StartMenu, "ton");
+    let file = |path: &str, icon: &str| FileHit {
+        path: path.into(),
+        icons: vec![icon.into()],
+    };
+    let found = Found {
+        query: "ton".into(),
+        settings: vec![SettingHit {
+            target: "ton".into(),
+            icon: "preferences-desktop-sound".into(),
+            label: "Ton".into(),
+            page: "Ton".into(),
+        }],
+        files: vec![
+            file("/home/demo/Musik/Tonleiter.mp3", "audio-x-generic"),
+            file("/home/demo/Dokumente/Tonstudio", "folder"),
+        ],
+    };
+    st.panel.found(&mut st.h, found);
+    let found = st.shot(bg);
+    for _ in 0..3 {
+        st.press(SurfaceId::StartMenu, Keysym::BACKSPACE);
+    }
     st.typed(SurfaceId::StartMenu, "qqxz");
     let b = st.shot(bg);
-    Ok(vec![("results".into(), a), ("empty".into(), b)])
+    Ok(vec![
+        ("results".into(), a),
+        ("found".into(), found),
+        ("empty".into(), b),
+    ])
 }
 
 fn startmenu_context(

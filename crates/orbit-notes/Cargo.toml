@@ -1,0 +1,17 @@
+[package]
+name = "orbit-notes"
+description = "Notifications with buttons for the background programs of the PinkStarOS desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tracing.workspace = true
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }
+
+[lints]
+workspace = true

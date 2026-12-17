@@ -24,6 +24,7 @@ pub mod network;
 pub mod notifications;
 pub mod power;
 mod runtime;
+pub mod sensor;
 pub mod time;
 pub mod tone;
 pub mod tray;

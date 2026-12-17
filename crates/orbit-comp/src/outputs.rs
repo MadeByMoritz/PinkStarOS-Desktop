@@ -395,7 +395,7 @@ pub fn default_scale(name: &str, mode: Mode, size_mm: (i32, i32)) -> f64 {
     // a laptop is closer to the eyes: there 135 dpi look the same, and a
     // 14" Full HD panel keeps its size. Steps of a quarter keep text crisp
     // enough and are what the settings offer.
-    let built_in = ["eDP", "LVDS", "DSI"].iter().any(|p| name.starts_with(p));
+    let built_in = orbit_settings::internal_panel(name);
     let wanted = dpi / if built_in { 135.0 } else { 108.0 };
     let mut scale = 1.0;
     for step in [1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
@@ -824,6 +824,7 @@ impl Comp {
             self.set_head_power(&output, role != Role::Off);
         }
 
+        self.follow_rotation();
         self.gather_panels();
         self.update_x11_scale();
         self.reconfigure_lock_surfaces();
@@ -1025,7 +1026,12 @@ impl Comp {
             change.enabled = Some(saved.enabled);
             change.mirror = Some(saved.mirror.clone());
             change.scale = saved.scale;
-            change.rotation = Some(saved.rotation);
+            if !(self.settings.rotation.is_some()
+                && orbit_settings::internal_panel(&name)
+                && head.role == Role::Desktop)
+            {
+                change.rotation = Some(saved.rotation);
+            }
             change.primary = Some(saved.primary);
             if let Some(x) = saved.x {
                 change.position = Some((x, saved.y.unwrap_or(head.y)));
@@ -1252,6 +1258,18 @@ mod tests {
         assert_eq!((planned[1].state.x, planned[1].state.y), (1280, 0));
         // Nothing asked for: nothing changes.
         assert_eq!(plan(&two(), &[]).ok(), Some(two()));
+    }
+
+    #[test]
+    fn turning_a_panel_makes_room_without_turning_the_external_screen() {
+        let mut panel = head("eDP-1", 0);
+        panel.state.rotation = 90;
+        let external = head("HDMI-A-1", 1080);
+        let turn = change("eDP-1", |c| c.rotation = Some(0));
+        let result = plan(&[panel, external], &[turn]).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(result[0].state.rotation, 0);
+        assert_eq!(result[1].state.rotation, 0);
+        assert_eq!(result[1].state.x, 1920);
     }
 
     #[test]

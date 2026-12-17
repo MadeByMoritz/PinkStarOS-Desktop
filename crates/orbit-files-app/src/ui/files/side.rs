@@ -5,7 +5,7 @@
 use crate::text;
 use std::path::{Path, PathBuf};
 
-use orbit_files::drives::{Drives, Volume};
+use orbit_files::drives::{Drives, Medium, Volume};
 use orbit_files::places::Bookmarks;
 use orbit_files::places::{standard_places, volume_places, PlaceKind};
 use orbit_kit::geom::Point;
@@ -42,6 +42,7 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
         auto: true,
         usb: true,
         read_only: false,
+        medium: Medium::Disk,
         icon_name: "drive-removable-media".into(),
         drive: Some("/mock/drive".into()),
     };
@@ -62,6 +63,7 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
         auto: true,
         usb: true,
         read_only: false,
+        medium: Medium::Card,
         icon_name: "media-flash".into(),
         drive: Some("/mock/card-drive".into()),
     };
@@ -417,11 +419,17 @@ impl Files {
             let _ = std::fs::create_dir_all(dir.join(text::mock_folder()));
             let _ = std::fs::write(dir.join(text::mock_readme()), text::mock_readme_text());
             self.volumes = mock_volumes(Some(dir));
+            self.receivers = vec![orbit_obex::devices::Device {
+                address: "00:00:00:00:00:00".into(),
+                name: text::mock_phone().into(),
+                icon: Some("phone".into()),
+            }];
             for wi in 0..self.wins.len() {
                 self.refresh_sidebar(rt, wi);
             }
             return;
         }
+        self.look_for_receivers(rt);
         // The system bus may take a moment; the window does not wait.
         let spawned = rt.spawn(
             || {

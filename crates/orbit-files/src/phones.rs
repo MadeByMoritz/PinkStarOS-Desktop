@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use crate::drives::{DrivesError, Volume};
+use crate::drives::{DrivesError, Medium, Volume};
 
 const FS_TYPE: &str = "fuse.orbit-mtp";
 /// In front of the path in [`Volume::object_path`].
@@ -78,6 +78,7 @@ fn volume(path: PathBuf) -> Volume {
         auto: true,
         usb: true,
         read_only: false,
+        medium: Medium::Phone,
         icon_name: "phone".into(),
         drive: None,
     }

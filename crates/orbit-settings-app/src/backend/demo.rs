@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use orbit_auth::finger::{Reader, Step};
+use orbit_automount::bolt::{self, Level, Thunderbolt};
 use orbit_i18n::tr;
 use orbit_system::audio::{AudioDevice, AudioState, AudioStream, Direction};
 use orbit_system::bluetooth::{self, Adapter, BluetoothState};
@@ -22,8 +24,11 @@ use super::about::About;
 use super::accounts::{Avatar, User};
 use super::apps::Apps;
 use super::describe_connector;
+use super::finger;
 use super::locale::LocaleState;
 use super::print::{PrintJob, Printer, Printing, State};
+use super::security::{self, SecureBoot};
+use super::share::{Service, Sharing};
 use super::Snapshot;
 use crate::model::defaults::{App, Kind};
 use crate::model::display::{Mode, Output};
@@ -32,6 +37,52 @@ use crate::model::startup::Startup;
 const WIFI: &str = "/demo/wifi";
 const WIRED: &str = "/demo/wired";
 const VPN: &str = "/demo/saved/vpn";
+
+pub fn finger(order: finger::Order) -> finger::Answer {
+    match order {
+        finger::Order::Learn(_) => finger::Answer::Step(Step::Good { done: 2, of: 5 }),
+        _ => finger::Answer::State(Ok(()), Reader::Ready(vec!["right-index-finger".into()])),
+    }
+}
+
+pub fn security() -> security::Security {
+    let device = |name: &str, connected, kept| bolt::Device {
+        uid: name.to_owned(),
+        name: name.to_owned(),
+        vendor: tr("Beispiel").into(),
+        connected,
+        allowed: connected && kept,
+        kept,
+        idle: connected && !kept,
+    };
+    security::Security {
+        secure_boot: SecureBoot::Off,
+        thunderbolt: Thunderbolt {
+            present: true,
+            service: true,
+            level: Level::User,
+            guarded: false,
+            devices: vec![
+                device("USB4 Dock", true, true),
+                device("eGPU Box", true, false),
+                device("Portable SSD", false, true),
+            ],
+        },
+    }
+}
+
+pub fn sharing() -> Sharing {
+    Sharing {
+        ssh: Service::Off,
+        files: Service::On,
+        folders: vec![orbit_admin::share::Share {
+            name: tr("Bilder").into(),
+            path: "/home/kim/Bilder".into(),
+            user: "kim".into(),
+            writable: false,
+        }],
+    }
+}
 
 fn ap(n: usize, ssid: &str, strength: u8, security: Security, known: bool) -> AccessPoint {
     AccessPoint {

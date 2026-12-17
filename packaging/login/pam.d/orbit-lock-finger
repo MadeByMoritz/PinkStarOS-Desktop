@@ -1,0 +1,6 @@
+#%PAM-1.0
+# Unlocking with a finger, asked by orbit-lock next to the password. Only
+# fingers the user has added count; after three wrong ones the lock screen
+# takes the password only. Without libpam-fprintd this always fails.
+auth       required   pam_fprintd.so max-tries=3 timeout=30
+@include common-account

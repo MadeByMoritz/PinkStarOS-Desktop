@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use crate::cancel::CancelToken;
 use crate::info::FileKind;
@@ -19,8 +20,13 @@ pub struct SearchOptions {
     pub include_hidden: bool,
     /// Descend into other file systems mounted below the start folder.
     pub cross_filesystems: bool,
+    /// Stay out of folders marked as caches (`CACHEDIR.TAG`), which hold
+    /// what programs can make again.
+    pub skip_caches: bool,
     /// Maximum depth below the start folder (`None` = unlimited).
     pub max_depth: Option<usize>,
+    /// When to give up, however much is left.
+    pub until: Option<Instant>,
 }
 
 impl SearchOptions {
@@ -30,7 +36,9 @@ impl SearchOptions {
             pattern: NamePattern::parse(pattern),
             include_hidden: false,
             cross_filesystems: false,
+            skip_caches: false,
             max_depth: None,
+            until: None,
         }
     }
 }
@@ -92,11 +100,15 @@ impl Iterator for Search {
 
     fn next(&mut self) -> Option<SearchHit> {
         loop {
-            if self.cancel.is_cancelled() {
+            let late = self.opts.until.is_some_and(|t| Instant::now() >= t);
+            if late || self.cancel.is_cancelled() {
                 return None;
             }
             let Some((rd, depth)) = self.current.as_mut() else {
                 let (dir, depth) = self.dirs.pop_front()?;
+                if self.opts.skip_caches && dir.join("CACHEDIR.TAG").exists() {
+                    continue;
+                }
                 match fs::read_dir(&dir) {
                     Ok(rd) => self.current = Some((rd, depth)),
                     Err(_) => self.unreadable.push(dir),
@@ -195,6 +207,27 @@ mod tests {
             CancelToken::new(),
         ));
         assert_eq!(got, vec!["b"]);
+    }
+
+    #[test]
+    fn caches_are_skipped_on_demand() {
+        let tmp = setup();
+        fs::write(tmp.path().join("a/b/CACHEDIR.TAG"), b"").unwrap();
+        let mut o = SearchOptions::new("report");
+        let find =
+            |o: &SearchOptions| names(Search::new(tmp.path(), o.clone(), CancelToken::new()));
+        assert_eq!(find(&o).len(), 3);
+        o.skip_caches = true;
+        assert_eq!(find(&o), ["Report.pdf"]);
+    }
+
+    #[test]
+    fn the_time_runs_out() {
+        let tmp = setup();
+        let mut o = SearchOptions::new("report");
+        o.until = Some(Instant::now());
+        let mut s = Search::new(tmp.path(), o, CancelToken::new());
+        assert!(s.next().is_none());
     }
 
     #[test]

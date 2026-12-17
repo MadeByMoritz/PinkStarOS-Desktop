@@ -126,6 +126,7 @@ fn mounted(path: &Path) -> bool {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!("[BUS ADDRESS]");
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("ORBIT_LOG").unwrap_or_else(|_| EnvFilter::new("info")),

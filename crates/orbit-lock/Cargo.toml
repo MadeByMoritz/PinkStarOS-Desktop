@@ -10,6 +10,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+orbit-cli = { path = "../orbit-cli" }
 orbit-kit.workspace = true
 orbit-i18n = { path = "../orbit-i18n" }
 orbit-auth = { path = "../orbit-auth" }
@@ -24,6 +25,9 @@ libc = "=0.2.191"
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tracing-journald.workspace = true
+
+[dev-dependencies]
+tempfile = "=3.27.0"
 
 [[bin]]
 name = "orbit-lock"

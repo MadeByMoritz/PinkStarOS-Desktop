@@ -12,16 +12,17 @@ use orbit_settings::{language, Store};
 use orbit_xdg::BaseDirs;
 
 fn main() -> ExitCode {
+    orbit_cli::version!();
     orbit_i18n::add_catalog(komet::CATALOG_EN);
     language::apply(&Store::from_base(&BaseDirs::from_process()));
     let args = match parse(std::env::args_os().skip(1)) {
         Parsed::Run(args) => args,
         Parsed::Help => {
-            println!("{}", texts().usage);
+            orbit_cli::say(texts().usage);
             return ExitCode::SUCCESS;
         }
         Parsed::Version => {
-            println!("komet {}", env!("CARGO_PKG_VERSION"));
+            orbit_cli::say(concat!("komet ", env!("CARGO_PKG_VERSION")));
             return ExitCode::SUCCESS;
         }
         Parsed::Error(message) => {

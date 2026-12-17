@@ -218,9 +218,9 @@ mod packaging_tests {
         assert!(read("packaging/themes/Kvantum/kvantum.kvconfig")
             .lines()
             .any(|l| l == format!("theme={name}")));
-        let env = read("packaging/themes/60-pinkstaros-theme.conf");
-        assert!(env.lines().any(|l| l == format!("XCURSOR_THEME={cursor}")));
-        assert!(env.lines().any(|l| l == format!("XCURSOR_SIZE={size}")));
+        let env = read("crates/orbit-session/src/env.rs");
+        assert!(env.contains(&format!("(\"XCURSOR_THEME\", \"{cursor}\")")));
+        assert!(env.contains(&format!("(\"XCURSOR_SIZE\", \"{size}\")")));
         assert!(read("packaging/themes/user-gtk-4.0.css").contains(&format!(
             "file:///usr/share/themes/{name}/gtk-4.0/libadwaita.css"
         )));

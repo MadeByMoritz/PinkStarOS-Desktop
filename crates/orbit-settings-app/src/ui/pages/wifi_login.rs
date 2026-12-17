@@ -49,6 +49,8 @@ pub enum Pick {
     Key,
     /// A colour profile for a screen.
     Profile,
+    /// A folder for the search of the start menu.
+    SearchFolder,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -456,7 +458,7 @@ impl LoginForm {
                 let target = match pick {
                     Pick::Certificate => ids.file,
                     Pick::Key => ids.key,
-                    Pick::Profile => return,
+                    Pick::Profile | Pick::SearchFolder => return,
                 };
                 let text = path.display().to_string();
                 app.with_widget::<TextField, _>(target, |f, cx| f.set_text(cx, &text));

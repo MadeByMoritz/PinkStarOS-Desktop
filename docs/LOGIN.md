@@ -187,6 +187,14 @@ Die Dienstdatei `packaging/login/pam.d/orbit-lock` bindet
 `common-auth` und `common-account` ein. Auch Debug-Builds verwenden
 bei einer echten Sperre immer PAM.
 
+Finger: Kennt `fprintd` einen Finger des Benutzers, wartet neben dem Passwort
+ein zweites PAM-Gespräch (`pam.d/orbit-lock-finger`, `finger.rs`) auf den
+Sensor. Das Passwortfeld bleibt dabei benutzbar. Nach drei falschen Fingern
+gilt bis zur nächsten Sperre nur noch das Passwort. Anmelden, `sudo` und
+polkit fragen weiter nach dem Passwort. Steht `pam_fprintd` schon in
+`common-auth` (`pam-auth-update`), entfällt das zweite Gespräch, weil sonst
+beide auf denselben Sensor warten.
+
 ### Grafische Anmeldung mit `orbit-auth`
 
 - Der Compositor startet mit `--greeter` ausschließlich `orbit-auth`.
@@ -236,7 +244,7 @@ bei einer echten Sperre immer PAM.
 | Datei | Ziel |
 |---|---|
 | `orbit-greeterd.service` | `/usr/lib/systemd/system/` (kein `display-manager.service`-Alias) |
-| `pam.d/orbit-login`, `pam.d/orbit-greeter`, `pam.d/orbit-lock` | `/etc/pam.d/` |
+| `pam.d/orbit-login`, `pam.d/orbit-greeter`, `pam.d/orbit-lock`, `pam.d/orbit-lock-finger` | `/etc/pam.d/` |
 | `sysusers.d/orbit-greeter.conf` | `/usr/lib/sysusers.d/` |
 | `tmpfiles.d/orbit-greeter.conf` | `/usr/lib/tmpfiles.d/` |
 | `greeter.toml` | `/etc/pinkstaros/greeter.toml` |

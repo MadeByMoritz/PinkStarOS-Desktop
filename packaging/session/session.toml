@@ -37,3 +37,13 @@ command = ["orbit-polkit-agent"]
 [[part]]
 name = "drives"
 command = ["orbit-automount"]
+
+# Nimmt Dateien über Bluetooth an, wenn das in den Einstellungen an ist.
+[[part]]
+name = "bluetooth-files"
+command = ["orbit-obex", "receive"]
+
+# Stellt die Zeitzone nach dem Standort, wenn das in den Einstellungen an ist.
+[[part]]
+name = "timezone"
+command = ["orbit-timezone"]

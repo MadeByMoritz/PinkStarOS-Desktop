@@ -11,7 +11,6 @@ packaging/themes/90_pinkstaros-theme.gschema.override   /usr/share/glib-2.0/sche
 packaging/themes/gtk-3.0/settings.ini                   /etc/xdg/gtk-3.0/settings.ini
 packaging/themes/gtk-4.0/settings.ini                   /etc/xdg/gtk-4.0/settings.ini
 packaging/themes/Kvantum/kvantum.kvconfig               /etc/xdg/Kvantum/kvantum.kvconfig
-packaging/themes/60-pinkstaros-theme.conf               /usr/lib/environment.d/60-pinkstaros-theme.conf
 packaging/themes/user-gtk-4.0.css                       /usr/share/pinkstaros/user-gtk-4.0.css
 #
 # Abhängigkeiten des Metapakets (Debian 13):

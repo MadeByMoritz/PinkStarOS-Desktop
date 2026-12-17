@@ -145,9 +145,6 @@ Alles in `packaging/themes/`, Zielpfade in `install.list`:
   Werte für Programme ohne dconf. Eigene Werte gehören nach
   `~/.config/gtk-{3,4}.0/settings.ini`.
 - `Kvantum/kvantum.kvconfig` (`/etc/xdg/Kvantum/`): wählt das Theme.
-- `60-pinkstaros-theme.conf` (`/usr/lib/environment.d/`):
-  `QT_QPA_PLATFORMTHEME=gtk3`, `QT_STYLE_OVERRIDE=kvantum`,
-  `XCURSOR_THEME`, `XCURSOR_SIZE`.
 - `user-gtk-4.0.css` (`/usr/share/pinkstaros/`): Vorlage für
   `~/.config/gtk-4.0/gtk.css` (libadwaita).
 - `index.theme` des Themes nennt GTK-, Symbol- und Zeigerthema.
@@ -160,9 +157,12 @@ nennen wie die Tokens und dass `install.list` jede Datei aufführt.
 1. Beim Sitzungsstart `/usr/share/pinkstaros/user-gtk-4.0.css` nach
    `~/.config/gtk-4.0/gtk.css` kopieren, aber nur, wenn dort noch keine
    Datei liegt (nie überschreiben).
-2. `environment.d` gilt für systemd-Benutzerdienste; Programme, die die
-   Sitzung oder der Compositor selbst startet (`--spawn`, Tastenkürzel),
-   brauchen dieselben Variablen in ihrer Umgebung.
+2. `QT_QPA_PLATFORMTHEME=gtk3`, `QT_STYLE_OVERRIDE=kvantum`, `XCURSOR_THEME`
+   und `XCURSOR_SIZE` setzt `orbit-session` (`env.rs`), reicht sie an den
+   systemd-Benutzer-Manager und D-Bus weiter und nimmt sie beim Abmelden aus
+   dem Benutzer-Manager zurück. In `/usr/lib/environment.d` stehen sie nicht,
+   sonst bekämen auch GNOME und KDE sie. D-Bus kann Variablen nur setzen,
+   nicht löschen: Läuft der Sitzungsbus weiter, behält er sie.
 3. XWayland-Programme lesen GTK-Einstellungen über XSETTINGS (Manager-
    Selektion `_XSETTINGS_S0` auf dem XWayland-Bildschirm). Ohne
    XSETTINGS-Dienst fallen sie auf `settings.ini` zurück, was mit den

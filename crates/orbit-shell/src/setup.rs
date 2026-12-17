@@ -6,6 +6,7 @@ use orbit_xdg::{AppIndex, BaseDirs, DesktopEntry, Env, RecentApps};
 
 use crate::backend::Backend;
 use crate::model::start::{self, StartModel};
+use crate::model::tasks::DESKTOPS;
 use crate::panel::{Panel, PanelSettings, UserInfo};
 
 /// Panel settings from `desktop.toml` and `input.toml`.
@@ -18,6 +19,7 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         clock_date: desktop.panel.clock_date,
         show_search: desktop.panel.show_search,
         show_desktops: desktop.panel.show_desktops,
+        desktops: u8::try_from(desktop.desktops.count).unwrap_or(DESKTOPS),
         task_titles: desktop.panel.task_titles,
         tray: desktop.panel.tray.clone(),
         battery_percent: desktop.panel.battery_percent,
@@ -32,6 +34,7 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         keyboard_layouts: input.keyboard.layouts.clone(),
         terminal: desktop.default_apps.terminal.clone(),
         file_manager: desktop.default_apps.file_manager.clone(),
+        search: desktop.search.clone(),
     }
 }
 

@@ -1,0 +1,32 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH ORBIT-OBEX 1 2026-12-17 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+orbit-obex \- send and take files over Bluetooth
+.SH SYNOPSIS
+.B orbit-obex receive
+.br
+.B orbit-obex send
+.I address file
+\&...
+.SH DESCRIPTION
+Uses the OBEX service of BlueZ
+.RB ( obexd ).
+.TP
+.B receive
+Part of the session. While taking files is switched on in the settings, a
+notification asks about each one; without an answer it is declined. Files go
+to the downloads folder and never replace another.
+.TP
+.B send
+Sends the files to the device with this Bluetooth address, one after the
+other, and tells about it in a notification. Ends with 1 if not all arrived.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show the usage.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH SEE ALSO
+.BR orbit-files (1) ,
+.BR orbit-session (1)

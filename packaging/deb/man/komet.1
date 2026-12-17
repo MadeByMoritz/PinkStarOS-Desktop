@@ -1,0 +1,30 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH KOMET 1 2026-12-17 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+komet \- terminal emulator of the PinkStarOS desktop
+.SH SYNOPSIS
+.B komet
+.RB [ \-\-working\-directory
+.IR PATH ]
+.RB [ \-\-title
+.IR TITLE ]
+.RB [ \-e
+.IR "COMMAND " [ ARGUMENTS " ...]]"
+.SH DESCRIPTION
+Opens a terminal window with tabs, by default with the login shell.
+.SH OPTIONS
+.TP
+.BI \-e " COMMAND ARGUMENTS ..."
+Run a command instead of the login shell. Takes everything that follows.
+.TP
+.BI \-\-working\-directory " PATH"
+Working directory of the first tab.
+.TP
+.BI \-\-title " TITLE"
+A title of the window that programs cannot change.
+.TP
+.BR \-h ", " \-\-help
+Show the usage.
+.TP
+.BR \-V ", " \-\-version
+Show the version.

@@ -10,6 +10,20 @@ auch aus einer SSH- oder tmux-Sitzung heraus.
 | `dev/shot.sh [name] [WxH] [scale]` | Headless mit Testfenstern starten und `dist/shots/<name>.png` schreiben |
 | `dev/measure.sh` | Messwerte der laufenden Dev-Instanz (RSS, Leerlauf-CPU über 30 s, Startzeit) |
 
+## Lokale Prüfung vor dem Push
+
+`dev/check.sh` führt Formatprüfung, Clippy, Workspace-Tests und
+`cargo deny` nacheinander aus. Auch nach einem Fehler laufen die übrigen
+Schritte. Der Rückgabewert ist nur dann null, wenn alle vier bestehen.
+Die benötigten Werkzeuge und Systempakete stehen in
+[ci.yml](../.github/workflows/ci.yml).
+
+Das Skript setzt ein eigenes Laufzeitverzeichnis und entfernt die
+Verbindungsvariablen der grafischen Sitzung. Es ist keine Sandbox.
+Bei wenig Arbeitsspeicher hilft `CARGO_BUILD_JOBS=4 dev/check.sh`.
+Für Release-Build und Debian-Pakete gibt es zusätzlich die
+[Prüfung im Container](../docs/PACKAGING.md).
+
 ## Seat-Zugang
 
 Der Compositor öffnet Grafikkarte und Eingabegeräte nicht selbst, sondern

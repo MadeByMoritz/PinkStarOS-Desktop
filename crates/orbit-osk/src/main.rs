@@ -239,6 +239,7 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .init();

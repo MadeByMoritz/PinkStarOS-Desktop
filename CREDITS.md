@@ -31,6 +31,9 @@ in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
 | [jpeg-decoder](https://github.com/image-rs/jpeg-decoder), [image-tiff](https://github.com/image-rs/image-tiff) | MIT OR Apache-2.0, MIT | Bildbetrachter: verkleinertes JPEG-Dekodieren, TIFF |
 | [num-bigint](https://github.com/rust-num/num-bigint), [num-integer](https://github.com/rust-num/num-integer), [num-traits](https://github.com/rust-num/num-traits) | MIT OR Apache-2.0 | Große Ganzzahlen für die exakte Arithmetik des Rechners |
 
+Die Städte und ihre Zeitzonen in `crates/orbit-timezone/data/towns.bin` stammen
+aus [GeoNames](https://www.geonames.org/) (CC BY 4.0), gekürzt auf Ort und Zone.
+
 Zur Orientierung beim Aufbau des Compositors dienten der Beispiel-Compositor
 Anvil und das Tutorial Smallvil aus dem Smithay-Repo sowie die Compositoren
 niri und cosmic-comp. Code wurde daraus nicht übernommen.

@@ -339,6 +339,7 @@ mod tests {
             auto: true,
             usb: true,
             read_only: false,
+            medium: crate::drives::Medium::Disk,
             icon_name: "drive-removable-media-usb".into(),
             drive: None,
         };

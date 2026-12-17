@@ -706,7 +706,7 @@ impl<W: WindowHandle> Desktop<W> {
     }
 }
 
-/// The nine desktops of one output.
+/// The desktops of one output, up to [`DESKTOP_COUNT`].
 #[derive(Debug, Clone)]
 pub struct Workspace<W> {
     desktops: Vec<Desktop<W>>,
@@ -715,10 +715,24 @@ pub struct Workspace<W> {
 
 impl<W> Default for Workspace<W> {
     fn default() -> Self {
+        Self::new(DESKTOP_COUNT)
+    }
+}
+
+impl<W> Workspace<W> {
+    /// With `count` desktops, at least one.
+    pub fn new(count: usize) -> Self {
         Self {
-            desktops: (0..DESKTOP_COUNT).map(|_| Desktop::default()).collect(),
+            desktops: (0..count.clamp(1, DESKTOP_COUNT))
+                .map(|_| Desktop::default())
+                .collect(),
             active: 0,
         }
+    }
+
+    /// How many desktops there are.
+    pub fn count(&self) -> usize {
+        self.desktops.len()
     }
 }
 
@@ -742,6 +756,13 @@ impl<W: WindowHandle> Workspace<W> {
 
     pub fn desktop_mut(&mut self, index: usize) -> Option<&mut Desktop<W>> {
         self.desktops.get_mut(index)
+    }
+
+    /// Desktop `index`, or the last one if there are fewer by now. For
+    /// windows that come with a number from before: they must land somewhere.
+    pub fn nearest_mut(&mut self, index: usize) -> &mut Desktop<W> {
+        let index = index.min(self.desktops.len() - 1);
+        &mut self.desktops[index]
     }
 
     pub fn desktops(&self) -> impl Iterator<Item = &Desktop<W>> {
@@ -793,6 +814,28 @@ impl<W: WindowHandle> Workspace<W> {
         true
     }
 
+    /// Have `count` desktops from now on. Windows of those that go away
+    /// come to the last one left; minimised ones stay minimised. Returns
+    /// whether anything changed.
+    pub fn set_count(&mut self, count: usize, work_area: Rect, gap: i32) -> bool {
+        let count = count.clamp(1, DESKTOP_COUNT);
+        if count == self.desktops.len() {
+            return false;
+        }
+        for from in count..self.desktops.len() {
+            for w in self.desktops[from].windows() {
+                let minimized = self.desktops[from].is_minimized(w);
+                self.move_to(w, count - 1, work_area, gap);
+                if minimized {
+                    self.desktops[count - 1].minimize(w);
+                }
+            }
+        }
+        self.desktops.resize_with(count, Desktop::default);
+        self.active = self.active.min(count - 1);
+        true
+    }
+
     /// Take all windows out, e.g. when the output disappears.
     pub fn drain(&mut self) -> Vec<(usize, W, Option<Rect>)> {
         let mut out = Vec::new();
@@ -828,6 +871,34 @@ mod tests {
 
     fn placement(d: &Desktop<u32>, w: u32) -> Option<Placement<u32>> {
         d.arrange(OUT, OUT, GAP).into_iter().find(|p| p.window == w)
+    }
+
+    #[test]
+    fn fewer_desktops_lose_no_window() {
+        let mut ws: Workspace<u32> = Workspace::new(5);
+        for (w, index) in [(1, 0), (2, 1), (3, 3), (4, 4)] {
+            if let Some(d) = ws.desktop_mut(index) {
+                d.add(w, Some(Rect::new(10, 10, 200, 100)), OUT, GAP);
+            }
+        }
+        if let Some(d) = ws.desktop_mut(4) {
+            d.minimize(4);
+        }
+        assert!(ws.switch_to(4));
+        assert!(ws.set_count(2, OUT, GAP));
+        assert_eq!((ws.count(), ws.active_index()), (2, 1));
+        assert_eq!((ws.find(1), ws.find(2)), (Some(0), Some(1)));
+        assert_eq!((ws.find(3), ws.find(4)), (Some(1), Some(1)));
+        assert!(ws.active().is_minimized(4) && !ws.active().is_minimized(3));
+        assert!(!ws.switch_to(2));
+        assert!(ws.nearest_mut(8).contains(3) && ws.nearest_mut(0).contains(1));
+        assert!(!ws.set_count(2, OUT, GAP));
+        // More again: the new ones are empty. Never none at all.
+        assert!(ws.set_count(9, OUT, GAP));
+        assert!(ws.desktops().skip(2).all(|d| d.windows().is_empty()));
+        assert!(ws.set_count(0, OUT, GAP));
+        assert_eq!((ws.count(), ws.active_index()), (1, 0));
+        assert_eq!(ws.active().windows().len(), 4);
     }
 
     #[test]

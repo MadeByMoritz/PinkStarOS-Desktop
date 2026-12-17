@@ -90,7 +90,7 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Mod+K` | Bildschirm oder Fenster auf ein Display übertragen: gespiegelt oder als zweiter Bildschirm (Google Cast, Miracast) |
 | `Strg+Shift+Esc` | Taskmanager |
 | `Mod+V` | Verlauf der Zwischenablage |
-| `Mod` allein | Startmenü: tippen sucht, `Enter` startet auch Befehle |
+| `Mod` allein | Startmenü: tippen sucht Programme, Einstellungen und Dateien, `Enter` startet auch Befehle |
 | `Strg+Alt+F1` bis `F12` | Auf eine Textkonsole wechseln (nicht umbelegbar) |
 
 ### Maus

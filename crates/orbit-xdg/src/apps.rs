@@ -287,7 +287,8 @@ impl AppIndex {
 /// Every word of the query must match at least one field. A word scores
 /// highest as the whole name, then as a prefix of the name, a prefix of any
 /// word in name, generic name or keywords, a substring, and finally as a
-/// fuzzy match (letters in order, or one typo). The name weighs more than
+/// fuzzy match (one typo, or, in the name only, letters in order: in a
+/// sentence nearly any letters are). The name weighs more than
 /// generic name and keywords, those more than the command and comment.
 /// Recently used entries get a small bonus that never lifts a weak match over
 /// a clearly better one.
@@ -352,7 +353,12 @@ impl SearchFields {
     fn score(&self, word: &str) -> Option<u32> {
         self.weighted
             .iter()
-            .filter_map(|(text, weight)| match_quality(text, word).map(|q| q * weight))
+            .enumerate()
+            .filter_map(|(i, (text, weight))| {
+                let scattered = || (i == 0 && is_subsequence(text, word)).then_some(10);
+                let quality = match_quality(text, word).or_else(scattered)?;
+                Some(quality * weight)
+            })
             .max()
     }
 }
@@ -386,16 +392,14 @@ fn match_quality(text: &str, word: &str) -> Option<u32> {
     if text.contains(word) {
         return Some(40);
     }
-    if best.is_some() {
-        return best;
-    }
-    if word.chars().count() >= 2 && is_subsequence(text, word) {
-        return Some(10);
-    }
-    None
+    best
 }
 
+/// Whether the letters of a word of at least two are in the text in order.
 fn is_subsequence(text: &str, word: &str) -> bool {
+    if word.chars().nth(1).is_none() {
+        return false;
+    }
     let mut it = text.chars();
     word.chars().all(|c| it.any(|t| t == c))
 }
@@ -748,6 +752,23 @@ mod tests {
         let tmp2 = index.visible();
         let ranked = search_entries(tmp2, "f", None);
         assert_eq!(ranked[0].name, "Files");
+    }
+
+    #[test]
+    fn scattered_letters_count_in_names_only() {
+        let tmp = tempfile::tempdir().unwrap();
+        write(
+            tmp.path(),
+            "s.desktop",
+            &app(
+                "Einstellungen",
+                "Comment=Aussehen, Geräte, Netzwerk und Konten\n",
+            ),
+        );
+        let index = AppIndex::load_from_dirs(vec![tmp.path().to_path_buf()], None, Env::default());
+        assert!(index.search("sekunden", None).is_empty());
+        assert_eq!(index.search("netzwerk", None).len(), 1);
+        assert_eq!(index.search("estg", None).len(), 1);
     }
 
     #[test]

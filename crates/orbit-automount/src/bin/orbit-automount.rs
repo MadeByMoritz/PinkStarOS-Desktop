@@ -2,19 +2,20 @@
 //! `orbit-automount`: a part of the session. Plugged in means usable:
 //! drives are mounted at once, a notification opens or ejects them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
+use orbit_automount::bolt;
 use orbit_automount::links::link_to;
-use orbit_automount::notify::{Note, Notifier};
 use orbit_automount::phones::{self, PhoneEvent, Phones};
-use orbit_automount::plug::Plugged;
-use orbit_files::drives::{format_size, is_read_only, Drives, DrivesError, Volume};
+use orbit_automount::plug::{wish, Plugged};
+use orbit_files::drives::{format_size, is_read_only, Drives, DrivesError, Medium, Volume};
 use orbit_i18n::tr;
-use orbit_settings::{language, DesktopSettings, Store};
+use orbit_notes::{Note, Notifier};
+use orbit_settings::{language, DesktopSettings, PlugAction, Store};
 use orbit_xdg::{launch_entry, AppIndex, BaseDirs, LaunchOptions, MimeApps, MimeDb};
 use tracing_subscriber::EnvFilter;
 
@@ -22,11 +23,19 @@ use tracing_subscriber::EnvFilter;
 const SETTLE: Duration = Duration::from_millis(150);
 /// The links in `/` are made by another program right after mounting.
 const LINK_WAIT: Duration = Duration::from_millis(600);
+/// The service may still let a Thunderbolt device through by itself.
+const BOLT_WAIT: Duration = Duration::from_secs(1);
+/// Ejecting that takes longer is still writing, and the user must know.
+const EJECT_QUIET: Duration = Duration::from_millis(700);
 
 enum Message {
     Drives,
     Action(u32, String),
     Phone(PhoneEvent),
+    /// Something about Thunderbolt changed.
+    Bolt,
+    /// And it had time to settle.
+    BoltSettled,
 }
 
 struct Automount {
@@ -36,9 +45,14 @@ struct Automount {
     store: Store,
     base: BaseDirs,
     plugged: Plugged,
+    /// The drives of the login were looked at.
+    looked: bool,
     /// What the notifications on screen are about.
     notes: HashMap<u32, (Volume, PathBuf)>,
     phones: Phones,
+    /// Thunderbolt devices somebody was asked about, by notification.
+    bolts: HashMap<u32, bolt::Device>,
+    bolt_pending: bool,
     tell: Sender<Message>,
 }
 
@@ -64,16 +78,31 @@ impl Automount {
             .into_iter()
             .cloned()
             .collect();
-        let wanted = self.store.load::<DesktopSettings>().value.drives.automount;
-        if wanted {
-            for v in arrived {
-                self.mount(v);
+        let at_login = !std::mem::replace(&mut self.looked, true);
+        let settings = self.store.load::<DesktopSettings>().value.drives;
+        // A drive with several partitions opens one window, not many.
+        let mut opened = HashSet::new();
+        for v in arrived {
+            let drive = v.drive.clone().unwrap_or_else(|| v.object_path.clone());
+            match wish(&settings, v.medium, at_login) {
+                PlugAction::Ignore => {}
+                PlugAction::Ask => {
+                    self.mount(v, false);
+                }
+                PlugAction::Open => {
+                    let first = !opened.contains(&drive);
+                    if self.mount(v, first) && first {
+                        opened.insert(drive);
+                    }
+                }
             }
         }
         Ok(())
     }
 
-    fn mount(&mut self, v: Volume) {
+    /// Mounts a volume and shows its files, or a notification that offers
+    /// to. Returns whether it is mounted.
+    fn mount(&mut self, v: Volume, open: bool) -> bool {
         language::apply(&self.store);
         let at = match self.drives.mount(&v) {
             Ok(at) => at,
@@ -85,9 +114,13 @@ impl Automount {
                     body: &reason(&v, &e),
                     actions: &[],
                 });
-                return;
+                return false;
             }
         };
+        if open {
+            self.open(&at);
+            return true;
+        }
         let deadline = std::time::Instant::now() + LINK_WAIT;
         let mut link = link_to(Path::new("/"), &at);
         while link.is_none() && v.usb && std::time::Instant::now() < deadline {
@@ -120,20 +153,26 @@ impl Automount {
             ],
         });
         self.notes.insert(id, (v, at));
+        true
     }
 
     fn phone(&mut self, event: PhoneEvent) {
         match event {
             PhoneEvent::Look => {
-                let wanted = self.store.load::<DesktopSettings>().value.drives.automount;
-                if wanted {
+                let settings = self.store.load::<DesktopSettings>().value.drives;
+                if wish(&settings, Medium::Phone, false) != PlugAction::Ignore {
                     let tell = self.tell.clone();
                     self.phones.look(move |e| {
                         let _ = tell.send(Message::Phone(e));
                     });
                 }
             }
-            PhoneEvent::Ready(folder) => {
+            PhoneEvent::Ready { folder, at_login } => {
+                let settings = self.store.load::<DesktopSettings>().value.drives;
+                if wish(&settings, Medium::Phone, at_login) == PlugAction::Open {
+                    self.open(&folder);
+                    return;
+                }
                 language::apply(&self.store);
                 let Some(v) = orbit_files::phones::list()
                     .into_iter()
@@ -156,7 +195,97 @@ impl Automount {
         }
     }
 
+    fn bolt_changed(&mut self) {
+        if std::mem::replace(&mut self.bolt_pending, true) {
+            return;
+        }
+        let tell = self.tell.clone();
+        let spawned = std::thread::Builder::new()
+            .name("automount-bolt".into())
+            .spawn(move || {
+                std::thread::sleep(BOLT_WAIT);
+                let _ = tell.send(Message::BoltSettled);
+            });
+        if let Err(e) = spawned {
+            self.bolt_pending = false;
+            tracing::warn!("Thunderbolt is not followed: {e}");
+        }
+    }
+
+    /// Asks about devices that wait for a permission. Without one a dock
+    /// just stays dead, and nobody knows why.
+    fn look_at_bolt(&mut self) {
+        self.bolt_pending = false;
+        let Some(notifier) = &self.notifier else {
+            return;
+        };
+        let now = bolt::load();
+        self.bolts.retain(|id, d| {
+            let there = now.devices.iter().any(|n| n.uid == d.uid && n.waits());
+            if !there {
+                notifier.close(*id);
+            }
+            there
+        });
+        for d in now.devices.iter().filter(|d| d.waits()) {
+            if self.bolts.values().any(|known| known.uid == d.uid) {
+                continue;
+            }
+            language::apply(&self.store);
+            let body = if now.guarded {
+                tr("Das Gerät ist an Thunderbolt angesteckt und noch nicht verbunden.")
+            } else {
+                tr("Ein Gerät an Thunderbolt kann den ganzen Arbeitsspeicher lesen. Nur erlauben, wenn es deines ist.")
+            };
+            let id = notifier.ask(&Note {
+                icon: "security-medium",
+                title: &tr!("„{name}“ verbinden?", name = d.name),
+                body,
+                actions: &[
+                    ("always", tr("Immer erlauben")),
+                    ("once", tr("Nur dieses Mal")),
+                ],
+            });
+            self.bolts.insert(id, d.clone());
+        }
+    }
+
+    /// Allows a device. The question for the password takes as long as it
+    /// takes, so on a thread of its own.
+    fn allow_bolt(&self, d: bolt::Device, keep: bool) {
+        let Some(notifier) = self.notifier.clone() else {
+            return;
+        };
+        let spawned = std::thread::Builder::new()
+            .name("automount-allow".into())
+            .spawn(move || {
+                let Err(e) = bolt::allow(&d.uid, keep) else {
+                    return;
+                };
+                tracing::warn!("bolt: {e}");
+                notifier.show(&Note {
+                    icon: "dialog-warning",
+                    title: &tr!("„{name}“ ist nicht verbunden", name = d.name),
+                    body: tr(
+                        "Erlauben lässt es sich auch in den Einstellungen unter Gerätesicherheit.",
+                    ),
+                    actions: &[],
+                });
+            });
+        if let Err(e) = spawned {
+            tracing::warn!("the device is not allowed: {e}");
+        }
+    }
+
     fn action(&mut self, id: u32, key: &str) {
+        if let Some(d) = self.bolts.get(&id).cloned() {
+            match key {
+                "always" => self.allow_bolt(d, true),
+                "once" => self.allow_bolt(d, false),
+                _ => {}
+            }
+            return;
+        }
         let Some((v, at)) = self.notes.get(&id).cloned() else {
             return;
         };
@@ -166,7 +295,7 @@ impl Automount {
             return;
         }
         self.notes.remove(&id);
-        let (icon, title, body) = match self.drives.eject(&v) {
+        let (icon, title, body) = match self.eject(&v) {
             Ok(()) => (
                 "media-eject",
                 tr!("„{name}“ kann abgezogen werden", name = v.name),
@@ -189,6 +318,34 @@ impl Automount {
             body: &body,
             actions: &[],
         });
+    }
+
+    /// Ejects and says so while data is still being written.
+    fn eject(&self, v: &Volume) -> Result<(), DrivesError> {
+        let (tx, rx) = mpsc::channel();
+        let (drives, volume) = (self.drives.clone(), v.clone());
+        std::thread::Builder::new()
+            .name("automount-eject".into())
+            .spawn(move || {
+                let _ = tx.send(drives.eject(&volume));
+            })
+            .map_err(|e| DrivesError::Failed(e.to_string()))?;
+        let ended = |_| DrivesError::Failed("ejecting ended without a result".into());
+        match rx.recv_timeout(EJECT_QUIET) {
+            Err(RecvTimeoutError::Timeout) => {}
+            done => return done.map_err(|_| ended(mpsc::RecvError))?,
+        }
+        let id = self.show(&Note {
+            icon: "dialog-warning",
+            title: &tr!("„{name}“ noch nicht abziehen", name = v.name),
+            body: tr("Es werden noch Daten geschrieben."),
+            actions: &[],
+        });
+        let done = rx.recv().map_err(ended)?;
+        if let Some(n) = &self.notifier {
+            n.close(id);
+        }
+        done
     }
 
     /// In the file manager the user chose.
@@ -254,6 +411,10 @@ fn run() -> Result<(), String> {
     if let Err(e) = phones::watch(look) {
         tracing::warn!("phones are found at login only: {e}");
     }
+    let bolts = tx.clone();
+    if let Err(e) = bolt::watch(move || bolts.send(Message::Bolt).is_ok()) {
+        tracing::info!("Thunderbolt is not watched: {e}");
+    }
     let tell = tx.clone();
     let events = drives.watch().map_err(|e| e.to_string())?;
     std::thread::Builder::new()
@@ -270,10 +431,15 @@ fn run() -> Result<(), String> {
         store,
         base,
         plugged: Plugged::default(),
+        looked: false,
         notes: HashMap::new(),
         phones: Phones::default(),
+        bolts: HashMap::new(),
+        bolt_pending: false,
         tell,
     };
+    // One that was there before the session.
+    me.bolt_changed();
     me.look().map_err(|e| e.to_string())?;
     follow(&mut me, &rx)
 }
@@ -290,6 +456,8 @@ fn follow(me: &mut Automount, rx: &Receiver<Message>) -> Result<(), String> {
             Ok(Message::Drives) => changed = true,
             Ok(Message::Action(id, key)) => me.action(id, &key),
             Ok(Message::Phone(event)) => me.phone(event),
+            Ok(Message::Bolt) => me.bolt_changed(),
+            Ok(Message::BoltSettled) => me.look_at_bolt(),
             Err(RecvTimeoutError::Timeout) => {
                 changed = false;
                 me.look().map_err(|e| e.to_string())?;
@@ -300,6 +468,7 @@ fn follow(me: &mut Automount, rx: &Receiver<Message>) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("ORBIT_LOG").unwrap_or_else(|_| EnvFilter::new("info")),

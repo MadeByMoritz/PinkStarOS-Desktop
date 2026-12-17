@@ -444,7 +444,4 @@ Die Seite „Anzeige“ schreibt Modus, Skalierung, Lage, Ein/Aus und Spiegeln
 nach `[[output]]`, drei Sekunden später vergleicht sie die Bildschirme mit
 dem Wunsch und nimmt ihn zurück, wenn einer ihn nicht angenommen hat.
 
-Grenzen: Hauptbildschirm und Drehung stellt der Compositor nicht bereit.
-Beschleunigungsprofil und Linkshänder-Modus fehlen in
-`input.toml`, der erste Wochentag fehlt im Kalender des Kits und in der
-Leiste; diese Schalter gibt es deshalb nicht.
+Was noch fehlt, steht in [SETTINGS-PARITY.md](SETTINGS-PARITY.md).

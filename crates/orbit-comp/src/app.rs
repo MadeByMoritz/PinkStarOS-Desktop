@@ -112,7 +112,7 @@ fn parse_args() -> Result<Option<Args>, String> {
                 args.idle_minute = Duration::from_millis(ms);
             }
             "-h" | "--help" => {
-                println!("{USAGE}");
+                orbit_cli::say(USAGE);
                 return Ok(None);
             }
             other => return Err(format!("unknown option '{other}'\n\n{USAGE}")),
@@ -287,6 +287,7 @@ fn run(mut args: Args, start: Instant) -> Result<(), String> {
         }
     }
 
+    comp.follow_rotation();
     comp.follow_touchpad();
     comp.follow_night();
     comp.follow_access(&orbit_settings::access::Access::default());

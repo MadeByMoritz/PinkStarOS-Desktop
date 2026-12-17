@@ -219,6 +219,7 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
         terminal,
     );
     let cast = backend.cast_listener();
+    let found = backend.found_listener();
     let mut panel = start.panel(Box::new(backend), &start.base);
     panel.set_user_source(Box::new(orbit_shell::user::current_user));
     let store = Store::from_base(&start.base);
@@ -270,6 +271,9 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
     let s = Rc::clone(&st);
     let casts = rt.channel(move |rt, e| with(rt, &s, |p, h| p.cast_event(h, e)))?;
     cast.set(move |e| casts.send(e));
+    let s = Rc::clone(&st);
+    let finds = rt.channel(move |rt, f| with(rt, &s, |p, h| p.found(h, f)))?;
+    found.set(move |f| finds.send(f));
     live::follow_notifyd(bridge, move |summary| notes.send(summary));
     match store.watch() {
         Ok(watcher) => {
@@ -328,6 +332,7 @@ fn follow_environment(rt: &mut Runtime, st: &Shared, store: &Store, proxy: Optio
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     live::init_logging();
     orbit_i18n::add_catalog(orbit_shell::CATALOG_EN);
     let start = Startup::load();

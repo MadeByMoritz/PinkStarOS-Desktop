@@ -16,6 +16,7 @@ pub mod clock;
 pub mod compositor;
 pub mod demo;
 pub mod dns;
+pub mod finger;
 pub mod hostname;
 pub mod locale;
 pub mod logind;
@@ -24,6 +25,8 @@ pub mod password;
 mod pick;
 pub mod print;
 pub mod privacy;
+pub mod security;
+pub mod share;
 pub mod storage;
 pub mod thumbs;
 pub mod tone;
@@ -367,6 +370,14 @@ impl Backend {
         self.apps
             .get_or_insert_with(|| Apps::load(files))
             .set(kind, id, files)
+    }
+
+    /// Open files of type `mime` with `id`.
+    pub fn set_type_app(&mut self, mime: &str, id: &str) -> Result<(), String> {
+        let files = &self.files;
+        self.apps
+            .get_or_insert_with(|| Apps::load(files))
+            .set_type(mime, id, files)
     }
 
     pub fn layouts(&mut self) -> Rc<[Layout]> {
@@ -1040,6 +1051,9 @@ pub enum Job {
     Net(nm::Order),
     Print(print::Order),
     Privacy(privacy::Order),
+    Finger(finger::Order),
+    Security(security::Order),
+    Share(share::Order),
     Storage(storage::Order),
     /// A tone from one loudspeaker.
     Tone(tone::Speaker),
@@ -1084,6 +1098,11 @@ pub enum Done {
     Net(Result<nm::Answer, String>),
     Print(Result<print::Answer, String>),
     Privacy(Result<privacy::Privacy, String>),
+    Finger(finger::Answer),
+    /// How it went, and how things are now.
+    Security(Result<(), String>, security::Security),
+    /// How it went, and what is shared now.
+    Share(Result<(), String>, share::Sharing),
     Storage(storage::Answer),
     Tone(Result<(), String>),
     /// Loudness of the microphone from 0 to 1.
@@ -1150,6 +1169,10 @@ impl Runner {
             Job::LoadDns => emit(Done::Dns(dns::load())),
             Job::SetDns(_) if self.demo => emit(Done::DnsSet(Ok(()))),
             Job::SetDns(dns) => emit(Done::DnsSet(dns::set(&dns))),
+            Job::PickFile(Pick::SearchFolder) => emit(Done::Picked(
+                Pick::SearchFolder,
+                pick::folder(tr("Ordner auswählen")),
+            )),
             Job::PickFile(pick) => {
                 let (title, filter, patterns): (_, _, &[&str]) = match pick {
                     Pick::Certificate => (
@@ -1167,6 +1190,7 @@ impl Runner {
                         tr("Farbprofile"),
                         &["*.icc", "*.icm"],
                     ),
+                    Pick::SearchFolder => return,
                 };
                 emit(Done::Picked(pick, pick::file(title, filter, patterns)));
             }
@@ -1208,6 +1232,24 @@ impl Runner {
             Job::Print(order) => print::run(order, &mut |a| emit(Done::Print(a))),
             Job::Privacy(_) if self.demo => emit(Done::Privacy(Ok(demo::privacy()))),
             Job::Privacy(order) => emit(Done::Privacy(privacy::run(order))),
+            Job::Finger(order) if self.demo => emit(Done::Finger(demo::finger(order))),
+            Job::Finger(order) => {
+                if let Some(later) = self.later.clone() {
+                    finger::run(order, move |a| (later.0)(Done::Finger(a)));
+                }
+            }
+            Job::Security(_) if self.demo => emit(Done::Security(Ok(()), demo::security())),
+            Job::Security(order) => {
+                let later = self.later.clone();
+                let later = later.map(|l| move |state| (l.0)(Done::Security(Ok(()), state)));
+                let (result, state) = security::run(order, later);
+                emit(Done::Security(result, state));
+            }
+            Job::Share(_) if self.demo => emit(Done::Share(Ok(()), demo::sharing())),
+            Job::Share(order) => {
+                let (result, state) = share::run(order, &accounts::from_passwd().login);
+                emit(Done::Share(result, state));
+            }
             Job::Storage(order) if self.demo => emit(Done::Storage(demo::storage(&order))),
             Job::Storage(order) => {
                 if let Some(later) = self.later.clone() {

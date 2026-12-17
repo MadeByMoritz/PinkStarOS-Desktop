@@ -1,0 +1,25 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH ORBIT-TIMEZONE 1 2026-12-17 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+orbit-timezone \- set the time zone to where the computer is
+.SH SYNOPSIS
+.B orbit-timezone
+.SH DESCRIPTION
+Part of the session. Does nothing until the automatic time zone is switched
+on in the settings. Then it asks GeoClue for the place at login, after
+sleeping and once an hour, and changes the time zone when clocks show
+something else there. The zone is that of the nearest town with more than
+15\~000 people; close to a border it can be the one next door.
+.PP
+GeoClue may send the wireless networks around to a service on the internet to
+find the place. This program itself talks to nobody else.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show the usage.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH SEE ALSO
+.BR orbit-settings (1) ,
+.BR geoclue (5)

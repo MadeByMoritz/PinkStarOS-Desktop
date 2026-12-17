@@ -346,3 +346,7 @@ Options:
 "Eigenschaften von „{name}“" = "Properties of “{name}”"
 "Eigenschaften von {objekte}" = "Properties of {objekte}"
 "Dateien" = "Files"
+"Per &Bluetooth senden" = "Send by &Bluetooth"
+"Die Dateien konnten nicht gesendet werden." = "The files could not be sent."
+"Für Dateien der Art {typ} fehlt ein Programm." = "There is no program for files of type {typ}."
+"Telefon" = "Phone"

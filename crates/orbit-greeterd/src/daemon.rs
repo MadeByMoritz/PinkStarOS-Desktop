@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 use std::io::Write;
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -122,6 +122,9 @@ pub fn run(opts: Options) -> i32 {
         let Ok(ev) = rx.recv() else {
             return 1;
         };
+        if matches!(ev, Ev::Accepted(_)) {
+            pending.extend(exec.take_gone().into_iter().map(Input::Disconnected));
+        }
         if let Some(input) = exec.translate(ev) {
             pending.push(input);
         }
@@ -178,7 +181,36 @@ fn user_entry(name: &str, display: &str, icon: Option<String>) -> UserEntry {
     }
 }
 
+/// The other end of the connection is closed.
+fn hung_up(stream: &UnixStream) -> bool {
+    let mut fd = libc::pollfd {
+        fd: stream.as_raw_fd(),
+        events: 0,
+        revents: 0,
+    };
+    // SAFETY: one valid pollfd; does not wait.
+    let ready = unsafe { libc::poll(&mut fd, 1, 0) };
+    ready > 0 && fd.revents & (libc::POLLHUP | libc::POLLERR) != 0
+}
+
 impl Executor {
+    /// Forget connections that have ended although their reader has not said
+    /// so yet. Listener and readers run on threads of their own: without
+    /// this, a front end that starts right after another one ended could be
+    /// turned away because of it.
+    fn take_gone(&mut self) -> Vec<ConnId> {
+        let gone: Vec<ConnId> = self
+            .clients
+            .iter()
+            .filter(|(_, stream)| hung_up(stream))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in &gone {
+            self.clients.remove(id);
+        }
+        gone
+    }
+
     fn translate(&mut self, ev: Ev) -> Option<Input> {
         match ev {
             Ev::Accepted(stream) => {
@@ -204,6 +236,8 @@ impl Executor {
                 tracing::info!(conn = id, "greeter connected");
                 Some(Input::Connected(id))
             }
+            // The last words of a connection that is already forgotten.
+            Ev::Request(id, _) if !self.clients.contains_key(&id) => None,
             Ev::Request(id, Ok(req)) => self.client_input(id, req).map(|ci| Input::Client(id, ci)),
             Ev::Request(id, Err(e)) => {
                 tracing::warn!(conn = id, error = %e, "invalid request, closing connection");
@@ -530,5 +564,22 @@ fn read_client(id: ConnId, stream: UnixStream, tx: Sender<Ev>) {
                 return;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_closed_connection_is_noticed_at_once() {
+        let (ours, theirs) = UnixStream::pair().unwrap_or_else(|e| panic!("{e}"));
+        assert!(!hung_up(&ours));
+        // Something unread does not hide the end.
+        let mut writer = &theirs;
+        writer.write_all(b"x").unwrap_or_else(|e| panic!("{e}"));
+        assert!(!hung_up(&ours));
+        drop(theirs);
+        assert!(hung_up(&ours));
     }
 }

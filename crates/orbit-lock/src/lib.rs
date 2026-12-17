@@ -13,6 +13,7 @@
 
 pub mod avatar;
 pub mod clock;
+pub mod finger;
 pub mod flow;
 pub mod greeter;
 pub mod lockauth;

@@ -1,0 +1,26 @@
+[package]
+name = "orbit-obex"
+description = "Files over Bluetooth for the PinkStarOS desktop: sends them and asks before it takes any"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-cli = { path = "../orbit-cli" }
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-notes = { path = "../orbit-notes" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-xdg = { path = "../orbit-xdg" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy", "service"] }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-# requires: bin:orbit-settings bin:orbit-admin
+# requires: bin:orbit-settings bin:orbit-admin bin:orbit-timezone path:packaging/timezone
 # optional: packaging/settings/*.desktop usr/share/applications/
 Package: orbit-settings
 Architecture: any
@@ -6,6 +6,10 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  pkexec,
+Suggests:
+ geoclue-2.0,
+ openssh-server,
+ samba,
 Conflicts:
  pinkstaros-settings,
 Replaces:

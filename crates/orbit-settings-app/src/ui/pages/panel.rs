@@ -4,9 +4,9 @@
 //! it runs, so the real panel at the edge of the screen is the preview.
 
 use orbit_i18n::tr;
-use orbit_kit::widgets::{ComboBox, Switch};
+use orbit_kit::widgets::{ComboBox, SpinBox, Switch};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
-use orbit_settings::{DesktopSettings, Panel as PanelSettings, PanelPosition};
+use orbit_settings::{DesktopSettings, Desktops, Panel as PanelSettings, PanelPosition};
 
 use super::{Ctx, Page};
 use crate::ui::form::Builder;
@@ -82,7 +82,7 @@ impl Option_ {
                 "Das Feld neben dem Startknopf; ohne es sucht das Startmenü weiterhin beim Tippen.",
             )),
             Option_::Desktops => Some(tr(
-                "Die neun Felder rechts vom Startknopf. Super+1 bis Super+9 wechseln auch ohne sie.",
+                "Die Felder rechts vom Startknopf. Super+1 bis Super+9 wechseln auch ohne sie.",
             )),
             Option_::Titles => Some(tr("Ohne Titel zeigt die Fensterliste nur die Symbole.")),
             Option_::Date => Some(tr("Das Datum steht unter der Uhrzeit.")),
@@ -98,17 +98,34 @@ impl Option_ {
 pub struct Panel {
     switches: Vec<(Option_, WidgetId)>,
     position: Option<WidgetId>,
+    count: Option<WidgetId>,
 }
 
 impl Page for Panel {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
-        let p = cx.load::<DesktopSettings>().panel;
+        let settings = cx.load::<DesktopSettings>();
+        let p = settings.panel;
         self.switches.clear();
         let bar = b.section(page, tr("Leiste"));
         let row = b.row(bar, "panel.position");
         let place = usize::from(p.position == PanelPosition::Top);
         let places = ComboBox::new(&[tr("Unten"), tr("Oben")]).selected(place);
         self.position = Some(b.add(row, places));
+        let desktops = b.section(page, tr("Desktops"));
+        let row = b.row(desktops, "desktops.count");
+        let (least, most) = (*Desktops::COUNTS.start(), *Desktops::COUNTS.end());
+        self.count = Some(b.add(
+            row,
+            SpinBox::new(
+                f64::from(least),
+                f64::from(most),
+                f64::from(settings.desktops.count),
+            ),
+        ));
+        b.hint(
+            row,
+            tr("Gilt für jeden Bildschirm. Fenster von wegfallenden Desktops kommen auf den letzten."),
+        );
         let clock = b.section(page, tr("Uhr"));
         for option in Option_::ALL {
             let section = match option {
@@ -137,6 +154,11 @@ impl Page for Panel {
                 PanelPosition::Bottom
             };
             cx.save::<DesktopSettings>(|d| d.panel.position = position);
+            return true;
+        }
+        if let (ActionKind::ValueChanged(v), true) = (&a.kind, Some(a.source) == self.count) {
+            let count = v.round() as u32;
+            cx.save::<DesktopSettings>(|d| d.desktops.count = count);
             return true;
         }
         let ActionKind::Toggled(on) = a.kind else {

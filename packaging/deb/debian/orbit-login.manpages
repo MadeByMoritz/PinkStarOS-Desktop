@@ -1,2 +1,3 @@
 packaging/deb/man/orbit-greeterd.8
 packaging/deb/man/orbit-greeter-cli.1
+packaging/deb/man/orbit-auth.1

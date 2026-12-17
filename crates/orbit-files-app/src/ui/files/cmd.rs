@@ -233,7 +233,33 @@ impl Files {
             }
             return;
         }
+        if let Some(address) = cmd.strip_prefix("bluetooth-send:") {
+            let files = self
+                .picked(rt, wi)
+                .into_iter()
+                .map(|p| p.path.into_os_string());
+            let sent = std::process::Command::new("orbit-obex")
+                .args(["send", address])
+                .args(files)
+                .stdin(std::process::Stdio::null())
+                .spawn();
+            match sent {
+                // It tells how it went in a notification of its own.
+                Ok(mut child) => {
+                    let _ = rt.spawn(move || child.wait(), |_, _| {});
+                }
+                Err(e) => self.message(rt, "dialog-error", text::err_bluetooth(), &e.to_string()),
+            }
+            return;
+        }
         self.command(rt, wi, cmd);
+    }
+
+    /// Asks for the Bluetooth devices, for the next context menu.
+    pub(crate) fn look_for_receivers(&self, rt: &mut Runtime) {
+        let _ = rt.spawn(orbit_obex::devices::receivers, |_, found| {
+            super::with_current(|f| f.receivers = found);
+        });
     }
 
     pub(crate) fn command(&mut self, rt: &mut Runtime, wi: usize, cmd: &str) {
@@ -658,6 +684,12 @@ impl Files {
                 folder,
                 bookmarked: picked.iter().all(|p| self.is_bookmarked(&p.path)),
                 apps,
+                // A folder cannot be pushed.
+                devices: if picked.iter().any(|p| p.dir_like) {
+                    Vec::new()
+                } else {
+                    self.receivers.clone()
+                },
             }
         } else {
             Target::Background
@@ -665,6 +697,9 @@ impl Files {
         let state = self.menu_state(rt, wi);
         let items = view_menu(&state, &target);
         self.wins[wi].ctx = Some(Ctx::View(target));
+        if !self.mock_drives {
+            self.look_for_receivers(rt);
+        }
         if let Some(app) = rt.ui(self.wins[wi].win) {
             app.open_popup(Menu::new(items), Placement::At(pos));
         }

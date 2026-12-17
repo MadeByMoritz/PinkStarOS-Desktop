@@ -210,6 +210,7 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     live::init_logging();
     orbit_i18n::add_catalog(CATALOG_EN);
     match wayland::run(setup) {

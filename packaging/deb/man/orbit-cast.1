@@ -1,0 +1,33 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH ORBIT-CAST 1 2026-12-17 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+orbit-cast \- show a screen or a window on a wireless display
+.SH SYNOPSIS
+.B orbit-cast find
+.br
+.B orbit-cast show
+.I ADDRESS
+.BI screen: NAME
+.RB | " window:\fIID\fP" " | " extend
+.RB [ \-\-name
+.IR NAME ]
+.RB [ \-\-sound ]
+.SH DESCRIPTION
+Finds wireless displays and shows a screen, a window or an additional
+desktop on one of them. The panel runs it. It reports one JSON object per
+line and ends when its standard input is closed.
+.SH OPTIONS
+.TP
+.BI \-\-name " NAME"
+Name of the display, for messages.
+.TP
+.B \-\-sound
+Send the sound as well.
+.TP
+.BR \-h ", " \-\-help
+Show the usage.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH SEE ALSO
+.BR orbit-panel (1)

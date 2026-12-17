@@ -8,6 +8,7 @@ use orbit_netd::{service, Paths};
 use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("ORBIT_LOG").unwrap_or_else(|_| EnvFilter::new("info")),
@@ -16,7 +17,7 @@ fn main() -> ExitCode {
         .with_ansi(false)
         .init();
     if std::env::args_os().len() > 1 {
-        eprintln!("usage: orbit-netd");
+        eprintln!("{}", orbit_cli::usage("orbit-netd", &[""]));
         return ExitCode::from(2);
     }
     let served = zbus::block_on(async { zbus::conn::Builder::system().build().await })

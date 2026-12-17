@@ -8,7 +8,8 @@ Orbit ist der Desktop von PinkStarOS: eigener Compositor (Smithay), eigene
 Shell, eigener Login-Manager, eigene Programme, alles in Rust mit eigenem
 Widget-Kit, Basis Debian 13. Auf dem Entwicklungs-Laptop läuft er als einziger
 Desktop; die Pakete kommen aus `dev/deb` ([PACKAGING.md](PACKAGING.md)).
-Version 1.0.0 ist am 17.12.2026 veröffentlicht.
+Version 1.0.0 ist am 17.12.2026 veröffentlicht. 1.0.1 (nur Fehlerbehebungen)
+liegt im Zweig `release/1.0.1` und ist noch nicht veröffentlicht.
 
 Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 
@@ -16,16 +17,20 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 
 | Baustein | Crates | Anmerkung |
 |---|---|---|
-| Compositor | `orbit-comp`, `orbit-ipc` | freier und gekachelter Modus, neun Desktops, XWayland, mehrere Bildschirme, Sperre, Bildschirmfotos, Eingabe für Tests (`orbitctl inject-key`, `inject-pointer`, nur headless) |
+| Compositor | `orbit-comp`, `orbit-ipc` | freier und gekachelter Modus, ein bis neun Desktops, aktive Ecken (`corners.rs`), XWayland, mehrere Bildschirme, Sperre, Bildschirmfotos, Eingabe für Tests (`orbitctl inject-key`, `inject-pointer`, nur headless) |
 | Sitzung, Anmeldung, Sperre | `orbit-session`, `orbit-greeterd`, `orbit-auth`, `orbit-lock` | [LOGIN.md](LOGIN.md) |
 | Shell | `orbit-shell` | Leiste, Startmenü, Popups, Benachrichtigungen; [SHELL.md](SHELL.md) |
 | Widget-Kit | `orbit-kit` | [KIT.md](KIT.md) |
 | Programme | `orbit-files-app`, `orbit-settings-app`, `orbit-term` (Komet), `orbit-calc`, `orbit-imageview`, `orbit-sysmon` | [APPS.md](APPS.md), [TERMINAL.md](TERMINAL.md), [SETTINGS-PARITY.md](SETTINGS-PARITY.md) |
 | Dialoge | `orbit-dialogs`, `orbit-picker`, `orbit-portal`, `orbit-polkit-agent` | Dateiauswahl, Rechteabfrage, Portal |
 | Bildschirm teilen | `orbit-portal`, `orbit-screencast` | Symbol in der Leiste nur, solange geteilt wird; Beenden dort. Das Hinweisfenster von Chromium blendet der Compositor aus (`capture.rs`, `is_sharing_notice`) |
+| Suche im Startmenü | `orbit-shell/src/find.rs`, `[search]` in `desktop.toml` | Einstellungen kommen von `orbit-settings --search`, Dateien aus einem Gang durch die Ordner (höchstens 5 s, kein Index, nichts wird gespeichert). Ordner mit `CACHEDIR.TAG` bleiben außen vor |
 | Auf ein Display übertragen | `orbit-cast`, `orbit-shell/src/cast.rs` | Mod+K. Solange der Desktop zu sehen ist, zeigt er ein neutrales Hintergrundbild (`[background] neutral_on_display`). Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Gespiegelt, einzelnes Fenster oder zweiter Bildschirm (`virt.rs` im Compositor, lebt so lange wie die IPC-Verbindung). Miracast über das Netz (MS-MICE: Windows-PCs, viele Beamer): `mice.rs` klopft an, `wfd.rs` spricht RTSP, H.264 und AAC als MPEG-TS. Ohne gemeinsames Netz über Wi-Fi Direct: `direct.rs`, nur mit NetworkManager, nur gegen einen Nachbau geprüft. Ohne Fernseher: `cargo run -p orbit-cast --example display` und `--example miracast_display` |
 | Laufwerke | `orbit-automount` | Einbinden beim Einstecken, `/usb1`, `/usb2` … über `orbit-usb-links`. NTFS, exFAT, FAT, HFS+, APFS (nur lesen), Linux-Formate. Ohne Stick: `modprobe dummy_hcd; modprobe g_mass_storage file=abbild.img removable=1` |
 | Handys | `orbit-mtp`, `orbit-automount/src/phones.rs`, `orbit-files/src/phones.rs` | Android per USB (MTP) als Ordner über FUSE; Seitenleiste und Auswerfen wie Laufwerke. Ohne Handy: `umtp-responder` an `dummy_hcd` |
+| Zeitzone nach Standort | `orbit-timezone` | Ab Werk aus. Fragt GeoClue beim Anmelden, nach dem Ruhezustand und stündlich; es gilt die Zone der nächsten Stadt aus GeoNames (`data/towns.bin`, neu packen mit `xtask-assets towns`). Umgestellt wird nur, wenn die Uhr dort anders geht |
+| Thunderbolt | `orbit-automount/src/bolt.rs` | `orbit-automount` fragt bei neuen Geräten, ob sie verbunden werden sollen; verwaltet werden sie unter Einstellungen > Gerätesicherheit. Von selbst erlaubt Orbit nichts |
+| Dateien über Bluetooth | `orbit-obex`, `orbit-notes` | Senden im Dateimanager (Rechtsklick, nur gekoppelte Geräte, die Dateien annehmen). Empfangen ist aus, Schalter unter Einstellungen > Bluetooth; jede Datei wird einzeln gefragt, ohne Antwort nach 50 s abgelehnt, und landet unter sicherem Namen in den Downloads. Braucht `bluez-obexd` |
 | Touchpad | `orbit-touchpad`, `orbit-comp/src/{rim,swipe}.rs` | Scrollen im Kreis am Rand (Dienst `orbit-touchpadd`, gestartet über seinen Socket, liest nur mit), Wischen mit drei Fingern (vier erkennt nicht jedes Touchpad). Alles Übrige macht libinput (`backend/devices.rs`) |
 | Netz | `orbit-system`, `orbit-netd` | NetworkManager, iwd, ConnMan oder `orbit-netd` für das, was der Debian-Installer einrichtet. Firmen- und Schulnetze (802.1X) mit eigener CA. DNS über systemd-resolved |
 | Farben und HDR | `orbit-comp/src/colour` | HDR10 (PQ, BT.2020) und ICC-Profile je Bildschirm, `wp_color_management_v1` für Programme |
@@ -44,6 +49,14 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 - Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
 - Scrollen im Kreis an einem runden Touchpad, japanische Tastatur
 - HFS+ an einem echten Datenträger
+- Fingerabdruck (Erfassen gegen einen nachgebauten `fprintd`, Entsperren gegen
+  einen nachgebauten Sensor geprüft, `pam_fprintd` selbst nie)
+- Zeitzone nach Standort (gegen einen nachgebauten GeoClue geprüft), die
+  Freigaben für GeoClue und polkit in `packaging/timezone`
+- Thunderbolt-Geräte (gegen einen nachgebauten `bolt` geprüft), Secure Boot
+  eingeschaltet
+- Dateien über Bluetooth (gegen einen nachgebauten obexd geprüft, nie mit
+  einem echten Gerät)
 - Schulnetz mit 802.1X (gegen hostapd geprüft, nicht gegen die Schule)
 - HDR und Farbprofile an einem echten Bildschirm (auf der Grafikkarte ohne
   Bildschirm geprüft), echtes Android-Handy (gegen `umtp-responder` geprüft)
@@ -63,13 +76,9 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
 
 ## Bekannte Fehler
 
-- `mzed` (MoritzEdit, eigenes Repo) fängt SIGHUP und SIGTERM ab, beendet sich
-  aber nicht und läuft ohne Terminal mit voller Last weiter. Komet räumt solche
-  Programme inzwischen ab; der Fehler selbst gehört in `mzed` behoben.
-- `komet::zsh_prompt` und
-  `orbit-files::errors_are_reported_and_job_continues` schlagen auf dem
-  Laptop fehl, wenn die Tests aus einer root-Sitzung über einen
-  Nutzerwechsel laufen.
+- `mzed` bis 0.3.3 (MoritzEdit, eigenes Repo) läuft mit voller Last weiter,
+  wenn sein Terminal verschwindet. Behoben im dortigen Zweig
+  `fix/terminal-hangup`; es fehlt noch eine Veröffentlichung.
 
 ## Als Nächstes
 

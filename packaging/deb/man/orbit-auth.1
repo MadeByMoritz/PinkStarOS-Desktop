@@ -1,0 +1,28 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH ORBIT-AUTH 1 2026-12-17 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+orbit-auth \- graphical login screen of the PinkStarOS desktop
+.SH SYNOPSIS
+.B orbit-auth
+.RB [ \-\-socket
+.IR PATH ]
+.RB [ \-\-stats ]
+.SH DESCRIPTION
+Lists users and sessions and asks for the password. Started by
+.BR orbit-greeterd (8)
+as a user without rights; the daemon does the authentication.
+.SH OPTIONS
+.TP
+.BI \-\-socket " PATH"
+Socket of the daemon.
+.TP
+.B \-\-stats
+Print figures about drawing.
+.TP
+.BR \-h ", " \-\-help
+Show the usage.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH SEE ALSO
+.BR orbit-greeterd (8)

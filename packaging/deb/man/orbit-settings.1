@@ -4,7 +4,9 @@
 orbit-settings \- settings of the PinkStarOS desktop
 .SH SYNOPSIS
 .B orbit-settings
-.RI [ category ]
+.RI [ category | setting ]
+.RB [ \-\-search
+.IR text ]
 .RB [ \-\-demo ]
 .RB [ \-\-stats ]
 .RB [ \-\-quit\-after
@@ -13,8 +15,16 @@ orbit-settings \- settings of the PinkStarOS desktop
 Settings application of PinkStarOS: appearance, display, input, network,
 sound, power and users. Starts with
 .I category
-when given.
+when given, or with the page of
+.IR setting ,
+a key printed by
+.BR \-\-search .
 .SH OPTIONS
+.TP
+.BI \-\-search " text"
+Print the best matches for
+.IR text ,
+one per line with tabs between key, icon, name and page, and quit.
 .TP
 .B \-\-demo
 Show invented data instead of the system state (for screenshots).

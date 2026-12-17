@@ -87,7 +87,7 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 | `orbit-backgrounds` | `/usr/share/backgrounds/pinkstaros/*.jpg` | `path:assets/backgrounds` |
 | `orbit-fonts` | `/usr/share/fonts/truetype/pinkstaros/*.ttf`, fontconfig-Regel | `path:assets/fonts` |
 | `orbit-portal` | `/usr/libexec/orbit-portal`, `.portal`, `pinkstaros-portals.conf`, D-Bus-Aktivierung, systemd-User-Unit (aus `packaging/portal`) | `bin:orbit-portal path:packaging/portal` |
-| `orbit-theme-gtk-qt` | GTK-3-/GTK-4-/Kvantum-Themen (`xtask-assets themes`), `/etc/xdg`-Einstellungen, GSettings-Override, `environment.d` (Liste aus `packaging/themes/install.list`) | `bin:xtask-assets path:packaging/themes/install.list` |
+| `orbit-theme-gtk-qt` | GTK-3-/GTK-4-/Kvantum-Themen (`xtask-assets themes`), `/etc/xdg`-Einstellungen, GSettings-Override (Liste aus `packaging/themes/install.list`) | `bin:xtask-assets path:packaging/themes/install.list` |
 | `orbit-defaults` | DNS, Zeit, Standard-Cursor | `path:assets/cursors` |
 | `orbit-desktop` | Metapaket | immer |
 | `orbit-session` | `orbit-session`, `/usr/share/wayland-sessions/pinkstaros.desktop`, `/etc/xdg/pinkstaros/session.toml` | `bin:orbit-session path:packaging/session` |
@@ -233,36 +233,17 @@ Am 15.12.2026 (Stand `origin/main` e561210) im Container:
 | `cargo deny check` | ok |
 | `cargo test --workspace --no-fail-fast` | Stand e561210: 526 von 527 (ein zeitabhängiger Test, auch auf Ubuntu 24.04); Stand b162aa6 mit den neuen Crates: 820 von 820 |
 
-Unregelmäßig fehlschlagende Tests (kein Debian-Thema):
+Die damals unregelmäßig fehlschlagenden Tests (`power_follows_services`,
+zwei in `orbit-greeterd/tests/cli.rs`) hatten Ursachen im Programm und sind
+seit 1.0.1 behoben. Geprüft am 17.12.2026 auf dem Laptop (Debian 13):
+`tests/cli.rs` 60-mal hintereinander unter voller Last ohne Fehler, vorher
+fiel etwa jeder zwanzigste Lauf aus.
 
-- `crates/orbit-system/tests/power.rs:274` (`power_follows_services`,
-  etwa 1 von 8 Läufen): `watch_logind` in `src/power.rs` setzt
-  `session_path` und die Sitzungs-Eigenschaften in zwei getrennten
-  `state.update`-Aufrufen; der Test wartet nur auf `session_path` und liest
-  dazwischen `session_active = false`. Vorschlag: beides in einem Update
-  setzen.
-- `crates/orbit-greeterd/tests/cli.rs:263`
-  (`protocol_rules_over_the_socket`) und `:151`
-  (`cli_login_default_session_and_user_prompt`), je etwa 1 von 10 Läufen,
-  auch auf dem Host.
-
-Weitere Beobachtungen:
-
-- `cargo` warnt „unused workspace dependency `orbit-kit`“ (Workspace
-  `Cargo.toml`).
-- `xtask-assets` findet das Repo über `env!("CARGO_MANIFEST_DIR")`; cargo
-  verfolgt diesen Pfad nicht, ein in einem anderen Baum gebautes Binary
-  schreibt dorthin. `debian/rules` baut es deshalb jedes Mal neu. Besser wäre
-  ein Argument für das Repo bzw. das aktuelle Verzeichnis.
-- `orbit-greeterd --help` gibt die Kurzhilfe mit Exit-Status 2 auf stderr
-  aus; kein Programm kennt `--version`. Manpages liegen deshalb von Hand
-  geschrieben in `packaging/deb/man/`.
-- `orbit-comp --help | grep -q …` bricht mit „failed printing to stdout:
-  Broken pipe“ ab (`println!` paniert, `panic = "abort"`).
-- `packaging/themes/60-pinkstaros-theme.conf` liegt in
-  `/usr/lib/environment.d/` und gilt damit für jede systemd-Benutzersitzung
-  des Rechners, auch GNOME oder KDE (`QT_STYLE_OVERRIDE=kvantum`,
-  `XCURSOR_THEME`). Vorschlag: nur in der PinkStarOS-Sitzung setzen.
+Alle Programme und Dienste antworten auf `--help` und `--version` als erstes
+Argument auf stdout mit Status 0 (`orbit-cli`); falsche Argumente gehen auf
+stderr mit Status ungleich 0. `xtask-assets` arbeitet im Repo um das aktuelle
+Verzeichnis oder in dem von `--root`. Die Manpages in `packaging/deb/man/`
+sind von Hand geschrieben.
 
 ## Systembibliotheken in Debian 13
 

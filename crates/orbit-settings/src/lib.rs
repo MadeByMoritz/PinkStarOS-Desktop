@@ -23,25 +23,29 @@ pub mod access;
 pub mod atomic;
 pub mod background;
 pub mod color;
+pub mod corners;
 pub mod document;
 pub mod language;
 pub mod night;
 pub mod notify;
 pub mod proxy;
+pub mod search;
 pub mod sections;
 mod store;
 pub mod touchpad;
 pub mod watch;
 
 pub use color::Rgb;
+pub use corners::{Corner, Corners};
 pub use document::{Schema, Warning, WarningKind};
 pub use night::{Night, NightMode};
 pub use notify::{Notifications, Sounds};
 pub use proxy::{Proxy, ProxyMode};
+pub use search::Search;
 pub use sections::{
-    Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Drives, Idle, InputSettings,
-    Keyboard, Language, Locale, Panel, PanelPosition, Pointer, SettingsFile, ThemeChoice,
-    TouchpadScroll, WeekStart,
+    Appearance, BackgroundSettings, Bluetooth, DefaultApps, DesktopSettings, Desktops, Drives,
+    Idle, InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, PlugAction, Pointer,
+    SettingsFile, ThemeChoice, Time, TouchpadScroll, WeekStart,
 };
 pub use store::{Loaded, Store};
 pub use touchpad::{CircleScroll, ClickMethod, Gestures, Side, Touchpad, TouchpadUse};
@@ -50,3 +54,21 @@ pub use watch::{Change, Watcher};
 /// English texts; German is the source language. [`language::apply`]
 /// registers them.
 pub const CATALOG_EN: &str = include_str!("../i18n/en.toml");
+
+/// DRM connector families used for built-in displays.
+pub fn internal_panel(name: &str) -> bool {
+    ["eDP", "LVDS", "DSI"].iter().any(|p| name.starts_with(p))
+}
+
+#[cfg(test)]
+mod panel_tests {
+    #[test]
+    fn only_internal_panels_follow_the_sensor() {
+        for name in ["eDP-1", "LVDS-1", "DSI-2"] {
+            assert!(super::internal_panel(name));
+        }
+        for name in ["DP-1", "HDMI-A-1", "Virtual-1"] {
+            assert!(!super::internal_panel(name));
+        }
+    }
+}

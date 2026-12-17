@@ -459,6 +459,7 @@ fn media_key(system: &System, name: &str) -> bool {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     live::init_logging();
     orbit_i18n::add_catalog(orbit_shell::CATALOG_EN);
     match wayland::run(setup) {

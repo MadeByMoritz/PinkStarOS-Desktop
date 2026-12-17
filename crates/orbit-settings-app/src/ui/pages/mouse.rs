@@ -5,7 +5,9 @@
 use orbit_i18n::{mark, tr};
 use orbit_kit::widgets::{ComboBox, Label, LabelStyle, Slider, Switch};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
-use orbit_settings::{CircleScroll, ClickMethod, InputSettings, Side, TouchpadScroll, TouchpadUse};
+use orbit_settings::{
+    CircleScroll, ClickMethod, Corner, InputSettings, Side, TouchpadScroll, TouchpadUse,
+};
 
 use super::{min_width, Ctx, Page};
 use crate::model::shortcuts::action_label;
@@ -84,6 +86,14 @@ const GESTURES: [(&str, u32, Side); 4] = [
     ("gesture.3d", 3, Side::Down),
 ];
 
+/// Rows of the corners section.
+const CORNERS: [(&str, Corner); 4] = [
+    ("corner.tl", Corner::TopLeft),
+    ("corner.tr", Corner::TopRight),
+    ("corner.bl", Corner::BottomLeft),
+    ("corner.br", Corner::BottomRight),
+];
+
 /// Index of the offered size closest to `size`.
 pub fn cursor_index(size: u32) -> usize {
     nearest(&CURSOR_SIZES, size)
@@ -111,6 +121,10 @@ enum Control {
         fingers: u32,
         side: Side,
         /// An action from the file that is not among ours.
+        own: Option<String>,
+    },
+    Corner {
+        corner: Corner,
         own: Option<String>,
     },
 }
@@ -336,21 +350,45 @@ impl Mouse {
         let section = b.section(page, tr("Wischen mit mehreren Fingern"));
         for (key, fingers, side) in GESTURES {
             let current = settings.gestures.action(fingers, side).unwrap_or("");
-            let mut labels: Vec<String> = SWIPES.iter().map(|a| swipe_label(a)).collect();
-            let index = SWIPES.iter().position(|a| *a == current);
-            let own = index.is_none().then(|| current.to_owned());
-            if let Some(own) = &own {
-                labels.push(swipe_label(own));
-            }
-            let row = b.row(section, key);
-            let combo = ComboBox::new(&labels)
-                .selected(index.unwrap_or(SWIPES.len()))
-                .width(320.0);
-            let id = b.add(row, combo);
+            let (id, own) = action_choice(b, section, key, current);
             let control = Control::Swipe { fingers, side, own };
             self.controls.push((id, control));
         }
     }
+
+    fn build_corners(&mut self, b: &mut Builder<'_>, page: WidgetId, settings: &InputSettings) {
+        let section = b.section(page, tr("Aktive Ecken"));
+        for (key, corner) in CORNERS {
+            let current = settings.corners.action(corner).unwrap_or("");
+            let (id, own) = action_choice(b, section, key, current);
+            self.controls.push((id, Control::Corner { corner, own }));
+        }
+        b.hint(
+            section,
+            tr("Geschieht, wenn der Zeiger in die Ecke stößt. Nicht bei Vollbild und nicht, wo ein weiterer Bildschirm anschließt."),
+        );
+    }
+}
+
+/// A row that offers the actions, with `current` chosen. One from the file
+/// that is not among ours is offered too and returned.
+fn action_choice(
+    b: &mut Builder<'_>,
+    section: WidgetId,
+    key: &'static str,
+    current: &str,
+) -> (WidgetId, Option<String>) {
+    let mut labels: Vec<String> = SWIPES.iter().map(|a| swipe_label(a)).collect();
+    let index = SWIPES.iter().position(|a| *a == current);
+    let own = index.is_none().then(|| current.to_owned());
+    if let Some(own) = &own {
+        labels.push(swipe_label(own));
+    }
+    let row = b.row(section, key);
+    let combo = ComboBox::new(&labels)
+        .selected(index.unwrap_or(SWIPES.len()))
+        .width(320.0);
+    (b.add(row, combo), own)
 }
 
 impl Page for Mouse {
@@ -360,6 +398,7 @@ impl Page for Mouse {
         self.build_mouse(b, page, &settings);
         self.build_touchpad(b, page, &settings);
         self.build_gestures(b, page, &settings);
+        self.build_corners(b, page, &settings);
 
         let s = b.section(page, tr("Ausprobieren"));
         let row = b.row(s, "mouse.test");
@@ -429,6 +468,10 @@ impl Page for Mouse {
                         action.clone_into(place);
                     }
                 });
+            }
+            (Control::Corner { corner, own }, ActionKind::Selected(Some(i))) => {
+                let action = SWIPES.get(*i).copied().or(own.as_deref()).unwrap_or("");
+                cx.save::<InputSettings>(|s| action.clone_into(s.corners.action_mut(*corner)));
             }
             _ => return false,
         }

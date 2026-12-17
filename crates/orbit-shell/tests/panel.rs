@@ -12,6 +12,7 @@ use orbit_kit::event::{Event, KeyEvent, Keysym, Modifiers, MouseButton, ScrollDe
 use orbit_kit::geom::{Point, Size};
 use orbit_shell::backend::{Backend, NotifyCommand, SystemCommand};
 use orbit_shell::cast::{CastCommand, CastEvent, Display, Reason};
+use orbit_shell::find::{FileHit, Found, SettingHit, Wanted};
 use orbit_shell::headless::Headless;
 use orbit_shell::model::start::{Item, Place, Power, StartModel};
 use orbit_shell::panel::{Panel, PanelSettings, PopupKind, UserInfo};
@@ -41,6 +42,18 @@ impl Backend for Shared {
     }
     fn cast(&mut self, c: CastCommand) {
         self.0.borrow_mut().push(format!("cast: {c:?}"));
+    }
+    fn find(&mut self, w: Option<Wanted>) {
+        let mut log = self.0.borrow_mut();
+        log.retain(|l| !l.starts_with("find: "));
+        if let Some(w) = w {
+            log.push(format!("find: {} {} {:?}", w.query, w.settings, w.folders));
+        }
+    }
+    fn open(&mut self, path: &Path) {
+        self.0
+            .borrow_mut()
+            .push(format!("open: {}", path.display()));
     }
     fn launch(&mut self, e: &DesktopEntry, action: Option<&str>, targets: &[String]) {
         self.0.borrow_mut().push(format!(
@@ -275,6 +288,64 @@ fn typing_in_the_search_field_searches_and_enter_launches() {
     );
     assert_eq!(r.log.take(), ["launch: calc.desktop None []"]);
     assert!(!r.h.is_shown(SurfaceId::StartMenu));
+}
+
+#[test]
+fn files_and_settings_are_found_and_opened() {
+    let mut r = rig();
+    let home = r._dir.path().to_path_buf();
+    let found = |query: &str| Found {
+        query: query.into(),
+        settings: vec![SettingHit {
+            target: "clock.seconds".into(),
+            icon: "preferences-desktop".into(),
+            label: "Sekunden".into(),
+            page: "Leiste".into(),
+        }],
+        files: vec![FileHit {
+            path: home.join("qqx.txt"),
+            icons: vec!["text-plain".into()],
+        }],
+    };
+    let search = |r: &mut Rig, text: &str| {
+        let t = r.later();
+        r.p.open_start(&mut r.h, text, t);
+        r.h.render_all();
+    };
+    search(&mut r, "qqx");
+    let asked = format!("find: qqx true {:?}", [&home]);
+    assert_eq!(r.log.take(), [asked]);
+    // Nobody asked for this any more.
+    r.p.found(&mut r.h, found("qq"));
+    assert!(r.p.start_row(&Item::File(home.join("qqx.txt"))).is_none());
+    r.p.found(&mut r.h, found("qqx"));
+    r.h.render_all();
+    let row = r.p.start_row(&Item::File(home.join("qqx.txt")));
+    let at = r.center(SurfaceId::StartMenu, row);
+    r.click(at, MouseButton::Left);
+    assert_eq!(
+        r.log.take(),
+        [format!("open: {}", home.join("qqx.txt").display())]
+    );
+    assert!(!r.h.is_shown(SurfaceId::StartMenu));
+
+    // Enter takes the first row when the text is no command.
+    search(&mut r, "qqx");
+    r.p.found(&mut r.h, found("qqx"));
+    r.key(
+        SurfaceId::StartMenu,
+        KeyEvent::press(Keysym::RETURN, Modifiers::NONE),
+    );
+    assert_eq!(r.log.take(), ["spawn: orbit-settings clock.seconds"]);
+
+    // Switched off, nothing is looked for.
+    let mut settings = PanelSettings::default();
+    settings.search.files = false;
+    settings.search.settings = false;
+    r.p.set_settings(&mut r.h, settings);
+    r.log.take();
+    search(&mut r, "qqx");
+    assert!(r.log.take().is_empty());
 }
 
 #[test]

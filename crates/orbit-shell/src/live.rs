@@ -5,7 +5,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -20,6 +20,7 @@ use orbit_xdg::{DesktopEntry, Env, LaunchOptions};
 use crate::backend::{Backend, NotifyCommand, SystemCommand};
 use crate::bridge;
 use crate::cast::{CastCommand, CastLink, CastListener};
+use crate::find::{Finder, FoundListener, Wanted};
 use crate::model::start::Power;
 use crate::model::warn::Step;
 
@@ -134,6 +135,7 @@ pub struct LiveBackend {
     env: Env,
     terminal: Option<Vec<String>>,
     cast: CastLink,
+    finder: Finder,
 }
 
 impl LiveBackend {
@@ -150,12 +152,18 @@ impl LiveBackend {
             env,
             terminal,
             cast: CastLink::default(),
+            finder: Finder::default(),
         }
     }
 
     /// Where the reports of wireless displays go.
     pub fn cast_listener(&self) -> CastListener {
         self.cast.listener()
+    }
+
+    /// Where what is found goes.
+    pub fn found_listener(&self) -> FoundListener {
+        self.finder.listener()
     }
 
     fn request(&mut self, r: &Request) {
@@ -277,6 +285,29 @@ impl Backend for LiveBackend {
 
     fn cast(&mut self, command: CastCommand) {
         self.cast.command(command);
+    }
+
+    fn find(&mut self, wanted: Option<Wanted>) {
+        self.finder.find(wanted);
+    }
+
+    fn open(&mut self, path: &Path) {
+        let options = LaunchOptions {
+            terminal: self.terminal.clone(),
+            activation_token: None,
+        };
+        let (path, env) = (path.to_path_buf(), self.env.clone());
+        // Finding the program reads many files; the panel does not wait.
+        let spawned = std::thread::Builder::new()
+            .name("orbit-open".into())
+            .spawn(move || {
+                if let Err(e) = orbit_xdg::launch::open_path(&path, &options, &env) {
+                    tracing::warn!(error = %e, "file not opened");
+                }
+            });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "file not opened");
+        }
     }
 
     fn launch(&mut self, entry: &DesktopEntry, action: Option<&str>, targets: &[String]) {

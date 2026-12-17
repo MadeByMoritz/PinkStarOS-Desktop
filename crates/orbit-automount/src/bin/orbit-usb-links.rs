@@ -30,6 +30,7 @@ fn run() -> Result<(), DrivesError> {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("ORBIT_LOG").unwrap_or_else(|_| EnvFilter::new("info")),

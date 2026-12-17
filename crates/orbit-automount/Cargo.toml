@@ -10,11 +10,14 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+orbit-cli = { path = "../orbit-cli" }
 orbit-files = { path = "../orbit-files" }
 orbit-i18n = { path = "../orbit-i18n" }
+orbit-notes = { path = "../orbit-notes" }
 orbit-settings = { path = "../orbit-settings" }
 orbit-xdg = { path = "../orbit-xdg" }
 rustix = { workspace = true, features = ["net"] }
+serde.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }

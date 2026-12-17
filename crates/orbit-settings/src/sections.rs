@@ -21,10 +21,12 @@ use serde::{Deserialize, Serialize};
 use crate::access::{Access, ACCESS_DOCS};
 use crate::background::{Background, BACKGROUND_DOCS};
 use crate::color::Rgb;
+use crate::corners::{Corners, CORNERS_DOCS};
 use crate::document::{take_section, Schema};
 use crate::night::{Night, NIGHT_DOCS};
 use crate::notify::{Notifications, Sounds, NOTIFICATIONS_DOCS, SOUNDS_DOCS};
 use crate::proxy::{Proxy, PROXY_DOCS};
+use crate::search::{Search, SEARCH_DOCS};
 use crate::touchpad::{Gestures, Touchpad, GESTURES_DOCS, TOUCHPAD_DOCS};
 
 /// A settings file with typed sections.
@@ -343,6 +345,35 @@ const PANEL_DOCS: &[(&str, &str)] = &[
     ),
 ];
 
+/// The desktops windows are spread over, the same number on every screen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Desktops {
+    pub count: u32,
+}
+
+impl Desktops {
+    /// As many as there are number keys.
+    pub const COUNTS: std::ops::RangeInclusive<u32> = 1..=9;
+
+    fn validate(&mut self, notes: &mut Vec<String>) {
+        clamp_u32(&mut self.count, Self::COUNTS, "[desktops] count", notes);
+    }
+}
+
+impl Default for Desktops {
+    fn default() -> Self {
+        Self {
+            count: *Self::COUNTS.end(),
+        }
+    }
+}
+
+const DESKTOPS_DOCS: &[(&str, &str)] = &[(
+    "count",
+    mark("Anzahl der Desktops je Bildschirm, 1 bis 9. Fenster von wegfallenden Desktops\nkommen auf den letzten."),
+)];
+
 /// What was copied before.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -437,17 +468,93 @@ const IDLE_DOCS: &[(&str, &str)] = &[
 #[serde(default, deny_unknown_fields)]
 pub struct Drives {
     pub automount: bool,
+    /// USB sticks and hard disks.
+    pub disk: PlugAction,
+    pub card: PlugAction,
+    /// CD, DVD and Blu-ray.
+    pub disc: PlugAction,
+    pub phone: PlugAction,
+}
+
+/// What happens when a medium is plugged in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlugAction {
+    /// Make it usable and ask in a notification whether to open it.
+    #[default]
+    Ask,
+    /// Show its files at once.
+    Open,
+    /// Leave it alone; the file manager still lists it.
+    Ignore,
+}
+
+impl PlugAction {
+    pub const ALL: [PlugAction; 3] = [PlugAction::Ask, PlugAction::Open, PlugAction::Ignore];
 }
 
 impl Default for Drives {
     fn default() -> Self {
-        Self { automount: true }
+        Self {
+            automount: true,
+            disk: PlugAction::Ask,
+            card: PlugAction::Ask,
+            disc: PlugAction::Ask,
+            phone: PlugAction::Ask,
+        }
     }
 }
 
-const DRIVES_DOCS: &[(&str, &str)] = &[(
-    "automount",
-    mark("USB-Sticks, Festplatten und Speicherkarten beim Einstecken einbinden."),
+const DRIVES_DOCS: &[(&str, &str)] = &[
+    (
+        "automount",
+        mark("USB-Sticks, Festplatten und Speicherkarten beim Einstecken einbinden."),
+    ),
+    (
+        "disk",
+        mark("Was beim Einstecken geschieht: \"ask\" meldet und fragt, \"open\" öffnet die Dateien,\n\"ignore\" tut nichts. disk: USB-Sticks und Festplatten."),
+    ),
+    ("card", mark("Speicherkarten.")),
+    ("disc", mark("CD, DVD und Blu-ray.")),
+    ("phone", mark("Handys und Kameras.")),
+];
+
+/// Bluetooth, as far as the desktop does more than the system.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Bluetooth {
+    /// Other devices may offer files; each one is asked about.
+    pub receive_files: bool,
+}
+
+const BLUETOOTH_DOCS: &[(&str, &str)] = &[(
+    "receive_files",
+    mark("Dateien über Bluetooth annehmen; bei jeder wird vorher gefragt."),
+)];
+
+/// Automatic orientation of the built-in panel.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DisplaySettings {
+    pub auto_rotate: bool,
+}
+
+const DISPLAY_DOCS: &[(&str, &str)] = &[(
+    "auto_rotate",
+    mark("Eingebauten Bildschirm mit dem Lagesensor drehen."),
+)];
+
+/// The clock of the system, as far as the desktop does more than that.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Time {
+    /// The time zone follows the place the computer is at.
+    pub automatic_zone: bool,
+}
+
+const TIME_DOCS: &[(&str, &str)] = &[(
+    "automatic_zone",
+    mark("Zeitzone nach dem Standort stellen; fragt dafür GeoClue."),
 )];
 
 /// Applications that open terminals, folders and text files.
@@ -730,6 +837,7 @@ pub struct DesktopSettings {
     pub appearance: Appearance,
     pub locale: Locale,
     pub panel: Panel,
+    pub desktops: Desktops,
     pub notifications: Notifications,
     pub idle: Idle,
     pub default_apps: DefaultApps,
@@ -739,6 +847,10 @@ pub struct DesktopSettings {
     pub sounds: Sounds,
     pub clipboard: Clipboard,
     pub proxy: Proxy,
+    pub search: Search,
+    pub bluetooth: Bluetooth,
+    pub time: Time,
+    pub display: DisplaySettings,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -771,6 +883,7 @@ impl SettingsFile for DesktopSettings {
             appearance: take_section(doc, "appearance", notes),
             locale: take_section(doc, "locale", notes),
             panel: take_section(doc, "panel", notes),
+            desktops: take_section(doc, "desktops", notes),
             notifications: take_section(doc, "notifications", notes),
             idle: take_section(doc, "idle", notes),
             default_apps: take_section(doc, "default-apps", notes),
@@ -780,9 +893,14 @@ impl SettingsFile for DesktopSettings {
             sounds: take_section(doc, "sounds", notes),
             clipboard: take_section(doc, "clipboard", notes),
             proxy: take_section(doc, "proxy", notes),
+            search: take_section(doc, "search", notes),
+            bluetooth: take_section(doc, "bluetooth", notes),
+            time: take_section(doc, "time", notes),
+            display: take_section(doc, "display", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
+        s.desktops.validate(notes);
         s.notifications.validate(notes);
         s.idle.validate(notes);
         s.default_apps.validate(notes);
@@ -790,6 +908,7 @@ impl SettingsFile for DesktopSettings {
         s.accessibility.validate(notes);
         s.sounds.validate(notes);
         s.proxy.validate(notes);
+        s.search.validate(notes);
         warn_unknown(doc, notes);
         s
     }
@@ -802,6 +921,7 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "appearance", &self.appearance, APPEARANCE_DOCS)?;
         write_section(&mut out, "locale", &self.locale, LOCALE_DOCS)?;
         write_section(&mut out, "panel", &self.panel, PANEL_DOCS)?;
+        write_section(&mut out, "desktops", &self.desktops, DESKTOPS_DOCS)?;
         write_section(
             &mut out,
             "notifications",
@@ -821,6 +941,10 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "sounds", &self.sounds, SOUNDS_DOCS)?;
         write_section(&mut out, "clipboard", &self.clipboard, CLIPBOARD_DOCS)?;
         write_section(&mut out, "proxy", &self.proxy, PROXY_DOCS)?;
+        write_section(&mut out, "search", &self.search, SEARCH_DOCS)?;
+        write_section(&mut out, "bluetooth", &self.bluetooth, BLUETOOTH_DOCS)?;
+        write_section(&mut out, "time", &self.time, TIME_DOCS)?;
+        write_section(&mut out, "display", &self.display, DISPLAY_DOCS)?;
         Ok(out)
     }
 }
@@ -832,6 +956,7 @@ pub struct InputSettings {
     pub pointer: Pointer,
     pub touchpad: Touchpad,
     pub gestures: Gestures,
+    pub corners: Corners,
 }
 
 impl SettingsFile for InputSettings {
@@ -846,6 +971,7 @@ impl SettingsFile for InputSettings {
             pointer: take_section(doc, "pointer", notes),
             touchpad: take_section(doc, "touchpad", notes),
             gestures: take_section(doc, "gestures", notes),
+            corners: take_section(doc, "corners", notes),
         };
         s.keyboard.validate(notes);
         s.pointer.validate(notes);
@@ -860,6 +986,7 @@ impl SettingsFile for InputSettings {
         write_section(&mut out, "pointer", &self.pointer, POINTER_DOCS)?;
         write_section(&mut out, "touchpad", &self.touchpad, TOUCHPAD_DOCS)?;
         write_section(&mut out, "gestures", &self.gestures, GESTURES_DOCS)?;
+        write_section(&mut out, "corners", &self.corners, CORNERS_DOCS)?;
         Ok(out)
     }
 }
@@ -956,6 +1083,7 @@ mod tests {
         d.locale.language = Language::En;
         d.panel.position = PanelPosition::Top;
         d.panel.clock_seconds = true;
+        d.display.auto_rotate = true;
         d.panel.show_search = false;
         d.panel.task_titles = false;
         d.idle.lock_after_minutes = 0;
