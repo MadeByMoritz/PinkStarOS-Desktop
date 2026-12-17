@@ -82,7 +82,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System: Benutzer | Eigenes Bild (Vorlagen, Datei, Zuschnitt), Name, Passwort mit Stärke | vorhanden | AccountsService, PAM; ohne AccountsService Bild nach `~/.face` |
 | System: Benutzer | Konten anlegen, löschen, Administrator | vorhanden | AccountsService |
 | System: Benutzer | Automatische Anmeldung nach dem Einschalten | vorhanden | `/etc/pinkstaros/autologin`, gelesen von `orbit-greeterd`; am Gerät ungeprüft |
-| System: Benutzer | Fingerabdruck | fehlt | fprintd; kein Gerät mit Sensor zum Prüfen |
+| System: Benutzer | Fingerabdruck | vorhanden | `fprintd`; entsperrt nur den Bildschirm. Nie mit einem echten Sensor geprüft |
 | System: Fernzugriff | Bildschirmfreigabe, Fernanmeldung | fehlt | braucht einen RDP/VNC-Dienst und das ScreenCast-Portal |
 | System: Info | Name des Geräts, System, Kernel, Prozessor, Speicher, Grafik, Platz, kopieren, Lizenzen | vorhanden | |
 | System: Info | Gerätenamen ändern | vorhanden | hostname1 |
@@ -134,6 +134,6 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 ## Reihenfolge für die Lücken
 
-1. Benutzer: Fingerabdruck, sobald ein Gerät mit Sensor da ist.
+1. Benutzer: Fingerabdruck an einem Gerät mit Sensor prüfen.
 2. Automatisches Drehen des Bildschirms (iio-sensor-proxy).
 3. Scanner, Untertitel.

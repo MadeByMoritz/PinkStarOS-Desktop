@@ -16,6 +16,7 @@ pub mod clock;
 pub mod compositor;
 pub mod demo;
 pub mod dns;
+pub mod finger;
 pub mod hostname;
 pub mod locale;
 pub mod logind;
@@ -1050,6 +1051,7 @@ pub enum Job {
     Net(nm::Order),
     Print(print::Order),
     Privacy(privacy::Order),
+    Finger(finger::Order),
     Security(security::Order),
     Share(share::Order),
     Storage(storage::Order),
@@ -1096,6 +1098,7 @@ pub enum Done {
     Net(Result<nm::Answer, String>),
     Print(Result<print::Answer, String>),
     Privacy(Result<privacy::Privacy, String>),
+    Finger(finger::Answer),
     /// How it went, and how things are now.
     Security(Result<(), String>, security::Security),
     /// How it went, and what is shared now.
@@ -1229,6 +1232,12 @@ impl Runner {
             Job::Print(order) => print::run(order, &mut |a| emit(Done::Print(a))),
             Job::Privacy(_) if self.demo => emit(Done::Privacy(Ok(demo::privacy()))),
             Job::Privacy(order) => emit(Done::Privacy(privacy::run(order))),
+            Job::Finger(order) if self.demo => emit(Done::Finger(demo::finger(order))),
+            Job::Finger(order) => {
+                if let Some(later) = self.later.clone() {
+                    finger::run(order, move |a| (later.0)(Done::Finger(a)));
+                }
+            }
             Job::Security(_) if self.demo => emit(Done::Security(Ok(()), demo::security())),
             Job::Security(order) => {
                 let later = self.later.clone();

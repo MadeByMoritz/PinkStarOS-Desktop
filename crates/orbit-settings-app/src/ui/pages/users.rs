@@ -18,6 +18,7 @@ use orbit_kit::widgets::{
 };
 use orbit_kit::{Action, ActionKind, App, Placement, WidgetId};
 
+use super::fingers::Fingers;
 use super::{set_disabled, set_hidden, set_text, to_image, to_pixmap, Ctx, Page};
 use crate::backend::accounts::{self, Avatar, Change, User};
 use crate::backend::{Done, Job};
@@ -154,6 +155,7 @@ pub struct Users {
     naming: Option<String>,
     passwords: Option<Passwords>,
     changing: bool,
+    fingers: Fingers,
     /// Controls of the other accounts: login, UID, kind, removing.
     others: Vec<Other>,
     autologin: Option<WidgetId>,
@@ -735,6 +737,8 @@ impl Page for Users {
             note,
         });
 
+        self.fingers.build(b, page, cx);
+
         let s = b.section(page, tr("Alle Konten"));
         let column = b.add(s, Flex::column().spacing(12.0));
         b.mark("user.accounts", column);
@@ -747,7 +751,7 @@ impl Page for Users {
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
-        if self.answer(app, cx, a) {
+        if self.answer(app, cx, a) || self.fingers.action(app, cx, a) {
             return true;
         }
         let src = Some(a.source);
@@ -831,6 +835,10 @@ impl Page for Users {
         true
     }
 
+    fn leave(&mut self, cx: &mut Ctx<'_>) {
+        self.fingers.leave(cx);
+    }
+
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         // The account arrives completed from AccountsService after the
         // first frame; only the parts that show it change.
@@ -854,6 +862,7 @@ impl Page for Users {
 
     fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
         match done {
+            Done::Finger(answer) => self.fingers.done(app, cx, answer),
             Done::Square(path, _) => {
                 let picture = cx.pictures.get(path);
                 if let (Some(i), Some(id)) = (self.files.iter().position(|p| p == path), self.grid)

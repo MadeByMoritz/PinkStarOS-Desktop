@@ -7,6 +7,7 @@ orbit-login packaging/login/orbit-greeterd.service orbit-login.orbit-greeterd.se
 orbit-login packaging/login/sysusers.d/orbit-greeter.conf orbit-login.orbit-greeter.sysusers
 orbit-login packaging/login/tmpfiles.d/orbit-greeter.conf orbit-login.orbit-greeter.tmpfiles
 orbit-lock packaging/login/pam.d/orbit-lock orbit-lock.orbit-lock.pam
+orbit-lock packaging/login/pam.d/orbit-lock-finger orbit-lock.orbit-lock-finger.pam
 orbit-netd packaging/netd/orbit-netd.service orbit-netd.orbit-netd.service
 orbit-drives packaging/drives/orbit-usb-links.service orbit-drives.orbit-usb-links.service
 orbit-touchpad packaging/touchpad/orbit-touchpadd.service orbit-touchpad.orbit-touchpadd.service

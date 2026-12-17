@@ -2011,6 +2011,7 @@ dependencies = [
  "orbit-settings",
  "orbit-shell",
  "orbit-system",
+ "tempfile",
  "tracing",
  "tracing-journald",
  "tracing-subscriber",

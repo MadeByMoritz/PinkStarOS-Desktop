@@ -19,6 +19,7 @@ use orbit_system::network::NetworkState;
 
 use crate::avatar::Picture;
 use crate::clock::LocalTime;
+use crate::finger::News;
 use crate::flow::{Command, Flow, Mode, Notice, Stage, User};
 use crate::messages;
 use crate::password::PasswordField;
@@ -77,6 +78,7 @@ struct Ids {
     field: WidgetId,
     caps: WidgetId,
     notice: WidgetId,
+    finger: WidgetId,
     row: WidgetId,
     back: WidgetId,
     wait: WidgetId,
@@ -113,6 +115,8 @@ pub struct Screen {
     /// Layout of the keyboard on the screen.
     osk_layout: usize,
     typed: Vec<KeyEvent>,
+    /// What the sensor for fingers said last.
+    finger: Option<News>,
 }
 
 fn user_label(user: &User) -> &str {
@@ -236,6 +240,7 @@ impl Screen {
             Hint::new(HintKind::Warning, tr(messages::CAPS_LOCK)),
         );
         let notice = app.add_child(content, Hint::new(HintKind::Info, ""));
+        let finger = app.add_child(content, Hint::new(HintKind::Info, ""));
         let row = app.add_child(content, Flex::row().spacing(8.0).cross(CrossAlign::Center));
         let back = app.add_child(row, Button::new(tr(messages::BACK)));
         let wait = app.add_child(
@@ -307,6 +312,7 @@ impl Screen {
             field,
             caps,
             notice,
+            finger,
             row,
             back,
             wait,
@@ -338,6 +344,7 @@ impl Screen {
             focused_stage: None,
             osk_layout: 0,
             typed: Vec::new(),
+            finger: None,
         };
         screen.translate_bar(app);
         screen.sync(app);
@@ -409,6 +416,16 @@ impl Screen {
     /// A message from the authentication backend.
     pub fn reply(&mut self, app: &mut App, reply: Reply) -> Vec<Effect> {
         let cmds = self.flow.on_reply(reply);
+        self.after(app, cmds)
+    }
+
+    /// Something about the sensor for fingers.
+    pub fn finger(&mut self, app: &mut App, news: News) -> Vec<Effect> {
+        self.finger = Some(news);
+        let cmds = match news {
+            News::Matched => self.flow.finger_matched(),
+            _ => Vec::new(),
+        };
         self.after(app, cmds)
     }
 
@@ -705,6 +722,16 @@ impl Screen {
                 hide(app, ids.notice, false);
             }
             None => hide(app, ids.notice, true),
+        }
+        let finger = match self.finger {
+            Some(News::Ready) => Some((HintKind::Info, messages::FINGER)),
+            Some(News::Missed) => Some((HintKind::Warning, messages::FINGER_MISSED)),
+            Some(News::Refused) => Some((HintKind::Error, messages::FINGER_REFUSED)),
+            Some(News::Gone | News::Matched) | None => None,
+        };
+        hide(app, ids.finger, finger.is_none() || stage == Stage::Done);
+        if let Some((kind, text)) = finger {
+            app.with_widget::<Hint, _>(ids.finger, |h, cx| h.set(cx, kind, tr(text)));
         }
         if self.badge_user != self.flow.selected() {
             self.badge_user = self.flow.selected();

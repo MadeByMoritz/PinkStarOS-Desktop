@@ -253,6 +253,17 @@ impl Flow {
         }
     }
 
+    /// The finger was the right one: the lock screen needs no password.
+    pub fn finger_matched(&mut self) -> Vec<Command> {
+        if self.mode != Mode::Lock || self.stage == Stage::Done {
+            return Vec::new();
+        }
+        self.stage = Stage::Done;
+        self.notice = None;
+        self.expired = false;
+        vec![Command::Cancel, Command::Unlock]
+    }
+
     /// A message from the backend.
     pub fn on_reply(&mut self, reply: Reply) -> Vec<Command> {
         if matches!(self.stage, Stage::ChooseUser) && !matches!(reply, Reply::Users { .. }) {
@@ -538,5 +549,23 @@ mod tests {
                 echo: true
             }
         );
+    }
+
+    #[test]
+    fn a_finger_unlocks_only_the_lock_screen_and_only_once() {
+        let user = |name: &str| User {
+            name: name.into(),
+            display_name: name.into(),
+            icon: None,
+            avatar: "cat".into(),
+        };
+        let mut lock = Flow::new(Mode::Lock, vec![user("kim")]);
+        lock.start();
+        assert_eq!(lock.finger_matched(), [Command::Cancel, Command::Unlock]);
+        assert_eq!(lock.stage(), &Stage::Done);
+        assert!(lock.finger_matched().is_empty());
+        let mut greeter = Flow::new(Mode::Greeter, vec![user("kim")]);
+        greeter.start();
+        assert!(greeter.finger_matched().is_empty());
     }
 }

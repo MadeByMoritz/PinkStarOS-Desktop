@@ -29,6 +29,9 @@ pub fn init(desktop: &orbit_settings::DesktopSettings, layouts: &[String]) {
 // Every visible text of the login view lives in this module, so the
 // translation into other languages has one place to start from.
 
+pub const FINGER: &str = mark("Oder den Finger auf den Sensor legen.");
+pub const FINGER_MISSED: &str = mark("Finger nicht erkannt. Bitte noch einmal auflegen.");
+pub const FINGER_REFUSED: &str = mark("Finger nicht erkannt. Bitte das Passwort eingeben.");
 pub const PASSWORD: &str = mark("Passwort");
 pub const LOG_IN: &str = mark("Anmelden");
 pub const UNLOCK: &str = mark("Entsperren");

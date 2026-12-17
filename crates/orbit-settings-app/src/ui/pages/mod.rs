@@ -16,6 +16,7 @@ mod datetime;
 mod defaults;
 mod display;
 mod dns;
+mod fingers;
 mod keyboard;
 mod mouse;
 mod net_more;

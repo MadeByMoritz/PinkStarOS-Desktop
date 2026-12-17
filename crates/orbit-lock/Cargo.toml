@@ -26,6 +26,9 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 tracing-journald.workspace = true
 
+[dev-dependencies]
+tempfile = "=3.27.0"
+
 [[bin]]
 name = "orbit-lock"
 path = "src/bin/orbit-lock.rs"

@@ -120,6 +120,7 @@ ifneq (,$(LOGIN))
 endif
 ifneq (,$(LOCK))
 	dh_installpam -p$(LOCK) --name=orbit-lock
+	dh_installpam -p$(LOCK) --name=orbit-lock-finger
 endif
 
 override_dh_installsysusers:

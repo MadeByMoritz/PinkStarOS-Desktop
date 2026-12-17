@@ -7,6 +7,9 @@ Depends:
  ${shlibs:Depends},
  libpam-runtime,
  orbit-compositor (= ${binary:Version}),
+Suggests:
+ fprintd,
+ libpam-fprintd,
 Conflicts:
  pinkstaros-lock,
 Replaces:

@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use orbit_auth::finger::{Reader, Step};
 use orbit_automount::bolt::{self, Level, Thunderbolt};
 use orbit_i18n::tr;
 use orbit_system::audio::{AudioDevice, AudioState, AudioStream, Direction};
@@ -23,6 +24,7 @@ use super::about::About;
 use super::accounts::{Avatar, User};
 use super::apps::Apps;
 use super::describe_connector;
+use super::finger;
 use super::locale::LocaleState;
 use super::print::{PrintJob, Printer, Printing, State};
 use super::security::{self, SecureBoot};
@@ -35,6 +37,13 @@ use crate::model::startup::Startup;
 const WIFI: &str = "/demo/wifi";
 const WIRED: &str = "/demo/wired";
 const VPN: &str = "/demo/saved/vpn";
+
+pub fn finger(order: finger::Order) -> finger::Answer {
+    match order {
+        finger::Order::Learn(_) => finger::Answer::Step(Step::Good { done: 2, of: 5 }),
+        _ => finger::Answer::State(Ok(()), Reader::Ready(vec!["right-index-finger".into()])),
+    }
+}
 
 pub fn security() -> security::Security {
     let device = |name: &str, connected, kept| bolt::Device {

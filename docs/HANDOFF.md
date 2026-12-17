@@ -49,6 +49,8 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 - Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
 - Scrollen im Kreis an einem runden Touchpad, japanische Tastatur
 - HFS+ an einem echten Datenträger
+- Fingerabdruck (Erfassen gegen einen nachgebauten `fprintd`, Entsperren gegen
+  einen nachgebauten Sensor geprüft, `pam_fprintd` selbst nie)
 - Zeitzone nach Standort (gegen einen nachgebauten GeoClue geprüft), die
   Freigaben für GeoClue und polkit in `packaging/timezone`
 - Thunderbolt-Geräte (gegen einen nachgebauten `bolt` geprüft), Secure Boot

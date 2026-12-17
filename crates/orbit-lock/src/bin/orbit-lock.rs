@@ -25,6 +25,7 @@ use orbit_i18n::tr;
 use orbit_ipc::{client::Client, Request};
 use orbit_kit::theme::Theme;
 use orbit_kit::wayland::{self, Repeat, Runtime};
+use orbit_lock::finger::{self, News};
 use orbit_lock::flow::{Command, Flow, Mode, User};
 use orbit_lock::lockauth::{LockAuth, Post};
 use orbit_lock::screen::{Effect, Spec};
@@ -40,6 +41,8 @@ const BLANK_AFTER: Duration = Duration::from_secs(60);
 
 struct Options {
     preview: bool,
+    /// Shows the hint about the finger in the preview.
+    finger: bool,
     stats: bool,
     quit_after: Option<Duration>,
 }
@@ -47,6 +50,7 @@ struct Options {
 fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut o = Options {
         preview: false,
+        finger: false,
         stats: false,
         quit_after: None,
     };
@@ -54,6 +58,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--preview" => o.preview = true,
+            "--finger" => o.finger = true,
             "--stats" => o.stats = true,
             "--quit-after" => {
                 let v = args
@@ -66,6 +71,9 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
             }
             other => return Err(tr!("unbekannte Option {option}", option = other)),
         }
+    }
+    if o.finger && !o.preview {
+        return Err(tr("--finger gibt es nur mit --preview").into());
     }
     if o.quit_after.is_some() && !o.preview {
         return Err(tr("--quit-after gibt es nur mit --preview").into());
@@ -172,6 +180,7 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
     let auth_cell: Rc<RefCell<Option<LockAuth>>> = Rc::default();
     let auth_for_replies = auth_cell.clone();
     let unlocked_effects = unlocked.clone();
+    let unlocked_fingers = unlocked.clone();
     let replies = rt.channel(move |rt, (attempt, reply): (u64, Reply)| {
         let current = auth_for_replies
             .borrow()
@@ -227,6 +236,24 @@ fn setup(rt: &mut Runtime, o: &Options, unlocked: Rc<Cell<bool>>) -> Result<(), 
     let flow = Flow::new(Mode::Lock, vec![user]);
     let shared = ui::open(rt, surface, APP_ID, flow, &spec, effects)?;
     *shared_slot.borrow_mut() = Some(shared.clone());
+    let fingers = shared.clone();
+    let auth_fingers = auth_cell.clone();
+    let heard = rt.channel(move |rt, news: News| {
+        let effects = ui::with_screen(rt, &fingers, |screen, app| screen.finger(app, news))
+            .unwrap_or_default();
+        for e in effects {
+            run_effect(rt, &auth_fingers, &unlocked_fingers, e);
+        }
+    })?;
+    if o.preview {
+        if o.finger {
+            heard.send(News::Ready);
+        }
+    } else if let Err(e) = finger::watch(Arc::new(SystemPam::new()), name.clone(), move |news| {
+        heard.send(news);
+    }) {
+        tracing::warn!(error = %e, "no unlocking with a finger");
+    }
     complete_user(rt, &shared, name);
     ui::watch_system(rt, &shared);
     if Store::from_env()
@@ -308,7 +335,7 @@ fn run_effect(
 }
 
 fn main() -> ExitCode {
-    orbit_cli::standard!("[--stats]", "--preview [--quit-after MS]");
+    orbit_cli::standard!("[--stats]", "--preview [--finger] [--quit-after MS]");
     orbit_lock::init_logging();
     orbit_lock::messages::early();
     let options = match parse(std::env::args().skip(1)) {

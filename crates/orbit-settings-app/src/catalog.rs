@@ -312,6 +312,7 @@ pub const SETTINGS: &[Setting] = settings![
     "user.avatar", Users, mark("Benutzerbild"), mark("avatar foto bild");
     "user.name", Users, mark("Vollständiger Name"), mark("realname anzeigename");
     "user.password", Users, mark("Passwort ändern"), mark("kennwort");
+    "user.finger", Users, mark("Fingerabdruck"), mark("sensor fprintd biometrie entsperren touch id");
     "user.accounts", Users, mark("Alle Konten"), mark("benutzer liste konten");
     "user.autologin", Users, mark("Automatisch anmelden"), mark("ohne passwort autologin einschalten");
     "user.create", Users, mark("Neues Konto"), mark("benutzer hinzufügen anlegen familie gast");

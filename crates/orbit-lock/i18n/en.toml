@@ -73,3 +73,7 @@
 "Bildschirmtastatur" = "On-screen keyboard"
 "Benutzer" = "User"
 "Passwortfeld" = "Password field"
+"Oder den Finger auf den Sensor legen." = "Or put your finger on the sensor."
+"Finger nicht erkannt. Bitte noch einmal auflegen." = "Finger not recognized. Please try again."
+"Finger nicht erkannt. Bitte das Passwort eingeben." = "Finger not recognized. Please enter the password."
+"--finger gibt es nur mit --preview" = "--finger only works with --preview"

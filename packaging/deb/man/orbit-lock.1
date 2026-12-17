@@ -7,15 +7,20 @@ orbit-lock \- lock screen of the PinkStarOS desktop
 .RB [ \-\-stats ]
 .br
 .B orbit-lock \-\-preview
+.RB [ \-\-finger ]
 .RB [ \-\-quit\-after
 .IR MS ]
 .SH DESCRIPTION
-Locks the session until the password of the user is entered. The compositor
+Locks the session until the password of the user is entered, or a finger
+that fprintd knows is put on the sensor. The compositor
 starts it. Should it end without unlocking, the screen stays locked.
 .SH OPTIONS
 .TP
 .B \-\-preview
 Show the lock screen in a window without locking.
+.TP
+.B \-\-finger
+Show the hint about the sensor in the preview.
 .TP
 .BI \-\-quit\-after " MS"
 End the preview after so many milliseconds.
