@@ -1,0 +1,21 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH ORBIT-SESSION 1 2026-12-17 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+orbit-session \- start the PinkStarOS desktop
+.SH SYNOPSIS
+.B orbit-session
+.SH DESCRIPTION
+The program a login starts. Sets the environment of the session, starts the
+compositor, the parts of the shell and the autostart programs, and starts a
+part again that ended unexpectedly. When the compositor ends, the session
+ends, and the variables handed to the systemd user manager are taken back.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show the usage.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH SEE ALSO
+.BR orbit-comp (1) ,
+.BR orbit-panel (1)
