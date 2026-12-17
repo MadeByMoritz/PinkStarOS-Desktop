@@ -10,17 +10,17 @@ use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
-use pinkstar_kit::app::{App, Cx, Placement, Props};
-use pinkstar_kit::geom::{Insets, Point, Size};
-use pinkstar_kit::layout::{Flex, Surface};
-use pinkstar_kit::wayland::{self, Repeat, Runtime, SourceId, Window, WindowDesc, WindowState};
-use pinkstar_kit::widgets::{
+use orbit_kit::app::{App, Cx, Placement, Props};
+use orbit_kit::geom::{Insets, Point, Size};
+use orbit_kit::layout::{Flex, Surface};
+use orbit_kit::wayland::{self, Repeat, Runtime, SourceId, Window, WindowDesc, WindowState};
+use orbit_kit::widgets::{
     Button, ButtonKind, Label, LabelStyle, Menu, MenuItem, MessageDialog, MessageKind, TextField,
 };
-use pinkstar_kit::{Action, ActionKind, WidgetId};
-use pinkstar_settings::{language, Store};
-use pinkstar_term::PtyCommand;
-use pinkstar_xdg::BaseDirs;
+use orbit_kit::{Action, ActionKind, WidgetId};
+use orbit_settings::{language, Store};
+use orbit_term::PtyCommand;
+use orbit_xdg::BaseDirs;
 
 use crate::args::Args;
 use crate::config::{self, Config, PromptStyle};

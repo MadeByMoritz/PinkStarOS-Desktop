@@ -17,7 +17,7 @@
 #   JOBS         parallel jobs for cargo (default 3)
 #   CARGO_TARGET_DIR  target directory (default: $SRC/target)
 #   WORK         build directory of `package` (default: $HOME/deb-work)
-#   PINKSTAR_DEB_VERSION  package version (default: workspace version)
+#   ORBIT_DEB_VERSION  package version (default: workspace version)
 set -eu
 
 SRC=${SRC:-$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)}
@@ -41,9 +41,9 @@ deps() {
     apt-get install -y --no-install-recommends \
         ca-certificates curl git rsync jq xz-utils \
         build-essential fakeroot dpkg-dev devscripts lintian
-    "$SRC/dev/deb/gen-debian.sh" --control-only "$SRC" /tmp/pinkstar-control/debian
-    apt-get build-dep -y /tmp/pinkstar-control
-    rm -rf /tmp/pinkstar-control
+    "$SRC/dev/deb/gen-debian.sh" --control-only "$SRC" /tmp/orbit-control/debian
+    apt-get build-dep -y /tmp/orbit-control
+    rm -rf /tmp/orbit-control
 }
 
 toolchain() {

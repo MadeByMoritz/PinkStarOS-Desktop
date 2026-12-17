@@ -1,13 +1,13 @@
 # <package> <path in the repo> <file name in debian/>
 # Files that other parts of the repo own; the generator copies them for
 # debhelper and never changes them.
-orbit-login packaging/login/pam.d/pinkstar-login orbit-login.pinkstar-login.pam
-orbit-login packaging/login/pam.d/pinkstar-greeter orbit-login.pinkstar-greeter.pam
-orbit-login packaging/login/pinkstar-greeterd.service orbit-login.pinkstar-greeterd.service
-orbit-login packaging/login/sysusers.d/pinkstar-greeter.conf orbit-login.pinkstar-greeter.sysusers
-orbit-login packaging/login/tmpfiles.d/pinkstar-greeter.conf orbit-login.pinkstar-greeter.tmpfiles
-orbit-lock packaging/login/pam.d/pinkstar-lock orbit-lock.pinkstar-lock.pam
-orbit-netd packaging/netd/pinkstar-netd.service orbit-netd.pinkstar-netd.service
-orbit-drives packaging/drives/pinkstar-usb-links.service orbit-drives.pinkstar-usb-links.service
-orbit-touchpad packaging/touchpad/pinkstar-touchpadd.service orbit-touchpad.pinkstar-touchpadd.service
-orbit-touchpad packaging/touchpad/pinkstar-touchpadd.socket orbit-touchpad.pinkstar-touchpadd.socket
+orbit-login packaging/login/pam.d/orbit-login orbit-login.orbit-login.pam
+orbit-login packaging/login/pam.d/orbit-greeter orbit-login.orbit-greeter.pam
+orbit-login packaging/login/orbit-greeterd.service orbit-login.orbit-greeterd.service
+orbit-login packaging/login/sysusers.d/orbit-greeter.conf orbit-login.orbit-greeter.sysusers
+orbit-login packaging/login/tmpfiles.d/orbit-greeter.conf orbit-login.orbit-greeter.tmpfiles
+orbit-lock packaging/login/pam.d/orbit-lock orbit-lock.orbit-lock.pam
+orbit-netd packaging/netd/orbit-netd.service orbit-netd.orbit-netd.service
+orbit-drives packaging/drives/orbit-usb-links.service orbit-drives.orbit-usb-links.service
+orbit-touchpad packaging/touchpad/orbit-touchpadd.service orbit-touchpad.orbit-touchpadd.service
+orbit-touchpad packaging/touchpad/orbit-touchpadd.socket orbit-touchpad.orbit-touchpadd.socket

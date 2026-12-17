@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-greeterd bin:pinkstar-greeter-cli bin:pinkstar-auth path:packaging/login
+# requires: bin:orbit-greeterd bin:orbit-greeter-cli bin:orbit-auth path:packaging/login
 Package: orbit-login
 Section: admin
 Architecture: any
@@ -15,12 +15,12 @@ Conflicts:
 Replaces:
  pinkstaros-login,
 Description: login daemon of the Orbit desktop
- pinkstar-greeterd runs the graphical login screen of Orbit on a
+ orbit-greeterd runs the graphical login screen of Orbit on a
  virtual terminal, authenticates users with PAM and starts their sessions.
- pinkstar-auth is the login screen itself, pinkstar-greeter-cli a text front
+ orbit-auth is the login screen itself, orbit-greeter-cli a text front
  end for tests.
  .
- The systemd unit pinkstar-greeterd.service is installed but neither
+ The systemd unit orbit-greeterd.service is installed but neither
  enabled nor started, and it is no display-manager.service alias. Using it
  as the login screen is a deliberate step, see
  /usr/share/doc/orbit-login/README.Debian.

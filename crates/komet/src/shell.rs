@@ -2,12 +2,12 @@
 //! The root of the window: tab bar on top, the selected terminal in the
 //! middle, the search bar below.
 
-use pinkstar_kit::app::Cx;
-use pinkstar_kit::event::Keysym;
-use pinkstar_kit::geom::{Rect, Size};
-use pinkstar_kit::painter::Painter;
-use pinkstar_kit::widget::{PaintCx, Response, Widget, WidgetEvent, WidgetId};
-use pinkstar_kit::ActionKind;
+use orbit_kit::app::Cx;
+use orbit_kit::event::Keysym;
+use orbit_kit::geom::{Rect, Size};
+use orbit_kit::painter::Painter;
+use orbit_kit::widget::{PaintCx, Response, Widget, WidgetEvent, WidgetId};
+use orbit_kit::ActionKind;
 
 use crate::keymap::shortcut;
 

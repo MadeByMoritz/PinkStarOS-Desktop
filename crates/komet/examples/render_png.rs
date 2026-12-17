@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use komet::font::{pixels, Fonts, EMBEDDED_FAMILY};
 use komet::render::{draw_row, premultiplied, Area, Canvas, Decor, Geometry};
-use pinkstar_term::{Config, Size, Terminal};
+use orbit_term::{Config, Size, Terminal};
 
 const SAMPLE: &str = concat!(
     "moritz@pinkstar:~$ ls --color  \x1b[1mfett\x1b[0m \x1b[3mkursiv\x1b[0m \x1b[1;3mbeides\x1b[0m \x1b[2mschwach\x1b[0m\r\n",

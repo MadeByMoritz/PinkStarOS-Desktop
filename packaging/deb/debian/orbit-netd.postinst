@@ -10,7 +10,7 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
         deb-systemd-invoke try-restart systemd-resolved.service >/dev/null 2>&1 || true
     fi
     # Connections stay: they belong to wpa_supplicant, not to this service.
-    deb-systemd-invoke try-restart pinkstar-netd.service >/dev/null 2>&1 || true
+    deb-systemd-invoke try-restart orbit-netd.service >/dev/null 2>&1 || true
 fi
 
 #DEBHELPER#

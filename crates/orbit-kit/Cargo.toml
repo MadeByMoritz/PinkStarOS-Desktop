@@ -1,0 +1,44 @@
+[package]
+name = "orbit-kit"
+description = "Widget kit of the PinkStarOS desktop: theme, text, plastic primitives and widgets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-i18n = { path = "../orbit-i18n" }
+tiny-skia.workspace = true
+cosmic-text.workspace = true
+toml.workspace = true
+resvg = { version = "=0.51.0", default-features = false }
+png.workspace = true
+smithay-client-toolkit = { version = "=0.21.1", optional = true }
+
+[features]
+default = ["wayland"]
+# The Wayland client backend. Without it the kit only lays out and draws,
+# which is all tests and asset tools need.
+wayland = ["dep:smithay-client-toolkit"]
+
+[dev-dependencies]
+libc = "=0.2.191"
+
+[[example]]
+name = "gallery_window"
+path = "examples/gallery_window/main.rs"
+required-features = ["wayland"]
+
+[[example]]
+name = "layer_bar"
+required-features = ["wayland"]
+
+[lints]
+workspace = true
+
+[[example]]
+name = "video_plane"
+required-features = ["wayland"]

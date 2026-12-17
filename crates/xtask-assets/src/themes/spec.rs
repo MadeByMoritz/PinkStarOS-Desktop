@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use pinkstar_kit::theme::{parse_color, Rgba};
+use orbit_kit::theme::{parse_color, Rgba};
 use serde::Deserialize;
 
 use crate::{Context, Error, Result};

@@ -5,5 +5,5 @@ Name[de]=Taskmanager
 Comment=Monitor and manage running processes
 Comment[de]=Laufende Prozesse überwachen und verwalten
 Icon=utilities-system-monitor
-Exec=pinkstar-sysmon
+Exec=orbit-sysmon
 Categories=System;Monitor;

@@ -7,9 +7,9 @@ Bibliotheken er nutzt und wie er aussieht. Es gilt für alle Crates im Repo.
 
 | Prozess | Aufgabe |
 |---|---|
-| `pinkstar-comp` | Wayland-Compositor: Ausgabe, Eingabe, Fensterverwaltung (Kacheln), Server-Dekorationen, Hintergrund, IPC-Server |
+| `orbit-comp` | Wayland-Compositor: Ausgabe, Eingabe, Fensterverwaltung (Kacheln), Server-Dekorationen, Hintergrund, IPC-Server |
 | Shell-Prozesse | Leiste, Startmenü, Benachrichtigungen, Sperrbildschirm. Jeder ist ein eigener Wayland-Client über `wlr-layer-shell`, damit ein Absturz der Shell nie den Compositor mitreißt |
-| `pinkstarctl` | Kommandozeile für den IPC-Socket: Zustand abfragen, Aktionen auslösen, Ereignisse mitlesen, Screenshots |
+| `orbitctl` | Kommandozeile für den IPC-Socket: Zustand abfragen, Aktionen auslösen, Ereignisse mitlesen, Screenshots |
 
 Der Compositor ist der einzige Prozess mit Zugriff auf DRM und Eingabegeräte.
 Den Zugang zum Seat vermittelt libseat (seatd oder logind). Alle anderen
@@ -19,37 +19,37 @@ Prozesse laufen als gewöhnliche Clients.
 
 | Crate | Inhalt |
 |---|---|
-| `crates/pinkstar-comp` | Compositor (Binärdatei `pinkstar-comp`) |
-| `crates/pinkstar-kit` | Gemeinsames Widget-Kit: Farben, Maße, Schriften, Text, plastische Grundformen (Verläufe, Bevel, Knöpfe, Titelleisten), Widgets und das Wayland-Backend für Fenster, Layer-Shell, Popups, Zwischenablage und Drag and Drop (Feature `wayland`). Wird von allen Shell-Prozessen und später auch vom Compositor für die Dekorationen genutzt, damit alles gleich aussieht |
-| `crates/pinkstar-ipc` | IPC-Protokoll (Typen für Anfragen, Antworten, Ereignisse, Aktionen) und die Binärdatei `pinkstarctl` |
-| `crates/pinkstar-auth` | PAM, Passwörter, Benutzerliste, Greeter-Protokoll (siehe [LOGIN.md](LOGIN.md)) |
-| `crates/pinkstar-lock` | Grafische Anmeldung `pinkstar-auth` und Sperrbildschirm `pinkstar-lock` mit gemeinsamer Kit-Oberfläche |
-| `crates/pinkstar-greeterd` | Login-Dienst `pinkstar-greeterd` und Text-Client `pinkstar-greeter-cli` |
-| `crates/pinkstar-system` | UI-unabhängige Anbindung der Systemdienste: Energie, Helligkeit, Netzwerk, Bluetooth, Audio, Zeit, Benachrichtigungs-Server, Tray. Beschrieben in [SYSTEM.md](SYSTEM.md) |
-| `crates/pinkstar-term` | UI-unabhängiger Kern des Terminals: PTY und Kindprozess, VT/xterm-Emulation, Scrollback mit Reflow, Auswahl, Suche, Tastatur- und Mauskodierung, Farbschema. Beschrieben in [TERMINAL.md](TERMINAL.md) |
-| `crates/pinkstar-shell` | Leiste mit Startmenü (`pinkstar-panel`), Benachrichtigungen und OSD (`pinkstar-notifyd`); reine Modelle getrennt von den Kit-Widgets. Beschrieben in [SHELL.md](SHELL.md) |
-| `crates/pinkstar-session` | Sitzungsprogramm `pinkstar-session`: Umgebung, Compositor, Shell-Teile mit Neustart-Überwachung, XDG-Autostart, Abmelden |
-| `crates/pinkstar-settings` | Gemeinsame Benutzer-Einstellungen aller Teile (typisierte Abschnitte, Migration, atomisches Schreiben, Live-Reload) und die Hintergrund-Rotation samt Auswahl der Bildvariante pro Ausgabe |
+| `crates/orbit-comp` | Compositor (Binärdatei `orbit-comp`) |
+| `crates/orbit-kit` | Gemeinsames Widget-Kit: Farben, Maße, Schriften, Text, plastische Grundformen (Verläufe, Bevel, Knöpfe, Titelleisten), Widgets und das Wayland-Backend für Fenster, Layer-Shell, Popups, Zwischenablage und Drag and Drop (Feature `wayland`). Wird von allen Shell-Prozessen und später auch vom Compositor für die Dekorationen genutzt, damit alles gleich aussieht |
+| `crates/orbit-ipc` | IPC-Protokoll (Typen für Anfragen, Antworten, Ereignisse, Aktionen) und die Binärdatei `orbitctl` |
+| `crates/orbit-auth` | PAM, Passwörter, Benutzerliste, Greeter-Protokoll (siehe [LOGIN.md](LOGIN.md)) |
+| `crates/orbit-lock` | Grafische Anmeldung `orbit-auth` und Sperrbildschirm `orbit-lock` mit gemeinsamer Kit-Oberfläche |
+| `crates/orbit-greeterd` | Login-Dienst `orbit-greeterd` und Text-Client `orbit-greeter-cli` |
+| `crates/orbit-system` | UI-unabhängige Anbindung der Systemdienste: Energie, Helligkeit, Netzwerk, Bluetooth, Audio, Zeit, Benachrichtigungs-Server, Tray. Beschrieben in [SYSTEM.md](SYSTEM.md) |
+| `crates/orbit-term` | UI-unabhängiger Kern des Terminals: PTY und Kindprozess, VT/xterm-Emulation, Scrollback mit Reflow, Auswahl, Suche, Tastatur- und Mauskodierung, Farbschema. Beschrieben in [TERMINAL.md](TERMINAL.md) |
+| `crates/orbit-shell` | Leiste mit Startmenü (`orbit-panel`), Benachrichtigungen und OSD (`orbit-notifyd`); reine Modelle getrennt von den Kit-Widgets. Beschrieben in [SHELL.md](SHELL.md) |
+| `crates/orbit-session` | Sitzungsprogramm `orbit-session`: Umgebung, Compositor, Shell-Teile mit Neustart-Überwachung, XDG-Autostart, Abmelden |
+| `crates/orbit-settings` | Gemeinsame Benutzer-Einstellungen aller Teile (typisierte Abschnitte, Migration, atomisches Schreiben, Live-Reload) und die Hintergrund-Rotation samt Auswahl der Bildvariante pro Ausgabe |
 
 ## Anmeldung
 
-`pinkstar-greeterd` (root) belegt VT 7, startet dort den Compositor mit dem
-Anmeldebildschirm als Benutzer `pinkstar-greeter`, führt PAM in je einem
+`orbit-greeterd` (root) belegt VT 7, startet dort den Compositor mit dem
+Anmeldebildschirm als Benutzer `orbit-greeter`, führt PAM in je einem
 Worker-Prozess pro Anmeldung aus und startet danach die Sitzung mit den
 Rechten des Benutzers. Greeter und Sperrbildschirm teilen die Bibliothek
-`pinkstar-auth` (PAM, Konversation, Benutzerliste, Protokoll). Einzelheiten
+`orbit-auth` (PAM, Konversation, Benutzerliste, Protokoll). Einzelheiten
 in [LOGIN.md](LOGIN.md).
 
-## Sitzung (`pinkstar-session`)
+## Sitzung (`orbit-session`)
 
-Die Anmeldung startet `pinkstar-session` (`packaging/session/pinkstaros.desktop`
+Die Anmeldung startet `orbit-session` (`packaging/session/pinkstaros.desktop`
 für `/usr/share/wayland-sessions`).
 
 1. Umgebung: `XDG_CURRENT_DESKTOP=PinkStarOS`, `XDG_SESSION_DESKTOP`,
    `XDG_SESSION_TYPE`; Cursor- und Qt-Variablen aus [THEMES.md](THEMES.md)
    nur, wenn Anmeldung oder environment.d sie nicht setzen. environment.d
    kommt über die Eigenschaft `Environment` des systemd-Benutzer-Managers;
-   `WAYLAND_DISPLAY`, `DISPLAY` und `PINKSTAR_SOCKET` werden daraus nie
+   `WAYLAND_DISPLAY`, `DISPLAY` und `ORBIT_SOCKET` werden daraus nie
    übernommen (sie gehören zu einem laufenden Compositor). Alles, was
    Sitzung und Compositor starten, erbt diese Umgebung.
 2. `~/.config/gtk-4.0/gtk.css` wird aus `pinkstaros/user-gtk-4.0.css` der
@@ -58,8 +58,8 @@ für `/usr/share/wayland-sessions`).
    `DISPLAY` (sobald XWayland läuft) per IPC-Zustand erfahren und über
    `SetEnvironment` (systemd) und `UpdateActivationEnvironment` (D-Bus)
    weitergeben.
-4. Shell-Teile aus `session.toml` (Standard: `pinkstar-panel`,
-   `pinkstar-notifyd`); fehlende Programme werden übersprungen und
+4. Shell-Teile aus `session.toml` (Standard: `orbit-panel`,
+   `orbit-notifyd`); fehlende Programme werden übersprungen und
    geloggt. Danach XDG-Autostart (`Hidden`, `OnlyShowIn`/`NotShowIn`,
    `TryExec`; gleichnamige Benutzer-Einträge verdecken systemweite).
 5. Überwachung über pidfds und einen signalfd in einem einzigen `poll`
@@ -75,7 +75,7 @@ für `/usr/share/wayland-sessions`).
 ## IPC
 
 - Socket: `$XDG_RUNTIME_DIR/pinkstaros/comp.sock` (Unix-Stream-Socket, nur für
-  den eigenen Benutzer lesbar). Mit `PINKSTAR_SOCKET` lässt sich ein anderer Pfad
+  den eigenen Benutzer lesbar). Mit `ORBIT_SOCKET` lässt sich ein anderer Pfad
   setzen, etwa für Test-Instanzen.
 - Format: zeilenweises JSON, eine Nachricht pro Zeile, UTF-8.
 - Anfrage: `{"cmd":"state"}`, `{"cmd":"action","action":"focus left"}`,
@@ -100,7 +100,7 @@ für `/usr/share/wayland-sessions`).
   diese Aktionen.
 - Aktionen sind dieselben Zeichenketten wie in der Tastenbelegung der Config
   (`desktop 3`, `move-to-desktop 2`, `focus left`, `spawn foot`, ...). Ein Parser
-  im Crate `pinkstar-ipc` wird von Compositor und `pinkstarctl` geteilt.
+  im Crate `orbit-ipc` wird von Compositor und `orbitctl` geteilt.
 - Ein langsamer oder kaputter IPC-Client wird getrennt, sobald sein
   Sendepuffer 1 MiB übersteigt oder er ungültige Daten schickt. Er blockiert
   den Compositor nie.
@@ -109,7 +109,7 @@ für `/usr/share/wayland-sessions`).
 
 - Ort: `~/.config/pinkstaros/*.toml` (genauer `$XDG_CONFIG_HOME/pinkstaros`).
   Der Compositor liest `compositor.toml` (Tastenkürzel, Terminal,
-  Zeiger-Thema, Kachel-Abstand, Ausgaben) und aus `pinkstar-settings`
+  Zeiger-Thema, Kachel-Abstand, Ausgaben) und aus `orbit-settings`
   `input.toml` (Tastatur, Maus, Touchpad), `desktop.toml` (Animationen, später
   Inaktivität) und `background.toml`.
 - Umzug aus `compositor.toml` (Version 1 auf 2, Modul `migrate`): `[input]`,
@@ -135,10 +135,10 @@ für `/usr/share/wayland-sessions`).
   alle libinput-Geräte. Natürliches Scrollen ist eine libinput-Option des
   Geräts; der Compositor dreht die Werte nicht zusätzlich um.
 
-### Gemeinsame Einstellungen (`pinkstar-settings`)
+### Gemeinsame Einstellungen (`orbit-settings`)
 
 Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
-`pinkstar-settings`, im selben Ordner wie `compositor.toml`:
+`orbit-settings`, im selben Ordner wie `compositor.toml`:
 
 | Datei | Abschnitte |
 |---|---|
@@ -172,7 +172,7 @@ Alle Teile des Desktops lesen ihre Benutzer-Einstellungen über das Crate
 | `window`, `xwayland` | Gemeinsame Schnittstelle für Wayland- und X11-Fenster, XWayland-Fensterverwaltung. Zwischenablage (CLIPBOARD und PRIMARY, Text und Bilder) in beide Richtungen über Smithays XWM-Selektionen; X11-Programme dürfen nur lesen, solange eines von ihnen die Tastatur hat. Unverwaltete X11-Fenster (Menüs, Tooltips) liegen an ihrer X-Position: X-Wurzelkoordinaten sind die globalen logischen Koordinaten |
 | `lock` | ext-session-lock-v1: gesperrt zeigt jede Ausgabe nur die Sperrfläche ihres Clients auf Schwarz, Tasten gehen nur dorthin, Kürzel außer VT-Wechsel und IPC-Aktionen außer `vt`, `lock`, `screen-off`, `emit`, `reload-config`, `quit` sind aus. Bestätigt wird erst, wenn jede Ausgabe ein Bild ohne Desktop gezeigt hat. Ein abgestürzter Sperr-Client (bemerkt über das Trennen seiner Verbindung) lässt die Sitzung gesperrt und schwarz; ein neuer Sperr-Client darf übernehmen |
 | `idle` | ext-idle-notify-v1, idle-inhibit (nur sichtbare Flächen zählen), Sperren und Bildschirm aus nach `[idle]` aus `desktop.toml`. Ein einziger Timer auf die nächste Frist, kein periodischer Takt; nach der letzten Frist ist kein Timer mehr aktiv. DPMS über das Leeren der CRTC (`DrmCompositor::clear`), das erste Bild nach einer Eingabe schaltet sie wieder ein. Startet das Sperrprogramm aus `[lock] command`; fehlt es, gibt es eine Warnung und das IPC-Ereignis `lock-failed`, aber nie einen vorgetäuschten Sperrzustand |
-| `logind` | Über `pinkstar-system` (nur Power-Modul, Systembus): `Lock`-Signal der Sitzung startet das Sperrprogramm; eine `sleep`-Sperre im Modus `delay` wird bei `PrepareForSleep(true)` erst freigegeben, wenn gesperrt ist (fehlt das Sperrprogramm, sofort), und nach dem Aufwachen neu genommen |
+| `logind` | Über `orbit-system` (nur Power-Modul, Systembus): `Lock`-Signal der Sitzung startet das Sperrprogramm; eine `sleep`-Sperre im Modus `delay` wird bei `PrepareForSleep(true)` erst freigegeben, wenn gesperrt ist (fehlt das Sperrprogramm, sofort), und nach dem Aufwachen neu genommen |
 | `screenshot` | Bildschirmfotos (Bildschirm, Fenster, Bereichsauswahl als Modus des Compositors). Auslesen auf dem Compositor-Thread, PNG-Kodieren und Schreiben im Worker-Thread, dann `image/png` als Datenquelle des Compositors in der Zwischenablage und IPC-Ereignis `screenshot-saved` mit Pfad |
 | `capture` | ext-image-copy-capture-v1 mit Ausgaben und Fenstern als Quelle: GPU-Puffer oder shm, das erste Bild sofort, weitere erst nach einer Änderung. Programme aus einer Sandbox (Security-Context) sehen weder diese Protokolle noch die Zwischenablage-Verwaltung |
 | `activation` | xdg-activation: den Fokus bekommt ein Fenster nur mit einem frischen Token (unter 10 s) des Clients, der gerade die Tastatur hat; sonst wird es „dringend“ (IPC `urgent`), bis es den Fokus bekommt |
@@ -261,7 +261,7 @@ Compositor.
   breiten linken Teil (Symbol, Titel), der beim Resize nur zugeschnitten
   wird, und einem festen rechten Teil mit den Knöpfen.
 - Terminals (App-IDs aus `[terminal] app_ids`, Standard komet, foot,
-  footclient, pinkstar-terminal) zeigen ihren Inhalt leicht durchsichtig,
+  footclient, orbit-terminal) zeigen ihren Inhalt leicht durchsichtig,
   Standard 90 %. Ist das Programm aus `[terminal] command` (Standard komet)
   nicht installiert, startet foot. Super+Bild auf/ab (Aktion `opacity up|down`) ändern das fokussierte
   Terminal; der Wert gilt pro Fenster und wird als Standard für neue
@@ -300,7 +300,7 @@ Alle Belegungen stehen in `compositor.toml` und lassen sich dort ändern.
 
 ## Systemdienste
 
-`pinkstar-system` läuft in den Shell-Prozessen als Bibliothek: ein
+`orbit-system` läuft in den Shell-Prozessen als Bibliothek: ein
 Hintergrund-Thread mit der Laufzeit von zbus, Ereignisse über eine
 Warteschlange mit eventfd für calloop, Snapshots je Modul, Aktionen ohne
 Blockieren. Einzelheiten in [SYSTEM.md](SYSTEM.md).
@@ -326,7 +326,7 @@ Crate `pipewire`:
 
 Fremde Programme bekommen das Theme `PinkStarOS` (GTK 3, GTK 4, libadwaita
 über die Benutzer-CSS, Qt 5 und 6 über Kvantum). `xtask-assets themes`
-erzeugt es aus `pinkstar_kit::theme` und `assets/themes/`; Einstellungen
+erzeugt es aus `orbit_kit::theme` und `assets/themes/`; Einstellungen
 für die Sitzung liegen in `packaging/themes/`. Einzelheiten in
 [THEMES.md](THEMES.md).
 
@@ -339,13 +339,13 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
 
 | Crate | Inhalt |
 |---|---|
-| `crates/pinkstar-sysmon` | Taskmanager: Prozesse, CPU, Speicher, Datenträger, Netz, Sensoren aus `/proc` und `/sys`, Abtastung auf Abruf; Dienste über systemd |
-| `crates/pinkstar-calc` | Rechner: exakte Brüche, wissenschaftliche Funktionen, Programmierer-Modus, Tastenautomat |
-| `crates/pinkstar-imageview` | Bildbetrachter: Dekodieren mit Speichergrenze, EXIF, verlustfreies Drehen, Ordner, Vorausladen, Zoom-Mathematik |
-| `crates/pinkstar-portal` | xdg-desktop-portal-Backend (`pinkstar-portal`), Dialoge über das Trait `DialogFrontend` |
-| `crates/pinkstar-screencast` | Bildschirme und Fenster als PipeWire-Strom |
-| `crates/pinkstar-dialogs` | Programm `pinkstar-portal` mit den Dateidialogen |
-| `crates/pinkstar-polkit` | polkit-Agent über `polkit-agent-helper-1`, Dialog über das Trait `AuthFrontend` |
+| `crates/orbit-sysmon` | Taskmanager: Prozesse, CPU, Speicher, Datenträger, Netz, Sensoren aus `/proc` und `/sys`, Abtastung auf Abruf; Dienste über systemd |
+| `crates/orbit-calc` | Rechner: exakte Brüche, wissenschaftliche Funktionen, Programmierer-Modus, Tastenautomat |
+| `crates/orbit-imageview` | Bildbetrachter: Dekodieren mit Speichergrenze, EXIF, verlustfreies Drehen, Ordner, Vorausladen, Zoom-Mathematik |
+| `crates/orbit-portal` | xdg-desktop-portal-Backend (`orbit-portal`), Dialoge über das Trait `DialogFrontend` |
+| `crates/orbit-screencast` | Bildschirme und Fenster als PipeWire-Strom |
+| `crates/orbit-dialogs` | Programm `orbit-portal` mit den Dateidialogen |
+| `crates/orbit-polkit` | polkit-Agent über `polkit-agent-helper-1`, Dialog über das Trait `AuthFrontend` |
 
 ## Offene Punkte
 
@@ -359,7 +359,7 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
   hat dafür keine Schnittstelle, auch nicht im aktuellen Stand). foot meldet
   deshalb „not releasing buffers immediately“ und kopiert je Bild den
   Schaden des vorigen nach; Kit-Programme tun das ohnehin.
-- Zusammenführung mit `pinkstar-kit`: Der Compositor zeichnet seine Rahmen
+- Zusammenführung mit `orbit-kit`: Der Compositor zeichnet seine Rahmen
   vorerst mit dem eigenen Modul `deco`, damit sein Build nicht vom
   Zwischenstand des Widget-Kits abhängt. In einem eigenen späteren Schritt
   wird `deco::theme` auf die Theme-Quelle des Kits umgestellt und die
@@ -371,7 +371,7 @@ das Widget-Kit. Einzelheiten, Schnittstellen und Messwerte in
 
 ## Terminal
 
-`pinkstar-term` enthält alles außer Fenster und Zeichnen. Den Escape-Parser
+`orbit-term` enthält alles außer Fenster und Zeichnen. Den Escape-Parser
 (DEC-Zustandsdiagramm) haben wir selbst geschrieben statt `vte` zu nehmen:
 `vte` begrenzt OSC-Längen nur ohne `std`, und ein eigener Parser erlaubt die
 schnellen Pfade für Text und CSI-Parameter. Fertige Emulatoren
@@ -389,8 +389,8 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | tiny-skia | 0.12.0 | BSD-3-Clause | 2D-Zeichnen (Dekorationen, Widgets) | Reines Rust, schnell, Antialiasing, Verläufe |
 | cosmic-text | 0.19.0 | MIT OR Apache-2.0 | Textsatz und Rasterung | Shaping, Bidi, Zeilenumbruch, reines Rust |
 | resvg / usvg | 0.51.0 | Apache-2.0 OR MIT | SVG-Symbole | Ab dieser Version nicht mehr MPL; kommt mit der Shell (Meilenstein 3) |
-| smithay-client-toolkit | 0.21.1 | MIT | Wayland-Backend des Kits (`pinkstar_kit::wayland`) | Nimmt Registry, Seats, shm-Pools, xdg-Shell, Layer-Shell, Session-Lock und Datenaustausch ab und bringt die calloop-Anbindung mit; abschaltbar über das Feature `wayland` |
-| zbus | 6.6.0 | MIT | D-Bus | Anmeldung (AccountsService, logind, systemd) und Systemdienste in `pinkstar-system`. Ohne eigene Async-Laufzeit über `zbus::block_on` bzw. die mitgebrachte zruntime |
+| smithay-client-toolkit | 0.21.1 | MIT | Wayland-Backend des Kits (`orbit_kit::wayland`) | Nimmt Registry, Seats, shm-Pools, xdg-Shell, Layer-Shell, Session-Lock und Datenaustausch ab und bringt die calloop-Anbindung mit; abschaltbar über das Feature `wayland` |
+| zbus | 6.6.0 | MIT | D-Bus | Anmeldung (AccountsService, logind, systemd) und Systemdienste in `orbit-system`. Ohne eigene Async-Laufzeit über `zbus::block_on` bzw. die mitgebrachte zruntime |
 | zeroize | 1.9.2 | Apache-2.0 OR MIT | Passwörter im Speicher überschreiben | Flüchtige Schreibzugriffe, die der Compiler nicht wegoptimiert; Standard dafür |
 | libc | 0.2.191 | MIT OR Apache-2.0 | PAM-Speicher, `getpwent`, `initgroups`, `setuid`, VT-ioctl, `SO_PEERCRED` | Ohnehin im Baum; rustix deckt prozessweites `setuid`, NSS und PAM nicht ab |
 | zruntime | 0.2.5 | MIT | Laufzeit von zbus | Direkt genutzt für Timer, AsyncIo (inotify, uevent, Soundserver-Socket) und Kanäle; dieselbe Instanz wie in zbus, kein zweiter Executor |
@@ -403,14 +403,14 @@ Wenige, gut gepflegte Crates. Alle Versionen sind exakt gepinnt.
 | png | 0.18.1 | MIT OR Apache-2.0 | Screenshots | Klein, reines Rust |
 | xcursor | 0.3.12 | MIT | Cursor-Themen | Liest Xcursor-Dateien, reines Rust |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | inotify, Prozesse | Ohnehin über Smithay im Baum |
-| zbus (Features `default-rt`, `proxy`) | 6.6.0 | MIT | UDisks2 in `pinkstar-files` | Blockierend über `zbus::block_on` im Worker-Thread des Aufrufers, ohne Tokio und ohne Server-Teil |
+| zbus (Features `default-rt`, `proxy`) | 6.6.0 | MIT | UDisks2 in `orbit-files` | Blockierend über `zbus::block_on` im Worker-Thread des Aufrufers, ohne Tokio und ohne Server-Teil |
 | libc | 0.2.191 | MIT OR Apache-2.0 | Benutzer- und Gruppennamen über NSS, Ortszeit für `.trashinfo` | Ohnehin im Baum; nur `getpwuid_r`, `getgrgid_r`, `localtime_r`, `mktime`, für die es keine sichere Alternative gibt |
 | image (zusätzlich `gif`, `webp`, `bmp`) | 0.25.10 | MIT OR Apache-2.0 | Vorschaubilder im Dateimanager | Nur die Decoder der gängigen Rasterformate; SVG über das vorhandene resvg |
-| num-bigint, num-integer, num-traits | 0.5.1, 0.1.47, 0.2.19 | MIT OR Apache-2.0 | Exakte Brüche in `pinkstar-calc` | Große Ganzzahlen sind die Grundlage, damit `0.1 + 0.2` genau `0.3` ergibt; der Bruchtyp darüber ist eigener Code, weil `num-rational` noch an num-bigint 0.4 hängt. Kleine, verbreitete Crates ohne weitere Abhängigkeiten |
+| num-bigint, num-integer, num-traits | 0.5.1, 0.1.47, 0.2.19 | MIT OR Apache-2.0 | Exakte Brüche in `orbit-calc` | Große Ganzzahlen sind die Grundlage, damit `0.1 + 0.2` genau `0.3` ergibt; der Bruchtyp darüber ist eigener Code, weil `num-rational` noch an num-bigint 0.4 hängt. Kleine, verbreitete Crates ohne weitere Abhängigkeiten |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | Zeichenbreiten im Terminal | East Asian Width nach UAX #11, kleine Tabellen, ohne Abhängigkeiten |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Graphem-Cluster im Terminal | Ohnehin im Baum; die Grenzregeln (Emoji, ZWJ, Hangul, Indisch) selbst nachzubauen wäre fehleranfällig |
-| jpeg-decoder | 0.3.2 | MIT OR Apache-2.0 | Verkleinertes Dekodieren großer JPEGs in `pinkstar-imageview` | Skaliert schon beim Dekodieren per DCT auf 1/4 oder 1/8 (Vorschau eines 24-MP-Fotos mit einem Sechzehntel des Speichers); zune-jpeg im Crate `image` kann das nicht. Ohne rayon |
-| image (zusätzlich `ico`, `tiff`) | 0.25.10 | MIT OR Apache-2.0 | Bildbetrachter | ICO und TIFF; `tiff` hinter dem Feature `tiff` von `pinkstar-imageview` (Standard an) |
+| jpeg-decoder | 0.3.2 | MIT OR Apache-2.0 | Verkleinertes Dekodieren großer JPEGs in `orbit-imageview` | Skaliert schon beim Dekodieren per DCT auf 1/4 oder 1/8 (Vorschau eines 24-MP-Fotos mit einem Sechzehntel des Speichers); zune-jpeg im Crate `image` kann das nicht. Ohne rayon |
+| image (zusätzlich `ico`, `tiff`) | 0.25.10 | MIT OR Apache-2.0 | Bildbetrachter | ICO und TIFF; `tiff` hinter dem Feature `tiff` von `orbit-imageview` (Standard an) |
 | x11rb | 0.14.0 | MIT OR Apache-2.0 | XSETTINGS-Dienst des Compositors auf XWayland, Tests mit X11-Clients | Ohnehin über Smithays XWayland-Teil im Baum; reines Rust (`RustConnection`), ohne Standard-Features |
 | tempfile (nur Tests) | 3.27.0 | MIT OR Apache-2.0 | Test-Verzeichnisse | Ohnehin im Baum |
 
@@ -511,7 +511,7 @@ Clients finden die Schriften über fontconfig (in der Entwicklung installieren
 
 ### Widget-Kit
 
-Alle Programme nutzen `pinkstar-kit`; Anleitung und Widget-Liste in
+Alle Programme nutzen `orbit-kit`; Anleitung und Widget-Liste in
 [KIT.md](KIT.md). Regeln, die über Farben und Maße hinausgehen:
 
 - Pink ist Akzent. Auswahl in Listen, Bäumen und Symbolrastern ist dunkles
@@ -537,7 +537,7 @@ und 4:3. Einstellung in `background.toml`:
   die Variante mit dem nächstliegenden Seitenverhältnis. Headless-Läufe
   (Tests, Screenshots) zählen nicht als Anmeldung.
 - `mode = "image"`: ein festes Bild, bis die Rotation wieder eingeschaltet
-  wird; `pinkstarctl action background-set <pfad>` setzt es,
+  wird; `orbitctl action background-set <pfad>` setzt es,
   `background-next` schaltet zurück zur Rotation und wählt das nächste Motiv.
 - `mode = "color"` oder `"gradient"`: einfarbig bzw. Verlauf `color` → `color2`.
 - `fit`: `cover` (Standard, füllen und zentriert zuschneiden), `fit`,
@@ -545,7 +545,7 @@ und 4:3. Einstellung in `background.toml`:
 
 Ohne Bild oder bei einem unlesbaren Bild: vertikaler Verlauf Schwarz →
 Graphit (`#0B0B0F` → `#3A3A44`). Die Auswahl sind reine Funktionen in
-`pinkstar_settings::background`; Anmelde- und Sperrbildschirm holen dasselbe
+`orbit_settings::background`; Anmelde- und Sperrbildschirm holen dasselbe
 Bild mit `current_background(seitenverhältnis)`. Der Compositor dekodiert und
 skaliert in einem eigenen Thread und hält pro Ausgabe nur einen Puffer in
 Ausgabegröße.

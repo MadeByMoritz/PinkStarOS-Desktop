@@ -7,18 +7,18 @@ version = 1
 vt = 7
 
 # Unprivileged account that runs the login screen.
-greeter_user = "pinkstar-greeter"
+greeter_user = "orbit-greeter"
 
 # Compositor with the graphical login screen. It finds the daemon through
-# $PINKSTAR_GREETER_SOCKET.
-greeter_command = ["pinkstar-comp", "--greeter"]
+# $ORBIT_GREETER_SOCKET.
+greeter_command = ["orbit-comp", "--greeter"]
 
 # Default session (also used when no wayland-sessions entry is chosen).
-session_command = ["pinkstar-session"]
+session_command = ["orbit-session"]
 
 # PAM services.
-login_service = "pinkstar-login"
-greeter_service = "pinkstar-greeter"
+login_service = "orbit-login"
+greeter_service = "orbit-greeter"
 
 # Where selectable sessions come from.
 session_dirs = ["/usr/local/share/wayland-sessions", "/usr/share/wayland-sessions"]

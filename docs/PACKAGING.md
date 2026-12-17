@@ -20,15 +20,15 @@ heißen weiter so, damit Einstellungen und Zuordnungen erhalten bleiben.
 
 | Skript | Zweck |
 |---|---|
-| `dev/deb/build.sh` | Auf dem Host. Legt den Container `pinkstar-trixie` (`images:debian/13`) an, bindet das Repo schreibgeschützt unter `/src` ein, kopiert es nach `/build/src` und ruft dort `inside.sh` auf. Schritte `setup`, `check`, `package`, `shell`. Ändert nichts am Host (incus muss mit Speicherpool und verwalteter Bridge eingerichtet sein) |
+| `dev/deb/build.sh` | Auf dem Host. Legt den Container `orbit-trixie` (`images:debian/13`) an, bindet das Repo schreibgeschützt unter `/src` ein, kopiert es nach `/build/src` und ruft dort `inside.sh` auf. Schritte `setup`, `check`, `package`, `shell`. Ändert nichts am Host (incus muss mit Speicherpool und verwalteter Bridge eingerichtet sein) |
 | `dev/deb/inside.sh` | In Debian 13 (Container oder CI). `deps` (apt, Build-Abhängigkeiten aus `control/00-source`), `toolchain` (rustup mit `rust-toolchain.toml`, cargo-deny 0.22.3 mit Prüfsumme, cargo-about 0.9.3), `fetch`, `check` (fmt, Release-Build, Tests, Clippy, cargo-deny), `package` (debian/ erzeugen, `dpkg-buildpackage -b`, lintian) |
 | `dev/deb/gen-debian.sh` | Erzeugt `debian/` aus `packaging/deb/` (siehe unten) |
-| `dev/deb/test-install.sh` | Frischer Container `pinkstar-trixie-test`: Installation, Prüfungen, Entfernen, Upgrade. Ergebnis in `dist/deb-test/` |
+| `dev/deb/test-install.sh` | Frischer Container `orbit-trixie-test`: Installation, Prüfungen, Entfernen, Upgrade. Ergebnis in `dist/deb-test/` |
 | `.github/workflows/packages.yml` | CI-Job im Container `debian:trixie`: `inside.sh deps toolchain fetch package`, lädt Pakete, `lintian.txt` und `missing-packages.txt` als Artefakt hoch |
 
-Parallelität: `JOBS` (Standard 3). Version: `PINKSTAR_DEB_VERSION`
+Parallelität: `JOBS` (Standard 3). Version: `ORBIT_DEB_VERSION`
 (Standard die Workspace-Version), Datum des Changelog-Eintrags:
-`PINKSTAR_DEB_DATE`.
+`ORBIT_DEB_DATE`.
 
 ## Werkzeugwahl
 
@@ -80,41 +80,41 @@ sobald es sie gibt, etwa `packaging/<app>/pinkstaros-*.desktop` nach
 
 | Paket | Inhalt | Bedingung |
 |---|---|---|
-| `orbit-compositor` | `pinkstar-comp`, `pinkstarctl`, Manpages | `bin:pinkstar-comp bin:pinkstarctl` |
-| `orbit-login` | `/usr/sbin/pinkstar-greeterd`, `pinkstar-greeter-cli`, `pinkstar-auth`, PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:pinkstar-greeterd bin:pinkstar-greeter-cli bin:pinkstar-auth path:packaging/login` |
+| `orbit-compositor` | `orbit-comp`, `orbitctl`, Manpages | `bin:orbit-comp bin:orbitctl` |
+| `orbit-login` | `/usr/sbin/orbit-greeterd`, `orbit-greeter-cli`, `orbit-auth`, PAM, Unit, sysusers, tmpfiles, `/etc/pinkstaros/greeter.toml` | `bin:orbit-greeterd bin:orbit-greeter-cli bin:orbit-auth path:packaging/login` |
 | `orbit-theme-icons` | `/usr/share/icons/PinkStarOS` (aus `xtask-assets icons`), Avatare in `/usr/share/pinkstaros/avatars` | `bin:xtask-assets path:assets/icons` |
 | `orbit-theme-cursors` | `/usr/share/icons/PinkStarOS/cursors`, `cursor.theme`, Alternative `x-cursor-theme` (Priorität 30) | `bin:xtask-assets path:assets/cursors` |
 | `orbit-backgrounds` | `/usr/share/backgrounds/pinkstaros/*.jpg` | `path:assets/backgrounds` |
 | `orbit-fonts` | `/usr/share/fonts/truetype/pinkstaros/*.ttf`, fontconfig-Regel | `path:assets/fonts` |
-| `orbit-portal` | `/usr/libexec/pinkstar-portal`, `.portal`, `pinkstaros-portals.conf`, D-Bus-Aktivierung, systemd-User-Unit (aus `packaging/portal`) | `bin:pinkstar-portal path:packaging/portal` |
+| `orbit-portal` | `/usr/libexec/orbit-portal`, `.portal`, `pinkstaros-portals.conf`, D-Bus-Aktivierung, systemd-User-Unit (aus `packaging/portal`) | `bin:orbit-portal path:packaging/portal` |
 | `orbit-theme-gtk-qt` | GTK-3-/GTK-4-/Kvantum-Themen (`xtask-assets themes`), `/etc/xdg`-Einstellungen, GSettings-Override, `environment.d` (Liste aus `packaging/themes/install.list`) | `bin:xtask-assets path:packaging/themes/install.list` |
 | `orbit-defaults` | DNS, Zeit, Standard-Cursor | `path:assets/cursors` |
 | `orbit-desktop` | Metapaket | immer |
-| `orbit-session` | `pinkstar-session`, `/usr/share/wayland-sessions/pinkstaros.desktop`, `/etc/xdg/pinkstaros/session.toml` | `bin:pinkstar-session path:packaging/session` |
-| `orbit-netd` | `/usr/libexec/pinkstar-netd`, D-Bus-Aktivierung und -Regeln, polkit-Aktionen, Unit (aus `packaging/netd`); zieht `systemd-resolved` nach | `bin:pinkstar-netd path:packaging/netd` |
-| `orbit-polkit-agent` | `pinkstar-polkit-agent` | `bin:pinkstar-polkit-agent` |
-| `orbit-files` | `pinkstar-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:pinkstar-files` |
-| `orbit-settings` | `pinkstar-settings` | `bin:pinkstar-settings` |
-| `orbit-shell` | `pinkstar-panel`, `pinkstar-notifyd` | `bin:pinkstar-panel bin:pinkstar-notifyd` |
-| `orbit-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `pinkstar-sysmon`, `pinkstar-imageview`, `pinkstar-calc`, `pinkstar-lock` |
+| `orbit-session` | `orbit-session`, `/usr/share/wayland-sessions/pinkstaros.desktop`, `/etc/xdg/pinkstaros/session.toml` | `bin:orbit-session path:packaging/session` |
+| `orbit-netd` | `/usr/libexec/orbit-netd`, D-Bus-Aktivierung und -Regeln, polkit-Aktionen, Unit (aus `packaging/netd`); zieht `systemd-resolved` nach | `bin:orbit-netd path:packaging/netd` |
+| `orbit-polkit-agent` | `orbit-polkit-agent` | `bin:orbit-polkit-agent` |
+| `orbit-files` | `orbit-files`, `pinkstaros-files.desktop`, `pinkstaros-mimeapps.list` (aus `packaging/files`) | `bin:orbit-files` |
+| `orbit-settings` | `orbit-settings` | `bin:orbit-settings` |
+| `orbit-shell` | `orbit-panel`, `orbit-notifyd` | `bin:orbit-panel bin:orbit-notifyd` |
+| `orbit-komet`, `-sysmon`, `-viewer`, `-calc`, `-lock` | je ein Programm | `bin:komet`, `orbit-sysmon`, `orbit-imageview`, `orbit-calc`, `orbit-lock` |
 
 Die Session-Datei kommt aus `orbit-session` und startet
-`pinkstar-session`. `orbit-lock` bringt `/etc/pam.d/pinkstar-lock` mit.
+`orbit-session`. `orbit-lock` bringt `/etc/pam.d/orbit-lock` mit.
 
 ### Anmeldedienst
 
 `orbit-login` braucht AccountsService (Kontenliste) und
 `orbit-session`. Es legt per `systemd-sysusers` den Benutzer
-`pinkstar-greeter` an und per `systemd-tmpfiles` `/var/lib/pinkstar-greeter`.
+`orbit-greeter` an und per `systemd-tmpfiles` `/var/lib/orbit-greeter`.
 Die Unit wird installiert, aber nicht aktiviert (`dh_installsystemd
 --no-enable`); `deb-systemd-invoke` startet keine deaktivierte Unit. Ein
 Upgrade stoppt den Dienst nicht (`--no-stop-on-upgrade`), weil damit alle
 daraus gestarteten Sitzungen endeten; Entfernen stoppt ihn. Einschalten ist
 ein bewusster Schritt (`/usr/share/doc/orbit-login/README.Debian`):
 
-    sudo systemctl enable --now pinkstar-greeterd.service
+    sudo systemctl enable --now orbit-greeterd.service
 
-Benutzer und `/var/lib/pinkstar-greeter` bleiben nach `purge` (Debian legt
+Benutzer und `/var/lib/orbit-greeter` bleiben nach `purge` (Debian legt
 Systembenutzer nie automatisch wieder ab).
 
 ### Metapaket
@@ -235,29 +235,29 @@ Am 15.12.2026 (Stand `origin/main` e561210) im Container:
 
 Unregelmäßig fehlschlagende Tests (kein Debian-Thema):
 
-- `crates/pinkstar-system/tests/power.rs:274` (`power_follows_services`,
+- `crates/orbit-system/tests/power.rs:274` (`power_follows_services`,
   etwa 1 von 8 Läufen): `watch_logind` in `src/power.rs` setzt
   `session_path` und die Sitzungs-Eigenschaften in zwei getrennten
   `state.update`-Aufrufen; der Test wartet nur auf `session_path` und liest
   dazwischen `session_active = false`. Vorschlag: beides in einem Update
   setzen.
-- `crates/pinkstar-greeterd/tests/cli.rs:263`
+- `crates/orbit-greeterd/tests/cli.rs:263`
   (`protocol_rules_over_the_socket`) und `:151`
   (`cli_login_default_session_and_user_prompt`), je etwa 1 von 10 Läufen,
   auch auf dem Host.
 
 Weitere Beobachtungen:
 
-- `cargo` warnt „unused workspace dependency `pinkstar-kit`“ (Workspace
+- `cargo` warnt „unused workspace dependency `orbit-kit`“ (Workspace
   `Cargo.toml`).
 - `xtask-assets` findet das Repo über `env!("CARGO_MANIFEST_DIR")`; cargo
   verfolgt diesen Pfad nicht, ein in einem anderen Baum gebautes Binary
   schreibt dorthin. `debian/rules` baut es deshalb jedes Mal neu. Besser wäre
   ein Argument für das Repo bzw. das aktuelle Verzeichnis.
-- `pinkstar-greeterd --help` gibt die Kurzhilfe mit Exit-Status 2 auf stderr
+- `orbit-greeterd --help` gibt die Kurzhilfe mit Exit-Status 2 auf stderr
   aus; kein Programm kennt `--version`. Manpages liegen deshalb von Hand
   geschrieben in `packaging/deb/man/`.
-- `pinkstar-comp --help | grep -q …` bricht mit „failed printing to stdout:
+- `orbit-comp --help | grep -q …` bricht mit „failed printing to stdout:
   Broken pipe“ ab (`println!` paniert, `panic = "abort"`).
 - `packaging/themes/60-pinkstaros-theme.conf` liegt in
   `/usr/lib/environment.d/` und gilt damit für jede systemd-Benutzersitzung
@@ -297,9 +297,9 @@ laut `dpkg-shlibdeps` mindestens libc6 2.39, libinput10 1.19.1, libseat1
 aus Debian) prüft: Dateien an ihren Orten, Conffiles, Benutzer und
 Verzeichnis des Greeters, Dienst nicht aktiviert und kein
 `display-manager.service`, Manpages, Lizenzdateien in jedem Paket,
-`--help` der Programme, Greeter-Testmodus mit `pinkstar-greeter-cli`, ein
+`--help` der Programme, Greeter-Testmodus mit `orbit-greeter-cli`, ein
 Headless-Bild des Compositors mit Pixman (`dist/deb-test/headless.png`),
-Hintergründe und Cursor-Thema im Compositor-Log, `pinkstarctl state` über
+Hintergründe und Cursor-Thema im Compositor-Log, `orbitctl state` über
 IPC, `x-cursor-theme`, Icon-Cache, GSettings, `fc-list`/`fc-match`,
 DNS over TLS über systemd-resolved, Zeit über chrony und NTS, `remove`,
 `purge` mit Restliste, und das Upgrade N → N+1 mit geänderter Conffile.
@@ -309,7 +309,7 @@ startet dort nicht; geprüft wird mit `chronyd -Q` (nur messen) einmal mit den
 Quellen des Pakets und einmal nur mit der NTS-Zeile.
 
 Ergebnis am 15.12.2026 (Stand b162aa6): alle 48 Prüfungen bestanden. Nach `purge` bleiben nur
-der Benutzer `pinkstar-greeter` mit `/var/lib/pinkstar-greeter` und die
+der Benutzer `orbit-greeter` mit `/var/lib/orbit-greeter` und die
 Testdateien des Testbenutzers.
 
 | Paket | .deb | installiert |

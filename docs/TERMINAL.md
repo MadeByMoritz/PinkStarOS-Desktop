@@ -1,4 +1,4 @@
-# Terminal-Kern (`pinkstar-term`)
+# Terminal-Kern (`orbit-term`)
 
 Das Crate enthält alles, was das Terminal von PinkStarOS ohne Oberfläche
 braucht. Die spätere Oberfläche zeichnet nur, was die Bibliothek beschreibt,
@@ -169,7 +169,7 @@ Mausklicks oder Einfügungen und gibt den Bildschirm als Text aus
 (`--log DATEI` schreibt die Rohausgabe mit). Beispiel:
 
 ```
-cargo run --release -p pinkstar-term --example headless_dump -- \
+cargo run --release -p orbit-term --example headless_dump -- \
   --size 80x24 'wait-for:~' 'type:ihallo<Esc>:wq<Enter>' -- vim datei.txt
 ```
 

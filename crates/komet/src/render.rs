@@ -8,8 +8,8 @@
 //! cache already positioned on the pixel grid. That is what keeps text
 //! and frames sharp at every output scale.
 
-use pinkstar_term::selection::contains;
-use pinkstar_term::{CursorShape, Flags, Point, RenderCell, Rgb, Terminal, Underline};
+use orbit_term::selection::contains;
+use orbit_term::{CursorShape, Flags, Point, RenderCell, Rgb, Terminal, Underline};
 
 use crate::font::{CellMetrics, Fonts, Glyph, Style};
 
@@ -449,7 +449,7 @@ fn draw_underline(
 mod tests {
     use super::*;
     use crate::font::{pixels, EMBEDDED_FAMILY};
-    use pinkstar_term::{Config, Size};
+    use orbit_term::{Config, Size};
 
     struct Rig {
         fonts: Fonts,
@@ -743,7 +743,7 @@ mod tests {
         let mut r = rig(6, 2, 1.0);
         r.term.feed(b"abc");
         r.term
-            .selection_start(0, 0, pinkstar_term::SelectionKind::Simple);
+            .selection_start(0, 0, orbit_term::SelectionKind::Simple);
         r.term.selection_update(0, 1);
         r.draw(&Decor {
             opacity: 100,

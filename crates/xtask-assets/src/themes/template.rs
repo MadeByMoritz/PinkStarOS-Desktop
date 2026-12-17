@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use pinkstar_kit::theme::Rgba;
+use orbit_kit::theme::Rgba;
 
 use crate::{Context, Error, Result};
 
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn includes_partials() {
-        let dir = std::env::temp_dir().join(format!("pinkstar-template-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-template-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join("part.in"), "c={{pink}}");
         let out = render("[{{> part.in}}]", &tokens(), &dir, "t");

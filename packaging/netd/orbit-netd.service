@@ -1,0 +1,24 @@
+# Started by the system bus when the desktop finds Wi-Fi that neither
+# NetworkManager, iwd nor ConnMan takes care of; ends by itself when there is
+# nothing to do. It never switches a radio or a connection on its own.
+
+[Unit]
+Description=PinkStarOS access to Wi-Fi run by wpa_supplicant
+
+[Service]
+Type=dbus
+BusName=org.pinkstaros.Net
+ExecStart=/usr/libexec/orbit-netd
+# A dhclient it started again stays when the service ends.
+KillMode=process
+ProtectSystem=true
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+LockPersonality=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native

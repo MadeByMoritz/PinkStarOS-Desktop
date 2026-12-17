@@ -1,3 +1,3 @@
-usr/bin/pinkstar-session
+usr/bin/orbit-session
 packaging/session/pinkstaros.desktop usr/share/wayland-sessions/
 packaging/session/session.toml etc/xdg/pinkstaros/

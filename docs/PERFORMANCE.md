@@ -12,7 +12,7 @@ VT 7 über seatd, drei geöffnete foot-Fenster, Hintergrundbild 3840 × 2160 JPE
 | Speicher (RSS) im Leerlauf | 126 bis 134 MiB | 143 bis 145 MiB | `VmRSS` aus `/proc/PID/status` |
 | CPU im Leerlauf (30 s) | 0,00 % | 0,00 % (0 Ticks) | `utime+stime` aus `/proc/PID/stat` |
 | Kontextwechsel im Leerlauf (30 s) | 0 | 0 | `/proc/PID/status` |
-| Verpasste VBlanks beim Öffnen (Super+Enter) | Fenster blieb unsichtbar bis zur nächsten Mausbewegung | 0 in 4 von 4 Öffnungen | Log `frame burst` (`RUST_LOG=pinkstar_comp=debug`) |
+| Verpasste VBlanks beim Öffnen (Super+Enter) | Fenster blieb unsichtbar bis zur nächsten Mausbewegung | 0 in 4 von 4 Öffnungen | Log `frame burst` (`RUST_LOG=orbit_comp=debug`) |
 | Verpasste VBlanks beim Schließen, Desktop-Wechsel, Kacheln an/aus | nicht gemessen | 0 | wie oben |
 | Renderzeit pro Frame während Animationen | bis 265 ms (erstes Frame wartete auf das Hintergrundbild) | 1,7 bis 4 ms im Mittel, höchstens 10 ms | wie oben |
 | Headless: Start bis Socket bereit | 22 ms | 22 ms | `--headless` |
@@ -57,13 +57,13 @@ den Worker-Puffern des Hintergrunds. Etwa die Hälfte des RSS entfällt auf den 
 (Swapchain, Texturen). Das dekodierte 4K-Bild (33 MiB) wird nach dem
 Zuschneiden auf die Ausgabe sofort freigegeben.
 
-## Hintergrund: ein Puffer pro Ausgabe (pinkstar-settings)
+## Hintergrund: ein Puffer pro Ausgabe (orbit-settings)
 
 Gemessen am 15.12.2026 headless mit Pixman (`--headless --software`, ohne
 Clients, `VmRSS` und `VmHWM` aus `/proc/PID/status` 5 s nach dem Start,
 Median aus fünf Läufen), Release-Build, Bilder aus `assets/backgrounds`.
 „Vorher“ ist `origin/main` mit `5eb7487`, „nachher“ die Rotation aus
-`pinkstar-settings`.
+`orbit-settings`.
 
 | Ausgaben | RSS vorher | RSS nachher | Spitze vorher | Spitze nachher |
 |---|---|---|---|---|
@@ -91,13 +91,13 @@ laufende Sitzung dort nicht neu gestartet werden darf.
 ## Speicher des Compositors auf der Hardware (GLES, drei foot-Fenster)
 
 Gemessen mit `/proc/PID/smaps` nach dem Umbau des Hintergrunds auf
-pinkstar-settings:
+orbit-settings:
 
 | Posten | RSS |
 |---|---|
 | libLLVM (von Mesas libgallium mitgeladen, geteilt mit jedem GL-Prozess) | 45 MiB |
 | libgallium (Mesa-Treiber) | 12 MiB |
-| Programmcode pinkstar-comp | 9,5 MiB |
+| Programmcode orbit-comp | 9,5 MiB |
 | Heap (eigene Daten und Treiber-Allokationen) | 25 MiB |
 | anonyme Abbildungen (große Puffer, u. a. Hintergrund im Arbeitsspeicher) | 9 MiB |
 | Client-Puffer (shm, geteilt mit den Clients) | 5 MiB |
@@ -151,8 +151,8 @@ Gemessen am 15./16.12.2026 auf demselben Laptop (Intel UHD CML GT2,
 1920 × 1080, 60 Hz), Release-Build, Dev-Sitzung auf VT 7, sechs
 foot-Fenster. Während aller Messungen war der Rechner fremd belastet
 (Load 7 bis 25 durch parallele Bauläufe und drei Dauerläufer); die
-Wandzeiten sind deshalb Obergrenzen. Werkzeug: `pinkstarctl perf` (Zeiten je
-Frame-Folge aus `perf.rs`), `pinkstarctl bench-drag` (Ziehen und Resize wie
+Wandzeiten sind deshalb Obergrenzen. Werkzeug: `orbitctl perf` (Zeiten je
+Frame-Folge aus `perf.rs`), `orbitctl bench-drag` (Ziehen und Resize wie
 mit der Maus, 1,5 s hin und zurück), Aktionen über IPC.
 
 „Vorher“ ist das Log der Sitzung vom 15.12. vor den Änderungen (dort zählte

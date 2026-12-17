@@ -13,7 +13,7 @@ use std::io;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
-use pinkstar_term::PtyCommand;
+use orbit_term::PtyCommand;
 
 use crate::config::PromptStyle;
 
@@ -131,7 +131,7 @@ pub fn command(style: PromptStyle) -> PtyCommand {
     if style == PromptStyle::Classic {
         return PtyCommand::login_shell();
     }
-    let shell = pinkstar_term::pty::user_shell();
+    let shell = orbit_term::pty::user_shell();
     let Some(dir) = script_dir() else {
         return PtyCommand::login_shell();
     };

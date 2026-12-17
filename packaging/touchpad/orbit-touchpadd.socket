@@ -1,0 +1,12 @@
+# Opened for the compositor of whoever sits at the screen; the service behind
+# it checks that and starts only when somebody asks.
+
+[Unit]
+Description=PinkStarOS touchpad gestures, socket
+
+[Socket]
+ListenStream=/run/orbit-touchpad.sock
+SocketMode=0666
+
+[Install]
+WantedBy=sockets.target

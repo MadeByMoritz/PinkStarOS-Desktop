@@ -4,13 +4,13 @@
 
 use std::path::PathBuf;
 
-use pinkstar_kit::geom::{Insets, Size};
-use pinkstar_kit::layout::{Flex, Grid};
-use pinkstar_kit::wayland::{Runtime, Window, WindowDesc};
-use pinkstar_kit::widgets::{
+use orbit_kit::geom::{Insets, Size};
+use orbit_kit::layout::{Flex, Grid};
+use orbit_kit::wayland::{Runtime, Window, WindowDesc};
+use orbit_kit::widgets::{
     Button, ButtonKind, CheckBox, ComboBox, Dialog, Label, LabelStyle, SpinBox, TextField,
 };
-use pinkstar_kit::{ActionKind, App, WidgetId};
+use orbit_kit::{ActionKind, App, WidgetId};
 
 use crate::config::{
     self, Config, PromptStyle, Shape, FONT_SIZE_RANGE, MAX_SCROLLBACK, OPACITY_RANGE,
@@ -232,7 +232,7 @@ fn read(app: &App, ids: &Ids, base: &Config) -> Config {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use pinkstar_kit::theme::Theme;
+    use orbit_kit::theme::Theme;
 
     #[test]
     fn controls_show_the_configuration_and_read_back_unchanged() {

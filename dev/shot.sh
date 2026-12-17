@@ -8,7 +8,7 @@ name=${1:-desktop}
 size=${2:-1600x900}
 scale=${3:-1}
 cd "$REPO"
-cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin komet
+cargo build --release --bin orbit-comp --bin orbitctl --bin komet
 mkdir -p dist/shots
 install_dev_fonts
 tmp=$(mktemp -d)
@@ -42,7 +42,7 @@ else
 fi
 
 # A private socket and config keep the run away from a live session.
-PINKSTAR_SOCKET="$tmp/comp.sock" "$COMP" --headless --size "$size" --scale "$scale" \
+ORBIT_SOCKET="$tmp/comp.sock" "$COMP" --headless --size "$size" --scale "$scale" \
     --config "$tmp/compositor.toml" \
     --spawn "$term --title Willkommen $run $tmp/welcome.sh" \
     --spawn "$term --title Text $run $tmp/text.sh" \

@@ -12,17 +12,17 @@ use std::io;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use pinkstar_kit::app::Cx;
-use pinkstar_kit::event::{ImeEvent, Keysym, MouseButton as KitButton, ScrollDelta};
-use pinkstar_kit::geom::{IRect, Point as KitPoint, Rect, Size as KitSize};
-use pinkstar_kit::painter::Painter;
-use pinkstar_kit::tiny_skia::Pixmap;
-use pinkstar_kit::widget::{
+use orbit_kit::app::Cx;
+use orbit_kit::event::{ImeEvent, Keysym, MouseButton as KitButton, ScrollDelta};
+use orbit_kit::geom::{IRect, Point as KitPoint, Rect, Size as KitSize};
+use orbit_kit::painter::Painter;
+use orbit_kit::tiny_skia::Pixmap;
+use orbit_kit::widget::{
     CursorShape as PointerShape, DragPayload, PaintCx, Response, Widget, WidgetEvent,
 };
-use pinkstar_kit::widgets::Scroller;
-use pinkstar_kit::ActionKind;
-use pinkstar_term::{
+use orbit_kit::widgets::Scroller;
+use orbit_kit::ActionKind;
+use orbit_term::{
     ClipboardKind, Damage, Event, ExitInfo, MouseAction, MouseButton, MouseEvent, Point,
     PtyCommand, SelectionKind, Session, Size, Terminal,
 };
@@ -135,7 +135,7 @@ impl TermView {
     /// Starts `cmd` in a new terminal. When that fails the view shows why.
     pub fn spawn(
         cmd: &PtyCommand,
-        core: pinkstar_term::Config,
+        core: orbit_term::Config,
         settings: ViewSettings,
         fonts: Rc<RefCell<Fonts>>,
     ) -> TermView {
@@ -673,7 +673,7 @@ impl TermView {
     // ---- settings ----
 
     /// Applies new settings from the configuration file.
-    pub fn apply(&mut self, cx: &mut Cx<'_>, core: &pinkstar_term::Config, settings: ViewSettings) {
+    pub fn apply(&mut self, cx: &mut Cx<'_>, core: &orbit_term::Config, settings: ViewSettings) {
         let zoom = self.font_size - self.settings.font_size;
         self.settings = settings;
         self.font_size = clamp_size(settings.font_size + zoom);
@@ -915,12 +915,12 @@ impl TermView {
             row,
             x,
             y,
-            mods: pinkstar_term::Modifiers {
+            mods: orbit_term::Modifiers {
                 shift: m.shift,
                 alt: m.alt,
                 ctrl: m.ctrl,
                 super_: m.logo,
-                ..pinkstar_term::Modifiers::default()
+                ..orbit_term::Modifiers::default()
             },
         })
     }
@@ -1119,7 +1119,7 @@ impl TermView {
         Response::Handled
     }
 
-    fn key(&mut self, cx: &mut Cx<'_>, key: &pinkstar_kit::event::KeyEvent) -> Response {
+    fn key(&mut self, cx: &mut Cx<'_>, key: &orbit_kit::event::KeyEvent) -> Response {
         if let Some(command) = shortcut(key) {
             cx.emit(ActionKind::Menu(command.id().to_owned()));
             return Response::Handled;
@@ -1165,7 +1165,7 @@ fn clamp_size(points: f32) -> f32 {
 }
 
 /// A terminal that tells why its program did not start.
-fn failed_terminal(core: pinkstar_term::Config, size: Size, error: &io::Error) -> Terminal {
+fn failed_terminal(core: orbit_term::Config, size: Size, error: &io::Error) -> Terminal {
     let mut term = Terminal::new(core, size);
     let message = fill(texts().spawn_failed, &error.to_string());
     term.feed(format!("\x1b[31m{message}\x1b[0m\r\n{}", texts().exited_hint).as_bytes());
@@ -1335,9 +1335,9 @@ pub const ESCAPE: Keysym = Keysym::ESCAPE;
 mod tests {
     use super::*;
     use crate::font::EMBEDDED_FAMILY;
-    use pinkstar_kit::event::{Event as KitEvent, KeyEvent, Modifiers};
-    use pinkstar_kit::theme::Theme;
-    use pinkstar_kit::{App, WidgetId};
+    use orbit_kit::event::{Event as KitEvent, KeyEvent, Modifiers};
+    use orbit_kit::theme::Theme;
+    use orbit_kit::{App, WidgetId};
 
     const SETTINGS: ViewSettings = ViewSettings {
         font_size: 11.0,
@@ -1348,7 +1348,7 @@ mod tests {
 
     fn app(scale: f32, text: &str) -> (App, WidgetId) {
         let fonts = Rc::new(RefCell::new(Fonts::new(EMBEDDED_FAMILY)));
-        let mut term = Terminal::new(pinkstar_term::Config::default(), Size::new(80, 24));
+        let mut term = Terminal::new(orbit_term::Config::default(), Size::new(80, 24));
         term.feed(text.as_bytes());
         let mut app = App::new(Theme::default(), KitSize::new(400.0, 200.0), scale).unwrap();
         let id = app.add(TermView::detached(term, SETTINGS, fonts));
@@ -1615,7 +1615,7 @@ mod tests {
     fn a_program_that_cannot_start_leaves_its_message() {
         let fonts = Rc::new(RefCell::new(Fonts::new(EMBEDDED_FAMILY)));
         let cmd = PtyCommand::program("/gibt/es/nicht/komet-test", &[]);
-        let view = TermView::spawn(&cmd, pinkstar_term::Config::default(), SETTINGS, fonts);
+        let view = TermView::spawn(&cmd, orbit_term::Config::default(), SETTINGS, fonts);
         // Either the spawn fails here or the child exits at once; both
         // must leave a view that can be shown.
         assert!(view.terminal().size().cols >= 2);

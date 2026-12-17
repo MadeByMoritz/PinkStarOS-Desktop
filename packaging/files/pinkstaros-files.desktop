@@ -7,8 +7,8 @@ GenericName[de]=Dateimanager
 Comment=Browse and organise files
 Comment[de]=Dateien ansehen und ordnen
 Icon=system-file-manager
-Exec=pinkstar-files %U
-TryExec=pinkstar-files
+Exec=orbit-files %U
+TryExec=orbit-files
 Terminal=false
 StartupNotify=true
 StartupWMClass=pinkstaros-files
@@ -20,9 +20,9 @@ Actions=new-window;trash;
 [Desktop Action new-window]
 Name=New Window
 Name[de]=Neues Fenster
-Exec=pinkstar-files
+Exec=orbit-files
 
 [Desktop Action trash]
 Name=Trash
 Name[de]=Papierkorb
-Exec=pinkstar-files trash:///
+Exec=orbit-files trash:///

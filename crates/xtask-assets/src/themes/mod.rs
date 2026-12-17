@@ -10,7 +10,7 @@ mod tokens;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pinkstar_kit::theme::Theme;
+use orbit_kit::theme::Theme;
 
 use crate::{Context, Result};
 use spec::Spec;
@@ -96,7 +96,7 @@ mod tests {
     #[test]
     fn repository_sources_render() {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let scratch = std::env::temp_dir().join(format!("pinkstar-themes-{}", std::process::id()));
+        let scratch = std::env::temp_dir().join(format!("orbit-themes-{}", std::process::id()));
         let _ = fs::remove_dir_all(&scratch);
         let copied = copy_dir(&repo.join("assets/themes"), &scratch.join("assets/themes"));
         assert!(copied.is_ok(), "{copied:?}");

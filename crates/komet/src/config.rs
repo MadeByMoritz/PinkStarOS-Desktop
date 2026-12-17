@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use pinkstar_term::{CursorShape, Rgb, Scheme};
+use orbit_term::{CursorShape, Rgb, Scheme};
 use serde::{Deserialize, Serialize};
 
 /// File name inside the PinkStarOS configuration directory.
@@ -358,14 +358,14 @@ impl Config {
     }
 
     /// The configuration of the emulation core.
-    pub fn core(&self) -> pinkstar_term::Config {
-        pinkstar_term::Config {
+    pub fn core(&self) -> orbit_term::Config {
+        orbit_term::Config {
             scrollback_lines: self.scrollback.lines,
             scheme: self.scheme(),
             cursor_shape: self.cursor.shape.to_core(),
             cursor_blink: self.cursor.blink,
             blink_interval: Duration::from_millis(600),
-            ..pinkstar_term::Config::default()
+            ..orbit_term::Config::default()
         }
     }
 

@@ -1,0 +1,20 @@
+[package]
+name = "orbit-term"
+description = "Terminal emulation core of the PinkStarOS desktop: PTY, VT/xterm parser, screen, scrollback, selection, input encoding"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustix = { workspace = true, features = ["fs", "process", "pty", "termios", "event"] }
+libc = "=0.2.191"
+unicode-width = { version = "=0.2.3", default-features = false }
+unicode-segmentation = "=1.14.0"
+tracing.workspace = true
+
+[lints]
+workspace = true

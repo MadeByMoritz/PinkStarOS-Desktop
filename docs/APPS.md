@@ -5,7 +5,7 @@ und die Hintergrunddienste für Portale und polkit bestehen aus einem
 UI-unabhängigen Kern in einer Bibliothek. Die Oberflächen kommen später über
 das Widget-Kit und rufen nur die hier beschriebenen Schnittstellen auf.
 
-## Systemmonitor (`pinkstar-sysmon`)
+## Systemmonitor (`orbit-sysmon`)
 
 Zweck: Prozesse, CPU, Speicher, Datenträger, Netz und Sensoren aus den
 stabilen Kernel-Schnittstellen `/proc` und `/sys`.
@@ -67,14 +67,14 @@ sichtbarem Fenster, im Takt von 0,5, 1 oder 4 Sekunden. Strg+1 bis Strg+5
 wechseln die Reiter, Strg+F sucht, Strg+Umschalt+Esc öffnet das Fenster.
 
 Messwerte (Release, ThinkPad mit 8 Threads unter Last durch parallele
-Builds, `cargo run --release -p pinkstar-sysmon --example sysmon-bench --
+Builds, `cargo run --release -p orbit-sysmon --example sysmon-bench --
 --spawn 260`): Prozessseite (CPU, Speicher, 515 Prozesse samt I/O) im
 Median 3,3 ms Wand- und Thread-CPU-Zeit; CPU-Teil 0,2 ms, Speicher
 0,04 ms, Datenträger 0,15 ms, Netz 0,08 ms. Sensoren: 17 Fühler 32 ms
 Wandzeit bei 1,3 ms CPU-Zeit, die Wartezeit steckt in den Treibern
 (Embedded Controller, ACPI); daher der Worker-Thread.
 
-## Rechner (`pinkstar-calc`)
+## Rechner (`orbit-calc`)
 
 Zweck: Ausdrücke und Tastenfolgen auswerten, wissenschaftlich und im
 Programmierer-Modus.
@@ -137,7 +137,7 @@ Messwerte: Alle Auswertungen in den Tests (auch `3248!`, `(1/3)^30000`,
 100 000 öffnende Klammern) enden in Millisekunden; Schachtelung ist auf
 200 Ebenen und Eingaben auf 2 000 Tokens begrenzt.
 
-## Bildbetrachter (`pinkstar-imageview`)
+## Bildbetrachter (`orbit-imageview`)
 
 Zweck: Bilder dekodieren, drehen, durch Ordner blättern und die Mathematik
 für Zoom, Verschieben und Animationen, ohne Oberfläche.
@@ -170,13 +170,13 @@ API:
   Animationen, ICO und SVG werden nicht verändert. Atomisches Ersetzen,
   Dateirechte bleiben.
 - `Folder::open(datei)`: Bilder, Videos und Musik des Ordners in natürlicher Sortierung
-  (`NaturalKey` aus `pinkstar-files`), `next`/`previous` (wahlweise
+  (`NaturalKey` aus `orbit-files`), `next`/`previous` (wahlweise
   umlaufend), `neighbours(n)` für das Vorausladen, `refresh`,
   `remove_current`.
 - `Loader::new(threads, cache_bytes)`: Worker mit LRU-Cache;
   `show(path, opts)` hat Vorrang und verwirft Wartendes, `preload(paths)`
   lädt Nachbarn; Ergebnisse als `Loaded` über `Events` (eventfd, wie
-  `EventReceiver` in `pinkstar-system`).
+  `EventReceiver` in `orbit-system`).
 - `Viewport`: `fit`, `fit_enlarge`, `actual_size`, `set_zoom_at` und
   `zoom_by` um den Mauspunkt, `zoom_in`/`zoom_out` in Stufen, `pan_by`,
   `resize`, `clamp`, Umrechnung Fenster ↔ Bild, `visible_rect`.
@@ -204,7 +204,7 @@ Sonst dienen bis zu drei wl_shm-Puffer als Ausgabe. Die laufende Wiedergabe
 eines Videos hemmt den Leerlauf. Beispiel im Kit unter examples/video_plane.rs.
 
 Messwerte (Release, gleicher Rechner, Last durch parallele Builds;
-`cargo run --release -p pinkstar-imageview --example imageview-bench`,
+`cargo run --release -p orbit-imageview --example imageview-bench`,
 erzeugte Testbilder mit Rauschen):
 
 | Bild | Ziel | Zeit (CPU) | Pixel-Speicher |
@@ -220,7 +220,7 @@ Für die Ansicht in Fenstergröße lohnt das volle Dekodieren mit
 anschließendem Halbieren; die DCT-Skalierung von `jpeg-decoder` lohnt erst
 ab einem Viertel (Vorschaubilder, Filmstreifen).
 
-## Portal-Backend (`pinkstar-portal`)
+## Portal-Backend (`orbit-portal`)
 
 Zweck: `org.freedesktop.impl.portal.desktop.pinkstaros` für
 xdg-desktop-portal, damit Programme (auch Flatpaks) Dateidialoge,
@@ -244,7 +244,7 @@ Schnittstellen unter `/org/freedesktop/portal/desktop`:
   `org.gnome.desktop.interface`: Schriften und Cursor-Thema der
   Designsprache, `text-scaling-factor` aus `font_scale`, `color-scheme`,
   `enable-animations`, `icon-theme`. Änderungen an `desktop.toml` werden
-  über den Watcher von `pinkstar-settings` sofort gemeldet.
+  über den Watcher von `orbit-settings` sofort gemeldet.
 - `Screenshot` (Version 2): ohne Rückfrage nur, wenn xdg-desktop-portal
   die Erlaubnis gespeichert hat (`permission_store_checked`), sonst und
   bei `interactive` entscheidet der Benutzer im Dialog. Aufnahme über den
@@ -254,7 +254,7 @@ Schnittstellen unter `/org/freedesktop/portal/desktop`:
   Fenster (`share`), vorausgewählt ist nichts. Auf Wunsch des Programms merkt
   sich das Portal die Wahl (`persist_mode`, `restore_data`); ein gemerktes
   Fenster gilt nur bis zur Abmeldung. Den Strom liefert
-  `pinkstar-screencast`.
+  `orbit-screencast`.
 - `Access` (`AccessDialog`) und `Account` (`GetUserInformation`; Name aus
   der Benutzerdatenbank, Bild aus AccountsService), beide nur mit
   Zustimmung im Dialog.
@@ -269,7 +269,7 @@ sofort Code 2 („other“), Abbruch durch den Benutzer ist Code 1. Die
 Oberfläche bekommt die Anfragen über `channel_frontend()` (Warteschlange
 mit eventfd).
 
-Das Programm `pinkstar-portal` steht in `crates/pinkstar-dialogs`:
+Das Programm `orbit-portal` steht in `crates/orbit-dialogs`:
 
 - `model`: alles ohne Fenster. Texte fremder Programme werden gesäubert, von
   vorgeschlagenen Namen zählt nur der letzte Teil, Filter, Startordner, freie
@@ -284,7 +284,7 @@ Das Programm `pinkstar-portal` steht in `crates/pinkstar-dialogs`:
 
 Geprüft mit echtem xdg-desktop-portal und Chromium über Wayland und X11.
 
-`pinkstar-screencast` nimmt über ext-image-copy-capture auf und gibt das Bild
+`orbit-screencast` nimmt über ext-image-copy-capture auf und gibt das Bild
 als PipeWire-Strom weiter. Der Compositor zeichnet direkt in GPU-Puffer, wenn
 das empfangende Programm sie annimmt, sonst in geteilten Speicher (dort etwa
 halbe Bildrate, weil zurückgelesen wird). Ohne Änderung entsteht kein Bild. Der
@@ -304,7 +304,7 @@ Methoden, Optionen und Ergebnisse, `Close` während eines offenen Dialogs,
 Antwort 2 ohne Frontend, `SettingChanged` nach Schreiben von
 `desktop.toml`).
 
-## polkit-Agent (`pinkstar-polkit`)
+## polkit-Agent (`orbit-polkit`)
 
 Zweck: Passwortabfragen für polkit (Systemaktionen, `pkexec`).
 
@@ -333,7 +333,7 @@ API:
 - Dialog über das Trait `AuthFrontend`: Ereignisse `Begin` (mit
   `IdentityReply`), `Prompt` (mit `PromptReply`: `answer(Secret)`,
   `switch_identity`, `cancel`), `Info`, `Error`, `Retry`, `End`. Antworten
-  sind `pinkstar_auth::Secret`, gehen direkt an den Helfer und werden
+  sind `orbit_auth::Secret`, gehen direkt an den Helfer und werden
   danach gelöscht; sie werden nie geloggt. Antworten mit Zeilenumbruch
   werden abgelehnt (sie würden das Zeilenprotokoll aufbrechen). Fünf
   Fehlversuche in Folge beenden die Anfrage.
@@ -342,13 +342,13 @@ API:
 - `channel_frontend()` liefert die Ereignisse als Warteschlange mit
   eventfd für calloop.
 
-Programm: `pinkstar-polkit-agent` (eigenes Crate), gestartet als Teil der
+Programm: `orbit-polkit-agent` (eigenes Crate), gestartet als Teil der
 Sitzung (`session.toml`, Teil `passwords`). Es zeigt eine Anfrage nach der
 anderen in einer Fläche über allem, die allein die Tastatur hat. Das
 Passwortfeld ist das der Bildschirmsperre. Texte fremder Programme werden von
 Steuerzeichen befreit und gekürzt. polkit nimmt den Agenten nur aus der
 eigenen Anmeldesitzung an; Bilder des Dialogs ohne polkit liefert
-`cargo run -p pinkstar-polkit-agent --example preview -- ORDNER`.
+`cargo run -p orbit-polkit-agent --example preview -- ORDNER`.
 
 Prüfung: Mock-Authority auf einem privaten `dbus-daemon`; das Testprogramm
 dient zugleich als falscher Helfer mit demselben Zeilenprotokoll
@@ -356,13 +356,13 @@ dient zugleich als falscher Helfer mit demselben Zeilenprotokoll
 polkit, kein Frontend, fremder Aufrufer). Das Passwort taucht in keinem
 Log auf.
 
-## Dateimanager (`pinkstar-files-app`, Binary `pinkstar-files`)
+## Dateimanager (`orbit-files-app`, Binary `orbit-files`)
 
 Zweck: der Dateimanager des Desktops, gebaut aus dem Widget-Kit; alle
-Dateilogik kommt aus `pinkstar-files`, MIME, Icons und Programmstart aus
-`pinkstar-xdg`.
+Dateilogik kommt aus `orbit-files`, MIME, Icons und Programmstart aus
+`orbit-xdg`.
 
-Aufruf: `pinkstar-files [ORT …]` öffnet jeden Ordner, jede `file://`- oder
+Aufruf: `orbit-files [ORT …]` öffnet jeden Ordner, jede `file://`- oder
 `trash:///`-Adresse in einem Tab; bei einer Datei wird ihr Ordner geöffnet
 und sie ausgewählt (ebenso `--select DATEI`). `--stats` und
 `--quit-after MS` dienen Messungen, `--mock-drives` zeigt erfundene
@@ -400,14 +400,14 @@ neue Tabs in das vorhandene Fenster, ohne eines öffnet ein neues Fenster, weil
 nur das von selbst nach vorn kommt. Laufen mehrere Dateimanager, antwortet der
 älteste.
 
-## Einstellungen (`pinkstar-settings-app`, Binary `pinkstar-settings`)
+## Einstellungen (`orbit-settings-app`, Binary `orbit-settings`)
 
 Zweck: die Systemeinstellungen in einem Fenster. Links Suche und
 Kategorien, rechts die Seite; Änderungen gelten sofort. Desktop-Datei:
 `packaging/settings/pinkstaros-settings.desktop` (App-ID
 `pinkstaros-settings`).
 
-Aufruf: `pinkstar-settings [KATEGORIE] [--demo] [--lang de|en] [--stats]
+Aufruf: `orbit-settings [KATEGORIE] [--demo] [--lang de|en] [--stats]
 [--quit-after MS]`. Kategorien heißen `aussehen`, `leiste`, `tastatur`,
 `anzeige`, `benutzer`, `ton`, `netzwerk`, `bluetooth`, `maus`, `zeit`,
 `energie`, `benachrichtigungen`, `standardprogramme`, `ueber` (englische
@@ -418,10 +418,10 @@ Wohin die Seiten schreiben:
 
 | Seite | Ziel |
 |---|---|
-| Aussehen und Hintergrund, Leiste und Uhr, Benachrichtigungen, Energie (Sperren, Bildschirm aus) | `desktop.toml`, `background.toml` über `pinkstar-settings` |
+| Aussehen und Hintergrund, Leiste und Uhr, Benachrichtigungen, Energie (Sperren, Bildschirm aus) | `desktop.toml`, `background.toml` über `orbit-settings` |
 | Tastatur, Maus und Touchpad | `input.toml`; Tastenkürzel (`[keys]`), Zeigergröße (`[cursor] size`) und Bildschirme (`[[output]]`) zeilenweise in `compositor.toml`, Kommentare bleiben erhalten |
-| Benutzer | AccountsService (`SetRealName`, `SetIconFile`, `SetPassword`); das aktuelle Passwort prüft PAM (Dienst `pinkstar-login`) |
-| Ton, Netzwerk und WLAN, Bluetooth, Energieprofil, Zeitzone, Zeitabgleich | `pinkstar-system` (Tondienst, NetworkManager, BlueZ, Energieprofile, timedate1) |
+| Benutzer | AccountsService (`SetRealName`, `SetIconFile`, `SetPassword`); das aktuelle Passwort prüft PAM (Dienst `orbit-login`) |
+| Ton, Netzwerk und WLAN, Bluetooth, Energieprofil, Zeitzone, Zeitabgleich | `orbit-system` (Tondienst, NetworkManager, BlueZ, Energieprofile, timedate1) |
 | Sprache und Formate | `[locale] language` in `desktop.toml` (alle eigenen Programme, siehe `docs/I18N.md`) und `org.freedesktop.locale1` (`SetLocale`) für fremde Programme |
 | Standardprogramme | `mimeapps.list`; Terminal, Dateimanager und Editor zusätzlich in `[default-apps]` |
 | Benachrichtigungen je Programm | `notifications-apps.toml` |

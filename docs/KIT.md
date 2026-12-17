@@ -1,16 +1,16 @@
 # Widget-Kit für App-Autoren
 
-`crates/pinkstar-kit` zeichnet alle Oberflächen von PinkStarOS auf der CPU
+`crates/orbit-kit` zeichnet alle Oberflächen von PinkStarOS auf der CPU
 (tiny-skia, cosmic-text, resvg). Diese Seite reicht, um ein Programm zu
 bauen; Einzelheiten stehen in den Doc-Kommentaren. Den Look zeigen die
-Galeriebilder (`cargo run --release -p pinkstar-kit --example gallery`,
+Galeriebilder (`cargo run --release -p orbit-kit --example gallery`,
 Ausgabe in `dist/kit/`).
 
 ## Grundgerüst
 
 ```rust
-use pinkstar_kit::wayland::{self, WindowDesc};
-use pinkstar_kit::{geom::Size, layout::Flex, widgets::Button, ActionKind};
+use orbit_kit::wayland::{self, WindowDesc};
+use orbit_kit::{geom::Size, layout::Flex, widgets::Button, ActionKind};
 
 fn main() -> Result<(), wayland::Error> {
     wayland::run(|rt| {

@@ -1,0 +1,39 @@
+[package]
+name = "orbit-imageview"
+description = "Image viewer core of the PinkStarOS desktop: decoding with memory limits, EXIF, folder navigation, preloading, lossless rotation, zoom math and animation timing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["tiff"]
+tiff = ["image/tiff"]
+
+[dependencies]
+gstreamer = "=0.25.4"
+gstreamer-app = "=0.25.2"
+gstreamer-video = "=0.25.4"
+gstreamer-allocators = "=0.25.4"
+orbit-picker = { path = "../orbit-picker" }
+orbit-kit.workspace = true
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-files = { path = "../orbit-files" }
+orbit-xdg = { path = "../orbit-xdg" }
+image = { workspace = true, features = ["gif", "webp", "bmp", "ico"] }
+jpeg-decoder = { version = "=0.3.2", default-features = false }
+resvg = { version = "=0.51.0", default-features = false }
+rustix = { workspace = true, features = ["event", "fs"] }
+tracing.workspace = true
+
+[dev-dependencies]
+png.workspace = true
+rustix = { workspace = true, features = ["time"] }
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true

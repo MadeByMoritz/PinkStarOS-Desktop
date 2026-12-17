@@ -19,8 +19,8 @@ LOG_FILE="$RUN_DIR/dev.log"
 # The dev session has its own IPC socket: a real login of the same user
 # owns comp.sock, and nothing sent to the dev session may land there.
 DEV_SOCKET="$RUN_DIR/dev-comp.sock"
-COMP="$REPO/target/release/pinkstar-comp"
-CTL="$REPO/target/release/pinkstarctl"
+COMP="$REPO/target/release/orbit-comp"
+CTL="$REPO/target/release/orbitctl"
 DEV_VT=7
 
 # Ask for the sudo password once. Without a terminal it is read from stdin.
@@ -33,12 +33,12 @@ sudo_auth() {
 }
 
 # PID of the running dev instance, if the PID file points to a live
-# pinkstar-comp process (never matched by name, only by the saved PID).
+# orbit-comp process (never matched by name, only by the saved PID).
 dev_pid() {
     [ -f "$PID_FILE" ] || return 1
     pid=$(cat "$PID_FILE")
     [ -n "$pid" ] && [ -r "/proc/$pid/comm" ] || return 1
-    [ "$(cat "/proc/$pid/comm")" = "pinkstar-comp" ] || return 1
+    [ "$(cat "/proc/$pid/comm")" = "orbit-comp" ] || return 1
     echo "$pid"
 }
 

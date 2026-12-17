@@ -6,7 +6,7 @@
 //! size changes in points and could serve any program of the desktop
 //! that scales its content.
 
-use pinkstar_kit::event::{Modifiers, ScrollDelta};
+use orbit_kit::event::{Modifiers, ScrollDelta};
 
 /// Points one wheel notch changes the size by.
 pub const POINTS_PER_NOTCH: f32 = 0.5;

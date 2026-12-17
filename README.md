@@ -70,7 +70,7 @@ Reihenfolge und den Minimiert-Zustand von vorher wieder her.
 | `Druck` | Bildschirmfoto des Bildschirms unter dem Zeiger |
 | `Mod+Druck` | Bildschirmfoto des aktiven Fensters mit Rahmen |
 | `Shift+Druck` | Bereich mit der Maus aufziehen (Größe wird angezeigt), loslassen macht das Foto, `Esc` oder rechte Taste bricht ab |
-| `Mod+L` | Sperren (startet das Sperrprogramm, Standard `pinkstar-lock`) |
+| `Mod+L` | Sperren (startet das Sperrprogramm, Standard `orbit-lock`) |
 | `Mod+K` | Bildschirm oder Fenster auf ein Display übertragen: gespiegelt oder als zweiter Bildschirm (Google Cast, Miracast im Netz) |
 | `Strg+Shift+Esc` | Taskmanager |
 | `Mod` allein | Startmenü: tippen sucht, `Enter` startet auch Befehle |
@@ -140,7 +140,7 @@ In `compositor.toml`:
 | `[terminal] app_ids = [...]` | Programme, die als Terminal gelten |
 | `[terminal] command = ["komet"]` | Programm für `Mod+Enter` |
 | `[cursor] theme`, `size` | Zeiger-Thema und -Größe |
-| `[lock] command = ["pinkstar-lock"]` | Sperrprogramm |
+| `[lock] command = ["orbit-lock"]` | Sperrprogramm |
 | `[[output]]` mit `name`, `scale`, `x`, `y`, `rotation`, `primary` | Skalierung, Anordnung, Drehung (0, 90, 180, 270) und Hauptbildschirm |
 | `[keys]` | Tastenbelegung, eine Zeile pro Kombination |
 
@@ -163,18 +163,18 @@ Aktionen für `[keys]`: `terminal`, `spawn <befehl>`, `close`, `fullscreen`,
 
 ### Kommandozeile
 
-`pinkstarctl` steuert den laufenden Compositor:
+`orbitctl` steuert den laufenden Compositor:
 
-    pinkstarctl state                    Bildschirme, Desktops und Fenster anzeigen
-    pinkstarctl action toggle-tiling     eine Aktion auslösen (alle Aktionen von oben)
-    pinkstarctl action desktop 2
-    pinkstarctl action window <id> activate|minimize|close
-    pinkstarctl action background-next   nächster Hintergrund
-    pinkstarctl screenshot bild.png      Screenshot speichern
-    pinkstarctl subscribe                Ereignisse mitlesen
-    pinkstarctl reload                   Config neu laden
-    pinkstarctl action logout            Abmelden: Fenster höflich schließen, dann beenden
-    pinkstarctl quit                     Compositor beenden
+    orbitctl state                    Bildschirme, Desktops und Fenster anzeigen
+    orbitctl action toggle-tiling     eine Aktion auslösen (alle Aktionen von oben)
+    orbitctl action desktop 2
+    orbitctl action window <id> activate|minimize|close
+    orbitctl action background-next   nächster Hintergrund
+    orbitctl screenshot bild.png      Screenshot speichern
+    orbitctl subscribe                Ereignisse mitlesen
+    orbitctl reload                   Config neu laden
+    orbitctl action logout            Abmelden: Fenster höflich schließen, dann beenden
+    orbitctl quit                     Compositor beenden
 
 ## Bauen
 

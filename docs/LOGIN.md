@@ -4,13 +4,13 @@ Anmeldung und Sperrbildschirm teilen sich drei Crates.
 
 | Crate | Inhalt |
 |---|---|
-| `crates/pinkstar-auth` | Bibliothek: PAM-Bindung, Konversation als Zustandsautomat, Passwort-Typ, Benutzerliste, Greeter-Protokoll. Genutzt vom Dienst, vom grafischen Greeter, vom Sperrbildschirm und später vom polkit-Agenten |
-| `crates/pinkstar-greeterd` | Dienst `pinkstar-greeterd` (läuft als root) und Text-Client `pinkstar-greeter-cli` |
-| `crates/pinkstar-lock` | Gemeinsame Anmelde-Ansicht (Bibliothek) und die Programme `pinkstar-lock` (Sperrbildschirm) und `pinkstar-auth` (grafischer Anmeldebildschirm) |
+| `crates/orbit-auth` | Bibliothek: PAM-Bindung, Konversation als Zustandsautomat, Passwort-Typ, Benutzerliste, Greeter-Protokoll. Genutzt vom Dienst, vom grafischen Greeter, vom Sperrbildschirm und später vom polkit-Agenten |
+| `crates/orbit-greeterd` | Dienst `orbit-greeterd` (läuft als root) und Text-Client `orbit-greeter-cli` |
+| `crates/orbit-lock` | Gemeinsame Anmelde-Ansicht (Bibliothek) und die Programme `orbit-lock` (Sperrbildschirm) und `orbit-auth` (grafischer Anmeldebildschirm) |
 
 Paketierungsdateien liegen in `packaging/login/` und werden nur dort gepflegt.
 
-## Bibliothek pinkstar-auth
+## Bibliothek orbit-auth
 
 - `pam`: eigene schlanke FFI-Bindung an die System-libpam (`pam_start`,
   `pam_start_confdir`, `pam_authenticate`, `pam_acct_mgmt`, `pam_chauthtok`,
@@ -53,8 +53,8 @@ Der grafische Greeter braucht nur das Protokoll und kann beide abschalten.
 
 ## Protokoll
 
-Unix-Stream-Socket `/run/pinkstar-greeterd/greeter.sock` (Pfad steht für den
-Greeter in `PINKSTAR_GREETER_SOCKET`). Eine JSON-Nachricht pro Zeile, UTF-8,
+Unix-Stream-Socket `/run/orbit-greeterd/greeter.sock` (Pfad steht für den
+Greeter in `ORBIT_GREETER_SOCKET`). Eine JSON-Nachricht pro Zeile, UTF-8,
 höchstens 64 KiB, jede mit `"v": 1` und `"type"`.
 
 | Greeter an Dienst | Felder | Antwort |
@@ -74,7 +74,7 @@ und startet die Sitzung auf derselben VT. `reason` ist eines von
 `bad-credentials`, `too-many-attempts`, `account-expired`, `access-denied`,
 `password-change-failed`, `cancelled`, `service-unavailable`.
 
-## pinkstar-greeterd
+## orbit-greeterd
 
 Ablauf:
 
@@ -82,9 +82,9 @@ Ablauf:
    `packaging/login/greeter.toml`; jeder Schlüssel einzeln, kaputte Werte
    ergeben Standard plus Warnung, VT 1 wird abgelehnt).
 2. Socket anlegen, VT aktivieren, Greeter-Worker starten: PAM-Dienst
-   `pinkstar-greeter`, Benutzer `pinkstar-greeter`, Klasse `greeter`, dann
-   das Greeter-Kommando (Standard `pinkstar-comp --greeter`).
-3. Für jedes `begin` ein eigener Worker mit PAM-Dienst `pinkstar-login`.
+   `orbit-greeter`, Benutzer `orbit-greeter`, Klasse `greeter`, dann
+   das Greeter-Kommando (Standard `orbit-comp --greeter`).
+3. Für jedes `begin` ein eigener Worker mit PAM-Dienst `orbit-login`.
    Die Konversation läuft über den Dienst zum Greeter.
 4. `start-session`: Greeter beenden (SIGTERM, nach 5 s SIGKILL), dann im
    Worker `initgroups`, `pam_setcred(ESTABLISH)`, `pam_open_session`
@@ -94,7 +94,7 @@ Ablauf:
    aus PAM, Start über die Login-Shell (`$SHELL -l -c 'exec "$@"'`, für
    Nicht-POSIX-Shells `/bin/sh`). Sitzungen kommen aus
    `wayland-sessions/*.desktop` (`DesktopNames` ergibt
-   `XDG_CURRENT_DESKTOP`), Standard ist `pinkstar-session`.
+   `XDG_CURRENT_DESKTOP`), Standard ist `orbit-session`.
 5. Sitzungsende: `pam_close_session`, `pam_setcred(DELETE)`, `pam_end`,
    Greeter neu starten.
 
@@ -109,7 +109,7 @@ Herunterfahren und Neustart nur auf Anfrage des Greeters über
 `org.freedesktop.login1.Manager.PowerOff`/`Reboot`, nicht während eine
 Benutzersitzung läuft.
 
-## Anmelde-Ansicht (`pinkstar-lock`)
+## Anmelde-Ansicht (`orbit-lock`)
 
 Greeter und Sperrbildschirm zeigen dieselbe Ansicht über das Widget-Kit:
 
@@ -162,10 +162,10 @@ sodass der Textcache des Kits höchstens die vorkommenden Zeichen kennt.
 Die Taste selbst liefert das Kit als kurzen `String` je Tastendruck; diese
 Ein-Zeichen-Kopien liegen außerhalb unserer Kontrolle.
 
-### `pinkstar-lock`
+### `orbit-lock`
 
 - Sperrt über ext-session-lock (eine Fläche pro Ausgabe), authentifiziert
-  den eigenen Benutzer mit PAM-Dienst `pinkstar-lock` (Ablauf
+  den eigenen Benutzer mit PAM-Dienst `orbit-lock` (Ablauf
   `FlowOptions::unlock`, danach `pam_setcred(REINITIALIZE)`), entsperrt
   erst nach Erfolg. Kein Tastenkürzel beendet es; stirbt es, bleibt der
   Compositor gesperrt. Verweigert der Compositor die Sperre, endet es mit
@@ -173,25 +173,25 @@ Ein-Zeichen-Kopien liegen außerhalb unserer Kontrolle.
 - Nach 60 s ohne Eingabe auf dem Sperrbildschirm: Compositor-Aktion
   `screen-off` über den IPC-Socket; die nächste Eingabe schaltet ein.
 - Gestartet vom Compositor (Aktion `lock`, Mod+L, Leerlauf, logind) über
-  `[lock] command` in `compositor.toml`, Standard `pinkstar-lock` im PATH.
+  `[lock] command` in `compositor.toml`, Standard `orbit-lock` im PATH.
 - `--preview`: dieselbe Ansicht als Overlay ohne Sperre, Testkonto mit
   Passwort `vorschau`. `--stats`: Zeit bis zum ersten Bild, Speicher.
 
-Die Dienstdatei `packaging/login/pam.d/pinkstar-lock` bindet
+Die Dienstdatei `packaging/login/pam.d/orbit-lock` bindet
 `common-auth` und `common-account` ein. Auch Debug-Builds verwenden
 bei einer echten Sperre immer PAM.
 
-### Grafische Anmeldung mit `pinkstar-auth`
+### Grafische Anmeldung mit `orbit-auth`
 
-- Der Compositor startet mit `--greeter` ausschließlich `pinkstar-auth`.
+- Der Compositor startet mit `--greeter` ausschließlich `orbit-auth`.
   Er öffnet keinen Desktop-IPC-Socket, startet kein XWayland und übernimmt
   keine Desktop-Kürzel. Der VT-Wechsel bleibt möglich. Endet die Oberfläche,
   beendet sich auch der Compositor und der Dienst übernimmt den Neustart.
-  Bei gesetztem `PINKSTAR_GREETER_SOCKET` erkennt der Compositor auch
-  bestehende Konfigurationen mit `--spawn pinkstar-greeter`.
-- Läuft als `pinkstar-greeter` ohne Sonderrechte im Compositor, den der
+  Bei gesetztem `ORBIT_GREETER_SOCKET` erkennt der Compositor auch
+  bestehende Konfigurationen mit `--spawn orbit-greeter`.
+- Läuft als `orbit-greeter` ohne Sonderrechte im Compositor, den der
   Dienst startet; Flächen sind Layer-Shell-Overlays über allen Ausgaben.
-- Socket aus `PINKSTAR_GREETER_SOCKET` oder `--socket`. Handshake, Benutzer
+- Socket aus `ORBIT_GREETER_SOCKET` oder `--socket`. Handshake, Benutzer
   und Sitzungen werden beim Start gelesen, danach liest ein Thread die
   Antworten, die Schleife schreibt die Anfragen.
 - Ist der Dienst nicht erreichbar, endet der Greeter mit Fehlercode; der
@@ -204,11 +204,11 @@ bei einer echten Sperre immer PAM.
   ist ein eigener Prozess, weil `pam_systemd` den aufrufenden Prozess zum
   Sitzungsleiter macht; im Dienst selbst würde das den Dienst in die
   Benutzersitzung verschieben. Ein Worker bedient genau einen Benutzer.
-- Der Greeter (Compositor und Oberfläche) läuft als `pinkstar-greeter` ohne
+- Der Greeter (Compositor und Oberfläche) läuft als `orbit-greeter` ohne
   Passwort, ohne Shell und ohne Gruppen; Geräte bekommt er über logind.
-- Socket: Verzeichnis `root:pinkstar-greeter 0750`, Socket `0660`; jede
+- Socket: Verzeichnis `root:orbit-greeter 0750`, Socket `0660`; jede
   Verbindung wird zusätzlich per `SO_PEERCRED` geprüft, nur die UID von
-  `pinkstar-greeter` wird angenommen. Nur ein Greeter gleichzeitig.
+  `orbit-greeter` wird angenommen. Nur ein Greeter gleichzeitig.
   Zeilen über 64 KiB oder ungültiges JSON trennen die Verbindung. Schreiben
   an den Greeter hat ein Zeitlimit, ein hängender Greeter blockiert den
   Dienst nicht. Höchstens vier abgebrochene Anmeldungen dürfen gleichzeitig
@@ -229,21 +229,21 @@ bei einer echten Sperre immer PAM.
 
 | Datei | Ziel |
 |---|---|
-| `pinkstar-greeterd.service` | `/usr/lib/systemd/system/` (kein `display-manager.service`-Alias) |
-| `pam.d/pinkstar-login`, `pam.d/pinkstar-greeter`, `pam.d/pinkstar-lock` | `/etc/pam.d/` |
-| `sysusers.d/pinkstar-greeter.conf` | `/usr/lib/sysusers.d/` |
-| `tmpfiles.d/pinkstar-greeter.conf` | `/usr/lib/tmpfiles.d/` |
+| `orbit-greeterd.service` | `/usr/lib/systemd/system/` (kein `display-manager.service`-Alias) |
+| `pam.d/orbit-login`, `pam.d/orbit-greeter`, `pam.d/orbit-lock` | `/etc/pam.d/` |
+| `sysusers.d/orbit-greeter.conf` | `/usr/lib/sysusers.d/` |
+| `tmpfiles.d/orbit-greeter.conf` | `/usr/lib/tmpfiles.d/` |
 | `greeter.toml` | `/etc/pinkstaros/greeter.toml` |
 
 Debian 13 benötigt `accountsservice` für die Kontenliste sowie
-`libpam-runtime` und `libpam-systemd`. Die Programme `pinkstar-auth`,
-`pinkstar-lock` und `pinkstar-greeter-cli` gehören nach `/usr/bin/`,
-die Binärdatei `pinkstar-greeterd` nach `/usr/sbin/`. Ändert man die VT, müssen
+`libpam-runtime` und `libpam-systemd`. Die Programme `orbit-auth`,
+`orbit-lock` und `orbit-greeter-cli` gehören nach `/usr/bin/`,
+die Binärdatei `orbit-greeterd` nach `/usr/sbin/`. Ändert man die VT, müssen
 die `getty@tty7`-Verweise der Unit per Drop-in folgen.
 
 ## Testen
 
-    cargo test -p pinkstar-auth -p pinkstar-greeterd -p pinkstar-lock -p pinkstar-comp
+    cargo test -p orbit-auth -p orbit-greeterd -p orbit-lock -p orbit-comp
 
 Die PAM-Tests nutzen eigene Dienstdateien in einem temporären Verzeichnis
 (`pam_start_confdir`) mit `pam_permit`, `pam_deny`, `pam_echo` und
@@ -253,16 +253,16 @@ Grafische Vorschau ohne VT oder echte Sitzung aus dem Projektordner
 mit einem unprivilegierten Benutzer starten. Der Compositor beendet sich
 nach dem Screenshot. Die Datei enthält ausschließlich Testkonten.
 
-    cargo build -p pinkstar-lock -p pinkstar-comp -p pinkstar-greeterd
+    cargo build -p orbit-lock -p orbit-comp -p orbit-greeterd
     (
         export PATH="$PWD/target/debug:$PATH"
         export XDG_RUNTIME_DIR="$(mktemp -d)"
-        export PINKSTAR_GREETER_SOCKET="$XDG_RUNTIME_DIR/greeter.sock"
-        pinkstar-greeterd --test-mode --socket "$PINKSTAR_GREETER_SOCKET" &
+        export ORBIT_GREETER_SOCKET="$XDG_RUNTIME_DIR/greeter.sock"
+        orbit-greeterd --test-mode --socket "$ORBIT_GREETER_SOCKET" &
         pid=$!
         trap 'kill "$pid" 2>/dev/null || true' EXIT
         sleep 1
-        pinkstar-comp --headless --software --greeter --size 1024x680 \
+        orbit-comp --headless --software --greeter --size 1024x680 \
             --screenshot login.png --screenshot-delay 3500
     )
 

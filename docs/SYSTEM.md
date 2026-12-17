@@ -1,13 +1,13 @@
-# Systemdienste (`pinkstar-system`)
+# Systemdienste (`orbit-system`)
 
-Die Bibliothek `crates/pinkstar-system` bindet die Systemdienste an, ohne
+Die Bibliothek `crates/orbit-system` bindet die Systemdienste an, ohne
 selbst etwas darzustellen. Leiste, OSD, Benachrichtigungen und die
 Systemeinstellungen bauen darauf auf.
 
 ## Modell
 
 - `System::start(Config)` startet genau einen Hintergrund-Thread
-  (`pinkstar-system`). Darauf läuft die Laufzeitumgebung `zruntime`, die zbus 6
+  (`orbit-system`). Darauf läuft die Laufzeitumgebung `zruntime`, die zbus 6
   ohnehin mitbringt: alle D-Bus-Verbindungen, Sockets, inotify und Timer.
 - Der Client bekommt einen `EventReceiver`: eine Warteschlange mit eventfd.
   Der eventfd ist lesbar, solange Ereignisse warten. Einbindung in calloop:
@@ -48,14 +48,14 @@ Systemeinstellungen bauen darauf auf.
 |---|---|---|---|
 | `power` | UPower, power-profiles-daemon (`org.freedesktop.UPower.PowerProfiles`, sonst `net.hadess.PowerProfiles`), logind | Akku (Prozent, Zustand, Restzeit, Warnstufe, Symbol), Netzteil, Deckel, Profile, `CanX`, Sitzung (aktiv, gesperrt, Leerlauf), Inhibitoren | Suspend, Hibernate, HybridSleep, SuspendThenHibernate, PowerOff, Reboot (polkit interaktiv), Sitzung sperren, Locked- und Idle-Hinweis, Profil wechseln, Inhibitor nehmen und freigeben, `refresh_capabilities` |
 | `backlight` | sysfs `/sys/class/backlight` (lesen), logind `Session.SetBrightness` (schreiben) | Geräte mit Typ, Wert, Maximum; `primary()` nach Kernel-Vorrang firmware > platform > raw | Wert oder Anteil setzen |
-| `network` | NetworkManager (ObjectManager, ein Match-Regel für alles); für WLAN, das er nicht verwaltet: `pinkstar-netd`, iwd, ConnMan; ohne ihn der Kernel (sysfs, rtnetlink) | Gesamtzustand, Konnektivität, primäre und aktive Verbindungen, VPN, Geräte mit IPv4/IPv6, Access Points (SSID, Stärke, Sicherheit, verbunden, bekannt), gespeicherte Profile, Funkschalter; `wifi_networks()` je SSID der stärkste AP | WLAN, WWAN, Flugmodus, Netzwerk an/aus, Scan, verbinden (bekanntes Profil oder neues mit Passwort), aktivieren, trennen, Profil löschen, Secret Agent registrieren und beantworten |
+| `network` | NetworkManager (ObjectManager, ein Match-Regel für alles); für WLAN, das er nicht verwaltet: `orbit-netd`, iwd, ConnMan; ohne ihn der Kernel (sysfs, rtnetlink) | Gesamtzustand, Konnektivität, primäre und aktive Verbindungen, VPN, Geräte mit IPv4/IPv6, Access Points (SSID, Stärke, Sicherheit, verbunden, bekannt), gespeicherte Profile, Funkschalter; `wifi_networks()` je SSID der stärkste AP | WLAN, WWAN, Flugmodus, Netzwerk an/aus, Scan, verbinden (bekanntes Profil oder neues mit Passwort), aktivieren, trennen, Profil löschen, Secret Agent registrieren und beantworten |
 | `bluetooth` | BlueZ (ObjectManager) | Adapter (an, sucht, sichtbar), Geräte (Name, Symbol, Art, gekoppelt, vertraut, verbunden, RSSI, Akku) | Adapter an/aus, sichtbar, Suche, koppeln, verbinden, trennen, vertrauen, entfernen, Pairing-Agent registrieren und beantworten (PIN, Passkey, Bestätigung, Autorisierung) |
 | `audio` | PulseAudio-Protokoll (pipewire-pulse oder PulseAudio) | Server, Standard-Aus- und Eingang, Geräte mit Lautstärke je Kanal, Stumm, Ports, Symbol; Wiedergabe- und Aufnahmeströme der Programme; `microphone_in_use()` | Lautstärke und Stumm für Geräte und Ströme, Standardgerät, Port, Strom verschieben |
 | `time` | timedated, localed, tzdata `zone1970.tab` | Zeitzone, NTP, synchronisiert, RTC, Locale, Tastaturlayout | Zeitzone, NTP, Uhrzeit, Locale, Tastaturlayout setzen; `time::timezones()` |
 | `notifications` | eigener Server `org.freedesktop.Notifications` 1.2 | Popups, Warteschlange, Verlauf, Nicht stören, Einstellungen je Anwendung | Aktion auslösen (mit Aktivierungstoken), verwerfen, Popup ausblenden, Verlauf leeren, Nicht stören, Anwendungseinstellungen |
 | `tray` | eigener `org.kde.StatusNotifierWatcher` plus Host, `com.canonical.dbusmenu` | Elemente mit Titel, Status, Symbolname und Pixmaps (ARGB, `to_rgba()`), Tooltip, Menü als Baum | Aktivieren, sekundär, Kontextmenü, Scrollen, Menüeintrag geklickt, Menü öffnet/schließt |
 
-Benutzerkonten deckt `pinkstar-auth` ab; dieses Crate enthält dafür nichts.
+Benutzerkonten deckt `orbit-auth` ab; dieses Crate enthält dafür nichts.
 
 ## Einzelheiten
 
@@ -81,16 +81,16 @@ Benutzerkonten deckt `pinkstar-auth` ab; dieses Crate enthält dafür nichts.
 - Netzwerk ohne NetworkManager: `Device::manager` sagt, wer ein Gerät
   verwaltet, Aktionen gehen dorthin. Ein anderer Dienst beschreibt nur
   Geräte, die NetworkManager liegen lässt. Für WLAN, um das sich niemand
-  kümmert, startet das Modul `pinkstar-netd` über D-Bus.
+  kümmert, startet das Modul `orbit-netd` über D-Bus.
   `connect_enterprise` nimmt eine Anmeldung nach 802.1X (`Enterprise`);
   `certificate::read` liest CA-Zertifikate in DER und PEM.
-- `pinkstar-netd` (root, `org.pinkstaros.Net`): spricht mit einem
+- `orbit-netd` (root, `org.pinkstaros.Net`): spricht mit einem
   wpa_supplicant, der für eine Schnittstelle allein läuft (ifupdown,
   systemd-networkd, dhcpcd). Scheitert eine Verbindung, gilt wieder das alte
   Netz und nichts wird gespeichert. Gespeichert wird dort, wo der Start die
   Netze liest: in der Konfigurationsdatei, oder bei `wpa-ssid` in
   `/etc/network/interfaces` einmalig in einer eigenen
-  (`/etc/wpa_supplicant/pinkstar-<Schnittstelle>.conf`); das Original bleibt
+  (`/etc/wpa_supplicant/orbit-<Schnittstelle>.conf`); das Original bleibt
   als `/etc/network/interfaces.before-pinkstar`. Erzeugte Konfigurationen
   (netplan) bleiben unberührt, die Wahl gilt dann bis zum Neustart. Rechte
   über polkit: `org.pinkstaros.net.control` und `.modify`.
@@ -134,6 +134,6 @@ Benutzerkonten deckt `pinkstar-auth` ab; dieses Crate enthält dafür nichts.
   Schreibende Aktionen laufen nur gegen diese Mocks. Ohne installiertes
   `dbus-daemon` (Paket `dbus-daemon`) werden die Bus-Tests mit Hinweis
   übersprungen; Audio- und Helligkeitstests brauchen keinen Bus.
-- `cargo run -p pinkstar-system --example sysdump -- [--secs N] [--serve]`
+- `cargo run -p orbit-system --example sysdump -- [--secs N] [--serve]`
   gibt alle Snapshots des echten Rechners nur lesend aus, schreibt danach
   N Sekunden (Standard 30) Ereignisse mit und misst die CPU-Zeit.

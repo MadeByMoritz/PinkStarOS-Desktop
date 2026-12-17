@@ -21,14 +21,14 @@ So geht es (ausführlich in [docs/I18N.md](docs/I18N.md)):
    `trn!("{n} Datei", "{n} Dateien", n)`, in Konstanten `mark("…")`. Der
    deutsche Text ist der Schlüssel.
 2. Die englische Fassung im selben Zug in `crates/<programm>/i18n/en.toml`.
-3. Beim Start `add_catalog(…)` und `pinkstar_settings::language::apply(&store)`;
+3. Beim Start `add_catalog(…)` und `orbit_settings::language::apply(&store)`;
    bei jeder Änderung der Einstellungen wieder `apply` und bei `true` die
    Oberfläche neu beschriften. Umschalten wirkt ohne Neustart.
-4. Fremde Programme starten mit `pinkstar_settings::language::environment(&store)`,
+4. Fremde Programme starten mit `orbit_settings::language::environment(&store)`,
    damit auch sie die Sprache übernehmen.
 5. Mit beiden Sprachen ansehen, bevor es fertig heißt.
 
-Der Test `every_program_speaks_both_languages` in `pinkstar-i18n` prüft alle
+Der Test `every_program_speaks_both_languages` in `orbit-i18n` prüft alle
 Crates des Workspace, auch neu hinzugekommene: Er schlägt an bei deutschen
 Texten ohne `tr`, bei festen Texten in Widgets und bei fehlenden oder
 überzähligen Katalogeinträgen. Er erkennt nicht jeden Text (etwa ein

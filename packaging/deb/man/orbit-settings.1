@@ -1,0 +1,31 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH ORBIT-SETTINGS 1 2026-12-15 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+orbit-settings \- settings of the PinkStarOS desktop
+.SH SYNOPSIS
+.B orbit-settings
+.RI [ category ]
+.RB [ \-\-demo ]
+.RB [ \-\-stats ]
+.RB [ \-\-quit\-after
+.IR ms ]
+.SH DESCRIPTION
+Settings application of PinkStarOS: appearance, display, input, network,
+sound, power and users. Starts with
+.I category
+when given.
+.SH OPTIONS
+.TP
+.B \-\-demo
+Show invented data instead of the system state (for screenshots).
+.TP
+.B \-\-stats
+Print start time and memory use.
+.TP
+.BI \-\-quit\-after " ms"
+Quit after
+.I ms
+milliseconds (for measurements).
+.TP
+.BR \-h ", " \-\-help
+Show a short help.

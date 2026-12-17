@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-automount path:packaging/drives
+# requires: bin:orbit-automount path:packaging/drives
 Package: orbit-drives
 Section: utils
 Architecture: any

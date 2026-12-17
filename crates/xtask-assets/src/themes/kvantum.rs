@@ -10,7 +10,7 @@
 
 use std::fmt::Write as _;
 
-use pinkstar_kit::theme::{Plastic, PlasticKind, Rgba, Theme, VisualState};
+use orbit_kit::theme::{Plastic, PlasticKind, Rgba, Theme, VisualState};
 
 use super::spec::{color, Spec};
 

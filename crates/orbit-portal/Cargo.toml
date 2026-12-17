@@ -1,0 +1,29 @@
+[package]
+name = "orbit-portal"
+description = "xdg-desktop-portal backend of the PinkStarOS desktop: file chooser, settings, screenshot, access and account portals over D-Bus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-auth = { path = "../orbit-auth" }
+orbit-ipc.workspace = true
+orbit-settings = { path = "../orbit-settings" }
+orbit-xdg = { path = "../orbit-xdg" }
+zbus = "=6.6.0"
+zruntime = { version = "=0.2.5", features = ["helper"] }
+rustix = { workspace = true, features = ["event", "process"] }
+tracing.workspace = true
+
+[dev-dependencies]
+futures-util = { version = "=0.3.34", default-features = false, features = ["std", "async-await-macro"] }
+serde.workspace = true
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true

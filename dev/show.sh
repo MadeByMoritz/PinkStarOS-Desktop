@@ -5,7 +5,7 @@ set -eu
 . "$(dirname -- "$0")/env.sh"
 
 cd "$REPO"
-cargo build --release --bin pinkstar-comp --bin pinkstarctl --bin pinkstar-panel --bin pinkstar-notifyd --bin pinkstar-files --bin pinkstar-settings --bin komet
+cargo build --release --bin orbit-comp --bin orbitctl --bin orbit-panel --bin orbit-notifyd --bin orbit-files --bin orbit-settings --bin komet
 
 install_dev_fonts
 install_dev_desktop_files
@@ -32,12 +32,12 @@ sudo openvt -c "$DEV_VT" -s -f -- runuser -u "$(id -un)" -- env -i \
     DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
     XDG_CURRENT_DESKTOP=PinkStarOS XDG_SESSION_DESKTOP=PinkStarOS \
     XCURSOR_THEME=PinkStarOS XCURSOR_SIZE=24 \
-    PINKSTAR_DEV_INJECT=1 PINKSTAR_SOCKET="$DEV_SOCKET" LIBSEAT_BACKEND=seatd RUST_LOG="${RUST_LOG:-info}" \
+    ORBIT_DEV_INJECT=1 ORBIT_SOCKET="$DEV_SOCKET" LIBSEAT_BACKEND=seatd RUST_LOG="${RUST_LOG:-info}" \
     sh -c 'echo $$ >"$1"; exec "$2" >>"$3" 2>&1' sh "$PID_FILE" "$COMP" "$LOG_FILE"
 
 # Wait for the IPC socket.
 i=0
-until PINKSTAR_SOCKET="$DEV_SOCKET" "$CTL" state >/dev/null 2>&1; do
+until ORBIT_SOCKET="$DEV_SOCKET" "$CTL" state >/dev/null 2>&1; do
     i=$((i + 1))
     pid=$(cat "$PID_FILE" 2>/dev/null || true)
     if [ $i -gt 150 ] || { [ -n "$pid" ] && [ ! -d "/proc/$pid" ]; }; then
@@ -48,7 +48,7 @@ until PINKSTAR_SOCKET="$DEV_SOCKET" "$CTL" state >/dev/null 2>&1; do
     sleep 0.1
 done
 
-ctl() { PINKSTAR_SOCKET="$DEV_SOCKET" "$CTL" "$@"; }
+ctl() { ORBIT_SOCKET="$DEV_SOCKET" "$CTL" "$@"; }
 
 # Without a screen (another session holds the graphics card) the instance
 # is useless: end it again instead of leaving it behind.
@@ -75,7 +75,7 @@ fi
 # The shell: panel with start menu. Each part is restarted when it ends, so
 # a crash of the shell never takes the windows with it.
 # The notification and on-screen display service is kept alive the same way.
-for part in pinkstar-notifyd pinkstar-panel; do
+for part in orbit-notifyd orbit-panel; do
     bin="$REPO/target/release/$part"
     if [ -x "$bin" ]; then
         # The loop ends with the compositor, so nothing is left behind.
@@ -99,4 +99,4 @@ sleep 0.3
 term "System" sh -c "uname -sr; echo; date; echo; exec sh"
 sleep 0.3
 term "Speicher" sh -c "free -h; echo; df -h /; exec sh"
-echo "pinkstar-comp läuft auf VT $DEV_VT (PID $(dev_pid)), Log: $LOG_FILE"
+echo "orbit-comp läuft auf VT $DEV_VT (PID $(dev_pid)), Log: $LOG_FILE"

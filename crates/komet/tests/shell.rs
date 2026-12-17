@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use komet::config::PromptStyle;
 use komet::shellint::{command_with, install};
-use pinkstar_term::{Color, Config, Session, Size};
+use orbit_term::{Color, Config, Session, Size};
 use rustix::event::{poll, PollFd, PollFlags};
 
 fn pump(s: &mut Session, timeout: Duration, done: impl Fn(&Session) -> bool) -> bool {

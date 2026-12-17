@@ -2,14 +2,14 @@
 //! The tab bar: titles on the bar, the selected one marked by a pink
 //! line with a glow rising behind its title. Tabs have no frame.
 
-use pinkstar_kit::app::Cx;
-use pinkstar_kit::event::MouseButton;
-use pinkstar_kit::geom::{IRect, Point, Rect, Size};
-use pinkstar_kit::layout::{paint_surface, Surface};
-use pinkstar_kit::painter::{Align, Painter};
-use pinkstar_kit::tiny_skia::PathBuilder;
-use pinkstar_kit::widget::{PaintCx, Response, Widget, WidgetEvent};
-use pinkstar_kit::ActionKind;
+use orbit_kit::app::Cx;
+use orbit_kit::event::MouseButton;
+use orbit_kit::geom::{IRect, Point, Rect, Size};
+use orbit_kit::layout::{paint_surface, Surface};
+use orbit_kit::painter::{Align, Painter};
+use orbit_kit::tiny_skia::PathBuilder;
+use orbit_kit::widget::{PaintCx, Response, Widget, WidgetEvent};
+use orbit_kit::ActionKind;
 
 /// Widest a tab gets, in logical pixels.
 const MAX_TAB: f32 = 240.0;
@@ -227,14 +227,14 @@ impl Widget for TabBar {
             let shadow = active.then(|| pal.ink.with_alpha(200));
             if tab.bell && !active {
                 let dot = Rect::new(r.x + 4.0, r.y + (r.h / 2.0).round() - 3.0, 4.0, 4.0);
-                p.round_rect(dot, 2.0, pinkstar_kit::painter::Fill::Solid(pal.pink));
+                p.round_rect(dot, 2.0, orbit_kit::painter::Fill::Solid(pal.pink));
             }
             p.text_shadowed(text, &tab.title, font, color, shadow, Align::Center);
             if active || hovered {
                 let over = hovered && self.hover_close;
                 if over {
                     let fill = pal.hover.mix(pal.pink, 0.4);
-                    p.round_rect(close, 3.0, pinkstar_kit::painter::Fill::Solid(fill));
+                    p.round_rect(close, 3.0, orbit_kit::painter::Fill::Solid(fill));
                 }
                 let c = close.center();
                 let arm = 3.5;
@@ -342,9 +342,9 @@ impl Widget for TabBar {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use pinkstar_kit::event::Event;
-    use pinkstar_kit::theme::Theme;
-    use pinkstar_kit::{App, WidgetId};
+    use orbit_kit::event::Event;
+    use orbit_kit::theme::Theme;
+    use orbit_kit::{App, WidgetId};
     use std::time::Instant;
 
     fn app(titles: &[&str], active: usize) -> (App, WidgetId) {

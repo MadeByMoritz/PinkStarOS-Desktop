@@ -2,10 +2,10 @@
 //! Turns the kit theme and the extra tokens into template values.
 //!
 //! Every colour, gradient and size in the generated themes comes from here,
-//! so the GTK and Qt themes follow `pinkstar_kit::theme` exactly.
+//! so the GTK and Qt themes follow `orbit_kit::theme` exactly.
 
-use pinkstar_kit::text::{MONO_FAMILY, UI_FAMILY};
-use pinkstar_kit::theme::{Plastic, PlasticKind, Rgba, Theme, VisualState};
+use orbit_kit::text::{MONO_FAMILY, UI_FAMILY};
+use orbit_kit::theme::{Plastic, PlasticKind, Rgba, Theme, VisualState};
 
 use super::spec::{color, Spec};
 use super::template::{alpha, css_color, Tokens, Value};

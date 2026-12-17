@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Komet, the terminal of the PinkStarOS desktop.
 //!
-//! The emulation lives in `pinkstar-term`; this crate draws its cells with
+//! The emulation lives in `orbit-term`; this crate draws its cells with
 //! the widget kit and adds the window around them: tabs, scroll bar,
 //! search, menus, settings.
 
@@ -32,6 +32,6 @@ mod catalog_tests {
     #[test]
     fn english_catalog_is_complete() {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        pinkstar_i18n::check::assert_complete(&src, super::CATALOG_EN);
+        orbit_i18n::check::assert_complete(&src, super::CATALOG_EN);
     }
 }

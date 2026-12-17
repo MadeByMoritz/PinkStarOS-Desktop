@@ -7,7 +7,7 @@
 version = 1
 
 # Der Compositor; endet er, endet die Sitzung.
-compositor = ["pinkstar-comp"]
+compositor = ["orbit-comp"]
 
 # Programme aus ~/.config/autostart und /etc/xdg/autostart starten.
 autostart = true
@@ -17,18 +17,18 @@ autostart = true
 # (Standard, nach Absturz mit wachsender Pause), "always" oder "never".
 [[part]]
 name = "panel"
-command = ["pinkstar-panel"]
+command = ["orbit-panel"]
 
 [[part]]
 name = "notifications"
-command = ["pinkstar-notifyd"]
+command = ["orbit-notifyd"]
 
 # Fragt nach dem Passwort, wenn ein Programm Administratorrechte braucht.
 [[part]]
 name = "passwords"
-command = ["pinkstar-polkit-agent"]
+command = ["orbit-polkit-agent"]
 
 # Bindet USB-Sticks und andere Laufwerke beim Einstecken ein.
 [[part]]
 name = "drives"
-command = ["pinkstar-automount"]
+command = ["orbit-automount"]

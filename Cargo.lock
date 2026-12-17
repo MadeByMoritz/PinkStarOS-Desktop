@@ -1264,11 +1264,11 @@ name = "komet"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
- "pinkstar-i18n",
- "pinkstar-kit",
- "pinkstar-settings",
- "pinkstar-term",
- "pinkstar-xdg",
+ "orbit-i18n",
+ "orbit-kit",
+ "orbit-settings",
+ "orbit-term",
+ "orbit-xdg",
  "png",
  "rustix 1.1.6",
  "serde",
@@ -1602,6 +1602,471 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit-auth"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "orbit-automount"
+version = "0.1.0"
+dependencies = [
+ "orbit-files",
+ "orbit-i18n",
+ "orbit-settings",
+ "orbit-xdg",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-calc"
+version = "0.1.0"
+dependencies = [
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+ "orbit-i18n",
+ "orbit-kit",
+ "orbit-settings",
+ "orbit-xdg",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "orbit-cast"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "ctr",
+ "getrandom 0.4.4",
+ "gstreamer",
+ "gstreamer-app",
+ "gstreamer-video",
+ "orbit-ipc",
+ "orbit-screencast",
+ "pipewire",
+ "rustix 1.1.6",
+ "rustls",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-comp"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "image",
+ "libc",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-settings",
+ "orbit-system",
+ "orbit-touchpad",
+ "orbit-xdg",
+ "png",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "smithay",
+ "tiny-skia",
+ "toml",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "x11rb",
+ "xcursor",
+]
+
+[[package]]
+name = "orbit-dialogs"
+version = "0.1.0"
+dependencies = [
+ "orbit-files",
+ "orbit-files-app",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-kit",
+ "orbit-portal",
+ "orbit-screencast",
+ "orbit-settings",
+ "orbit-xdg",
+ "rustix 1.1.6",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-files"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "libc",
+ "orbit-xdg",
+ "png",
+ "resvg",
+ "rustix 1.1.6",
+ "tempfile",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-files-app"
+version = "0.1.0"
+dependencies = [
+ "orbit-files",
+ "orbit-i18n",
+ "orbit-kit",
+ "orbit-settings",
+ "orbit-xdg",
+ "png",
+ "rustix 1.1.6",
+ "serde",
+ "tempfile",
+ "tiny-skia",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-greeterd"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "orbit-auth",
+ "orbit-xdg",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "orbit-i18n"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "orbit-imageview"
+version = "0.1.0"
+dependencies = [
+ "gstreamer",
+ "gstreamer-allocators",
+ "gstreamer-app",
+ "gstreamer-video",
+ "image",
+ "jpeg-decoder",
+ "orbit-files",
+ "orbit-i18n",
+ "orbit-kit",
+ "orbit-picker",
+ "orbit-settings",
+ "orbit-xdg",
+ "png",
+ "resvg",
+ "rustix 1.1.6",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "orbit-ipc"
+version = "0.1.0"
+dependencies = [
+ "orbit-i18n",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "orbit-kit"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "libc",
+ "orbit-i18n",
+ "png",
+ "resvg",
+ "smithay-client-toolkit",
+ "tiny-skia",
+ "toml",
+]
+
+[[package]]
+name = "orbit-lock"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "libc",
+ "orbit-auth",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-kit",
+ "orbit-settings",
+ "orbit-shell",
+ "orbit-system",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-netd"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+ "zruntime",
+]
+
+[[package]]
+name = "orbit-picker"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "orbit-xdg",
+ "tracing",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-polkit"
+version = "0.1.0"
+dependencies = [
+ "orbit-auth",
+ "rustix 1.1.6",
+ "tempfile",
+ "tracing",
+ "zbus",
+ "zruntime",
+]
+
+[[package]]
+name = "orbit-polkit-agent"
+version = "0.1.0"
+dependencies = [
+ "orbit-auth",
+ "orbit-i18n",
+ "orbit-kit",
+ "orbit-lock",
+ "orbit-polkit",
+ "orbit-settings",
+ "orbit-shell",
+ "orbit-xdg",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-portal"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "orbit-auth",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-settings",
+ "orbit-xdg",
+ "rustix 1.1.6",
+ "serde",
+ "tempfile",
+ "tracing",
+ "zbus",
+ "zruntime",
+]
+
+[[package]]
+name = "orbit-screencast"
+version = "0.1.0"
+dependencies = [
+ "gbm",
+ "pipewire",
+ "rustix 1.1.6",
+ "tracing",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
+name = "orbit-session"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "orbit-ipc",
+ "orbit-settings",
+ "orbit-xdg",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-settings"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "orbit-i18n",
+ "orbit-xdg",
+ "rustix 1.1.6",
+ "serde",
+ "tempfile",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "orbit-settings-app"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "image",
+ "libc",
+ "orbit-auth",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-kit",
+ "orbit-netd",
+ "orbit-picker",
+ "orbit-settings",
+ "orbit-system",
+ "orbit-xdg",
+ "png",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-shell"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "orbit-auth",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-kit",
+ "orbit-session",
+ "orbit-settings",
+ "orbit-system",
+ "orbit-xdg",
+ "png",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-sysmon"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "orbit-files",
+ "orbit-i18n",
+ "orbit-ipc",
+ "orbit-kit",
+ "orbit-settings",
+ "orbit-xdg",
+ "rustix 1.1.6",
+ "serde_json",
+ "tempfile",
+ "zbus",
+]
+
+[[package]]
+name = "orbit-system"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "orbit-netd",
+ "pulseaudio",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+ "zruntime",
+]
+
+[[package]]
+name = "orbit-term"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "rustix 1.1.6",
+ "tracing",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
+name = "orbit-touchpad"
+version = "0.1.0"
+dependencies = [
+ "evdev",
+ "rustix 1.1.6",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-xdg"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "ordered-stream"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1634,471 +2099,6 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
-
-[[package]]
-name = "pinkstar-auth"
-version = "0.1.0"
-dependencies = [
- "libc",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
- "zbus",
- "zeroize",
-]
-
-[[package]]
-name = "pinkstar-automount"
-version = "0.1.0"
-dependencies = [
- "pinkstar-files",
- "pinkstar-i18n",
- "pinkstar-settings",
- "pinkstar-xdg",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "zbus",
-]
-
-[[package]]
-name = "pinkstar-calc"
-version = "0.1.0"
-dependencies = [
- "num-bigint",
- "num-integer",
- "num-traits",
- "pinkstar-i18n",
- "pinkstar-kit",
- "pinkstar-settings",
- "pinkstar-xdg",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "pinkstar-cast"
-version = "0.1.0"
-dependencies = [
- "aes",
- "ctr",
- "getrandom 0.4.4",
- "gstreamer",
- "gstreamer-app",
- "gstreamer-video",
- "pinkstar-ipc",
- "pinkstar-screencast",
- "pipewire",
- "rustix 1.1.6",
- "rustls",
- "serde_json",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "pinkstar-comp"
-version = "0.1.0"
-dependencies = [
- "cosmic-text",
- "image",
- "libc",
- "pinkstar-i18n",
- "pinkstar-ipc",
- "pinkstar-settings",
- "pinkstar-system",
- "pinkstar-touchpad",
- "pinkstar-xdg",
- "png",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "smithay",
- "tiny-skia",
- "toml",
- "tracing",
- "tracing-journald",
- "tracing-subscriber",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "x11rb",
- "xcursor",
-]
-
-[[package]]
-name = "pinkstar-dialogs"
-version = "0.1.0"
-dependencies = [
- "pinkstar-files",
- "pinkstar-files-app",
- "pinkstar-i18n",
- "pinkstar-ipc",
- "pinkstar-kit",
- "pinkstar-portal",
- "pinkstar-screencast",
- "pinkstar-settings",
- "pinkstar-xdg",
- "rustix 1.1.6",
- "serde_json",
- "tempfile",
- "tracing",
- "tracing-journald",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "pinkstar-files"
-version = "0.1.0"
-dependencies = [
- "image",
- "libc",
- "pinkstar-xdg",
- "png",
- "resvg",
- "rustix 1.1.6",
- "tempfile",
- "zbus",
-]
-
-[[package]]
-name = "pinkstar-files-app"
-version = "0.1.0"
-dependencies = [
- "pinkstar-files",
- "pinkstar-i18n",
- "pinkstar-kit",
- "pinkstar-settings",
- "pinkstar-xdg",
- "png",
- "rustix 1.1.6",
- "serde",
- "tempfile",
- "tiny-skia",
- "toml",
- "tracing",
- "tracing-subscriber",
- "zbus",
-]
-
-[[package]]
-name = "pinkstar-greeterd"
-version = "0.1.0"
-dependencies = [
- "libc",
- "pinkstar-auth",
- "pinkstar-xdg",
- "serde",
- "serde_json",
- "tempfile",
- "toml",
- "tracing",
- "tracing-subscriber",
- "zbus",
- "zeroize",
-]
-
-[[package]]
-name = "pinkstar-i18n"
-version = "0.1.0"
-dependencies = [
- "tempfile",
- "toml",
- "tracing",
-]
-
-[[package]]
-name = "pinkstar-imageview"
-version = "0.1.0"
-dependencies = [
- "gstreamer",
- "gstreamer-allocators",
- "gstreamer-app",
- "gstreamer-video",
- "image",
- "jpeg-decoder",
- "pinkstar-files",
- "pinkstar-i18n",
- "pinkstar-kit",
- "pinkstar-picker",
- "pinkstar-settings",
- "pinkstar-xdg",
- "png",
- "resvg",
- "rustix 1.1.6",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "pinkstar-ipc"
-version = "0.1.0"
-dependencies = [
- "pinkstar-i18n",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pinkstar-kit"
-version = "0.1.0"
-dependencies = [
- "cosmic-text",
- "libc",
- "pinkstar-i18n",
- "png",
- "resvg",
- "smithay-client-toolkit",
- "tiny-skia",
- "toml",
-]
-
-[[package]]
-name = "pinkstar-lock"
-version = "0.1.0"
-dependencies = [
- "image",
- "libc",
- "pinkstar-auth",
- "pinkstar-i18n",
- "pinkstar-ipc",
- "pinkstar-kit",
- "pinkstar-settings",
- "pinkstar-shell",
- "pinkstar-system",
- "tracing",
- "tracing-journald",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "pinkstar-netd"
-version = "0.1.0"
-dependencies = [
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "zbus",
- "zruntime",
-]
-
-[[package]]
-name = "pinkstar-picker"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "pinkstar-xdg",
- "tracing",
- "zbus",
-]
-
-[[package]]
-name = "pinkstar-polkit"
-version = "0.1.0"
-dependencies = [
- "pinkstar-auth",
- "rustix 1.1.6",
- "tempfile",
- "tracing",
- "zbus",
- "zruntime",
-]
-
-[[package]]
-name = "pinkstar-polkit-agent"
-version = "0.1.0"
-dependencies = [
- "pinkstar-auth",
- "pinkstar-i18n",
- "pinkstar-kit",
- "pinkstar-lock",
- "pinkstar-polkit",
- "pinkstar-settings",
- "pinkstar-shell",
- "pinkstar-xdg",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "pinkstar-portal"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "pinkstar-auth",
- "pinkstar-i18n",
- "pinkstar-ipc",
- "pinkstar-settings",
- "pinkstar-xdg",
- "rustix 1.1.6",
- "serde",
- "tempfile",
- "tracing",
- "zbus",
- "zruntime",
-]
-
-[[package]]
-name = "pinkstar-screencast"
-version = "0.1.0"
-dependencies = [
- "gbm",
- "pipewire",
- "rustix 1.1.6",
- "tracing",
- "wayland-client",
- "wayland-protocols",
-]
-
-[[package]]
-name = "pinkstar-session"
-version = "0.1.0"
-dependencies = [
- "libc",
- "pinkstar-ipc",
- "pinkstar-settings",
- "pinkstar-xdg",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "toml",
- "tracing",
- "tracing-journald",
- "tracing-subscriber",
- "zbus",
-]
-
-[[package]]
-name = "pinkstar-settings"
-version = "0.1.0"
-dependencies = [
- "image",
- "pinkstar-i18n",
- "pinkstar-xdg",
- "rustix 1.1.6",
- "serde",
- "tempfile",
- "toml",
- "tracing",
-]
-
-[[package]]
-name = "pinkstar-settings-app"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "image",
- "libc",
- "pinkstar-auth",
- "pinkstar-i18n",
- "pinkstar-ipc",
- "pinkstar-kit",
- "pinkstar-netd",
- "pinkstar-picker",
- "pinkstar-settings",
- "pinkstar-system",
- "pinkstar-xdg",
- "png",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "tempfile",
- "toml",
- "tracing",
- "tracing-subscriber",
- "zbus",
-]
-
-[[package]]
-name = "pinkstar-shell"
-version = "0.1.0"
-dependencies = [
- "libc",
- "pinkstar-auth",
- "pinkstar-i18n",
- "pinkstar-ipc",
- "pinkstar-kit",
- "pinkstar-session",
- "pinkstar-settings",
- "pinkstar-system",
- "pinkstar-xdg",
- "png",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "tempfile",
- "toml",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "pinkstar-sysmon"
-version = "0.1.0"
-dependencies = [
- "libc",
- "pinkstar-files",
- "pinkstar-i18n",
- "pinkstar-ipc",
- "pinkstar-kit",
- "pinkstar-settings",
- "pinkstar-xdg",
- "rustix 1.1.6",
- "serde_json",
- "tempfile",
- "zbus",
-]
-
-[[package]]
-name = "pinkstar-system"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "pinkstar-netd",
- "pulseaudio",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "zbus",
- "zruntime",
-]
-
-[[package]]
-name = "pinkstar-term"
-version = "0.1.0"
-dependencies = [
- "libc",
- "rustix 1.1.6",
- "tracing",
- "unicode-segmentation",
- "unicode-width",
-]
-
-[[package]]
-name = "pinkstar-touchpad"
-version = "0.1.0"
-dependencies = [
- "evdev",
- "rustix 1.1.6",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "pinkstar-xdg"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
-]
 
 [[package]]
 name = "pipewire"
@@ -3682,7 +3682,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 name = "xtask-assets"
 version = "0.1.0"
 dependencies = [
- "pinkstar-kit",
+ "orbit-kit",
  "png",
  "resvg",
  "serde",

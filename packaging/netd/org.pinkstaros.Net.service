@@ -1,5 +1,5 @@
 [D-BUS Service]
 Name=org.pinkstaros.Net
-Exec=/usr/libexec/pinkstar-netd
+Exec=/usr/libexec/orbit-netd
 User=root
-SystemdService=pinkstar-netd.service
+SystemdService=orbit-netd.service

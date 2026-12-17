@@ -1,0 +1,33 @@
+[package]
+name = "orbit-automount"
+description = "Plug and play for drives in the PinkStarOS desktop: mounts them when they are plugged in, says so, and links them as /usb1, /usb2 ..."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-files = { path = "../orbit-files" }
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-xdg = { path = "../orbit-xdg" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[[bin]]
+name = "orbit-automount"
+path = "src/bin/orbit-automount.rs"
+
+[[bin]]
+name = "orbit-usb-links"
+path = "src/bin/orbit-usb-links.rs"
+
+[lints]
+workspace = true

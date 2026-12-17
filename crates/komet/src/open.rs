@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Opening links with the application registered for their scheme.
 
-use pinkstar_settings::{language, Store};
-use pinkstar_xdg::{launch_entry, AppIndex, BaseDirs, LaunchOptions, MimeApps, MimeDb};
+use orbit_settings::{language, Store};
+use orbit_xdg::{launch_entry, AppIndex, BaseDirs, LaunchOptions, MimeApps, MimeDb};
 
 /// The MIME type that stands for the handler of a URL's scheme.
 pub fn handler_type(url: &str) -> Option<String> {

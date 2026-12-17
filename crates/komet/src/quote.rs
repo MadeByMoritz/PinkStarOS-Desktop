@@ -38,7 +38,7 @@ pub fn uri_list_items(list: &str) -> Vec<Vec<u8>> {
     list.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|uri| match pinkstar_xdg::uri::uri_to_path(uri) {
+        .map(|uri| match orbit_xdg::uri::uri_to_path(uri) {
             Some(path) => path.as_os_str().as_bytes().to_vec(),
             None => uri.as_bytes().to_vec(),
         })

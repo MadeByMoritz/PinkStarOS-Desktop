@@ -1,0 +1,35 @@
+[package]
+name = "orbit-lock"
+description = "Lock screen and graphical greeter of PinkStarOS: the shared login view and the programs orbit-lock and orbit-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-kit.workspace = true
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-auth = { path = "../orbit-auth" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-shell = { path = "../orbit-shell" }
+orbit-system = { path = "../orbit-system" }
+orbit-ipc.workspace = true
+image.workspace = true
+libc = "=0.2.191"
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-journald.workspace = true
+
+[[bin]]
+name = "orbit-lock"
+path = "src/bin/orbit-lock.rs"
+
+[[bin]]
+name = "orbit-auth"
+path = "src/bin/orbit-auth.rs"
+
+[lints]
+workspace = true

@@ -4,6 +4,6 @@ Name=Calculator
 Name[de]=Rechner
 Comment=Calculate expressions and edit bits
 Comment[de]=Ausdrücke berechnen und Bits bearbeiten
-Exec=pinkstar-calc
+Exec=orbit-calc
 Icon=accessories-calculator
 Categories=Utility;Calculator;

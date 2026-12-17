@@ -2,6 +2,6 @@
 Type=Application
 Name=PinkStarOS
 Comment=PinkStarOS-Desktop (Wayland)
-Exec=pinkstar-session
-TryExec=pinkstar-session
+Exec=orbit-session
+TryExec=orbit-session
 DesktopNames=PinkStarOS

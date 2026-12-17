@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-comp bin:pinkstarctl
+# requires: bin:orbit-comp bin:orbitctl
 # Smithay opens libEGL.so.1 with dlopen (GLES renderer), so dpkg-shlibdeps
 # cannot see it: libegl1 is listed by hand.
 Package: orbit-compositor
@@ -22,10 +22,10 @@ Conflicts:
 Replaces:
  pinkstaros-compositor,
 Description: Wayland compositor of the Orbit desktop
- pinkstar-comp is the Wayland compositor of the Orbit desktop: outputs, input,
+ orbit-comp is the Wayland compositor of the Orbit desktop: outputs, input,
  window management with free placement and tiling, server side decorations,
  backgrounds and an IPC socket. It runs on DRM/KMS through libseat (logind
  or seatd) and has a headless mode for tests and screenshots.
  .
- The package also contains pinkstarctl, the command line client of the IPC
+ The package also contains orbitctl, the command line client of the IPC
  socket.

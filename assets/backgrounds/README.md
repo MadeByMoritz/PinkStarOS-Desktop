@@ -13,7 +13,7 @@ Seitenverhältnissen:
 Die Dateien heißen `pinkstaros-retro-<motiv>-<breite>x<höhe>.jpg`. Alles vor
 der Größe ist das Motiv: Der Desktop wählt bei jeder Anmeldung ein Motiv und
 zeigt pro Bildschirm die Variante mit dem nächstliegenden Seitenverhältnis
-(siehe `crates/pinkstar-settings/src/background`). Installiert liegen die Bilder
+(siehe `crates/orbit-settings/src/background`). Installiert liegen die Bilder
 in `/usr/share/backgrounds/pinkstaros/`; eigene Bilder gehören nach
 `~/.local/share/pinkstaros/backgrounds/`.
 
@@ -26,7 +26,7 @@ unter der Grenze von 120 MiB; sie liegen deshalb unverändert in voller
 Auflösung hier. Kopiert und geprüft (Seitenverhältnis, jedes Motiv in allen
 drei Formaten) hat sie
 
-    cargo run -p pinkstar-settings --release --example prepare_backgrounds -- \
+    cargo run -p orbit-settings --release --example prepare_backgrounds -- \
         <PinkStarOS>/branding/logos/08-hintergruende/retro assets/backgrounds
 
 Wird die Grenze einmal überschritten, rechnet dasselbe Werkzeug die Bilder

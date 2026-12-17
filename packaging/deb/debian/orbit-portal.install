@@ -1,5 +1,5 @@
-usr/bin/pinkstar-portal usr/libexec/
+usr/bin/orbit-portal usr/libexec/
 packaging/portal/pinkstaros.portal usr/share/xdg-desktop-portal/portals/
 packaging/portal/pinkstaros-portals.conf usr/share/xdg-desktop-portal/
 packaging/portal/org.freedesktop.impl.portal.desktop.pinkstaros.service usr/share/dbus-1/services/
-packaging/portal/pinkstar-portal.service usr/lib/systemd/user/
+packaging/portal/orbit-portal.service usr/lib/systemd/user/

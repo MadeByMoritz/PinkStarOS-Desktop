@@ -9,7 +9,7 @@ eigenen Programmen des Widget-Kits nicht herausfallen. Das Theme
 
 `xtask-assets themes` erzeugt alles aus zwei Quellen:
 
-- `pinkstar_kit::theme::Theme::default()` (direkt importiert): Palette,
+- `orbit_kit::theme::Theme::default()` (direkt importiert): Palette,
   Plastik-Rezepte samt Zuständen (`Theme::plastic`, `Theme::selection`),
   Maße, Schriftgrößen, Animationsdauer. Ändert sich das Kit, ändert sich
   das Theme beim nächsten Bauen mit.

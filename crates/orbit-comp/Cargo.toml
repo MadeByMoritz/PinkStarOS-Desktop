@@ -1,0 +1,59 @@
+[package]
+name = "orbit-comp"
+description = "Wayland compositor of the PinkStarOS desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-i18n = { path = "../orbit-i18n" }
+cosmic-text.workspace = true
+orbit-ipc.workspace = true
+orbit-touchpad = { path = "../orbit-touchpad" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-system = { path = "../orbit-system" }
+orbit-xdg = { path = "../orbit-xdg" }
+tiny-skia.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-journald.workspace = true
+image.workspace = true
+libc = "=0.2.191"
+png.workspace = true
+xcursor.workspace = true
+x11rb = { version = "=0.14.0", default-features = false }
+rustix = { workspace = true, features = ["time"] }
+
+[dependencies.smithay]
+workspace = true
+features = [
+    "backend_drm",
+    "backend_gbm",
+    "backend_egl",
+    "backend_libinput",
+    "backend_udev",
+    "backend_session_libseat",
+    "desktop",
+    "renderer_gl",
+    "renderer_pixman",
+    "wayland_frontend",
+    "xwayland",
+]
+
+[dev-dependencies]
+wayland-client = "=0.31.15"
+wayland-protocols = { version = "=0.32.13", features = ["client", "staging", "unstable"] }
+wayland-protocols-wlr = { version = "=0.3.12", features = ["client"] }
+png.workspace = true
+rustix = { workspace = true, features = ["event"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

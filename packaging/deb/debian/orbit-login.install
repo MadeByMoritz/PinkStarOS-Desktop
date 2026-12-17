@@ -1,4 +1,4 @@
-usr/bin/pinkstar-greeterd usr/sbin/
-usr/bin/pinkstar-greeter-cli
-usr/bin/pinkstar-auth
+usr/bin/orbit-greeterd usr/sbin/
+usr/bin/orbit-greeter-cli
+usr/bin/orbit-auth
 packaging/login/greeter.toml etc/pinkstaros/

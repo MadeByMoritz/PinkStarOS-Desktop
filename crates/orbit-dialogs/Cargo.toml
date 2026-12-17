@@ -1,0 +1,36 @@
+[package]
+name = "orbit-dialogs"
+description = "Portal backend program of the PinkStarOS desktop with its file dialogs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "orbit-portal"
+path = "src/main.rs"
+
+[dependencies]
+orbit-files = { path = "../orbit-files" }
+orbit-files-app = { path = "../orbit-files-app" }
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-kit.workspace = true
+orbit-ipc.workspace = true
+orbit-portal = { path = "../orbit-portal" }
+orbit-screencast = { path = "../orbit-screencast" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-xdg = { path = "../orbit-xdg" }
+serde_json.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-journald.workspace = true
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true

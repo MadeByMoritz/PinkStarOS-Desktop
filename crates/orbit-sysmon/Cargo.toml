@@ -1,0 +1,30 @@
+[package]
+name = "orbit-sysmon"
+description = "System monitor core of the PinkStarOS desktop: processes, CPU, memory, disks, network and sensors from /proc and /sys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-kit.workspace = true
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-ipc = { path = "../orbit-ipc" }
+orbit-xdg = { path = "../orbit-xdg" }
+orbit-files = { path = "../orbit-files" }
+rustix = { workspace = true, features = ["fs", "process", "param"] }
+
+libc = "=0.2.191"
+serde_json.workspace = true
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }
+
+[dev-dependencies]
+rustix = { workspace = true, features = ["time"] }
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 # Einstellungen: Abgleich mit GNOME und Windows 11
 
-Stand der Einstellungs-App (`pinkstar-settings`) gegenüber
+Stand der Einstellungs-App (`orbit-settings`) gegenüber
 gnome-control-center und den Einstellungen von Windows 11. Status:
 
 - **vorhanden**: in der App, gegen das Demo-System bedient; wo ein
@@ -14,7 +14,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 
 | Bereich | Option | Status | Bemerkung |
 |---|---|---|---|
-| WLAN | Ein/Aus, Netzwerke mit Signal und Sicherheit, verbinden mit Passwort, trennen, vergessen, neu suchen | vorhanden | NetworkManager über `pinkstar-system` |
+| WLAN | Ein/Aus, Netzwerke mit Signal und Sicherheit, verbinden mit Passwort, trennen, vergessen, neu suchen | vorhanden | NetworkManager über `orbit-system` |
 | WLAN | Flugmodus | vorhanden | schaltet WLAN und Mobilfunk |
 | WLAN | Firmennetzwerke (802.1X) mit eigenem CA-Zertifikat | vorhanden | alle Netzdienste |
 | WLAN | Verstecktes Netzwerk, Hotspot, QR-Code | fehlt | NetworkManager `AddAndActivateConnection` mit AP-Einstellungen |
@@ -23,7 +23,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Netzwerk | IP/DNS von Hand setzen, automatisch verbinden, getaktet | fehlt | NetworkManager `Settings.Connection.Update` |
 | Netzwerk | VPN ein/aus | vorhanden | gespeicherte VPN- und WireGuard-Profile |
 | Netzwerk | VPN anlegen/importieren, Proxy | fehlt | NetworkManager `Settings.AddConnection`; Proxy über die Portal-Einstellungen |
-| Bluetooth | Ein/Aus, Geräte mit Typ und Akku, suchen, koppeln, verbinden, trennen, entfernen | vorhanden | BlueZ über `pinkstar-system`; Code-Abfrage beim Koppeln übernimmt die Leiste |
+| Bluetooth | Ein/Aus, Geräte mit Typ und Akku, suchen, koppeln, verbinden, trennen, entfernen | vorhanden | BlueZ über `orbit-system`; Code-Abfrage beim Koppeln übernimmt die Leiste |
 | Bluetooth | Dateien senden | bewusst nicht | OBEX gehört in den Dateimanager |
 | Anzeigen | Anordnung durch Ziehen mit Einrasten, Skalierung 100 bis 300 % | vorhanden | schreibt `[[output]]` in `compositor.toml`, mit Rücknahme nach 15 s |
 | Anzeigen | Auflösung, Bildwiederholrate | vorhanden | aus den Modi, die der Bildschirm meldet |
@@ -31,7 +31,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Anzeigen | Hauptbildschirm, Drehung | vorhanden | `primary`, `rotation` in `[[output]]` |
 | Anzeigen | Nachtmodus mit Zeitplan und Stärke | vorhanden | `[night]` in `desktop.toml`, Gammakurve der Grafikkarte |
 | Anzeigen | HDR, variable Bildwiederholrate | fehlt | Compositor |
-| Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `pinkstar-system` |
+| Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `orbit-system` |
 | Ton | Balance, Profil/Anschluss des Geräts, Testton, Warnton, Pegelanzeige | fehlt | Karten-Profile und Peak-Monitor des Tondienstes; Testton braucht eine Wiedergabe-Bibliothek |
 | Energie | Akkustand mit Restzeit, Energieprofil | vorhanden | UPower, power-profiles-daemon |
 | Energie | Bildschirm aus nach, Sperren nach | vorhanden | `[idle]` in `desktop.toml`, der Compositor wertet es aus |
@@ -43,7 +43,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |
 | Apps | Standardprogramme (Browser, E-Mail, Dateien, Editor, Terminal, Bilder, Musik, Video) | vorhanden | `mimeapps.list`, `[default-apps]` |
 | Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | fehlt | Dateitypen: `mimeapps.list`; Berechtigungen: Portal-Berechtigungsspeicher |
-| Apps | Wechselmedien (Aktion beim Einstecken) | teilweise | Einbinden und Hinweis mit Öffnen und Auswerfen (`pinkstar-automount`), keine Auswahl je Medium |
+| Apps | Wechselmedien (Aktion beim Einstecken) | teilweise | Einbinden und Hinweis mit Öffnen und Auswerfen (`orbit-automount`), keine Auswahl je Medium |
 | Benachrichtigungen | Nicht stören, Anzeigedauer, je Programm an/aus | vorhanden | `desktop.toml`, `notifications-apps.toml` |
 | Benachrichtigungen | Auf dem Sperrbildschirm zeigen | fehlt | Sperrbildschirm zeigt noch keine |
 | Suche | Suchorte, Suchanbieter | fehlt | die Suche des Startmenüs kennt nur Programme |
@@ -109,7 +109,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Personalisierung | Schriftarten | fehlt | fontconfig; die Oberfläche nutzt fest die Moritz-Schriften |
 | Personalisierung | Textgröße | vorhanden | |
 | Apps | Standard-Apps | vorhanden | |
-| Apps | Installierte Apps, optionale Features, Autostart | fehlt | Autostart: lesen und schalten kann `pinkstar_xdg::autostart` schon, es fehlt die Seite |
+| Apps | Installierte Apps, optionale Features, Autostart | fehlt | Autostart: lesen und schalten kann `orbit_xdg::autostart` schon, es fehlt die Seite |
 | Konten | Eigene Infos (Bild, Name), Kennwort | vorhanden | |
 | Konten | Weitere Benutzer, Anmeldeoptionen (PIN, Fingerabdruck), E-Mail-Konten, Sicherung | fehlt | AccountsService, fprintd; Online-Dienste bewusst nicht |
 | Zeit und Sprache | Datum und Uhrzeit, Sprache und Region | vorhanden | |

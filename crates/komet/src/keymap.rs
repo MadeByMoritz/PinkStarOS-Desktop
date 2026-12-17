@@ -2,8 +2,8 @@
 //! Keys: window shortcuts and the translation of the rest for the
 //! emulation core.
 
-use pinkstar_kit::event::{KeyEvent as KitKey, Keysym};
-use pinkstar_term::{Key, KeyAction, KeyEvent, Modifiers};
+use orbit_kit::event::{KeyEvent as KitKey, Keysym};
+use orbit_term::{Key, KeyAction, KeyEvent, Modifiers};
 
 /// Everything the user can ask the window to do, from keys and menus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,7 +189,7 @@ pub fn translate(key: &KitKey) -> Option<KeyEvent> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use pinkstar_kit::event::Modifiers as KitMods;
+    use orbit_kit::event::Modifiers as KitMods;
 
     fn press(sym: u32, mods: KitMods) -> KitKey {
         KitKey::press(Keysym(sym), mods)

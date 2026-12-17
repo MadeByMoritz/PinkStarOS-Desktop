@@ -1,16 +1,16 @@
 orbit-login für Debian
 ===========================
 
-Das Paket installiert den Anmeldedienst pinkstar-greeterd, legt den
-Systembenutzer pinkstar-greeter an (systemd-sysusers) und sein Verzeichnis
-/var/lib/pinkstar-greeter (systemd-tmpfiles). Der Dienst wird dabei weder
+Das Paket installiert den Anmeldedienst orbit-greeterd, legt den
+Systembenutzer orbit-greeter an (systemd-sysusers) und sein Verzeichnis
+/var/lib/orbit-greeter (systemd-tmpfiles). Der Dienst wird dabei weder
 aktiviert noch gestartet und ist kein Alias für display-manager.service:
 Ein vorhandener Display-Manager bleibt unverändert, tty1 behält den
 Text-Login.
 
 Als Anmeldebildschirm einschalten (bewusster Schritt):
 
-    sudo systemctl enable --now pinkstar-greeterd.service
+    sudo systemctl enable --now orbit-greeterd.service
 
 Der Dienst belegt VT 7 (/etc/pinkstaros/greeter.toml, Schlüssel vt).
 Läuft dort schon ein anderer Display-Manager, diesen vorher abschalten,
@@ -19,8 +19,8 @@ wiederholt, startet systemd auf VT 7 einen Text-Login (OnFailure).
 
 Wieder ausschalten:
 
-    sudo systemctl disable --now pinkstar-greeterd.service
+    sudo systemctl disable --now orbit-greeterd.service
 
-PAM-Dienste: /etc/pam.d/pinkstar-login (Anmeldung der Benutzer) und
-/etc/pam.d/pinkstar-greeter (Sitzung des Anmeldebildschirms).
+PAM-Dienste: /etc/pam.d/orbit-login (Anmeldung der Benutzer) und
+/etc/pam.d/orbit-greeter (Sitzung des Anmeldebildschirms).
 Einzelheiten in LOGIN.md in diesem Verzeichnis.

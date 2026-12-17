@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-cast
+# requires: bin:orbit-cast
 Package: orbit-cast
 Section: video
 Architecture: any

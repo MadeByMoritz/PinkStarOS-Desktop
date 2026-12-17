@@ -10,10 +10,10 @@ folgt:
 
 | Bereich | Datei |
 |---|---|
-| Widget-Kit (alle Programme, Leiste, Startmenü) | `crates/pinkstar-kit/src/theme.rs` |
-| Fensterrahmen des Compositors | `crates/pinkstar-comp/src/deco/theme.rs` |
+| Widget-Kit (alle Programme, Leiste, Startmenü) | `crates/orbit-kit/src/theme.rs` |
+| Fensterrahmen des Compositors | `crates/orbit-comp/src/deco/theme.rs` |
 | Zustandsfarben, GTK- und Qt-Theme | `assets/themes/tokens.toml` |
-| Komet (Terminal) | `crates/pinkstar-term/src/color.rs` |
+| Komet (Terminal) | `crates/orbit-term/src/color.rs` |
 
 ## Marke
 

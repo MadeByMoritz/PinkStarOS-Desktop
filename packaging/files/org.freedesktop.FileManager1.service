@@ -1,3 +1,3 @@
 [D-BUS Service]
 Name=org.freedesktop.FileManager1
-Exec=/usr/bin/pinkstar-files --dbus
+Exec=/usr/bin/orbit-files --dbus

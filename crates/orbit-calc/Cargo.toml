@@ -1,0 +1,24 @@
+[package]
+name = "orbit-calc"
+description = "Calculator core of the PinkStarOS desktop: exact decimal arithmetic, scientific functions, programmer mode and the keypad state machine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orbit-kit.workspace = true
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-xdg = { path = "../orbit-xdg" }
+orbit-settings = { path = "../orbit-settings" }
+serde.workspace = true
+toml.workspace = true
+num-bigint = "=0.5.1"
+num-integer = "=0.1.47"
+num-traits = "=0.2.19"
+
+[lints]
+workspace = true

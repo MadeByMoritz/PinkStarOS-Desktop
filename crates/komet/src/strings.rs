@@ -4,7 +4,7 @@
 //! The German text is the key of the translation in `i18n/en.toml`. Code
 //! elsewhere only refers to [`texts`].
 
-use pinkstar_i18n::tr;
+use orbit_i18n::tr;
 
 /// The texts of the user interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

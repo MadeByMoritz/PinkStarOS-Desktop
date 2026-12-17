@@ -71,7 +71,7 @@ endif
 # pick theirs. The build tool xtask-assets is not shipped.
 override_dh_auto_install:
 	install -d $(STAGE)/usr/bin
-	for bin in $$(cat debian/pinkstar-bins); do \
+	for bin in $$(cat debian/orbit-bins); do \
 		[ "$$bin" = xtask-assets ] && continue; \
 		install -m 0755 $(RELEASE)/$$bin $(STAGE)/usr/bin/$$bin; \
 	done
@@ -103,38 +103,38 @@ override_dh_compress:
 # every session started from it); removing the package stops it.
 override_dh_installsystemd:
 ifneq (,$(LOGIN))
-	dh_installsystemd -p$(LOGIN) --name=pinkstar-greeterd --no-enable --no-stop-on-upgrade
+	dh_installsystemd -p$(LOGIN) --name=orbit-greeterd --no-enable --no-stop-on-upgrade
 endif
 ifneq (,$(NETD))
 	# Started over D-Bus, never by the package.
-	dh_installsystemd -p$(NETD) --name=pinkstar-netd --no-enable --no-start --no-stop-on-upgrade
+	dh_installsystemd -p$(NETD) --name=orbit-netd --no-enable --no-start --no-stop-on-upgrade
 endif
 ifneq (,$(filter orbit-drives,$(PACKAGES)))
-	dh_installsystemd -porbit-drives --name=pinkstar-usb-links
+	dh_installsystemd -porbit-drives --name=orbit-usb-links
 endif
 ifneq (,$(filter orbit-touchpad,$(PACKAGES)))
-	dh_installsystemd -porbit-touchpad --name=pinkstar-touchpadd
+	dh_installsystemd -porbit-touchpad --name=orbit-touchpadd
 endif
 	dh_installsystemd --remaining-packages
 
 override_dh_installpam:
 ifneq (,$(LOGIN))
-	dh_installpam -p$(LOGIN) --name=pinkstar-login
-	dh_installpam -p$(LOGIN) --name=pinkstar-greeter
+	dh_installpam -p$(LOGIN) --name=orbit-login
+	dh_installpam -p$(LOGIN) --name=orbit-greeter
 endif
 ifneq (,$(LOCK))
-	dh_installpam -p$(LOCK) --name=pinkstar-lock
+	dh_installpam -p$(LOCK) --name=orbit-lock
 endif
 
 override_dh_installsysusers:
 ifneq (,$(LOGIN))
-	dh_installsysusers -p$(LOGIN) --name=pinkstar-greeter
+	dh_installsysusers -p$(LOGIN) --name=orbit-greeter
 endif
 	dh_installsysusers --remaining-packages
 
 override_dh_installtmpfiles:
 ifneq (,$(LOGIN))
-	dh_installtmpfiles -p$(LOGIN) --name=pinkstar-greeter
+	dh_installtmpfiles -p$(LOGIN) --name=orbit-greeter
 endif
 	dh_installtmpfiles --remaining-packages
 

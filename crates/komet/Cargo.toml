@@ -14,11 +14,11 @@ name = "komet"
 path = "src/main.rs"
 
 [dependencies]
-pinkstar-settings = { path = "../pinkstar-settings" }
-pinkstar-i18n = { path = "../pinkstar-i18n" }
-pinkstar-kit.workspace = true
-pinkstar-term = { path = "../pinkstar-term" }
-pinkstar-xdg = { path = "../pinkstar-xdg" }
+orbit-settings = { path = "../orbit-settings" }
+orbit-i18n = { path = "../orbit-i18n" }
+orbit-kit.workspace = true
+orbit-term = { path = "../orbit-term" }
+orbit-xdg = { path = "../orbit-xdg" }
 cosmic-text.workspace = true
 tiny-skia.workspace = true
 rustix = { workspace = true, features = ["fs", "process", "termios", "event"] }

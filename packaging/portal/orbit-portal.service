@@ -1,0 +1,10 @@
+[Unit]
+Description=Portal backend of the PinkStarOS desktop
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.pinkstaros
+ExecStart=/usr/libexec/orbit-portal
+Slice=session.slice

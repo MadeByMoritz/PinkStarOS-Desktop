@@ -5,7 +5,7 @@
 #
 #   dev/deb/build.sh [step ...]      (default: setup check package)
 #
-#   setup     container pinkstar-trixie (images:debian/13), read-only mount of
+#   setup     container orbit-trixie (images:debian/13), read-only mount of
 #             the repo at /src, user builder, build dependencies, rustup
 #             toolchain of rust-toolchain.toml, cargo-deny, cargo-about
 #   check     copy the repo to /build/src, cargo fetch, then release build,
@@ -14,15 +14,15 @@
 #             land in dist/deb/ of the repo
 #   shell     interactive shell as builder in /build/src
 #
-# Environment: JOBS (default 3), PINKSTAR_DEB_VERSION, PINKSTAR_DEB_DATE,
-# CONTAINER (default pinkstar-trixie).
+# Environment: JOBS (default 3), ORBIT_DEB_VERSION, ORBIT_DEB_DATE,
+# CONTAINER (default orbit-trixie).
 #
 # The host is not changed: incus has to be initialised already (storage pool
 # and a managed bridge in the default profile).
 set -eu
 
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-CT=${CONTAINER:-pinkstar-trixie}
+CT=${CONTAINER:-orbit-trixie}
 IMAGE=images:debian/13
 JOBS=${JOBS:-3}
 BUILDER_UID=1000
@@ -32,8 +32,8 @@ as_root() { incus exec "$CT" -- "$@"; }
 as_builder() {
     incus exec "$CT" --user "$BUILDER_UID" --group "$BUILDER_UID" \
         --env HOME=/home/builder --env JOBS="$JOBS" \
-        --env PINKSTAR_DEB_VERSION="${PINKSTAR_DEB_VERSION:-}" \
-        --env PINKSTAR_DEB_DATE="${PINKSTAR_DEB_DATE:-}" \
+        --env ORBIT_DEB_VERSION="${ORBIT_DEB_VERSION:-}" \
+        --env ORBIT_DEB_DATE="${ORBIT_DEB_DATE:-}" \
         --cwd /build/src -- "$@"
 }
 

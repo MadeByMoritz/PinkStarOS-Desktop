@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-sysmon
+# requires: bin:orbit-sysmon
 # optional: packaging/sysmon/*.desktop usr/share/applications/
 Package: orbit-sysmon
 Architecture: any

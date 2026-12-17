@@ -2,7 +2,7 @@
 #
 # Werte für das GTK- und Qt-Theme, die das Widget-Kit nicht kennt.
 # Farben, Verläufe, Radien und Maße der Widgets kommen ausschließlich aus
-# crates/pinkstar-kit/src/theme.rs (Theme::default()); hier steht nur, was
+# crates/orbit-kit/src/theme.rs (Theme::default()); hier steht nur, was
 # darüber hinausgeht. `xtask-assets themes` liest beide Quellen.
 
 [theme]
@@ -12,7 +12,7 @@ icon_theme = "PinkStarOS"
 cursor_theme = "PinkStarOS"
 cursor_size = 24
 
-# Titelleiste und Fensterknöpfe des Compositors (pinkstar-comp, deco::theme).
+# Titelleiste und Fensterknöpfe des Compositors (orbit-comp, deco::theme).
 # Gilt für Headerbars von Programmen mit Client-Side-Decorations, damit sie
 # wie die Rahmen des Compositors aussehen. Wird mit der geplanten Umstellung
 # von deco::theme auf das Kit (docs/DESIGN.md, Offene Punkte) ins Kit

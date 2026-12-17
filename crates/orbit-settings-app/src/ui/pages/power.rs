@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
+//! Battery, power profile and the idle times for locking and the screen.
+
+use orbit_i18n::tr;
+use orbit_kit::layout::Axis;
+use orbit_kit::widgets::{ComboBox, Image, Label, ProgressBar, Radio, RadioGroup};
+use orbit_kit::{Action, ActionKind, App, WidgetId};
+use orbit_settings::DesktopSettings;
+use orbit_system::power::{Battery, BatteryState, PowerProfile, PowerState};
+
+use super::{min_width, set_text, Ctx, Page};
+use crate::backend::{logind, Job};
+use crate::model::format;
+use crate::ui::form::Builder;
+
+/// Idle times offered, in minutes; 0 is never.
+const MINUTES: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
+
+pub fn battery_text(b: &Battery) -> String {
+    let pct = format!("{:.0} %", b.percentage.clamp(0.0, 100.0));
+    let left = |d: Option<std::time::Duration>| d.map(|d| format::duration(d.as_secs()));
+    match b.state {
+        BatteryState::Charging => match left(b.time_to_full) {
+            Some(t) => tr!(
+                "{stand}, wird geladen, voll in {dauer}",
+                stand = pct,
+                dauer = t
+            ),
+            None => tr!("{stand}, wird geladen", stand = pct),
+        },
+        BatteryState::Discharging => match left(b.time_to_empty) {
+            Some(t) => tr!("{stand}, reicht noch {dauer}", stand = pct, dauer = t),
+            None => pct,
+        },
+        BatteryState::Full => tr!("{stand}, voll geladen", stand = pct),
+        BatteryState::PendingCharge => {
+            tr!("{stand}, angeschlossen, lädt gerade nicht", stand = pct)
+        }
+        _ => pct,
+    }
+}
+
+/// The battery icon for a charge: the shell with its level and the face
+/// that goes with it, in steps of ten percent.
+pub fn battery_icon(b: &Battery) -> String {
+    let level = ((b.percentage.clamp(0.0, 100.0) / 10.0).round() as u32) * 10;
+    let charging = matches!(
+        b.state,
+        BatteryState::Charging | BatteryState::PendingCharge
+    );
+    if charging {
+        format!("battery-level-{level}-charging")
+    } else {
+        format!("battery-level-{level}")
+    }
+}
+
+pub fn profile_label(p: &PowerProfile) -> String {
+    match p {
+        PowerProfile::PowerSaver => tr("Energiesparen").into(),
+        PowerProfile::Balanced => tr("Ausgewogen").into(),
+        PowerProfile::Performance => tr("Leistung").into(),
+        PowerProfile::Other(name) => name.clone(),
+    }
+}
+
+/// Index of the offered time closest to `m`.
+pub fn minutes_index(m: u32) -> usize {
+    MINUTES
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, x)| x.abs_diff(m))
+        .map_or(0, |(i, _)| i)
+}
+
+/// What decides the layout of the page; values within it change in place.
+fn shape(p: &PowerState) -> (bool, Vec<PowerProfile>) {
+    let profiles = if p.profiles.is_available() {
+        p.available_profiles.clone()
+    } else {
+        Vec::new()
+    };
+    (p.battery.is_some(), profiles)
+}
+
+#[derive(Default)]
+pub struct Power {
+    shape: (bool, Vec<PowerProfile>),
+    icon: Option<WidgetId>,
+    bar: Option<WidgetId>,
+    battery: Option<WidgetId>,
+    profile: Option<WidgetId>,
+    lock: Option<WidgetId>,
+    screen_off: Option<WidgetId>,
+    lid: Option<WidgetId>,
+    power_key: Option<WidgetId>,
+}
+
+impl Power {
+    fn show_handling(&self, app: &mut App, cx: &Ctx<'_>) {
+        let handling = cx.backend.snap.handling.clone().unwrap_or_default();
+        for (id, action) in [
+            (self.lid, handling.lid),
+            (self.power_key, handling.power_key),
+        ] {
+            if let Some(id) = id {
+                let text =
+                    action.map_or_else(|| tr("Unbekannt").to_owned(), |a| logind::action_label(&a));
+                set_text(app, id, &text);
+            }
+        }
+    }
+}
+
+impl Page for Power {
+    fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
+        let state = cx.backend.snap.power.clone();
+        self.shape = shape(&state);
+        self.icon = None;
+        self.bar = None;
+        self.battery = None;
+        self.profile = None;
+
+        let s = b.section(page, tr("Energie"));
+        let row = b.row(s, "power.battery");
+        match &state.battery {
+            Some(bat) => {
+                let line = b.line(row);
+                self.icon = Some(b.add(line, Image::icon(&battery_icon(bat), 32.0)));
+                let bar = b.add(line, ProgressBar::new(Some(bat.percentage / 100.0)));
+                min_width(b.app, bar, 240.0);
+                self.bar = Some(bar);
+                self.battery = Some(b.add(row, Label::new(&battery_text(bat))));
+            }
+            None if state.upower.is_available() => {
+                b.hint(row, tr("Dieses Gerät hat keinen Akku."));
+            }
+            None => {
+                b.hint(row, tr("Der Energiedienst (UPower) läuft nicht."));
+            }
+        }
+
+        let row = b.row(s, "power.profile");
+        if self.shape.1.is_empty() {
+            b.hint(
+                row,
+                tr("Energieprofile sind auf diesem System nicht verfügbar."),
+            );
+        } else {
+            let group = b.add(row, RadioGroup::new(Axis::Vertical));
+            let active = self
+                .shape
+                .1
+                .iter()
+                .position(|p| Some(p) == state.active_profile.as_ref());
+            for (i, p) in self.shape.1.iter().enumerate() {
+                b.add(
+                    group,
+                    Radio::new(&profile_label(p)).checked(Some(i) == active),
+                );
+            }
+            b.app
+                .with_widget::<RadioGroup, _>(group, |w, c| w.select(c, active));
+            self.profile = Some(group);
+        }
+
+        let idle = cx.load::<DesktopSettings>().idle;
+        let labels: Vec<String> = MINUTES.iter().map(|m| format::minutes(*m)).collect();
+        let s = b.section(page, tr("Sperren und Bildschirm"));
+        let row = b.row(s, "power.screen_off");
+        self.screen_off = Some(b.add(
+            row,
+            ComboBox::new(&labels).selected(minutes_index(idle.screen_off_after_minutes)),
+        ));
+        let row = b.row(s, "power.lock");
+        self.lock = Some(b.add(
+            row,
+            ComboBox::new(&labels).selected(minutes_index(idle.lock_after_minutes)),
+        ));
+        b.hint(
+            row,
+            tr("Gezählt ab der letzten Eingabe mit Maus oder Tastatur. Videos und Präsentationen halten beides auf."),
+        );
+        let row = b.row(s, "power.lock_sleep");
+        b.text(
+            row,
+            tr("Vor der Bereitschaft und dem Ruhezustand wird der Bildschirm immer gesperrt, auch beim Zuklappen."),
+        );
+
+        let s = b.section(page, tr("Tasten und Deckel"));
+        let row = b.row(s, "power.lid");
+        self.lid = Some(b.add(row, Label::new("")));
+        let row = b.row(s, "power.power_key");
+        self.power_key = Some(b.add(row, Label::new("")));
+        b.hint(
+            row,
+            tr("Beides legt das System in logind.conf fest; ändern kann es nur ein Administrator."),
+        );
+        self.show_handling(b.app, cx);
+        if cx.backend.snap.handling.is_none() {
+            cx.out.jobs.push(Job::LoadHandling);
+        }
+    }
+
+    fn action(&mut self, _app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        let src = Some(a.source);
+        match &a.kind {
+            ActionKind::Selected(Some(i)) if src == self.profile => {
+                if let Some(p) = self.shape.1.get(*i).cloned() {
+                    let r = cx.backend.set_profile(p);
+                    cx.changed(r);
+                }
+            }
+            ActionKind::Selected(Some(i)) if src == self.lock => {
+                let m = MINUTES.get(*i).copied().unwrap_or(0);
+                cx.save::<DesktopSettings>(|d| d.idle.lock_after_minutes = m);
+            }
+            ActionKind::Selected(Some(i)) if src == self.screen_off => {
+                let m = MINUTES.get(*i).copied().unwrap_or(0);
+                cx.save::<DesktopSettings>(|d| d.idle.screen_off_after_minutes = m);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
+        self.show_handling(app, cx);
+        let state = &cx.backend.snap.power;
+        if shape(state) != self.shape {
+            cx.out.rebuild = true;
+            return;
+        }
+        if let (Some(bat), Some(bar), Some(label)) = (&state.battery, self.bar, self.battery) {
+            let v = bat.percentage / 100.0;
+            app.with_widget::<ProgressBar, _>(bar, |w, c| w.set_value(c, Some(v)));
+            set_text(app, label, &battery_text(bat));
+            if let Some(icon) = self.icon {
+                let name = battery_icon(bat);
+                app.with_widget::<Image, _>(icon, |w, c| w.set_icon(c, &name));
+            }
+        }
+        if let Some(group) = self.profile {
+            let active = self
+                .shape
+                .1
+                .iter()
+                .position(|p| Some(p) == state.active_profile.as_ref());
+            app.with_widget::<RadioGroup, _>(group, |w, c| {
+                if w.selected() != active {
+                    w.select(c, active);
+                }
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn the_icon_follows_level_and_charging() {
+        let mut b = battery(BatteryState::Discharging);
+        assert_eq!(battery_icon(&b), "battery-level-80");
+        b.percentage = 64.0;
+        assert_eq!(battery_icon(&b), "battery-level-60");
+        b.percentage = 3.0;
+        assert_eq!(battery_icon(&b), "battery-level-0");
+        b.percentage = 100.0;
+        b.state = BatteryState::Charging;
+        assert_eq!(battery_icon(&b), "battery-level-100-charging");
+    }
+
+    fn battery(state: BatteryState) -> Battery {
+        Battery {
+            percentage: 78.4,
+            state,
+            time_to_empty: Some(Duration::from_secs(3 * 3600 + 12 * 60)),
+            time_to_full: None,
+            icon_name: String::new(),
+            warning: Default::default(),
+        }
+    }
+
+    #[test]
+    fn battery_lines_read_naturally() {
+        assert_eq!(
+            battery_text(&battery(BatteryState::Discharging)),
+            "78 %, reicht noch 3 Std. 12 Min."
+        );
+        assert_eq!(
+            battery_text(&battery(BatteryState::Charging)),
+            "78 %, wird geladen"
+        );
+        assert_eq!(
+            battery_text(&battery(BatteryState::Full)),
+            "78 %, voll geladen"
+        );
+    }
+
+    #[test]
+    fn idle_times_snap_to_the_offered_ones() {
+        assert_eq!(minutes_index(0), 0);
+        assert_eq!(minutes_index(5), 3);
+        assert_eq!(minutes_index(7), 3);
+        assert_eq!(minutes_index(500), MINUTES.len() - 1);
+    }
+
+    #[test]
+    fn profiles_have_german_names() {
+        assert_eq!(profile_label(&PowerProfile::Balanced), "Ausgewogen");
+        assert_eq!(profile_label(&PowerProfile::Other("x".into())), "x");
+    }
+}

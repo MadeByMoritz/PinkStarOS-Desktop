@@ -20,8 +20,8 @@
 # Usage: gen-debian.sh [--control-only] <source tree> <debian dir>
 #   --control-only  only debian/control with all stanzas, without cargo
 #                   (enough for `apt-get build-dep`)
-# Environment: PINKSTAR_DEB_VERSION (default: workspace version),
-#              PINKSTAR_DEB_DATE (RFC 2822, default: now)
+# Environment: ORBIT_DEB_VERSION (default: workspace version),
+#              ORBIT_DEB_DATE (RFC 2822, default: now)
 set -eu
 
 control_only=false
@@ -66,11 +66,11 @@ fi
 # Binary targets of the workspace (no dependency resolution, no network).
 cargo metadata --no-deps --format-version 1 --offline --manifest-path "$src/Cargo.toml" \
     | jq -r '.packages[].targets[] | select(.kind | index("bin")) | .name' \
-    | sort >"$deb/pinkstar-bins"
+    | sort >"$deb/orbit-bins"
 
 workspace_version=$(cargo metadata --no-deps --format-version 1 --offline \
     --manifest-path "$src/Cargo.toml" | jq -r '.packages[0].version')
-version=${PINKSTAR_DEB_VERSION:-$workspace_version}
+version=${ORBIT_DEB_VERSION:-$workspace_version}
 
 missing_file=$deb/missing-packages.txt
 : >"$missing_file"
@@ -84,7 +84,7 @@ for f in "$data"/control/[0-9]*-*; do
     absent=""
     for req in $(sed -n 's/^# requires: *//p' "$f"); do
         case $req in
-            bin:*) grep -qx "${req#bin:}" "$deb/pinkstar-bins" || absent="$absent $req" ;;
+            bin:*) grep -qx "${req#bin:}" "$deb/orbit-bins" || absent="$absent $req" ;;
             path:*) [ -e "$src/${req#path:}" ] || absent="$absent $req" ;;
             *) echo "$f: unbekannte Anforderung $req" >&2; exit 1 ;;
         esac
@@ -173,14 +173,14 @@ for pkg in $built; do
 done
 
 # Binaries that no built package installs.
-for bin in $(cat "$deb/pinkstar-bins"); do
+for bin in $(cat "$deb/orbit-bins"); do
     [ "$bin" = xtask-assets ] && continue
     if ! cat "$deb"/*.install 2>/dev/null | grep -q "^usr/bin/$bin\( \|\$\)"; then
         echo "$bin: Programm ohne Paket (in packaging/deb/control eintragen)" >>"$missing_file"
     fi
 done
 
-date=${PINKSTAR_DEB_DATE:-$(date -R)}
+date=${ORBIT_DEB_DATE:-$(date -R)}
 cat >"$deb/changelog" <<EOF
 orbit-desktop ($version) trixie; urgency=medium
 

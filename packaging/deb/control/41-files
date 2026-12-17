@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-files
+# requires: bin:orbit-files
 # optional: packaging/files/org.freedesktop.FileManager1.service usr/share/dbus-1/services/
 # optional: packaging/files/pinkstaros-files.desktop usr/share/applications/
 # optional: packaging/files/pinkstaros-mzed.desktop usr/share/applications/

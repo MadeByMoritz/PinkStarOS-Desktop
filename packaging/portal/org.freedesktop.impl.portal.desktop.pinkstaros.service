@@ -1,4 +1,4 @@
 [D-BUS Service]
 Name=org.freedesktop.impl.portal.desktop.pinkstaros
-Exec=/usr/libexec/pinkstar-portal
-SystemdService=pinkstar-portal.service
+Exec=/usr/libexec/orbit-portal
+SystemdService=orbit-portal.service

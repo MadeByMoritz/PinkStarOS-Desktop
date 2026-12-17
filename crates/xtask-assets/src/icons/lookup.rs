@@ -280,11 +280,11 @@ pub fn verify(theme: &Theme, manifest: &Manifest) -> Result<()> {
         }
     }
     for (unknown, expected) in [
-        ("application-x-pinkstar-unknown", "application-octet-stream"),
-        ("text-x-pinkstar-unknown", "text-x-generic"),
+        ("application-x-orbit-unknown", "application-octet-stream"),
+        ("text-x-orbit-unknown", "text-x-generic"),
         ("org.example.Unknown", "applications-other"),
-        ("applications-pinkstar-unknown", "applications-other"),
-        ("pinkstar-unknown-symbol", "image-missing"),
+        ("applications-orbit-unknown", "applications-other"),
+        ("orbit-unknown-symbol", "image-missing"),
     ] {
         for &size in &manifest.theme.sizes {
             // Aliases are symlinks; judge by the file they point to.

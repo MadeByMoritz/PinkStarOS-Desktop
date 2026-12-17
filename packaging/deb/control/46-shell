@@ -1,4 +1,4 @@
-# requires: bin:pinkstar-panel bin:pinkstar-notifyd
+# requires: bin:orbit-panel bin:orbit-notifyd
 # optional: packaging/shell/*.desktop usr/share/applications/
 # optional: packaging/shell/*.service usr/share/dbus-1/services/
 Package: orbit-shell
@@ -12,6 +12,6 @@ Conflicts:
 Replaces:
  pinkstaros-shell,
 Description: shell of the Orbit desktop
- pinkstar-panel draws the panel and start menu as a layer-shell client of the
- compositor, pinkstar-notifyd is the notification server
+ orbit-panel draws the panel and start menu as a layer-shell client of the
+ compositor, orbit-notifyd is the notification server
  (org.freedesktop.Notifications).

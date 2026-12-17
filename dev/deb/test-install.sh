@@ -4,7 +4,7 @@
 #
 #   dev/deb/test-install.sh <debs of version N> [<debs of version N+1>]
 #
-# Recreates the container pinkstar-trixie-test (images:debian/13), installs
+# Recreates the container orbit-trixie-test (images:debian/13), installs
 # every .deb of the first directory with apt (dependencies from Debian),
 # checks files, programs, a headless frame of the compositor (Pixman),
 # themes, fonts, DNS and time defaults, then removes and purges everything
@@ -17,7 +17,7 @@
 set -eu
 
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-CT=${CONTAINER:-pinkstar-trixie-test}
+CT=${CONTAINER:-orbit-trixie-test}
 IMAGE=images:debian/13
 [ $# -ge 1 ] || { echo "usage: $0 <debs N> [<debs N+1>]" >&2; exit 2; }
 DEBS_N=$(CDPATH= cd -- "$1" && pwd)
@@ -84,49 +84,49 @@ say "Gesamt installiert im Container inkl. Debian-Abhängigkeiten: $(cat "$OUT/i
 check "dpkg --audit sauber" 'test -z "$(dpkg --audit)"'
 
 say "== Dateien"
-check "Compositor und pinkstarctl in /usr/bin" 'test -x /usr/bin/pinkstar-comp && test -x /usr/bin/pinkstarctl'
-check "Session-Datei" 'grep -Fxq "Exec=pinkstar-session" /usr/share/wayland-sessions/pinkstaros.desktop'
-check "greeterd in /usr/sbin, CLI in /usr/bin" 'test -x /usr/sbin/pinkstar-greeterd && test -x /usr/bin/pinkstar-greeter-cli'
+check "Compositor und orbitctl in /usr/bin" 'test -x /usr/bin/orbit-comp && test -x /usr/bin/orbitctl'
+check "Session-Datei" 'grep -Fxq "Exec=orbit-session" /usr/share/wayland-sessions/pinkstaros.desktop'
+check "greeterd in /usr/sbin, CLI in /usr/bin" 'test -x /usr/sbin/orbit-greeterd && test -x /usr/bin/orbit-greeter-cli'
 check "AccountsService" 'test -x /usr/libexec/accounts-daemon'
-if [ -f "$REPO/crates/pinkstar-lock/src/bin/pinkstar-auth.rs" ]; then
-    check "Grafische Anmeldung und Sperrbildschirm" 'test -x /usr/bin/pinkstar-auth && test -x /usr/bin/pinkstar-lock && test -f /etc/pam.d/pinkstar-lock'
+if [ -f "$REPO/crates/orbit-lock/src/bin/orbit-auth.rs" ]; then
+    check "Grafische Anmeldung und Sperrbildschirm" 'test -x /usr/bin/orbit-auth && test -x /usr/bin/orbit-lock && test -f /etc/pam.d/orbit-lock'
 fi
-check "PAM-Dienste" 'test -f /etc/pam.d/pinkstar-login && test -f /etc/pam.d/pinkstar-greeter'
+check "PAM-Dienste" 'test -f /etc/pam.d/orbit-login && test -f /etc/pam.d/orbit-greeter'
 check "greeter.toml als Conffile" 'test -f /etc/pinkstaros/greeter.toml && dpkg-query -W -f="\${Conffiles}" orbit-login | grep -q /etc/pinkstaros/greeter.toml'
-check "systemd-Unit, sysusers, tmpfiles" 'test -f /usr/lib/systemd/system/pinkstar-greeterd.service && test -f /usr/lib/sysusers.d/pinkstar-greeter.conf && test -f /usr/lib/tmpfiles.d/pinkstar-greeter.conf'
-check "Systembenutzer pinkstar-greeter angelegt" 'getent passwd pinkstar-greeter | grep -q ":/var/lib/pinkstar-greeter:/usr/sbin/nologin$"'
-check "Verzeichnis /var/lib/pinkstar-greeter" 'test "$(stat -c %U:%a /var/lib/pinkstar-greeter)" = pinkstar-greeter:750'
-check "greeterd-Dienst NICHT aktiviert, nicht gestartet" 'test "$(systemctl is-enabled pinkstar-greeterd.service)" = disabled && ! systemctl is-active -q pinkstar-greeterd.service'
+check "systemd-Unit, sysusers, tmpfiles" 'test -f /usr/lib/systemd/system/orbit-greeterd.service && test -f /usr/lib/sysusers.d/orbit-greeter.conf && test -f /usr/lib/tmpfiles.d/orbit-greeter.conf'
+check "Systembenutzer orbit-greeter angelegt" 'getent passwd orbit-greeter | grep -q ":/var/lib/orbit-greeter:/usr/sbin/nologin$"'
+check "Verzeichnis /var/lib/orbit-greeter" 'test "$(stat -c %U:%a /var/lib/orbit-greeter)" = orbit-greeter:750'
+check "greeterd-Dienst NICHT aktiviert, nicht gestartet" 'test "$(systemctl is-enabled orbit-greeterd.service)" = disabled && ! systemctl is-active -q orbit-greeterd.service'
 check "kein display-manager.service" '! systemctl cat display-manager.service >/dev/null 2>&1'
-check "Manpages" 'for m in man1/pinkstar-comp.1 man1/pinkstarctl.1 man1/pinkstar-greeter-cli.1 man8/pinkstar-greeterd.8; do test -f /usr/share/man/$m.gz || exit 1; done'
+check "Manpages" 'for m in man1/orbit-comp.1 man1/orbitctl.1 man1/orbit-greeter-cli.1 man8/orbit-greeterd.8; do test -f /usr/share/man/$m.gz || exit 1; done'
 check "THIRD-PARTY-LICENSES und CREDITS in jedem Paket" 'for p in $(dpkg-query -W -f="\${Package}\n" "orbit-*"); do test -f /usr/share/doc/$p/THIRD-PARTY-LICENSES.gz && ls /usr/share/doc/$p/CREDITS.md* >/dev/null && test -f /usr/share/doc/$p/copyright || { echo $p; exit 1; }; done'
-check "Portal: Binary in libexec, .portal, portals.conf, D-Bus- und User-Unit" 'test -x /usr/libexec/pinkstar-portal && test -f /usr/share/xdg-desktop-portal/portals/pinkstaros.portal && test -f /usr/share/xdg-desktop-portal/pinkstaros-portals.conf && test -f /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.pinkstaros.service && test -f /usr/lib/systemd/user/pinkstar-portal.service'
+check "Portal: Binary in libexec, .portal, portals.conf, D-Bus- und User-Unit" 'test -x /usr/libexec/orbit-portal && test -f /usr/share/xdg-desktop-portal/portals/pinkstaros.portal && test -f /usr/share/xdg-desktop-portal/pinkstaros-portals.conf && test -f /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.pinkstaros.service && test -f /usr/lib/systemd/user/orbit-portal.service'
 check "GTK-/Qt-Themen und Konfiguration" 'test -d /usr/share/themes/PinkStarOS/gtk-3.0 && test -d /usr/share/themes/PinkStarOS/gtk-4.0 && test -f /etc/xdg/gtk-3.0/settings.ini && test -f /etc/xdg/Kvantum/kvantum.kvconfig && test -f /usr/lib/environment.d/60-pinkstaros-theme.conf && dpkg-query -W -f="\${Conffiles}" orbit-theme-gtk-qt | grep -q /etc/xdg/gtk-3.0/settings.ini'
-check "Dateimanager: Programm, Desktop-Datei, mimeapps" 'test -x /usr/bin/pinkstar-files && test -f /usr/share/applications/pinkstaros-files.desktop && test -f /usr/share/applications/pinkstaros-mimeapps.list'
-check "Shell und Einstellungen" 'test -x /usr/bin/pinkstar-panel && test -x /usr/bin/pinkstar-notifyd && test -x /usr/bin/pinkstar-settings'
+check "Dateimanager: Programm, Desktop-Datei, mimeapps" 'test -x /usr/bin/orbit-files && test -f /usr/share/applications/pinkstaros-files.desktop && test -f /usr/share/applications/pinkstaros-mimeapps.list'
+check "Shell und Einstellungen" 'test -x /usr/bin/orbit-panel && test -x /usr/bin/orbit-notifyd && test -x /usr/bin/orbit-settings'
 check "45 Hintergründe" 'test "$(ls /usr/share/backgrounds/pinkstaros/*.jpg | wc -l)" = 45'
 check "Avatare" 'ls /usr/share/pinkstaros/avatars/*.png >/dev/null'
 
 say "== Programme"
-check "pinkstar-comp --help" 'pinkstar-comp --help | grep -q headless'
-check "pinkstarctl --help" 'pinkstarctl --help | grep -q screenshot'
-check "pinkstar-greeter-cli startet (ohne Daemon: Verbindungsfehler)" 'pinkstar-greeter-cli --socket /nonexistent users 2>&1 | grep -q nonexistent'
-check "pinkstar-greeterd --help (Usage auf stderr)" 'pinkstar-greeterd --help 2>&1 | grep -q usage'
-check "greeterd Testmodus + CLI: Benutzerliste" 'useradd -m tester 2>/dev/null || true; runuser -u tester -- sh -c "pinkstar-greeterd --test-mode --socket /tmp/g.sock & p=\$!; sleep 1; pinkstar-greeter-cli --socket /tmp/g.sock users; r=\$?; kill \$p; exit \$r" | grep -q alice'
+check "orbit-comp --help" 'orbit-comp --help | grep -q headless'
+check "orbitctl --help" 'orbitctl --help | grep -q screenshot'
+check "orbit-greeter-cli startet (ohne Daemon: Verbindungsfehler)" 'orbit-greeter-cli --socket /nonexistent users 2>&1 | grep -q nonexistent'
+check "orbit-greeterd --help (Usage auf stderr)" 'orbit-greeterd --help 2>&1 | grep -q usage'
+check "greeterd Testmodus + CLI: Benutzerliste" 'useradd -m tester 2>/dev/null || true; runuser -u tester -- sh -c "orbit-greeterd --test-mode --socket /tmp/g.sock & p=\$!; sleep 1; orbit-greeter-cli --socket /tmp/g.sock users; r=\$?; kill \$p; exit \$r" | grep -q alice'
 
 check "Portal startet per D-Bus-Aktivierung und belegt seinen Namen" 'runuser -u tester -- dbus-run-session -- sh -c "dbus-send --session --print-reply --dest=org.freedesktop.impl.portal.desktop.pinkstaros /org/freedesktop/portal/desktop org.freedesktop.DBus.Peer.Ping && dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames | grep -q org.freedesktop.impl.portal.desktop.pinkstaros"'
 
 say "== Compositor headless (Pixman)"
 in_ct sh -c 'useradd -m tester 2>/dev/null || true; install -d -o tester -m 700 /run/user/tester'
-check "Bildschirmfoto 1280x720" 'runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/tester PINKSTAR_LOG=info pinkstar-comp --headless --software --size 1280x720 --screenshot /tmp/shot.png --screenshot-delay 2500 >/tmp/comp.log 2>&1 && test -s /tmp/shot.png'
+check "Bildschirmfoto 1280x720" 'runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/tester ORBIT_LOG=info orbit-comp --headless --software --size 1280x720 --screenshot /tmp/shot.png --screenshot-delay 2500 >/tmp/comp.log 2>&1 && test -s /tmp/shot.png'
 incus file pull "$CT/tmp/shot.png" "$OUT/headless.png" 2>/dev/null || true
-check "Bildschirmfoto mit Leiste und Dateimanager" 'runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/tester pinkstar-comp --headless --software --size 1280x720 --spawn pinkstar-panel --spawn pinkstar-files --screenshot /tmp/apps.png --screenshot-delay 4000 >/tmp/comp-apps.log 2>&1 && test -s /tmp/apps.png'
+check "Bildschirmfoto mit Leiste und Dateimanager" 'runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/tester orbit-comp --headless --software --size 1280x720 --spawn orbit-panel --spawn orbit-files --screenshot /tmp/apps.png --screenshot-delay 4000 >/tmp/comp-apps.log 2>&1 && test -s /tmp/apps.png'
 incus file pull "$CT/tmp/apps.png" "$OUT/headless-apps.png" 2>/dev/null || true
 incus file pull "$CT/tmp/comp-apps.log" "$OUT/comp-apps.log" 2>/dev/null || true
 incus file pull "$CT/tmp/comp.log" "$OUT/comp.log" 2>/dev/null || true
 check "Hintergründe aus /usr/share/backgrounds gefunden" 'grep -q "pictures=45" /tmp/comp.log'
 check "Cursor-Thema PinkStarOS geladen" 'grep -q "cursor theme" /tmp/comp.log && grep -q PinkStarOS /tmp/comp.log'
-check "IPC: pinkstarctl state gegen laufenden Compositor" 'runuser -u tester -- sh -c "export XDG_RUNTIME_DIR=/run/user/tester; pinkstar-comp --headless --software >/tmp/comp2.log 2>&1 & p=\$!; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; pinkstarctl state >/tmp/state.txt 2>&1 && break; done; pinkstarctl quit; wait \$p; grep -q HEADLESS-1 /tmp/state.txt"'
+check "IPC: orbitctl state gegen laufenden Compositor" 'runuser -u tester -- sh -c "export XDG_RUNTIME_DIR=/run/user/tester; orbit-comp --headless --software >/tmp/comp2.log 2>&1 & p=\$!; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; orbitctl state >/tmp/state.txt 2>&1 && break; done; orbitctl quit; wait \$p; grep -q HEADLESS-1 /tmp/state.txt"'
 
 say "== Themen und Schriften"
 check "x-cursor-theme zeigt auf PinkStarOS (Standard aus orbit-defaults)" 'update-alternatives --query x-cursor-theme | grep -q "^Value: /usr/share/pinkstaros/defaults/cursor.theme" && grep -q "^Inherits=PinkStarOS" /usr/share/icons/default/index.theme && test -f /usr/share/icons/PinkStarOS/cursors/left_ptr'
@@ -148,12 +148,12 @@ in_ct sh -c 'resolvectl status; cat /etc/chrony/sources.d/pinkstaros.sources' >"
 say "== Entfernen"
 PKGS=$(pkg_names n | tr '\n' ' ')
 check "apt remove" "DEBIAN_FRONTEND=noninteractive apt-get remove -y $PKGS"
-check "nach remove: Programme weg, Conffiles bleiben" 'test ! -e /usr/bin/pinkstar-comp && test ! -e /usr/share/icons/PinkStarOS && test -f /etc/pinkstaros/greeter.toml && test -f /etc/chrony/sources.d/pinkstaros.sources'
+check "nach remove: Programme weg, Conffiles bleiben" 'test ! -e /usr/bin/orbit-comp && test ! -e /usr/share/icons/PinkStarOS && test -f /etc/pinkstaros/greeter.toml && test -f /etc/chrony/sources.d/pinkstaros.sources'
 check "nach remove: Alternative und DNS-Drop-in weg" '! update-alternatives --query x-cursor-theme 2>/dev/null | grep -q pinkstaros && test ! -e /usr/lib/systemd/resolved.conf.d/50-pinkstaros-dns.conf'
 check "dpkg --purge" "dpkg --purge $PKGS"
 check "nach purge: nichts mehr im dpkg-Bestand" 'test -z "$(dpkg -l "orbit-*" 2>/dev/null | grep "^[a-z][a-z] ")"'
-in_ct sh -c 'find / -xdev \( -path /proc -o -path /sys -o -path /root/n -o -path /root/next \) -prune -o \( -iname "*pinkstar*" -print \) 2>/dev/null' >"$OUT/leftovers.txt" || true
-say "Reste nach purge (erwartet: Benutzer pinkstar-greeter samt /var/lib, Testdateien):"
+in_ct sh -c 'find / -xdev \( -path /proc -o -path /sys -o -path /root/n -o -path /root/next \) -prune -o \( -iname "*pinkstar*" -o -iname "*orbit*" \) -print 2>/dev/null' >"$OUT/leftovers.txt" || true
+say "Reste nach purge (erwartet: Benutzer orbit-greeter samt /var/lib, Testdateien):"
 sed 's/^/  /' "$OUT/leftovers.txt" | tee -a "$REPORT"
 check "nach purge: /etc/pinkstaros und chrony-Quelle weg" 'test ! -e /etc/pinkstaros && test ! -e /etc/chrony/sources.d/pinkstaros.sources'
 
@@ -168,7 +168,7 @@ if [ -n "$DEBS_NEXT" ]; then
     check "apt install N+1 (Upgrade, geänderte Conffile behalten)" "DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold /root/next/*.deb"
     check "alle Pakete auf N+1" "test -z \"\$(dpkg-query -W -f='\${Package} \${Version}\n' 'orbit-*' | grep -v ' $v_next\$')\""
     check "lokale Conffile-Änderung erhalten" 'grep -q "lokale Änderung" /etc/pinkstaros/greeter.toml'
-    check "nach Upgrade: Dienst weiter nicht aktiviert, Alternative gesetzt" 'test "$(systemctl is-enabled pinkstar-greeterd.service)" = disabled && update-alternatives --query x-cursor-theme | grep -q "^Value: /usr/share/pinkstaros/defaults/cursor.theme"'
+    check "nach Upgrade: Dienst weiter nicht aktiviert, Alternative gesetzt" 'test "$(systemctl is-enabled orbit-greeterd.service)" = disabled && update-alternatives --query x-cursor-theme | grep -q "^Value: /usr/share/pinkstaros/defaults/cursor.theme"'
     check "dpkg --audit nach Upgrade" 'test -z "$(dpkg --audit)"'
 fi
 
