@@ -47,7 +47,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Darstellung | Flächen: klassisch (Graphit) oder OLED-Schwarz | vorhanden | `[appearance] theme`; GTK und Qt über `PinkStarOS-OLED` |
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |
 | Apps | Standardprogramme (Browser, E-Mail, Dateien, Editor, Terminal, Bilder, Musik, Video) | vorhanden | `mimeapps.list`, `[default-apps]` |
-| Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | teilweise | Berechtigungen unter „Datenschutz“; Dateitypen über „Öffnen mit“ im Dateimanager |
+| Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | teilweise | Dateitypen unter „Standardprogramme“, Berechtigungen unter „Datenschutz“; Speicher und Deinstallieren fehlen |
 | Apps | Wechselmedien (Aktion beim Einstecken) | teilweise | Einbinden und Hinweis mit Öffnen und Auswerfen (`orbit-automount`), keine Auswahl je Medium |
 | Benachrichtigungen | Nicht stören, Ruhezeit, Anzeigedauer, je Programm an/aus | vorhanden | `[notifications]` in `desktop.toml` |
 | Benachrichtigungen | Auf dem Sperrbildschirm zeigen | vorhanden | nennt die Programme, nie den Inhalt |
@@ -134,6 +134,5 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 ## Reihenfolge für die Lücken
 
 1. Benutzer: Fingerabdruck, sobald ein Gerät mit Sensor da ist.
-2. Dateitypen je Programm in den Einstellungen.
-3. Automatisches Drehen des Bildschirms (iio-sensor-proxy).
-4. Scanner, Untertitel.
+2. Automatisches Drehen des Bildschirms (iio-sensor-proxy).
+3. Scanner, Untertitel.

@@ -29,10 +29,84 @@ struct Choice {
     ids: Vec<String>,
 }
 
+/// The programs for one type of files.
+struct TypeChoice {
+    mime: String,
+    combo: WidgetId,
+    ids: Vec<String>,
+}
+
 #[derive(Default)]
 pub struct DefaultApps {
     choices: Vec<Choice>,
     automount: Option<WidgetId>,
+    /// The program whose types are shown, with all that can be chosen.
+    program: Option<String>,
+    programs: Option<(WidgetId, Vec<String>)>,
+    types: Vec<TypeChoice>,
+}
+
+/// Endings shown of a type; some have a dozen.
+const ENDINGS: usize = 3;
+
+fn type_label(endings: &[String], mime: &str) -> String {
+    if endings.is_empty() {
+        return mime.to_owned();
+    }
+    let shown: Vec<String> = endings
+        .iter()
+        .take(ENDINGS)
+        .map(|e| format!(".{e}"))
+        .collect();
+    shown.join(", ")
+}
+
+impl DefaultApps {
+    fn build_types(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
+        self.types.clear();
+        self.programs = None;
+        let section = b.section(page, tr("Dateitypen"));
+        let row = b.row(section, "apps.types");
+        let apps = cx.backend.apps();
+        let programs = apps.with_file_types();
+        if programs.is_empty() {
+            b.hint(row, tr("Kein passendes Programm installiert."));
+            return;
+        }
+        // None is chosen at first: some programs have a hundred types.
+        let names: Vec<&str> = std::iter::once(tr("Programm wählen"))
+            .chain(programs.iter().map(|a| a.name.as_str()))
+            .collect();
+        let ids: Vec<String> = programs.iter().map(|a| a.id.clone()).collect();
+        let shown = self
+            .program
+            .as_ref()
+            .and_then(|p| ids.iter().position(|i| i == p));
+        let combo = ComboBox::new(&names)
+            .width(240.0)
+            .selected(shown.map_or(0, |i| i + 1));
+        self.programs = Some((b.add(row, combo), ids));
+        b.hint(
+            row,
+            tr("Zeigt die Dateitypen eines Programms. Für jeden lässt sich einzeln wählen, womit er geöffnet wird."),
+        );
+        let Some(program) = self.program.as_ref().filter(|_| shown.is_some()) else {
+            return;
+        };
+        for t in apps.file_types(program) {
+            let (_, row) = b.row_with(section, &type_label(&t.endings, &t.mime));
+            let names: Vec<&str> = t.programs.iter().map(|p| p.1.as_str()).collect();
+            let mut combo = ComboBox::new(&names).width(240.0);
+            if !names.is_empty() {
+                combo = combo.selected(0);
+            }
+            self.types.push(TypeChoice {
+                mime: t.mime,
+                combo: b.add(row, combo),
+                ids: t.programs.into_iter().map(|p| p.0).collect(),
+            });
+        }
+    }
 }
 
 impl Page for DefaultApps {
@@ -61,6 +135,7 @@ impl Page for DefaultApps {
                 self.choices.push(Choice { kind, combo, ids });
             }
         }
+        self.build_types(b, page, cx);
         let section = b.section(page, tr("Laufwerke"));
         let row = b.row(section, "drives.automount");
         let on = cx.load::<DesktopSettings>().drives.automount;
@@ -81,12 +156,31 @@ impl Page for DefaultApps {
         let ActionKind::Selected(Some(i)) = a.kind else {
             return false;
         };
+        if let Some((combo, ids)) = &self.programs {
+            if *combo == a.source {
+                self.program = i.checked_sub(1).and_then(|i| ids.get(i).cloned());
+                cx.out.rebuild = true;
+                return true;
+            }
+        }
+        if let Some(t) = self.types.iter().find(|t| t.combo == a.source) {
+            if let Some(id) = t.ids.get(i) {
+                let result = cx.backend.set_type_app(&t.mime, id);
+                cx.fail(result);
+                // It may have changed a choice above as well.
+                cx.out.rebuild = Kind::ALL
+                    .iter()
+                    .any(|k| k.primary() == Some(t.mime.as_str()));
+            }
+            return true;
+        }
         let Some(choice) = self.choices.iter().find(|c| c.combo == a.source) else {
             return false;
         };
         if let Some(id) = choice.ids.get(i) {
             let result = cx.backend.set_default_app(choice.kind, id);
             cx.fail(result);
+            cx.out.rebuild = self.program.is_some();
         }
         true
     }
@@ -97,6 +191,16 @@ impl Page for DefaultApps {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_type_is_named_by_its_endings() {
+        let endings = ["jpg", "jpe", "jpeg", "jfif"].map(str::to_owned);
+        assert_eq!(type_label(&endings, "image/jpeg"), ".jpg, .jpe, .jpeg");
+        assert_eq!(
+            type_label(&[], "application/x-thing"),
+            "application/x-thing"
+        );
+    }
 
     #[test]
     fn every_kind_has_a_section() {

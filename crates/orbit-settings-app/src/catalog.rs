@@ -404,6 +404,7 @@ pub const SETTINGS: &[Setting] = settings![
     "apps.music", DefaultApps, mark("Musik"), mark("audio");
     "apps.video", DefaultApps, mark("Videos"), mark("film video");
     "apps.terminal", DefaultApps, mark("Terminal"), mark("konsole shell");
+    "apps.types", DefaultApps, mark("Programm"), mark("dateitypen endung öffnen mit zuordnung mime");
     "drives.automount", DefaultApps, mark("Beim Einstecken einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
     "print.printers", Printers, mark("Eingerichtet"), mark("drucker standard testseite anhalten");
     "print.jobs", Printers, mark("Aufträge"), mark("warteschlange drucken abbrechen dokument");

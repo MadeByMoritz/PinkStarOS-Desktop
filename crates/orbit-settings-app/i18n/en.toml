@@ -1221,3 +1221,7 @@
 "aktive ecken bildschirmecke" = "hot corners screen corner"
 "Aktive Ecken" = "Hot corners"
 "Geschieht, wenn der Zeiger in die Ecke stößt. Nicht bei Vollbild und nicht, wo ein weiterer Bildschirm anschließt." = "Happens when the pointer is pushed into the corner. Not in full screen, and not where another screen continues."
+"Dateitypen" = "File types"
+"dateitypen endung öffnen mit zuordnung mime" = "file types extension open with association mime"
+"Zeigt die Dateitypen eines Programms. Für jeden lässt sich einzeln wählen, womit er geöffnet wird." = "Shows the file types of an application. What opens them can be chosen for each one."
+"Programm wählen" = "Choose an application"

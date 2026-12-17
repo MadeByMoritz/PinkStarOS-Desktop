@@ -236,6 +236,34 @@ impl MimeDb {
         best_rules(cands.into_iter())
     }
 
+    /// Endings of file names that mean this type, without the dot. Those of
+    /// the highest weight come first, then the short ones. One in capitals
+    /// comes last: `.C` is C++, but hardly anybody writes it.
+    pub fn extensions(&self, mime: &str) -> Vec<String> {
+        let mime = self.unalias(mime);
+        let mut rules: Vec<&GlobRule> = self
+            .suffix
+            .values()
+            .flatten()
+            .filter(|r| r.mime == mime)
+            .collect();
+        rules.sort_by(|a, b| {
+            let key = |r: &GlobRule| {
+                let capitals = r.pattern.chars().any(char::is_uppercase);
+                (std::cmp::Reverse(r.weight), capitals, r.pattern.len())
+            };
+            key(a).cmp(&key(b)).then_with(|| b.pattern.cmp(&a.pattern))
+        });
+        let mut out: Vec<String> = Vec::new();
+        for r in rules {
+            let ending = r.pattern.trim_start_matches('*').trim_start_matches('.');
+            if !ending.is_empty() && !out.iter().any(|e| e == ending) {
+                out.push(ending.to_owned());
+            }
+        }
+        out
+    }
+
     /// The best magic match for file content, if any.
     pub fn type_for_data(&self, data: &[u8]) -> Option<&str> {
         self.magic
@@ -653,6 +681,33 @@ pub(crate) mod tests {
         assert_eq!(db.types_for_name("a.txt"), vec!["text/x-notes"]);
         assert_eq!(db.load_errors(), &[high.join("magic")]);
         assert_eq!(db.guess(Some("p"), Some(b"\x89PNG")), "image/png");
+    }
+
+    #[test]
+    fn endings_of_a_type() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = MimeDb::load_from_dirs(&[fixture(tmp.path())]);
+        assert_eq!(db.extensions("image/png"), ["png"]);
+        assert_eq!(db.extensions("application/x-compressed-tar"), ["tar.gz"]);
+        // Not names as a whole.
+        assert_eq!(db.extensions("text/x-csrc"), ["c"]);
+        assert!(db.extensions("text/x-makefile").is_empty());
+        assert!(db.extensions("no/such").is_empty());
+    }
+
+    #[test]
+    fn endings_in_capitals_come_last() {
+        // The installed database has every rule that depends on the case a
+        // second time without the mark, for readers that do not know it.
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(
+            tmp.path().join("globs2"),
+            "50:text/x-c++src:*.C:cs\n50:text/x-c++src:*.C\n\
+             50:text/x-c++src:*.cpp\n50:text/x-c++src:*.cc\n",
+        )
+        .unwrap();
+        let db = MimeDb::load_from_dirs(&[tmp.path().to_path_buf()]);
+        assert_eq!(db.extensions("text/x-c++src"), ["cc", "cpp", "C"]);
     }
 
     #[test]

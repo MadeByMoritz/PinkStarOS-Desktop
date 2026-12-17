@@ -369,6 +369,14 @@ impl Backend {
             .set(kind, id, files)
     }
 
+    /// Open files of type `mime` with `id`.
+    pub fn set_type_app(&mut self, mime: &str, id: &str) -> Result<(), String> {
+        let files = &self.files;
+        self.apps
+            .get_or_insert_with(|| Apps::load(files))
+            .set_type(mime, id, files)
+    }
+
     pub fn layouts(&mut self) -> Rc<[Layout]> {
         self.layouts
             .get_or_insert_with(|| {
