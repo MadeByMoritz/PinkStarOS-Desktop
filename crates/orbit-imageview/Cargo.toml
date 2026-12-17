@@ -14,6 +14,7 @@ default = ["tiff"]
 tiff = ["image/tiff"]
 
 [dependencies]
+orbit-cli = { path = "../orbit-cli" }
 gstreamer = "=0.25.4"
 gstreamer-app = "=0.25.2"
 gstreamer-video = "=0.25.4"

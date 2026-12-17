@@ -1728,6 +1728,7 @@ dependencies = [
 name = "orbit-admin"
 version = "1.0.1"
 dependencies = [
+ "orbit-cli",
  "rustix 1.1.6",
  "tempfile",
 ]
@@ -1952,6 +1953,7 @@ dependencies = [
  "gstreamer-video",
  "image",
  "jpeg-decoder",
+ "orbit-cli",
  "orbit-files",
  "orbit-i18n",
  "orbit-kit",

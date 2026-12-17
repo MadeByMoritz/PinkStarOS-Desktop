@@ -8,6 +8,7 @@ use std::process::{Command, ExitCode};
 use orbit_admin::{parse, Order, Root};
 
 fn main() -> ExitCode {
+    orbit_cli::standard!("autologin off | user NAME", "logind KEY=VALUE...");
     if !rustix::process::geteuid().is_root() {
         eprintln!("orbit-admin: needs the rights of the administrator");
         return ExitCode::from(2);
