@@ -1,25 +1,21 @@
 {
   "style": "clanker",
   "title": null,
-  "overall": 100,
+  "overall": 99,
   "categories": [
     {
       "id": "code",
       "label": "Code",
       "estimated": false,
-      "ai": 99,
+      "ai": 98,
       "shares": [
         {
           "id": "claude",
           "p": 98
         },
         {
-          "id": "codex",
-          "p": 1
-        },
-        {
           "id": "human",
-          "p": 1
+          "p": 2
         }
       ],
       "otherMembers": []
@@ -41,14 +37,18 @@
       "id": "tests",
       "label": "Tests",
       "estimated": false,
-      "ai": 100,
+      "ai": 99,
       "shares": [
         {
           "id": "claude",
-          "p": 99
+          "p": 98
         },
         {
           "id": "codex",
+          "p": 1
+        },
+        {
+          "id": "human",
           "p": 1
         }
       ],
