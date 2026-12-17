@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use rustix::event::{eventfd, poll, EventfdFlags, PollFd, PollFlags, Timespec};
+use wayland_client::backend::WaylandError;
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_registry::WlRegistry, wl_seat::WlSeat};
 use wayland_client::{
@@ -140,7 +141,7 @@ fn watch(
                 }
             }
         }
-        conn.flush().map_err(|e| e.to_string())?;
+        harmless(conn.flush())?;
         let Some(guard) = queue.prepare_read() else {
             continue;
         };
@@ -160,8 +161,16 @@ fn watch(
         if wayland.is_empty() {
             drop(guard);
         } else {
-            guard.read().map_err(|e| e.to_string())?;
+            harmless(guard.read())?;
         }
+    }
+}
+
+/// "Nothing there right now" is no reason to stop.
+fn harmless<T>(result: Result<T, WaylandError>) -> Result<(), String> {
+    match result {
+        Err(WaylandError::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(()),
+        other => other.map(|_| ()).map_err(|e| e.to_string()),
     }
 }
 
