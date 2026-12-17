@@ -90,3 +90,7 @@
 "SOCKS-Server, name:port." = "SOCKS server, name:port."
 "Adresse des Skripts (PAC); leer fragt das Netzwerk danach." = "Address of the script (PAC); empty asks the network for it."
 "Namen und Netze, die ohne Proxy erreicht werden." = "Names and networks reached without the proxy."
+"Was beim Einstecken geschieht: \"ask\" meldet und fragt, \"open\" öffnet die Dateien,\n\"ignore\" tut nichts. disk: USB-Sticks und Festplatten." = "What happens when a medium is plugged in: \"ask\" notifies and asks, \"open\" shows\nthe files, \"ignore\" does nothing. disk: USB drives and hard disks."
+"Speicherkarten." = "Memory cards."
+"CD, DVD und Blu-ray." = "CD, DVD and Blu-ray."
+"Handys und Kameras." = "Phones and cameras."

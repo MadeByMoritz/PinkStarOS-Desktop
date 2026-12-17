@@ -48,7 +48,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |
 | Apps | Standardprogramme (Browser, E-Mail, Dateien, Editor, Terminal, Bilder, Musik, Video) | vorhanden | `mimeapps.list`, `[default-apps]` |
 | Apps | Je Programm: Dateitypen, Berechtigungen, Speicher, deinstallieren | teilweise | Dateitypen unter „Standardprogramme“, Berechtigungen unter „Datenschutz“; Speicher und Deinstallieren fehlen |
-| Apps | Wechselmedien (Aktion beim Einstecken) | teilweise | Einbinden und Hinweis mit Öffnen und Auswerfen (`orbit-automount`), keine Auswahl je Medium |
+| Apps | Wechselmedien (Aktion beim Einstecken) | vorhanden | `[drives]` in `desktop.toml`: je Art (USB-Laufwerk, Karte, Disc, Handy) fragen, öffnen oder nichts tun |
 | Benachrichtigungen | Nicht stören, Ruhezeit, Anzeigedauer, je Programm an/aus | vorhanden | `[notifications]` in `desktop.toml` |
 | Benachrichtigungen | Auf dem Sperrbildschirm zeigen | vorhanden | nennt die Programme, nie den Inhalt |
 | Suche | Suchorte, Suchanbieter | fehlt | die Suche des Startmenüs kennt nur Programme |
@@ -107,7 +107,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Bluetooth und Geräte | Bluetooth | vorhanden | |
 | Bluetooth und Geräte | Maus, Touchpad, Gesten | vorhanden | siehe Maus und Tastfeld |
 | Bluetooth und Geräte | Drucker und Scanner | teilweise | Drucker siehe oben; Scanner (SANE) fehlt |
-| Bluetooth und Geräte | Kameras, Stift, Automatische Wiedergabe, USB | teilweise | Wechselmedien und Android-Handys werden eingebunden |
+| Bluetooth und Geräte | Kameras, Stift, Automatische Wiedergabe, USB | teilweise | Automatische Wiedergabe je Art des Mediums; Stift fehlt |
 | Netzwerk und Internet | WLAN, Ethernet, VPN, Flugmodus | vorhanden | |
 | Netzwerk und Internet | Mobiler Hotspot, Proxy | vorhanden | DFÜ bewusst nicht |
 | Personalisierung | Hintergrund, Farben (Akzent), Sperrbildschirm-Hintergrund | teilweise | Sperrbildschirm nutzt den Hintergrund des Desktops |

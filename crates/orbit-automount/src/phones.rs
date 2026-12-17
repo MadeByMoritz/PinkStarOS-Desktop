@@ -24,7 +24,11 @@ pub enum PhoneEvent {
     /// Something on USB changed.
     Look,
     /// Its files are in this folder.
-    Ready(PathBuf),
+    Ready {
+        folder: PathBuf,
+        /// It was there before the session.
+        at_login: bool,
+    },
 }
 
 /// Phones in the list of devices the kernel keeps.
@@ -66,6 +70,7 @@ pub fn plugged_in(devices: &Path) -> Vec<Place> {
 #[derive(Default)]
 pub struct Phones {
     known: HashSet<Place>,
+    looked: bool,
 }
 
 impl Phones {
@@ -73,17 +78,18 @@ impl Phones {
     /// are gone.
     pub fn look(&mut self, tell: impl Fn(PhoneEvent) + Clone + Send + 'static) {
         let now = plugged_in(Path::new(DEVICES));
+        let at_login = !std::mem::replace(&mut self.looked, true);
         // One that was ejected is left alone until it is plugged in again.
         self.known.retain(|place| now.contains(place));
         for place in now {
             if self.known.insert(place) {
-                start(place, tell.clone());
+                start(place, at_login, tell.clone());
             }
         }
     }
 }
 
-fn start(place: Place, tell: impl Fn(PhoneEvent) + Send + 'static) {
+fn start(place: Place, at_login: bool, tell: impl Fn(PhoneEvent) + Send + 'static) {
     let mut command = Command::new("orbit-mtp");
     command
         .args([place.0.to_string(), place.1.to_string()])
@@ -104,7 +110,10 @@ fn start(place: Place, tell: impl Fn(PhoneEvent) + Send + 'static) {
         .name("phone".into())
         .spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
-                tell(PhoneEvent::Ready(PathBuf::from(line)));
+                tell(PhoneEvent::Ready {
+                    folder: PathBuf::from(line),
+                    at_login,
+                });
             }
             let _ = child.wait();
         });

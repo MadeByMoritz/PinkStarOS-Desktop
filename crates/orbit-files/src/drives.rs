@@ -77,6 +77,19 @@ fn map_err(e: zbus::Error) -> DrivesError {
     }
 }
 
+/// What a volume is stored on, as far as it matters to people.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Medium {
+    /// Hard disks and USB sticks.
+    Disk,
+    /// Memory cards, in a slot of their own or a reader on USB.
+    Card,
+    /// CD, DVD and Blu-ray.
+    Disc,
+    /// A phone or camera with its files.
+    Phone,
+}
+
 /// A mountable file system.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Volume {
@@ -113,6 +126,7 @@ pub struct Volume {
     pub usb: bool,
     /// Read-only device.
     pub read_only: bool,
+    pub medium: Medium,
     /// Icon name from the Icon Naming Specification.
     pub icon_name: String,
     /// D-Bus object path of the drive, if any.
@@ -279,6 +293,13 @@ fn volumes_from(objects: &ManagedObjects) -> Vec<Volume> {
         let ejectable = p_bool(drive, "Ejectable") || p_bool(drive, "CanPowerOff");
         let optical = p_bool(drive, "Optical");
         let bus = p_str(drive, "ConnectionBus");
+        let medium = if optical {
+            Medium::Disc
+        } else if bus == "sdio" || p_str(drive, "Media").starts_with("flash") {
+            Medium::Card
+        } else {
+            Medium::Disk
+        };
         let label = p_str(block, "IdLabel");
         let fs_type = p_str(block, "IdType");
         let size = match p_u64(fs, "Size") {
@@ -349,6 +370,7 @@ fn volumes_from(objects: &ManagedObjects) -> Vec<Volume> {
             auto: p_bool(block, "HintAuto"),
             usb: bus == "usb",
             read_only: p_bool(block, "ReadOnly"),
+            medium,
             icon_name,
             drive: (!drive_path.is_empty() && drive_path != "/").then_some(drive_path),
         });
@@ -727,6 +749,7 @@ mod tests {
         let stick = &vols[0];
         assert!(stick.removable && stick.ejectable && !stick.system);
         assert_eq!(stick.icon_name, "drive-removable-media-usb");
+        assert_eq!(stick.medium, Medium::Disk);
         assert_eq!(stick.device, PathBuf::from("/dev/sdb1"));
         assert_eq!(stick.mount_points, vec![stick_mp]);
         assert!(stick.used.is_some() && stick.available.is_some());
@@ -736,6 +759,39 @@ mod tests {
         };
         assert!(data.system && !data.is_mounted() && data.drive.is_none());
         assert_eq!(data.icon_name, "drive-harddisk");
+    }
+
+    #[test]
+    fn cards_and_discs_are_told_from_disks() {
+        let of = |props: Vec<(&str, OwnedVariant)>| {
+            let drive = "/org/freedesktop/UDisks2/drives/X";
+            let op = |p: &str| zbus::OwnedObjectPath::try_from(p).unwrap();
+            let block = iface(
+                IFACE_BLOCK,
+                vec![(
+                    "Drive",
+                    v(Variant::ObjectPath(
+                        zbus::ObjectPath::try_from(drive).unwrap(),
+                    )),
+                )],
+            );
+            let objects: ManagedObjects = [
+                (op(drive), [iface(IFACE_DRIVE, props)].into_iter().collect()),
+                (
+                    op("/org/freedesktop/UDisks2/block_devices/x"),
+                    [block, iface(IFACE_FS, vec![])].into_iter().collect(),
+                ),
+            ]
+            .into_iter()
+            .collect();
+            volumes_from(&objects)[0].medium
+        };
+        let text = |s: &'static str| v(Variant::from(s));
+        assert_eq!(of(vec![("Media", text("flash_sd"))]), Medium::Card);
+        assert_eq!(of(vec![("ConnectionBus", text("sdio"))]), Medium::Card);
+        assert_eq!(of(vec![("Media", text("thumb"))]), Medium::Disk);
+        assert_eq!(of(vec![("Optical", v(Variant::from(true)))]), Medium::Disc);
+        assert_eq!(of(vec![]), Medium::Disk);
     }
 
     #[test]

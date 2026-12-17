@@ -42,8 +42,8 @@ pub use notify::{Notifications, Sounds};
 pub use proxy::{Proxy, ProxyMode};
 pub use sections::{
     Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Desktops, Drives, Idle,
-    InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, Pointer, SettingsFile,
-    ThemeChoice, TouchpadScroll, WeekStart,
+    InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, PlugAction, Pointer,
+    SettingsFile, ThemeChoice, TouchpadScroll, WeekStart,
 };
 pub use store::{Loaded, Store};
 pub use touchpad::{CircleScroll, ClickMethod, Gestures, Side, Touchpad, TouchpadUse};

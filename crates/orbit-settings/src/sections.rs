@@ -467,18 +467,56 @@ const IDLE_DOCS: &[(&str, &str)] = &[
 #[serde(default, deny_unknown_fields)]
 pub struct Drives {
     pub automount: bool,
+    /// USB sticks and hard disks.
+    pub disk: PlugAction,
+    pub card: PlugAction,
+    /// CD, DVD and Blu-ray.
+    pub disc: PlugAction,
+    pub phone: PlugAction,
+}
+
+/// What happens when a medium is plugged in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlugAction {
+    /// Make it usable and ask in a notification whether to open it.
+    #[default]
+    Ask,
+    /// Show its files at once.
+    Open,
+    /// Leave it alone; the file manager still lists it.
+    Ignore,
+}
+
+impl PlugAction {
+    pub const ALL: [PlugAction; 3] = [PlugAction::Ask, PlugAction::Open, PlugAction::Ignore];
 }
 
 impl Default for Drives {
     fn default() -> Self {
-        Self { automount: true }
+        Self {
+            automount: true,
+            disk: PlugAction::Ask,
+            card: PlugAction::Ask,
+            disc: PlugAction::Ask,
+            phone: PlugAction::Ask,
+        }
     }
 }
 
-const DRIVES_DOCS: &[(&str, &str)] = &[(
-    "automount",
-    mark("USB-Sticks, Festplatten und Speicherkarten beim Einstecken einbinden."),
-)];
+const DRIVES_DOCS: &[(&str, &str)] = &[
+    (
+        "automount",
+        mark("USB-Sticks, Festplatten und Speicherkarten beim Einstecken einbinden."),
+    ),
+    (
+        "disk",
+        mark("Was beim Einstecken geschieht: \"ask\" meldet und fragt, \"open\" öffnet die Dateien,\n\"ignore\" tut nichts. disk: USB-Sticks und Festplatten."),
+    ),
+    ("card", mark("Speicherkarten.")),
+    ("disc", mark("CD, DVD und Blu-ray.")),
+    ("phone", mark("Handys und Kameras.")),
+];
 
 /// Applications that open terminals, folders and text files.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

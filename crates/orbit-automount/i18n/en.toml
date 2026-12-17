@@ -12,3 +12,5 @@
 "Das Dateisystem {typ} wird nicht unterstützt oder ist beschädigt." = "The file system {typ} is not supported or damaged."
 "Sind keine Dateien zu sehen: das Handy entsperren und dort bei USB „Dateien übertragen“ wählen." = "If no files show up: unlock the phone and choose “File transfer” under USB there."
 "„{name}“ ist verbunden" = "“{name}” is connected"
+"„{name}“ noch nicht abziehen" = "Do not unplug “{name}” yet"
+"Es werden noch Daten geschrieben." = "Data is still being written."

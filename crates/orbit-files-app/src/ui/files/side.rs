@@ -5,7 +5,7 @@
 use crate::text;
 use std::path::{Path, PathBuf};
 
-use orbit_files::drives::{Drives, Volume};
+use orbit_files::drives::{Drives, Medium, Volume};
 use orbit_files::places::Bookmarks;
 use orbit_files::places::{standard_places, volume_places, PlaceKind};
 use orbit_kit::geom::Point;
@@ -42,6 +42,7 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
         auto: true,
         usb: true,
         read_only: false,
+        medium: Medium::Disk,
         icon_name: "drive-removable-media".into(),
         drive: Some("/mock/drive".into()),
     };
@@ -62,6 +63,7 @@ fn mock_volumes(mounted: Option<PathBuf>) -> Vec<Volume> {
         auto: true,
         usb: true,
         read_only: false,
+        medium: Medium::Card,
         icon_name: "media-flash".into(),
         drive: Some("/mock/card-drive".into()),
     };

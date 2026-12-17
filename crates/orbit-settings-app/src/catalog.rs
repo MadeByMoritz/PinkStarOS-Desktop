@@ -405,7 +405,11 @@ pub const SETTINGS: &[Setting] = settings![
     "apps.video", DefaultApps, mark("Videos"), mark("film video");
     "apps.terminal", DefaultApps, mark("Terminal"), mark("konsole shell");
     "apps.types", DefaultApps, mark("Programm"), mark("dateitypen endung öffnen mit zuordnung mime");
-    "drives.automount", DefaultApps, mark("Beim Einstecken einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
+    "drives.automount", DefaultApps, mark("Automatisch einbinden"), mark("usb stick festplatte laufwerk speicherkarte");
+    "drives.disk", DefaultApps, mark("USB-Laufwerke"), mark("wechselmedien einstecken automatische wiedergabe öffnen fragen ignorieren");
+    "drives.card", DefaultApps, mark("Speicherkarten"), mark("wechselmedien einstecken automatische wiedergabe sd karte");
+    "drives.disc", DefaultApps, mark("CD, DVD und Blu-ray"), mark("wechselmedien einlegen automatische wiedergabe");
+    "drives.phone", DefaultApps, mark("Handys und Kameras"), mark("wechselmedien android mtp einstecken");
     "print.printers", Printers, mark("Eingerichtet"), mark("drucker standard testseite anhalten");
     "print.jobs", Printers, mark("Aufträge"), mark("warteschlange drucken abbrechen dokument");
     "print.add", Printers, mark("Suchen"), mark("neuer drucker finden airprint usb netzwerk");

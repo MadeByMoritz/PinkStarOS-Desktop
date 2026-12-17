@@ -4,7 +4,26 @@
 
 use std::collections::HashSet;
 
-use orbit_files::drives::Volume;
+use orbit_files::drives::{Medium, Volume};
+use orbit_settings::{Drives, PlugAction};
+
+/// What to do with a medium. Windows do not open by themselves for what was
+/// there before the login.
+pub fn wish(settings: &Drives, medium: Medium, at_login: bool) -> PlugAction {
+    if !settings.automount {
+        return PlugAction::Ignore;
+    }
+    let action = match medium {
+        Medium::Disk => settings.disk,
+        Medium::Card => settings.card,
+        Medium::Disc => settings.disc,
+        Medium::Phone => settings.phone,
+    };
+    match action {
+        PlugAction::Open if at_login => PlugAction::Ask,
+        action => action,
+    }
+}
 
 /// What was plugged in at the last look.
 #[derive(Debug, Default)]
@@ -47,6 +66,7 @@ pub(crate) fn volume(path: &str) -> Volume {
         auto: true,
         usb: true,
         read_only: false,
+        medium: Medium::Disk,
         icon_name: "drive-removable-media".into(),
         drive: None,
     }
@@ -73,6 +93,22 @@ mod tests {
         // Unplugged and plugged in again.
         assert!(p.arrived(&[]).is_empty());
         assert_eq!(names(p.arrived(&[stick])), ["/a"]);
+    }
+
+    #[test]
+    fn every_medium_has_its_own_action() {
+        let mut s = Drives {
+            card: PlugAction::Open,
+            phone: PlugAction::Ignore,
+            ..Drives::default()
+        };
+        assert_eq!(wish(&s, Medium::Disk, false), PlugAction::Ask);
+        assert_eq!(wish(&s, Medium::Disc, false), PlugAction::Ask);
+        assert_eq!(wish(&s, Medium::Card, false), PlugAction::Open);
+        assert_eq!(wish(&s, Medium::Card, true), PlugAction::Ask, "at login");
+        assert_eq!(wish(&s, Medium::Phone, false), PlugAction::Ignore);
+        s.automount = false;
+        assert_eq!(wish(&s, Medium::Card, false), PlugAction::Ignore);
     }
 
     #[test]
