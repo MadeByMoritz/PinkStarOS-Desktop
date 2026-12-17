@@ -5,8 +5,8 @@
   <vendor>PinkStarOS</vendor>
   <icon_name>preferences-system</icon_name>
   <action id="org.pinkstaros.admin.settings">
-    <description>Change how the device starts, sleeps and signs in</description>
-    <description xml:lang="de">Ändern, wie das Gerät startet, schläft und anmeldet</description>
+    <description>Change how the device starts, sleeps, signs in and shares</description>
+    <description xml:lang="de">Ändern, wie das Gerät startet, schläft, anmeldet und freigibt</description>
     <message>Authentication is required to change the settings of the device</message>
     <message xml:lang="de">Das Ändern der Geräteeinstellungen erfordert eine Anmeldung</message>
     <defaults>

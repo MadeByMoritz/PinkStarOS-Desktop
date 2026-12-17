@@ -17,6 +17,7 @@ pub enum Category {
     Sound,
     Network,
     Bluetooth,
+    Sharing,
     Mouse,
     Accessibility,
     DateTime,
@@ -32,7 +33,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 20] = [
+    pub const ALL: [Category; 21] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -41,6 +42,7 @@ impl Category {
         Category::Sound,
         Category::Network,
         Category::Bluetooth,
+        Category::Sharing,
         Category::Mouse,
         Category::Accessibility,
         Category::DateTime,
@@ -70,6 +72,7 @@ impl Category {
             Category::Sound => tr("Ton"),
             Category::Network => tr("Netzwerk und WLAN"),
             Category::Bluetooth => tr("Bluetooth"),
+            Category::Sharing => tr("Freigaben"),
             Category::Mouse => tr("Maus und Touchpad"),
             Category::Accessibility => tr("Barrierefreiheit"),
             Category::DateTime => tr("Datum, Zeit und Sprache"),
@@ -96,6 +99,7 @@ impl Category {
             Category::Sound => tr("Geräte, Lautstärke und laufende Wiedergaben."),
             Category::Network => tr("WLAN, kabelgebundene Verbindungen, VPN und Flugmodus."),
             Category::Bluetooth => tr("Geräte suchen, koppeln und verbinden."),
+            Category::Sharing => tr("Was andere Rechner im Netzwerk hier dürfen."),
             Category::Mouse => tr("Zeigergeschwindigkeit, Scrollrichtung und Tippen."),
             Category::Accessibility => tr("Textgröße, Zeigergröße, Bewegung und Tippen."),
             Category::DateTime => tr("Uhrzeit, Zeitzone, Sprache und Formate."),
@@ -121,6 +125,7 @@ impl Category {
             Category::Sound => "preferences-desktop-sound",
             Category::Network => "preferences-system-network",
             Category::Bluetooth => "preferences-bluetooth",
+            Category::Sharing => "network-workgroup",
             Category::Mouse => "preferences-desktop-mouse",
             Category::Accessibility => "preferences-desktop-accessibility",
             Category::DateTime => "preferences-system-time",
@@ -147,6 +152,7 @@ impl Category {
             Category::Sound => "ton",
             Category::Network => "netzwerk",
             Category::Bluetooth => "bluetooth",
+            Category::Sharing => "freigaben",
             Category::Mouse => "maus",
             Category::Accessibility => "barrierefreiheit",
             Category::DateTime => "zeit",
@@ -173,6 +179,7 @@ impl Category {
             Category::Sound => "sound",
             Category::Network => "network",
             Category::Bluetooth => "bt",
+            Category::Sharing => "sharing",
             Category::Mouse => "mouse",
             Category::Accessibility => "accessibility",
             Category::DateTime => "datetime",
@@ -206,6 +213,7 @@ impl Category {
             Category::Sound => tr("audio lautstärke lautsprecher mikrofon"),
             Category::Network => tr("wlan wifi internet ethernet lan flugmodus vpn"),
             Category::Bluetooth => tr("kopfhörer headset funk"),
+            Category::Sharing => tr("teilen freigeben samba smb ssh netzwerk fernanmeldung server"),
             Category::Mouse => tr("zeiger touchpad scrollen"),
             Category::Accessibility => {
                 tr("bedienungshilfen sehen schrift kontrast zeiger tastatur")
@@ -395,6 +403,10 @@ pub const SETTINGS: &[Setting] = settings![
     "privacy.clipboard", Privacy, mark("Zwischenablage"), mark("kopieren verlauf super v einfügen");
     "privacy.recent", Privacy, mark("Zuletzt geöffnet"), mark("dateien verlauf liste leeren");
     "privacy.apps", Privacy, mark("Berechtigungen"), mark("kamera mikrofon standort erlauben verbieten");
+    "share.ssh", Sharing, mark("Anmelden mit SSH"), mark("fernanmeldung fernzugriff terminal server openssh");
+    "share.files", Sharing, mark("Ordner freigeben"), mark("samba smb windows dateifreigabe teilen");
+    "share.folders", Sharing, mark("Freigegebene Ordner"), mark("samba dateifreigabe verzeichnis teilen");
+    "share.password", Sharing, mark("Passwort"), mark("samba freigabe zugang");
     "search.settings", Search, mark("Einstellungen finden"), mark("startmenü suchanbieter");
     "search.files", Search, mark("Dateien finden"), mark("startmenü dateisuche dokumente suchanbieter");
     "search.folders", Search, mark("Durchsuchte Ordner"), mark("suchorte verzeichnis ort hinzufügen");

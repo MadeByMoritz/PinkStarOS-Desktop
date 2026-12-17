@@ -24,6 +24,7 @@ use super::apps::Apps;
 use super::describe_connector;
 use super::locale::LocaleState;
 use super::print::{PrintJob, Printer, Printing, State};
+use super::share::{Service, Sharing};
 use super::Snapshot;
 use crate::model::defaults::{App, Kind};
 use crate::model::display::{Mode, Output};
@@ -32,6 +33,19 @@ use crate::model::startup::Startup;
 const WIFI: &str = "/demo/wifi";
 const WIRED: &str = "/demo/wired";
 const VPN: &str = "/demo/saved/vpn";
+
+pub fn sharing() -> Sharing {
+    Sharing {
+        ssh: Service::Off,
+        files: Service::On,
+        folders: vec![orbit_admin::share::Share {
+            name: tr("Bilder").into(),
+            path: "/home/kim/Bilder".into(),
+            user: "kim".into(),
+            writable: false,
+        }],
+    }
+}
 
 fn ap(n: usize, ssid: &str, strength: u8, security: Security, known: bool) -> AccessPoint {
     AccessPoint {

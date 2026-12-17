@@ -53,7 +53,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Benachrichtigungen | Auf dem Sperrbildschirm zeigen | vorhanden | nennt die Programme, nie den Inhalt |
 | Suche | Suchorte, Suchanbieter | vorhanden | Seite „Suche“, `[search]` in `desktop.toml`: Programme, Einstellungen, Dateien nach Namen; ohne Index und ohne Internet, keine Anbieter anderer Programme |
 | Online-Konten | alle | bewusst nicht | nicht Teil dieses Auftrags |
-| Freigabe | Dateifreigabe, Medienfreigabe, Fernanmeldung | fehlt | SSH: systemd-Unit `ssh.service` über systemd1 (braucht polkit); Dateien: Samba/WebDAV wären neue Dienste |
+| Freigabe | Dateifreigabe, Medienfreigabe, Fernanmeldung | teilweise | Seite „Freigaben“: SSH (`ssh.service`) und Ordner über Samba, beide aus, bis jemand sie einschaltet; geändert wird über `orbit-admin`. Ordner stehen in `/etc/samba/pinkstaros.conf`, nur mit Passwort, ohne Gäste. Medienfreigabe (DLNA) und WebDAV fehlen |
 | Maus und Tastfeld | Zeigergeschwindigkeit (Maus und Tastfeld getrennt), Scrolltempo und -richtung, Linkshänder, Beschleunigung, mittlere Taste, Doppelklick, Testfeld | vorhanden | `input.toml` |
 | Maus und Tastfeld | Tippen, Ziehen, Klickarten, Zweifinger-, Rand- und Kreisscrollen, beim Tippen aus, mit Maus aus, Wischgesten | vorhanden | `[touchpad]`, `[gestures]` in `input.toml` |
 | Maus und Tastfeld | Zeigergröße | vorhanden | `[cursor] size` |

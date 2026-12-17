@@ -6,6 +6,9 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  pkexec,
+Suggests:
+ openssh-server,
+ samba,
 Conflicts:
  pinkstaros-settings,
 Replaces:

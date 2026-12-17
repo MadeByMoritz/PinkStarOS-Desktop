@@ -2177,6 +2177,7 @@ dependencies = [
  "futures-util",
  "image",
  "libc",
+ "orbit-admin",
  "orbit-auth",
  "orbit-cli",
  "orbit-files",

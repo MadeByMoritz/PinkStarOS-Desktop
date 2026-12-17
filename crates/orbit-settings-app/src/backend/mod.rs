@@ -24,6 +24,7 @@ pub mod password;
 mod pick;
 pub mod print;
 pub mod privacy;
+pub mod share;
 pub mod storage;
 pub mod thumbs;
 pub mod tone;
@@ -1048,6 +1049,7 @@ pub enum Job {
     Net(nm::Order),
     Print(print::Order),
     Privacy(privacy::Order),
+    Share(share::Order),
     Storage(storage::Order),
     /// A tone from one loudspeaker.
     Tone(tone::Speaker),
@@ -1092,6 +1094,8 @@ pub enum Done {
     Net(Result<nm::Answer, String>),
     Print(Result<print::Answer, String>),
     Privacy(Result<privacy::Privacy, String>),
+    /// How it went, and what is shared now.
+    Share(Result<(), String>, share::Sharing),
     Storage(storage::Answer),
     Tone(Result<(), String>),
     /// Loudness of the microphone from 0 to 1.
@@ -1221,6 +1225,11 @@ impl Runner {
             Job::Print(order) => print::run(order, &mut |a| emit(Done::Print(a))),
             Job::Privacy(_) if self.demo => emit(Done::Privacy(Ok(demo::privacy()))),
             Job::Privacy(order) => emit(Done::Privacy(privacy::run(order))),
+            Job::Share(_) if self.demo => emit(Done::Share(Ok(()), demo::sharing())),
+            Job::Share(order) => {
+                let (result, state) = share::run(order, &accounts::from_passwd().login);
+                emit(Done::Share(result, state));
+            }
             Job::Storage(order) if self.demo => emit(Done::Storage(demo::storage(&order))),
             Job::Storage(order) => {
                 if let Some(later) = self.later.clone() {
