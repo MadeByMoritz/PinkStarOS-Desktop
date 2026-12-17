@@ -21,6 +21,7 @@ tracing-subscriber.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 rustix = { workspace = true, features = ["net", "event"] }
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }
 aes = "=0.9.4"
 ctr = "=0.10.1"
 rustls = { version = "=0.23.49", default-features = false, features = ["std", "tls12", "ring"] }
@@ -28,6 +29,9 @@ rustls = { version = "=0.23.49", default-features = false, features = ["std", "t
 [[bin]]
 name = "orbit-cast"
 path = "src/main.rs"
+
+[dev-dependencies]
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy", "service"] }
 
 [lints]
 workspace = true

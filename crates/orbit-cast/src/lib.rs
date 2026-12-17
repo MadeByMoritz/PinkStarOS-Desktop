@@ -9,10 +9,12 @@
 //! - [`rtp`]: cutting encoded frames into encrypted packets, and reading
 //!   what the receiver reports.
 //! - [`sender`]: the UDP side: pacing, resending, clock reports.
+//! - [`direct`]: a network with a display over Wi-Fi Direct.
 //! - [`mice`] and [`wfd`]: Miracast: knocking at the display, and agreeing
 //!   on the stream.
 
 pub mod control;
+pub mod direct;
 pub mod mdns;
 pub mod message;
 pub mod mice;

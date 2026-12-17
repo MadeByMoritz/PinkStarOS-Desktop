@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use connection::Failure;
 use orbit_cast::control::Error;
+use orbit_cast::direct::Radio;
 use orbit_cast::mdns;
 use orbit_screencast::Source;
 use run::{Picture, Plan};
@@ -33,6 +34,8 @@ const USAGE: &str =
 /// As long as the list in the panel is open.
 const SEARCH: Duration = Duration::from_secs(120);
 /// A run before this one is done by then.
+/// The search on the air ends by itself after a while.
+const ASK_AGAIN: Duration = Duration::from_secs(20);
 const TURN: Duration = Duration::from_secs(12);
 /// The streams get this long to end before the program leaves anyway.
 const CLEANING: Duration = Duration::from_secs(2);
@@ -64,6 +67,7 @@ fn watch_input() -> Arc<AtomicBool> {
 fn find() -> Result<(), String> {
     let stop = watch_input();
     let end = Instant::now() + SEARCH;
+    let nearby = find_nearby(end, &stop);
     let mut known = Vec::new();
     while Instant::now() < end && !stop.load(Ordering::Relaxed) {
         mdns::search(Duration::from_secs(3), |d| {
@@ -78,15 +82,58 @@ fn find() -> Result<(), String> {
         })
         .map_err(|e| e.to_string())?;
     }
+    if let Some(nearby) = nearby {
+        let _ = nearby.join();
+    }
     Ok(())
 }
 
+/// Displays on the air, next to the search in the network.
+fn find_nearby(end: Instant, stop: &Arc<AtomicBool>) -> Option<std::thread::JoinHandle<()>> {
+    let stop = Arc::clone(stop);
+    std::thread::Builder::new()
+        .name("cast-nearby".into())
+        .spawn(move || {
+            let Some(radio) = Radio::open() else {
+                tracing::info!("no Wi-Fi Direct here");
+                return;
+            };
+            let mut known = Vec::new();
+            let mut asked: Option<Instant> = None;
+            while Instant::now() < end && !stop.load(Ordering::Relaxed) {
+                if asked.is_none_or(|a| a.elapsed() > ASK_AGAIN) {
+                    asked = Some(Instant::now());
+                    if let Err(e) = radio.look() {
+                        tracing::info!(error = %e, "no search on the air");
+                        return;
+                    }
+                }
+                for (_, d) in radio.displays().unwrap_or_default() {
+                    if !known.contains(&d.address) {
+                        let address = Address::Direct(d.address.clone());
+                        say(&json!({"found": {
+                            "id": address.to_string(), "name": d.name, "model": d.model,
+                            "address": address.to_string(),
+                        }}));
+                        known.push(d.address);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            radio.rest();
+        })
+        .ok()
+}
+
 /// Where a display is and how it is spoken to: `cast:IP:PORT` or
-/// `miracast:IP:PORT`. The panel gets it from us and only hands it back.
+/// `miracast:IP:PORT`, or `direct:` and the address of its radio. The panel gets it
+/// from us and only hands it back.
 #[derive(Debug, Clone, PartialEq)]
 enum Address {
     Cast(SocketAddr),
     Miracast(SocketAddr),
+    /// Over Wi-Fi Direct, by the address of its radio.
+    Direct(String),
 }
 
 impl Address {
@@ -103,6 +150,7 @@ impl std::fmt::Display for Address {
         match self {
             Address::Cast(a) => write!(f, "cast:{a}"),
             Address::Miracast(a) => write!(f, "miracast:{a}"),
+            Address::Direct(a) => write!(f, "direct:{a}"),
         }
     }
 }
@@ -111,6 +159,9 @@ impl std::str::FromStr for Address {
     type Err = std::net::AddrParseError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if let Some(a) = s.strip_prefix("direct:") {
+            return Ok(Address::Direct(a.to_owned()));
+        }
         if let Some(a) = s.strip_prefix("miracast:") {
             return a.parse().map(Address::Miracast);
         }
@@ -184,6 +235,7 @@ fn show(address: &Address, what: Picture, name: &str, sound: bool) -> Result<End
     let connected = match address {
         Address::Cast(a) => connection::cast(*a, &encoders, sound),
         Address::Miracast(a) => connection::miracast(*a, &encoders, sound, &stop),
+        Address::Direct(a) => connection::direct(a, &encoders, sound, &stop),
     };
     let (mut connection, way) = match connected {
         Ok(x) => x,
@@ -293,6 +345,8 @@ mod tests {
             there.map(|a| a.to_string()).as_deref(),
             Ok("miracast:10.0.0.2:7250")
         );
+        let radio: Result<Address, _> = "direct:AA:BB:CC:00:11:22".parse();
+        assert_eq!(radio, Ok(Address::Direct("AA:BB:CC:00:11:22".into())));
         assert!("10.0.0.2:8009"
             .parse()
             .is_ok_and(|a| matches!(a, Address::Cast(_))));

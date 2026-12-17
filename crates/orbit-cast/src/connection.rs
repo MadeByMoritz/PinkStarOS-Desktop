@@ -2,12 +2,13 @@
 //! The connection to a display, whichever way it takes pictures: agreeing on
 //! the stream, keeping in touch, letting go.
 
-use std::net::{SocketAddr, UdpSocket};
+use std::net::{SocketAddr, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use aes::cipher::{Array, BlockCipherEncrypt, KeyInit};
 use orbit_cast::control::{self, Control, Error, Kind, Stream};
+use orbit_cast::direct::{Link, Radio};
 use orbit_cast::mice::{Knock, Source};
 use orbit_cast::rtp::Secret;
 use orbit_cast::wfd::{self, Talk};
@@ -88,7 +89,7 @@ pub enum Connection {
     },
     Miracast {
         talk: Talk,
-        knock: Knock,
+        way_in: WayIn,
         /// Tells the encoder to make a key frame.
         key: Arc<AtomicBool>,
     },
@@ -136,6 +137,39 @@ fn ourselves() -> Result<Source, String> {
     Ok(Source { name, id })
 }
 
+/// How a display came to us, and what has to be undone at the end.
+pub enum WayIn {
+    /// Over a network both are in.
+    Network(Knock),
+    /// Over Wi-Fi Direct, whose network ends with this.
+    Direct(Link),
+}
+
+impl WayIn {
+    fn leave(self) {
+        match self {
+            WayIn::Network(knock) => knock.stop(),
+            WayIn::Direct(link) => drop(link),
+        }
+    }
+}
+
+/// Joins the display with this radio address, then it is like [`miracast`].
+pub fn direct(
+    address: &str,
+    encoders: &[Encoder],
+    sound: bool,
+    stop: &AtomicBool,
+) -> Result<(Connection, Way), Failure> {
+    if !encoders.iter().any(|e| e.codec == "h264") {
+        return Err(Failure::Here("no encoder for H.264".into()));
+    }
+    let radio = Radio::open()
+        .ok_or_else(|| Error::Unreachable("Wi-Fi Direct is not possible here".into()))?;
+    let (link, tv) = radio.connect(address, || stop.load(Ordering::Relaxed))?;
+    talk(tv, WayIn::Direct(link), sound)
+}
+
 pub fn miracast(
     address: SocketAddr,
     encoders: &[Encoder],
@@ -147,6 +181,12 @@ pub fn miracast(
     }
     let asked = || stop.load(Ordering::Relaxed);
     let (knock, tv) = Knock::wait(address, ourselves()?, wfd::PORT, asked)?;
+    talk(tv, WayIn::Network(knock), sound)
+}
+
+/// Agrees with a display that has connected to us on what to send.
+fn talk(tv: TcpStream, way_in: WayIn, sound: bool) -> Result<(Connection, Way), Failure> {
+    let there = tv.peer_addr().map_err(|e| e.to_string())?.ip();
     let here = tv.local_addr().map_err(|e| e.to_string())?.ip();
     // Free now; the stream takes it in a moment.
     let from = UdpSocket::bind((here, 0))
@@ -158,19 +198,19 @@ pub fn miracast(
     let (talk, agreement) = match Talk::start(Box::new(tv), here, from, session, sound) {
         Ok(x) => x,
         Err(e) => {
-            knock.stop();
+            way_in.leave();
             return Err(e.into());
         }
     };
     tracing::info!(?agreement, "miracast");
     let key = Arc::new(AtomicBool::new(false));
     let way = Way::Miracast {
-        to: SocketAddr::new(address.ip(), agreement.port),
+        to: SocketAddr::new(there, agreement.port),
         from,
         agreement,
         key: Arc::clone(&key),
     };
-    Ok((Connection::Miracast { talk, knock, key }, way))
+    Ok((Connection::Miracast { talk, way_in, key }, way))
 }
 
 impl Connection {
@@ -203,11 +243,11 @@ impl Connection {
                     tracing::warn!(error = %e, "the display did not confirm the end");
                 }
             }
-            Connection::Miracast { talk, knock, .. } => {
+            Connection::Miracast { talk, way_in, .. } => {
                 if !talk.stop() && !ended {
                     tracing::warn!("the display did not confirm the end");
                 }
-                knock.stop();
+                way_in.leave();
             }
         }
     }
