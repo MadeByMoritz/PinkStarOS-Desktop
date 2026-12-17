@@ -24,8 +24,11 @@ mod notifications;
 mod panel;
 mod power;
 mod printers;
+mod privacy;
+mod proxy;
 mod sound;
 mod startup;
+mod storage;
 pub mod users;
 pub mod wifi_login;
 
@@ -186,6 +189,8 @@ pub fn create(category: Category) -> Box<dyn Page> {
         Category::DateTime => Box::new(datetime::DateTime::default()),
         Category::Power => Box::new(power::Power::default()),
         Category::Notifications => Box::new(notifications::Notifications::default()),
+        Category::Privacy => Box::new(privacy::Privacy::default()),
+        Category::Storage => Box::new(storage::Storage::default()),
         Category::DefaultApps => Box::new(defaults::DefaultApps::default()),
         Category::Startup => Box::new(startup::Startup::default()),
         Category::Printers => Box::new(printers::Printers::default()),

@@ -27,6 +27,7 @@ pub mod document;
 pub mod language;
 pub mod night;
 pub mod notify;
+pub mod proxy;
 pub mod sections;
 mod store;
 pub mod touchpad;
@@ -36,6 +37,7 @@ pub use color::Rgb;
 pub use document::{Schema, Warning, WarningKind};
 pub use night::{Night, NightMode};
 pub use notify::{Notifications, Sounds};
+pub use proxy::{Proxy, ProxyMode};
 pub use sections::{
     Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Drives, Idle, InputSettings,
     Keyboard, Language, Locale, Panel, PanelPosition, Pointer, SettingsFile, ThemeChoice,

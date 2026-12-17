@@ -33,6 +33,7 @@ use orbit_auth::protocol::LineReader;
 use orbit_auth::users::{self, Passwd};
 use orbit_auth::Secret;
 
+use crate::look;
 use crate::wire::{self, FromWorker, LaunchSpec, SessionClass, StartSpec, ToWorker};
 
 /// Grace period between SIGTERM and SIGKILL when stopping a session.
@@ -359,6 +360,12 @@ fn run_session(
         let _ = pam.setcred(CredAction::Delete);
         return Err(e.to_string());
     }
+    // At the end as well, but a machine that is switched off from the
+    // desktop may not get that far.
+    let own_look = start.class == SessionClass::User && !test_mode;
+    if own_look {
+        look::take_over(pw);
+    }
     let env = session_env(pw, &pam.env(), &launch.env);
     let argv = match start.class {
         SessionClass::User if !test_mode => login_shell_argv(&pw.shell, &launch.command),
@@ -412,6 +419,9 @@ fn run_session(
             None
         }
     };
+    if own_look {
+        look::take_over(pw);
+    }
     close(pam);
     let _ = ch.send(&FromWorker::SessionEnded { code });
     Ok(())

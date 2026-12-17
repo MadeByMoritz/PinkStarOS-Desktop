@@ -6,7 +6,9 @@ use orbit_kit::layout::Axis;
 use orbit_kit::widgets::{ComboBox, Image, Label, ProgressBar, Radio, RadioGroup};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
 use orbit_settings::DesktopSettings;
-use orbit_system::power::{Battery, BatteryState, PowerProfile, PowerState};
+use orbit_system::power::{
+    Battery, BatteryState, DeviceBattery, DeviceKind, PowerProfile, PowerState,
+};
 
 use super::{min_width, set_choice, set_disabled, set_text, Ctx, Page};
 use crate::backend::{logind, Done, Job};
@@ -45,6 +47,33 @@ pub fn battery_text(b: &Battery) -> String {
     }
 }
 
+/// Name of a device with a battery; some do not tell theirs.
+pub fn device_name(d: &DeviceBattery) -> String {
+    if !d.name.is_empty() {
+        return d.name.clone();
+    }
+    match d.kind {
+        DeviceKind::Mouse => tr("Maus"),
+        DeviceKind::Keyboard => tr("Tastatur"),
+        DeviceKind::Phone => tr("Telefon"),
+        DeviceKind::Tablet => tr("Zeichentablett"),
+        DeviceKind::Gamepad => tr("Gamepad"),
+        DeviceKind::Touchpad => tr("Touchpad"),
+        DeviceKind::Audio => tr("Kopfhörer"),
+        DeviceKind::Other => tr("Gerät"),
+    }
+    .to_owned()
+}
+
+/// Charge of a device in the words of the battery.
+fn device_battery(d: &DeviceBattery) -> Battery {
+    Battery {
+        percentage: d.percentage,
+        state: d.state,
+        ..Battery::default()
+    }
+}
+
 /// The battery icon for a charge: the shell with its level and the face
 /// that goes with it, in steps of ten percent.
 pub fn battery_icon(b: &Battery) -> String {
@@ -79,18 +108,24 @@ pub fn minutes_index(m: u32) -> usize {
 }
 
 /// What decides the layout of the page; values within it change in place.
-fn shape(p: &PowerState) -> (bool, Vec<PowerProfile>) {
+fn shape(p: &PowerState) -> Shape {
     let profiles = if p.profiles.is_available() {
         p.available_profiles.clone()
     } else {
         Vec::new()
     };
-    (p.battery.is_some(), profiles)
+    let devices = p.devices.iter().map(|d| d.id.clone()).collect();
+    (p.battery.is_some(), profiles, devices)
 }
+
+/// Battery of the machine, profiles on offer, devices with a battery.
+type Shape = (bool, Vec<PowerProfile>, Vec<String>);
 
 #[derive(Default)]
 pub struct Power {
-    shape: (bool, Vec<PowerProfile>),
+    shape: Shape,
+    /// Icon and text of the devices with a battery, in their order.
+    devices: Vec<(WidgetId, WidgetId)>,
     icon: Option<WidgetId>,
     bar: Option<WidgetId>,
     battery: Option<WidgetId>,
@@ -150,6 +185,20 @@ impl Page for Power {
             }
             None => {
                 b.hint(row, tr("Der Energiedienst (UPower) läuft nicht."));
+            }
+        }
+
+        self.devices.clear();
+        if !state.devices.is_empty() {
+            let row = b.row(s, "power.devices");
+            for d in &state.devices {
+                let line = b.line(row);
+                let charge = device_battery(d);
+                let icon = b.add(line, Image::icon(&battery_icon(&charge), 24.0));
+                let name = b.add(line, Label::new(&device_name(d)));
+                min_width(b.app, name, 200.0);
+                let text = b.add(line, Label::new(&battery_text(&charge)));
+                self.devices.push((icon, text));
             }
         }
 
@@ -304,6 +353,12 @@ impl Page for Power {
                 let name = battery_icon(bat);
                 app.with_widget::<Image, _>(icon, |w, c| w.set_icon(c, &name));
             }
+        }
+        for (d, (icon, text)) in state.devices.iter().zip(&self.devices) {
+            let charge = device_battery(d);
+            set_text(app, *text, &battery_text(&charge));
+            let name = battery_icon(&charge);
+            app.with_widget::<Image, _>(*icon, |w, c| w.set_icon(c, &name));
         }
         if let Some(group) = self.profile {
             let active = self

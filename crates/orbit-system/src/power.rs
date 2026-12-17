@@ -2,10 +2,15 @@
 //! Battery and line power (UPower), power profiles (power-profiles-daemon)
 //! and session and system power actions (logind).
 
-use std::{collections::HashMap, os::fd::OwnedFd, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    os::fd::OwnedFd,
+    sync::Arc,
+    time::Duration,
+};
 
 use futures_util::StreamExt;
-use zbus::{Connection, OwnedVariant, Variant};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant, Variant};
 
 use crate::{
     dbus::{self, Activation, Props},
@@ -102,6 +107,60 @@ pub struct Battery {
     pub time_to_full: Option<Duration>,
     /// Icon name suggested by UPower (freedesktop icon naming).
     pub icon_name: String,
+    /// Warning level.
+    pub warning: WarningLevel,
+}
+
+/// What kind of device has a battery of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DeviceKind {
+    /// Anything without a kind of its own here.
+    #[default]
+    Other,
+    /// A mouse.
+    Mouse,
+    /// A keyboard.
+    Keyboard,
+    /// A phone or media player.
+    Phone,
+    /// A drawing tablet or its pen.
+    Tablet,
+    /// A gamepad.
+    Gamepad,
+    /// A touchpad.
+    Touchpad,
+    /// Headphones, a headset or a speaker.
+    Audio,
+}
+
+impl DeviceKind {
+    fn from_upower(n: u32) -> Self {
+        match n {
+            5 => Self::Mouse,
+            6 => Self::Keyboard,
+            7..=9 => Self::Phone,
+            10 | 13 => Self::Tablet,
+            12 => Self::Gamepad,
+            14 => Self::Touchpad,
+            17..=19 | 22 => Self::Audio,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// The battery of a connected device such as a mouse or a headset.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DeviceBattery {
+    /// Object path, stable while the device is connected.
+    pub id: String,
+    /// Name of the device as it calls itself; may be empty.
+    pub name: String,
+    /// What it is.
+    pub kind: DeviceKind,
+    /// Charge in percent, 0 to 100. Many devices only know rough steps.
+    pub percentage: f64,
+    /// Charging state.
+    pub state: BatteryState,
     /// Warning level.
     pub warning: WarningLevel,
 }
@@ -216,6 +275,8 @@ pub struct PowerState {
     pub upower: Availability,
     /// The composite battery, if the machine has one.
     pub battery: Option<Battery>,
+    /// Batteries of connected devices, sorted by name.
+    pub devices: Vec<DeviceBattery>,
     /// The system runs on battery.
     pub on_battery: bool,
     /// The lid is closed; `None` without a lid.
@@ -303,6 +364,7 @@ impl Power {
                             s.update(|st| {
                                 st.upower = Availability::Unavailable;
                                 st.battery = None;
+                                st.devices.clear();
                                 st.on_battery = false;
                                 st.lid_closed = None;
                             })
@@ -542,6 +604,23 @@ pub(crate) fn battery_from(props: &Props) -> Option<Battery> {
     })
 }
 
+/// The battery of a connected device; `None` for what powers the machine.
+fn device_from(id: &str, props: &Props) -> Option<DeviceBattery> {
+    // Types 1 to 3 are line power, batteries of the machine and a UPS.
+    let kind = props.u32("Type");
+    if props.bool("PowerSupply") || kind <= 3 || !props.bool("IsPresent") {
+        return None;
+    }
+    Some(DeviceBattery {
+        id: id.to_owned(),
+        name: props.string("Model").trim().to_owned(),
+        kind: DeviceKind::from_upower(kind),
+        percentage: props.f64("Percentage")?,
+        state: BatteryState::from_upower(props.u32("State")),
+        warning: WarningLevel::from_upower(props.u32("WarningLevel")),
+    })
+}
+
 async fn watch_upower(
     conn: Connection,
     owner: String,
@@ -550,7 +629,23 @@ async fn watch_upower(
     let mut signals = dbus::signals_from(&conn, &owner).await?;
     let mut daemon = dbus::get_all(&conn, UPOWER, UPOWER_PATH, UPOWER).await?;
     let mut display = dbus::get_all(&conn, UPOWER, DISPLAY_DEVICE, UPOWER_DEVICE).await?;
-    let apply = |daemon: &Props, display: &Props| {
+    let mut devices: BTreeMap<String, Props> = BTreeMap::new();
+    // Devices are an extra: without them the battery still shows.
+    let paths: Vec<OwnedObjectPath> =
+        dbus::call(&conn, UPOWER, UPOWER_PATH, UPOWER, "EnumerateDevices", &())
+            .await
+            .unwrap_or_default();
+    for path in paths {
+        if let Ok(props) = dbus::get_all(&conn, UPOWER, path.as_str(), UPOWER_DEVICE).await {
+            devices.insert(path.as_str().to_owned(), props);
+        }
+    }
+    let apply = |daemon: &Props, display: &Props, devices: &BTreeMap<String, Props>| {
+        let mut list: Vec<DeviceBattery> = devices
+            .iter()
+            .filter_map(|(path, props)| device_from(path, props))
+            .collect();
+        list.sort_by_key(|d| d.name.to_lowercase());
         state.update(|s| {
             s.upower = Availability::Available;
             s.on_battery = daemon.bool("OnBattery");
@@ -558,14 +653,29 @@ async fn watch_upower(
                 .bool("LidIsPresent")
                 .then(|| daemon.bool("LidIsClosed"));
             s.battery = battery_from(display);
+            s.devices = list;
         })
     };
-    apply(&daemon, &display);
+    apply(&daemon, &display, &devices);
     while let Some(msg) = signals.next().await {
         let msg = msg?;
         let Some((iface, member, path)) = dbus::signal_parts(&msg) else {
             continue;
         };
+        if iface == UPOWER && (member == "DeviceAdded" || member == "DeviceRemoved") {
+            let Ok(device) = msg.body().deserialize::<OwnedObjectPath>() else {
+                continue;
+            };
+            devices.remove(device.as_str());
+            if member == "DeviceAdded" {
+                let read = dbus::get_all(&conn, UPOWER, device.as_str(), UPOWER_DEVICE).await;
+                if let Ok(props) = read {
+                    devices.insert(device.as_str().to_owned(), props);
+                }
+            }
+            apply(&daemon, &display, &devices);
+            continue;
+        }
         if iface != dbus::PROPS_IFACE || member != "PropertiesChanged" {
             continue;
         }
@@ -577,10 +687,12 @@ async fn watch_upower(
             daemon.merge(changed, &invalidated);
         } else if path == DISPLAY_DEVICE && target == UPOWER_DEVICE {
             display.merge(changed, &invalidated);
+        } else if let Some(props) = devices.get_mut(&path).filter(|_| target == UPOWER_DEVICE) {
+            props.merge(changed, &invalidated);
         } else {
             continue;
         }
-        apply(&daemon, &display);
+        apply(&daemon, &display, &devices);
     }
     Ok(())
 }

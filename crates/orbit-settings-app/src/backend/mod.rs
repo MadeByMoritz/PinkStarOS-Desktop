@@ -23,6 +23,8 @@ pub mod nm;
 pub mod password;
 mod pick;
 pub mod print;
+pub mod privacy;
+pub mod storage;
 pub mod thumbs;
 pub mod tone;
 
@@ -797,6 +799,22 @@ impl Backend {
     }
 
     /// Changes one thing of a screen at once.
+    /// Starts a program through the desktop, so that it outlives this one.
+    pub fn start(&self, words: Vec<String>) -> Result<(), String> {
+        if self.is_demo() {
+            return Ok(());
+        }
+        let action = Action::Spawn(words).to_string();
+        let answer = orbit_ipc::socket_path()
+            .and_then(|path| Client::connect(&path).ok())
+            .and_then(|mut c| c.request(&Request::Action { action }).ok());
+        match answer {
+            Some(a) if a.ok => Ok(()),
+            Some(a) => Err(a.error.unwrap_or_default()),
+            None => Err(tr("Der Desktop antwortet nicht.").to_owned()),
+        }
+    }
+
     pub fn output_op(&mut self, name: &str, op: OutputOp) -> Result<(), String> {
         if self.is_demo() {
             if let Some(o) = self.snap.outputs.iter_mut().find(|o| o.name == name) {
@@ -1021,6 +1039,8 @@ pub enum Job {
     Hostname(String),
     Net(nm::Order),
     Print(print::Order),
+    Privacy(privacy::Order),
+    Storage(storage::Order),
     /// A tone from one loudspeaker.
     Tone(tone::Speaker),
     /// Tell how loud the microphone is while the flag is set.
@@ -1063,6 +1083,8 @@ pub enum Done {
     Hostname(Result<String, String>),
     Net(Result<nm::Answer, String>),
     Print(Result<print::Answer, String>),
+    Privacy(Result<privacy::Privacy, String>),
+    Storage(storage::Answer),
     Tone(Result<(), String>),
     /// Loudness of the microphone from 0 to 1.
     Level(f32),
@@ -1184,6 +1206,14 @@ impl Runner {
                 emit(Done::Print(Ok(print::Answer::State(demo::printing()))));
             }
             Job::Print(order) => print::run(order, &mut |a| emit(Done::Print(a))),
+            Job::Privacy(_) if self.demo => emit(Done::Privacy(Ok(demo::privacy()))),
+            Job::Privacy(order) => emit(Done::Privacy(privacy::run(order))),
+            Job::Storage(order) if self.demo => emit(Done::Storage(demo::storage(&order))),
+            Job::Storage(order) => {
+                if let Some(later) = self.later.clone() {
+                    storage::run(order, move |a| (later.0)(Done::Storage(a)));
+                }
+            }
             Job::Tone(speaker) => {
                 let result = match &self.cache {
                     Some(dir) => tone::play(speaker, dir),

@@ -83,3 +83,8 @@
 "Flächen: \"classic\" (Graphit) oder \"oled\" (Schwarz)." = "Surfaces: \"classic\" (graphite) or \"oled\" (black)."
 "Super+V zeigt, was zuletzt kopiert wurde. Gemerkt wird es nur bis zum Abmelden." = "Super+V shows what was copied last. It is remembered only until logout."
 "Leiste ausblenden, solange der Zeiger nicht an ihrem Rand ist." = "Hide the bar while the pointer is not at its edge."
+"\"off\" (direkt), \"manual\" (server und socks) oder \"script\"." = "\"off\" (direct), \"manual\" (server and socks) or \"script\"."
+"Server für HTTP und HTTPS, name:port." = "Server for HTTP and HTTPS, name:port."
+"SOCKS-Server, name:port." = "SOCKS server, name:port."
+"Adresse des Skripts (PAC); leer fragt das Netzwerk danach." = "Address of the script (PAC); empty asks the network for it."
+"Namen und Netze, die ohne Proxy erreicht werden." = "Names and networks reached without the proxy."

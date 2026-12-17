@@ -22,6 +22,8 @@ pub enum Category {
     DateTime,
     Power,
     Notifications,
+    Privacy,
+    Storage,
     Printers,
     DefaultApps,
     Startup,
@@ -29,7 +31,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 17] = [
+    pub const ALL: [Category; 19] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -43,6 +45,8 @@ impl Category {
         Category::DateTime,
         Category::Power,
         Category::Notifications,
+        Category::Privacy,
+        Category::Storage,
         Category::Printers,
         Category::DefaultApps,
         Category::Startup,
@@ -69,6 +73,8 @@ impl Category {
             Category::DateTime => tr("Datum, Zeit und Sprache"),
             Category::Power => tr("Energie"),
             Category::Notifications => tr("Benachrichtigungen"),
+            Category::Privacy => tr("Datenschutz"),
+            Category::Storage => tr("Speicher"),
             Category::Printers => tr("Drucker"),
             Category::DefaultApps => tr("Standardprogramme"),
             Category::Startup => tr("Autostart"),
@@ -92,6 +98,8 @@ impl Category {
             Category::DateTime => tr("Uhrzeit, Zeitzone, Sprache und Formate."),
             Category::Power => tr("Akku, Energieprofil, Sperren und Bildschirm."),
             Category::Notifications => tr("Nicht stören, Anzeigedauer und Programme."),
+            Category::Privacy => tr("Verlauf und was Programme dürfen."),
+            Category::Storage => tr("Platz auf den Laufwerken und was ihn belegt."),
             Category::Printers => tr("Drucker einrichten, Aufträge ansehen und abbrechen."),
             Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
             Category::Startup => tr("Programme, die beim Anmelden starten."),
@@ -114,6 +122,8 @@ impl Category {
             Category::DateTime => "preferences-system-time",
             Category::Power => "preferences-system-power",
             Category::Notifications => "preferences-system-notifications",
+            Category::Privacy => "security-high",
+            Category::Storage => "drive-harddisk",
             Category::Printers => "printer",
             Category::DefaultApps => "preferences-desktop-default-applications",
             Category::Startup => "media-playback-start",
@@ -137,6 +147,8 @@ impl Category {
             Category::DateTime => "zeit",
             Category::Power => "energie",
             Category::Notifications => "benachrichtigungen",
+            Category::Privacy => "datenschutz",
+            Category::Storage => "speicher",
             Category::Printers => "drucker",
             Category::DefaultApps => "standardprogramme",
             Category::Startup => "autostart",
@@ -160,6 +172,8 @@ impl Category {
             Category::DateTime => "datetime",
             Category::Power => "power",
             Category::Notifications => "notifications",
+            Category::Privacy => "privacy",
+            Category::Storage => "storage",
             Category::Printers => "printers",
             Category::DefaultApps => "default-apps",
             Category::Startup => "startup",
@@ -192,6 +206,8 @@ impl Category {
             Category::DateTime => tr("uhr zeitzone ntp datum sprache region format"),
             Category::Power => tr("akku batterie energiesparen bildschirmschoner"),
             Category::Notifications => tr("meldungen nicht stören"),
+            Category::Privacy => tr("berechtigungen kamera mikrofon verlauf privat"),
+            Category::Storage => tr("festplatte speicherplatz aufräumen papierkorb voll"),
             Category::Printers => tr("drucken papier tinte toner warteschlange"),
             Category::DefaultApps => tr("browser mail standard öffnen mit standardanwendungen"),
             Category::Startup => tr("starten anmelden hochfahren login"),
@@ -300,6 +316,7 @@ pub const SETTINGS: &[Setting] = settings![
     "net.own_dns", Network, mark("Eigene DNS-Server"), mark("nameserver nur diese verbindung");
     "net.behaviour", Network, mark("Verhalten"), mark("getaktet automatisch verbinden daten sparen");
     "net.dns", Network, mark("DNS-Server"), mark("nameserver dns over tls moritzlabs");
+    "net.proxy", Network, mark("Proxy"), mark("server schule firma pac socks http");
     "net.vpn", Network, mark("VPN"), mark("tunnel wireguard");
     "net.vpn_import", Network, mark("VPN hinzufügen"), mark("wireguard openvpn importieren datei");
     "net.details", Network, mark("Verbindungsdetails"), mark("ip adresse gateway dns");
@@ -361,6 +378,14 @@ pub const SETTINGS: &[Setting] = settings![
     "power.lid", Power, mark("Beim Zuklappen"), mark("deckel laptop");
     "power.lid_mains", Power, mark("Zuklappen am Netzteil"), mark("deckel laptop");
     "power.power_key", Power, mark("Ein/Aus-Taste"), mark("netzschalter power");
+    "power.devices", Power, mark("Geräte"), mark("maus tastatur kopfhörer headset akku batterie");
+    "privacy.clipboard", Privacy, mark("Zwischenablage"), mark("kopieren verlauf super v einfügen");
+    "privacy.recent", Privacy, mark("Zuletzt geöffnet"), mark("dateien verlauf liste leeren");
+    "privacy.apps", Privacy, mark("Berechtigungen"), mark("kamera mikrofon standort erlauben verbieten");
+    "storage.drives", Storage, mark("Laufwerke"), mark("festplatte ssd frei belegt platz");
+    "storage.home", Storage, mark("Belegt von"), mark("ordner größe downloads bilder");
+    "storage.trash", Storage, mark("Papierkorb"), mark("leeren löschen aufräumen");
+    "storage.previews", Storage, mark("Vorschaubilder"), mark("thumbnails cache aufräumen");
     "notify.dnd", Notifications, mark("Nicht stören"), mark("stumm ruhe");
     "notify.timeout", Notifications, mark("Anzeigedauer"), mark("sekunden dauer");
     "notify.quiet", Notifications, mark("Ruhezeit"), mark("nacht stumm nicht stören zeitplan uhrzeit");

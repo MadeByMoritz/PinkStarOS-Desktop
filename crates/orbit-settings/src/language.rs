@@ -43,11 +43,12 @@ pub fn variable(setting: Language) -> &'static str {
     }
 }
 
-/// The environment of this process with the language of the settings, for
-/// reading the names of programs and for starting them.
+/// The environment of this process with the language and the proxy of the
+/// settings, for reading the names of programs and for starting them.
 pub fn environment(store: &Store) -> Env {
     let mut env = Env::from_process();
-    let setting = store.load::<DesktopSettings>().value.locale.language;
-    env.set(VARIABLE, variable(setting));
+    let desktop = store.load::<DesktopSettings>().value;
+    env.set(VARIABLE, variable(desktop.locale.language));
+    desktop.proxy.apply(&mut env);
     env
 }

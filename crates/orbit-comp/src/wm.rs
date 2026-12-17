@@ -1316,6 +1316,12 @@ impl Comp {
             return Err("empty command".into());
         };
         let mut command = Command::new(program);
+        if !self.greeter {
+            let proxy = &self.settings.desktop.proxy;
+            if proxy.concerns(&orbit_xdg::Env::from_process()) {
+                command.envs(proxy.variables());
+            }
+        }
         command
             .args(rest)
             .env("WAYLAND_DISPLAY", &self.socket_name)

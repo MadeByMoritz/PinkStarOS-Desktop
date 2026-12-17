@@ -4,6 +4,7 @@
 pub mod autologin;
 pub mod config;
 pub mod daemon;
+pub mod look;
 pub mod machine;
 pub mod sessions;
 pub mod system;

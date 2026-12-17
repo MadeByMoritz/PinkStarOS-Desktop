@@ -294,6 +294,7 @@ mod tests {
                     "night".into(),
                     "notifications".into(),
                     "panel".into(),
+                    "proxy".into(),
                     "sounds".into()
                 ],
             }]
@@ -316,7 +317,7 @@ mod tests {
         // Removing a file means defaults for all its sections.
         std::fs::remove_file(store.path::<DesktopSettings>()).unwrap();
         let changes = wait(&mut watcher, Duration::from_secs(3));
-        assert_eq!(changes[0].sections.len(), 11);
+        assert_eq!(changes[0].sections.len(), 12);
     }
 
     #[test]

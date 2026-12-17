@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+set -e
+
+# The look of the last desktop, written by orbit-greeterd.
+if [ "$1" = purge ]; then
+	rm -rf /var/lib/orbit-greeterd
+fi
+
+#DEBHELPER#
+
+exit 0

@@ -12,7 +12,9 @@ use orbit_system::network::{
     AccessPoint, ActiveConnection, ActiveState, Device, DeviceKind, DeviceState, IpConfig,
     NetworkState, SavedConnection, Security,
 };
-use orbit_system::power::{Battery, BatteryState, PowerProfile, PowerState};
+use orbit_system::power::{
+    Battery, BatteryState, DeviceBattery, DeviceKind as Gear, PowerProfile, PowerState,
+};
 use orbit_system::time::TimeState;
 use orbit_system::Availability;
 
@@ -300,6 +302,14 @@ pub fn snapshot() -> Snapshot {
                 icon_name: "battery-level-60".into(),
                 ..Battery::default()
             }),
+            devices: vec![DeviceBattery {
+                id: "/mouse".into(),
+                name: "Funkmaus".into(),
+                kind: Gear::Mouse,
+                percentage: 70.0,
+                state: BatteryState::Discharging,
+                ..DeviceBattery::default()
+            }],
             on_battery: true,
             profiles: Availability::Available,
             active_profile: Some(PowerProfile::Balanced),
@@ -432,6 +442,55 @@ pub fn printing() -> Printing {
 }
 
 /// Programs that start with the demo session.
+pub fn privacy() -> super::privacy::Privacy {
+    use super::privacy::{Access, Permission, Privacy};
+    let permission = |app: &str, access, allowed| Permission {
+        app: app.to_owned(),
+        access,
+        allowed,
+    };
+    Privacy {
+        permissions: vec![
+            permission("org.example.Meet", Access::Camera, true),
+            permission("org.example.Meet", Access::Microphone, true),
+            permission("org.example.Weather", Access::Location, false),
+        ],
+        remember: Some(true),
+    }
+}
+
+pub fn storage(order: &super::storage::Order) -> super::storage::Answer {
+    use super::storage::{Answer, Drive, Order, Part, Share};
+    const GIB: u64 = 1 << 30;
+    match order {
+        Order::Drives => Answer::Drives(vec![Drive {
+            path: "/".into(),
+            total: 475 * GIB,
+            free: 291 * GIB,
+        }]),
+        Order::Home(_) => {
+            let share = |part, mib: u64| Share {
+                part,
+                path: None,
+                bytes: mib << 20,
+            };
+            Answer::Home(vec![
+                share(Part::Videos, 41_300),
+                share(Part::Pictures, 18_200),
+                share(Part::Programs, 9_700),
+                share(Part::Download, 6_400),
+                share(Part::Music, 3_900),
+                share(Part::Cache, 2_100),
+                share(Part::Documents, 830),
+                share(Part::Trash, 410),
+                share(Part::Other, 120),
+                share(Part::Desktop, 4),
+            ])
+        }
+        Order::EmptyTrash | Order::ClearPreviews => Answer::Cleared(Ok(())),
+    }
+}
+
 pub fn startup() -> Vec<Startup> {
     let entry = |file: &str, name: &str, icon: &str, command: &str, enabled, own| Startup {
         file: file.into(),

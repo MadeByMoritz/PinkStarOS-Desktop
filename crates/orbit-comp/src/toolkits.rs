@@ -7,7 +7,8 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use orbit_settings::{DesktopSettings, ThemeChoice};
+use orbit_settings::proxy::address;
+use orbit_settings::{DesktopSettings, Proxy, ProxyMode, ThemeChoice};
 use orbit_xdg::BaseDirs;
 use tracing::{debug, warn};
 
@@ -49,6 +50,56 @@ impl Look {
             (INTERFACE, "cursor-size", self.cursor_size.to_string()),
             (A11Y, "high-contrast", self.contrast.to_string()),
         ]
+    }
+}
+
+/// The GSettings of a proxy: schema, key and value.
+fn proxy_values(proxy: &Proxy) -> Vec<(String, &'static str, String)> {
+    let schema = |part: &str| format!("org.gnome.system.proxy{part}");
+    let quoted = |text: &str| format!("'{}'", text.replace(['\'', '\\'], ""));
+    let mut list = Vec::new();
+    for (part, server) in [
+        (".http", &proxy.server),
+        (".https", &proxy.server),
+        (".socks", &proxy.socks),
+    ] {
+        let (host, port) = address(server).unwrap_or_default();
+        list.push((schema(part), "host", quoted(host)));
+        list.push((schema(part), "port", port.to_string()));
+    }
+    let except: Vec<String> = proxy.except.iter().map(|e| quoted(e)).collect();
+    let except = if except.is_empty() {
+        "@as []".to_owned()
+    } else {
+        format!("[{}]", except.join(", "))
+    };
+    list.push((schema(""), "ignore-hosts", except));
+    list.push((schema(""), "autoconfig-url", quoted(&proxy.script)));
+    let mode = match proxy.mode {
+        ProxyMode::Off => "'none'",
+        ProxyMode::Manual => "'manual'",
+        ProxyMode::Script => "'auto'",
+    };
+    // Last, so that nothing uses a half changed proxy.
+    list.push((schema(""), "mode", mode.to_owned()));
+    list
+}
+
+/// Tells the other programs about the proxy.
+pub fn tell_proxy(proxy: Proxy) {
+    run(move || {
+        for (schema, key, value) in proxy_values(&proxy) {
+            set(&schema, key, &value);
+        }
+    });
+}
+
+fn run(work: impl FnOnce() + Send + 'static) {
+    let spawned = std::thread::Builder::new()
+        .name("toolkits".into())
+        .spawn(work);
+    if let Err(e) = spawned {
+        warn!("other programs were not told: {e}");
     }
 }
 
@@ -138,12 +189,7 @@ fn apply(look: &Look) {
 
 /// Tells the other programs; on a thread, because GSettings is slow.
 pub fn tell(look: Look) {
-    let spawned = std::thread::Builder::new()
-        .name("toolkits".into())
-        .spawn(move || apply(&look));
-    if let Err(e) = spawned {
-        warn!("other programs keep their look: {e}");
-    }
+    run(move || apply(&look));
 }
 
 #[cfg(test)]
@@ -178,6 +224,33 @@ mod tests {
         assert_eq!(kvantum(None, ThemeChoice::Classic), None);
         let own = "[General]\ntheme=KvArc\n";
         assert_eq!(kvantum(Some(own), ThemeChoice::Oled), None);
+    }
+
+    #[test]
+    fn a_proxy_becomes_gsettings() {
+        let proxy = Proxy {
+            mode: ProxyMode::Manual,
+            server: "proxy.schule.de:3128".into(),
+            ..Proxy::default()
+        };
+        let list = proxy_values(&proxy);
+        let has = |schema: &str, key: &str, value: &str| {
+            list.iter()
+                .any(|(s, k, v)| (s.as_str(), *k, v.as_str()) == (schema, key, value))
+        };
+        assert!(has(
+            "org.gnome.system.proxy.https",
+            "host",
+            "'proxy.schule.de'"
+        ));
+        assert!(has("org.gnome.system.proxy.http", "port", "3128"));
+        assert!(has("org.gnome.system.proxy.socks", "host", "''"));
+        assert!(has(
+            "org.gnome.system.proxy",
+            "ignore-hosts",
+            "['localhost', '127.0.0.0/8', '::1']"
+        ));
+        assert_eq!(list.last().map(|l| l.2.as_str()), Some("'manual'"));
     }
 
     #[test]

@@ -213,6 +213,8 @@ pub struct Comp {
     pub colours: crate::colour::protocol::Colours,
     pub colours_of: HashMap<String, crate::colour::screen::Screen>,
     pub told_look: Option<crate::toolkits::Look>,
+    /// The proxy other programs were told.
+    pub told_proxy: orbit_settings::Proxy,
     pub toplevel_handles:
         HashMap<WinId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub idle: crate::idle::Idle,
@@ -465,6 +467,7 @@ impl Comp {
             colours: crate::colour::protocol::Colours::default(),
             colours_of: HashMap::new(),
             told_look: None,
+            told_proxy: Default::default(),
             toplevel_handles: HashMap::new(),
             idle: crate::idle::Idle::new(idle_minute),
             logind: None,

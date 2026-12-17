@@ -13,6 +13,7 @@ use orbit_system::network::{
 
 use super::dns::DnsForm;
 use super::net_more::MoreForm;
+use super::proxy::ProxyForm;
 use super::wifi_login::LoginForm;
 use super::{
     ellipsize, list_current, list_height, select_row, set_disabled, set_hidden, set_on, set_rows,
@@ -245,6 +246,7 @@ pub struct Network {
     asking: Option<WifiNetwork>,
     login: LoginForm,
     dns: DnsForm,
+    proxy: ProxyForm,
     more: MoreForm,
     /// Looked for networks since the page was opened.
     scanned: bool,
@@ -476,6 +478,7 @@ impl Page for Network {
         let n = n.clone();
         self.more.build_edit(b, page, cx, &n);
         self.dns.build(b, page, cx);
+        self.proxy.build(b, page, cx);
 
         let s = b.section(page, tr("VPN"));
         if self.shape.vpns.is_empty() {
@@ -526,6 +529,7 @@ impl Page for Network {
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         if self.login.action(app, cx, a)
             || self.dns.action(app, cx, a)
+            || self.proxy.action(app, cx, a)
             || self.more.action(app, cx, a)
         {
             return true;

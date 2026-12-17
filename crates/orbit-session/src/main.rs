@@ -228,16 +228,21 @@ fn run() -> Result<ExitCode, String> {
             session.env.insert(name.to_owned(), EDITOR.to_owned());
         }
     }
-    let setting = Store::from_base(&base)
-        .load::<DesktopSettings>()
-        .value
-        .locale
-        .language;
-    let wanted = language::variable(setting);
+    let desktop = Store::from_base(&base).load::<DesktopSettings>().value;
+    let wanted = language::variable(desktop.locale.language);
     if !wanted.is_empty() {
         session
             .env
             .insert(language::VARIABLE.to_owned(), wanted.to_owned());
+    }
+    // The manager may still have a proxy of the session before.
+    let before = manager_env.iter().filter_map(|line| line.split_once('='));
+    let own = current.iter().map(|(k, v)| (k.as_str(), v.as_str()));
+    let all = Env::from_pairs(before.chain(own));
+    if desktop.proxy.concerns(&all) {
+        for (name, value) in desktop.proxy.variables() {
+            session.env.insert(name.to_owned(), value);
+        }
     }
     match files::install_gtk4_css(&base) {
         Ok(Some(path)) => info!(path = %path.display(), "GTK 4 style sheet installed"),

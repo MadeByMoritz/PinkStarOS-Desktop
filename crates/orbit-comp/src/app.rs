@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Command line, logging and the main loop.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -167,6 +167,29 @@ pub fn main() -> ExitCode {
     }
 }
 
+/// Settings of the desktop used last, prepared by `orbit-greeterd` for the
+/// login screen.
+const LAST_LOOK: &str = "/var/lib/orbit-greeterd";
+
+/// Makes the look of that desktop the one of the login screen. Its other
+/// programs read it from the settings as well.
+fn take_look(from: &Path, store: &orbit_settings::Store) {
+    use orbit_settings::DesktopSettings;
+    if !from.join("desktop.toml").is_file() {
+        return;
+    }
+    let last = orbit_settings::Store::new(from)
+        .load::<DesktopSettings>()
+        .value;
+    let taken = store.update::<DesktopSettings>(|d| {
+        d.appearance = last.appearance;
+        d.accessibility = last.accessibility;
+    });
+    if let Err(e) = taken {
+        warn!("the login screen keeps its look: {e}");
+    }
+}
+
 fn run(mut args: Args, start: Instant) -> Result<(), String> {
     // Older greeter.toml files used --spawn before a dedicated mode existed.
     if std::env::var_os("ORBIT_GREETER_SOCKET").is_some()
@@ -192,13 +215,23 @@ fn run(mut args: Args, start: Instant) -> Result<(), String> {
             Err(e) => warn!("config: {e}"),
         }
     }
+    if args.greeter {
+        take_look(Path::new(LAST_LOOK), &store);
+    }
     let settings = settings::Settings::load(store);
-    let (cfg, warnings) = match &config_path {
+    let (mut cfg, warnings) = match &config_path {
         Some(p) => config::load(p, own_file),
         None => (config::Config::default(), Vec::new()),
     };
     for w in &warnings {
         warn!("config: {w}");
+    }
+    if args.greeter {
+        let screens = Path::new(LAST_LOOK).join("compositor.toml");
+        if let Ok(text) = std::fs::read_to_string(screens) {
+            let outputs = config::parse(&text).0.outputs;
+            outputs.into_iter().for_each(|o| cfg.set_output(o));
+        }
     }
 
     let mut event_loop: EventLoop<'static, Comp> =
@@ -303,4 +336,28 @@ fn run(mut args: Args, start: Instant) -> Result<(), String> {
         .map_err(|e| format!("event loop failed: {e}"))?;
     info!("compositor stopped");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orbit_settings::{DesktopSettings, Store, ThemeChoice};
+
+    #[test]
+    fn the_login_screen_takes_the_last_look() {
+        let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let (from, own) = (dir.path().join("last"), Store::new(dir.path().join("own")));
+        take_look(&from, &own);
+        assert!(!own.path::<DesktopSettings>().exists());
+        let last = Store::new(&from);
+        let saved = last.update::<DesktopSettings>(|d| {
+            d.appearance.theme = ThemeChoice::Oled;
+            d.accessibility.zoom = 2.0;
+        });
+        assert!(saved.is_ok());
+        take_look(&from, &own);
+        let now = own.load::<DesktopSettings>().value;
+        assert_eq!(now.appearance.theme, ThemeChoice::Oled);
+        assert_eq!(now.accessibility.zoom, 2.0);
+    }
 }

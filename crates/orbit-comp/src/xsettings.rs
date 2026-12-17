@@ -315,6 +315,12 @@ impl Comp {
             self.told_look = Some(look.clone());
             crate::toolkits::tell(look);
         }
+        // Without a proxy here the settings of others stay as they are.
+        let proxy = &self.settings.desktop.proxy;
+        if self.told_proxy != *proxy {
+            self.told_proxy = proxy.clone();
+            crate::toolkits::tell_proxy(proxy.clone());
+        }
     }
 
     pub fn xsettings_values(&self) -> Vec<(String, Value)> {

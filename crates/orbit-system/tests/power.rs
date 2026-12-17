@@ -7,15 +7,52 @@ use std::collections::HashMap;
 
 use common::*;
 use orbit_system::{
-    power::{BatteryState, CanDo, PowerEvent, PowerProfile},
+    power::{BatteryState, CanDo, DeviceKind, PowerEvent, PowerProfile},
     Availability, Event, System,
 };
 use zbus::{interface, object_server::SignalEmitter, OwnedObjectPath, OwnedVariant, Variant};
 
 struct UPower;
 
+const MOUSE: &str = "/org/freedesktop/UPower/devices/mouse_1";
+
+struct Mouse;
+
+#[interface(name = "org.freedesktop.UPower.Device")]
+impl Mouse {
+    #[zbus(property, name = "Type")]
+    fn kind(&self) -> u32 {
+        5
+    }
+    #[zbus(property)]
+    fn is_present(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn power_supply(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn model(&self) -> String {
+        "Test Mouse".into()
+    }
+    #[zbus(property)]
+    fn percentage(&self) -> f64 {
+        70.0
+    }
+}
+
 #[interface(name = "org.freedesktop.UPower")]
 impl UPower {
+    fn enumerate_devices(&self) -> Vec<OwnedObjectPath> {
+        vec![OwnedObjectPath::try_from(MOUSE).unwrap_or_else(|e| panic!("{e}"))]
+    }
+    #[zbus(signal)]
+    async fn device_removed(e: &SignalEmitter<'_>, path: OwnedObjectPath) -> zbus::Result<()>;
+    async fn test_remove(&self, #[zbus(signal_emitter)] e: SignalEmitter<'_>) {
+        let path = OwnedObjectPath::try_from(MOUSE).unwrap_or_else(|e| panic!("{e}"));
+        let _ = Self::device_removed(&e, path).await;
+    }
     #[zbus(property)]
     fn on_battery(&self) -> bool {
         true
@@ -200,6 +237,7 @@ fn start_mocks(address: &str, calls: &Calls) -> Mock {
         let conn = connect(&address).await;
         let server = conn.object_server();
         server.at("/org/freedesktop/UPower", UPower).await.ok();
+        server.at(MOUSE, Mouse).await.ok();
         server
             .at(
                 "/org/freedesktop/UPower/devices/DisplayDevice",
@@ -284,6 +322,20 @@ fn power_follows_services() {
     wait_until(&rx, "battery update", || {
         power.state().battery.is_some_and(|b| b.percentage == 20.0)
     });
+    let devices = power.state().devices;
+    assert_eq!(devices.len(), 1);
+    assert_eq!(devices[0].name, "Test Mouse");
+    assert_eq!(devices[0].kind, DeviceKind::Mouse);
+    assert_eq!(devices[0].percentage, 70.0);
+    drive(
+        &bus.address,
+        "org.freedesktop.UPower",
+        "/org/freedesktop/UPower",
+        "org.freedesktop.UPower",
+        "TestRemove",
+        &(),
+    );
+    wait_until(&rx, "device gone", || power.state().devices.is_empty());
 
     drive(
         &bus.address,

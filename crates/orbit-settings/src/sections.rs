@@ -24,6 +24,7 @@ use crate::color::Rgb;
 use crate::document::{take_section, Schema};
 use crate::night::{Night, NIGHT_DOCS};
 use crate::notify::{Notifications, Sounds, NOTIFICATIONS_DOCS, SOUNDS_DOCS};
+use crate::proxy::{Proxy, PROXY_DOCS};
 use crate::touchpad::{Gestures, Touchpad, GESTURES_DOCS, TOUCHPAD_DOCS};
 
 /// A settings file with typed sections.
@@ -737,6 +738,7 @@ pub struct DesktopSettings {
     pub accessibility: Access,
     pub sounds: Sounds,
     pub clipboard: Clipboard,
+    pub proxy: Proxy,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -777,6 +779,7 @@ impl SettingsFile for DesktopSettings {
             accessibility: take_section(doc, "accessibility", notes),
             sounds: take_section(doc, "sounds", notes),
             clipboard: take_section(doc, "clipboard", notes),
+            proxy: take_section(doc, "proxy", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
@@ -786,6 +789,7 @@ impl SettingsFile for DesktopSettings {
         s.night.validate(notes);
         s.accessibility.validate(notes);
         s.sounds.validate(notes);
+        s.proxy.validate(notes);
         warn_unknown(doc, notes);
         s
     }
@@ -816,6 +820,7 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "accessibility", &self.accessibility, ACCESS_DOCS)?;
         write_section(&mut out, "sounds", &self.sounds, SOUNDS_DOCS)?;
         write_section(&mut out, "clipboard", &self.clipboard, CLIPBOARD_DOCS)?;
+        write_section(&mut out, "proxy", &self.proxy, PROXY_DOCS)?;
         Ok(out)
     }
 }

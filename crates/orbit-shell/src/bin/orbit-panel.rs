@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use orbit_kit::wayland::{self, Margins, Repeat, Runtime, SourceId, Window};
-use orbit_settings::{language, Store};
+use orbit_settings::{language, DesktopSettings, Proxy, Store};
 use orbit_shell::hiding::Hiding;
 use orbit_shell::live::{self, BridgeWriter, IpcMessage, LiveBackend};
 use orbit_shell::model::start::StartModel;
@@ -274,12 +274,16 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
     match store.watch() {
         Ok(watcher) => {
             let s = Rc::clone(&st);
+            let mut proxy = store.load::<DesktopSettings>().value.proxy;
             rt.add_fd(watcher, move |rt, w| {
                 if !w.dispatch().is_empty() {
                     let settings = panel_settings(&store);
                     with(rt, &s, |p, h| p.set_settings(h, settings));
                     hide_or_show(rt, &s);
-                    follow_language(rt, &s, &store);
+                    let now = store.load::<DesktopSettings>().value.proxy;
+                    let new_proxy = (now != proxy).then(|| now.clone());
+                    proxy = now;
+                    follow_environment(rt, &s, &store, new_proxy);
                 }
             })?;
         }
@@ -288,28 +292,29 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
     Ok(())
 }
 
-/// Change the language with the settings: the panel, the names of the
+/// Change language and proxy with the settings: the panel, the names of the
 /// programs, and what programs started from now on are told.
-fn follow_language(rt: &mut Runtime, st: &Shared, store: &Store) {
-    if !language::apply(store) {
+fn follow_environment(rt: &mut Runtime, st: &Shared, store: &Store, proxy: Option<Proxy>) {
+    if !language::apply(store) && proxy.is_none() {
         return;
     }
     let env = language::environment(store);
-    let wanted = env
-        .get_str(language::VARIABLE)
-        .unwrap_or_default()
-        .to_owned();
+    let wanted = env.get_str(language::VARIABLE).unwrap_or_default();
+    let mut told = vec![(language::VARIABLE.to_owned(), wanted.to_owned())];
+    for (name, value) in proxy.iter().flat_map(Proxy::variables) {
+        told.push((name.to_owned(), value));
+    }
     // Services started over D-Bus take it from there. The bus may take its
     // time, the panel has none.
-    let told = std::thread::Builder::new()
-        .name("orbit-language".into())
+    let sent = std::thread::Builder::new()
+        .name("orbit-environment".into())
         .spawn(move || {
             if let Some(bus) = orbit_session::bus::Bus::connect() {
-                bus.export(&[(language::VARIABLE.to_owned(), wanted)]);
+                bus.export(&told);
             }
         });
-    if let Err(e) = told {
-        tracing::warn!(error = %e, "services keep their language");
+    if let Err(e) = sent {
+        tracing::warn!(error = %e, "services keep their environment");
     }
     let (visible, all) = {
         let mut state = st.borrow_mut();
