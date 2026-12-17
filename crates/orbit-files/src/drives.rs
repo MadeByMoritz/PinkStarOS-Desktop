@@ -16,6 +16,8 @@ use zbus::export::futures_core::Stream;
 use zbus::fdo::ManagedObjects;
 use zbus::{Connection, DBusError, MatchRule, MessageStream, OwnedVariant, Variant};
 
+use crate::phones;
+
 const SERVICE: &str = "org.freedesktop.UDisks2";
 const ROOT: &str = "/org/freedesktop/UDisks2";
 const IFACE_BLOCK: &str = "org.freedesktop.UDisks2.Block";
@@ -424,9 +426,11 @@ impl Drives {
         )
     }
 
-    /// All file systems, removable ones first.
+    /// All file systems, phones and removable ones first.
     pub fn volumes(&self) -> Result<Vec<Volume>, DrivesError> {
-        Ok(volumes_from(&self.managed_objects()?))
+        let mut all = phones::list();
+        all.extend(volumes_from(&self.managed_objects()?));
+        Ok(all)
     }
 
     /// Mounts a volume (polkit may ask for a password) and returns the
@@ -462,6 +466,9 @@ impl Drives {
 
     /// Unmounts a volume.
     pub fn unmount(&self, volume: &Volume) -> Result<(), DrivesError> {
+        if phones::is_phone(volume) {
+            return phones::eject(volume);
+        }
         let opts: Options = HashMap::new();
         self.call::<_, ()>(&volume.object_path, IFACE_FS, "Unmount", &(opts,))
     }
@@ -470,6 +477,9 @@ impl Drives {
     /// medium or powers the drive off, whichever the drive supports. After
     /// this the device can be unplugged safely.
     pub fn eject(&self, volume: &Volume) -> Result<(), DrivesError> {
+        if phones::is_phone(volume) {
+            return phones::eject(volume);
+        }
         let Some(drive) = volume.drive.clone() else {
             return Err(DrivesError::Failed("volume has no drive".into()));
         };
@@ -508,6 +518,25 @@ impl Drives {
         let mut stream = zbus::block_on(MessageStream::for_match_rule(rule, &self.conn, None))
             .map_err(map_err)?;
         let (tx, rx) = mpsc::channel();
+        let phones = tx.clone();
+        std::thread::Builder::new()
+            .name("orbit-phones".into())
+            .spawn(move || {
+                let Ok(table) = std::fs::File::open("/proc/self/mounts") else {
+                    return;
+                };
+                let mut known = phones::list();
+                while phones::wait(&table).is_ok() {
+                    let now = phones::list();
+                    if now != known {
+                        known = now;
+                        if phones.send(DriveEvent::Changed("phones".into())).is_err() {
+                            return;
+                        }
+                    }
+                }
+            })
+            .map_err(|e| DrivesError::Failed(e.to_string()))?;
         std::thread::Builder::new()
             .name("orbit-udisks".into())
             .spawn(move || loop {

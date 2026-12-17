@@ -22,6 +22,7 @@ pub mod info;
 pub mod jobs;
 pub mod listing;
 mod md5;
+pub mod phones;
 pub mod places;
 pub mod props;
 pub mod search;

@@ -11,7 +11,7 @@ publish.workspace = true
 
 [dependencies]
 orbit-xdg = { path = "../orbit-xdg" }
-rustix = { workspace = true, features = ["fs", "process"] }
+rustix = { workspace = true, features = ["event", "fs", "process"] }
 libc = "=0.2.191"
 zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "proxy"] }
 image = { workspace = true, features = ["gif", "webp", "bmp"] }

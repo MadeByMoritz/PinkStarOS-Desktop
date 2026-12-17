@@ -5,11 +5,12 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
 use orbit_automount::links::link_to;
 use orbit_automount::notify::{Note, Notifier};
+use orbit_automount::phones::{self, PhoneEvent, Phones};
 use orbit_automount::plug::Plugged;
 use orbit_files::drives::{format_size, is_read_only, Drives, DrivesError, Volume};
 use orbit_i18n::tr;
@@ -25,6 +26,7 @@ const LINK_WAIT: Duration = Duration::from_millis(600);
 enum Message {
     Drives,
     Action(u32, String),
+    Phone(PhoneEvent),
 }
 
 struct Automount {
@@ -36,6 +38,8 @@ struct Automount {
     plugged: Plugged,
     /// What the notifications on screen are about.
     notes: HashMap<u32, (Volume, PathBuf)>,
+    phones: Phones,
+    tell: Sender<Message>,
 }
 
 impl Automount {
@@ -116,6 +120,40 @@ impl Automount {
             ],
         });
         self.notes.insert(id, (v, at));
+    }
+
+    fn phone(&mut self, event: PhoneEvent) {
+        match event {
+            PhoneEvent::Look => {
+                let wanted = self.store.load::<DesktopSettings>().value.drives.automount;
+                if wanted {
+                    let tell = self.tell.clone();
+                    self.phones.look(move |e| {
+                        let _ = tell.send(Message::Phone(e));
+                    });
+                }
+            }
+            PhoneEvent::Ready(folder) => {
+                language::apply(&self.store);
+                let Some(v) = orbit_files::phones::list()
+                    .into_iter()
+                    .find(|v| v.mount_points.contains(&folder))
+                else {
+                    return;
+                };
+                let id = self.show(&Note {
+                    icon: "phone",
+                    title: &tr!("„{name}“ ist verbunden", name = v.name),
+                    body: tr("Sind keine Dateien zu sehen: das Handy entsperren und dort bei USB „Dateien übertragen“ wählen."),
+                    actions: &[
+                        ("default", tr("Öffnen")),
+                        ("open", tr("Öffnen")),
+                        ("eject", tr("Auswerfen")),
+                    ],
+                });
+                self.notes.insert(id, (v, folder));
+            }
+        }
     }
 
     fn action(&mut self, id: u32, key: &str) {
@@ -209,6 +247,14 @@ fn run() -> Result<(), String> {
         })
         .inspect_err(|e| tracing::warn!(error = %e, "no notifications"))
         .ok();
+    let usb = tx.clone();
+    let look = move || usb.send(Message::Phone(PhoneEvent::Look)).is_ok();
+    // Phones that are there already.
+    look();
+    if let Err(e) = phones::watch(look) {
+        tracing::warn!("phones are found at login only: {e}");
+    }
+    let tell = tx.clone();
     let events = drives.watch().map_err(|e| e.to_string())?;
     std::thread::Builder::new()
         .name("automount-drives".into())
@@ -225,6 +271,8 @@ fn run() -> Result<(), String> {
         base,
         plugged: Plugged::default(),
         notes: HashMap::new(),
+        phones: Phones::default(),
+        tell,
     };
     me.look().map_err(|e| e.to_string())?;
     follow(&mut me, &rx)
@@ -241,6 +289,7 @@ fn follow(me: &mut Automount, rx: &Receiver<Message>) -> Result<(), String> {
         match message {
             Ok(Message::Drives) => changed = true,
             Ok(Message::Action(id, key)) => me.action(id, &key),
+            Ok(Message::Phone(event)) => me.phone(event),
             Err(RecvTimeoutError::Timeout) => {
                 changed = false;
                 me.look().map_err(|e| e.to_string())?;

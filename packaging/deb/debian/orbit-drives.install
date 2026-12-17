@@ -1,3 +1,5 @@
 usr/bin/orbit-automount
+usr/bin/orbit-mtp
 usr/bin/orbit-usb-links usr/libexec/
 packaging/drives/mount_options.conf etc/udisks2/
+packaging/drives/70-orbit-phones.rules usr/lib/udev/rules.d/

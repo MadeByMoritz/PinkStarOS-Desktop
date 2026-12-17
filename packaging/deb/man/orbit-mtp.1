@@ -1,0 +1,19 @@
+.\" SPDX-License-Identifier: LicenseRef-MOL-1.0
+.TH ORBIT-MTP 1 2026-12-17 "PinkStarOS" "PinkStarOS desktop"
+.SH NAME
+orbit-mtp \- show the files of an Android phone in a folder
+.SH SYNOPSIS
+.B orbit-mtp
+.RI [ bus " " address ]
+.SH DESCRIPTION
+Connects to a phone on USB with the Media Transfer Protocol and mounts its
+storages below
+.IR $XDG_RUNTIME_DIR/orbit-phones .
+The path is written to standard output. Without arguments the first phone
+found is taken.
+.BR orbit-automount (1)
+starts the program for every phone that is plugged in.
+.PP
+The program ends when the phone is pulled out or the folder is unmounted
+with
+.BR "fusermount3 -u" .

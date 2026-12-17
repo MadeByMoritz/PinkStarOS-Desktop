@@ -12,6 +12,7 @@
 
 pub mod links;
 pub mod notify;
+pub mod phones;
 pub mod plug;
 
 /// English texts; German is the source language.

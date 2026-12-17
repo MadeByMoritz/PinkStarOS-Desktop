@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+# Phones of before Android 8 offer files under a class of their own, which
+# the rules of systemd do not know. Who sits at the machine may use them.
+ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ffff00:*", TAG+="uaccess"

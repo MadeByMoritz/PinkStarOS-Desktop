@@ -1,4 +1,4 @@
-# requires: bin:orbit-automount path:packaging/drives
+# requires: bin:orbit-automount bin:orbit-mtp path:packaging/drives
 Package: orbit-drives
 Section: utils
 Architecture: any
@@ -6,6 +6,7 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  dbus-user-session | default-dbus-session-bus,
+ fuse3,
  udisks2,
 Recommends:
  btrfs-progs,
@@ -27,6 +28,8 @@ Description: plug and play for drives in the Orbit desktop
  Mounts USB drives, disks and memory cards when they are plugged in and
  offers to open or eject them. A small service links mounted USB drives as
  /usb1, /usb2 and so on.
+ .
+ Android phones on USB show their files in a folder (MTP).
  .
  NTFS, exFAT, FAT, HFS+, ext4, Btrfs, XFS, F2FS, UDF and ISO 9660 work with
  Debian's kernel. The file system of newer Macs (APFS) needs the module from

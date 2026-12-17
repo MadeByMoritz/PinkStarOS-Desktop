@@ -10,3 +10,5 @@
 "„{name}“ lässt sich nicht auswerfen" = "“{name}” cannot be ejected"
 "Dafür fehlt die Berechtigung." = "Permission is missing."
 "Das Dateisystem {typ} wird nicht unterstützt oder ist beschädigt." = "The file system {typ} is not supported or damaged."
+"Sind keine Dateien zu sehen: das Handy entsperren und dort bei USB „Dateien übertragen“ wählen." = "If no files show up: unlock the phone and choose “File transfer” under USB there."
+"„{name}“ ist verbunden" = "“{name}” is connected"
