@@ -65,6 +65,7 @@ struct Controls {
     mode: WidgetId,
     refresh: WidgetId,
     rotation: WidgetId,
+    auto_rotate: WidgetId,
     primary: WidgetId,
     /// The line with "Anwenden"; the question takes its place.
     buttons: WidgetId,
@@ -87,6 +88,7 @@ pub struct Display {
     /// What the page shows, with unapplied changes.
     draft: Vec<Output>,
     selected: usize,
+    automatic: bool,
     controls: Option<Controls>,
     confirm: Option<Confirm>,
     pending: Option<Pending>,
@@ -291,7 +293,18 @@ impl Display {
         set_disabled(app, c.refresh, waiting || !o.enabled || rates.len() < 2);
         let turn = ROTATIONS.iter().position(|(d, _)| *d == o.rotation);
         set_choice(app, c.rotation, turn);
-        set_disabled(app, c.rotation, waiting || !o.enabled);
+        let internal = orbit_settings::internal_panel(&o.name);
+        set_on(app, c.auto_rotate, internal && self.automatic);
+        set_disabled(
+            app,
+            c.auto_rotate,
+            !internal || !o.enabled || o.mirror.is_some() || waiting || self.draft != self.saved,
+        );
+        set_disabled(
+            app,
+            c.rotation,
+            waiting || !o.enabled || (internal && self.automatic),
+        );
         set_on(app, c.primary, o.primary);
         // Somebody has to be it: another screen takes it away from this one.
         set_disabled(app, c.primary, waiting || o.primary || !o.on_desktop());
@@ -373,6 +386,7 @@ impl Page for Display {
             saved: outputs.clone(),
             draft: outputs,
             selected,
+            automatic: cx.load::<DesktopSettings>().display.auto_rotate,
             pending: self.pending.take(),
             ..Display::default()
         };
@@ -414,6 +428,9 @@ impl Page for Display {
         let row = b.row(s, "display.rotation");
         let names = ROTATIONS.map(|(_, n)| tr(n));
         let rotation = b.add(row, ComboBox::new(&names).width(WIDE));
+        let row = b.row(s, "display.auto_rotate");
+        let auto_rotate = b.add(row, Switch::new(""));
+        b.hint(row, tr("Benötigt einen Lagesensor und iio-sensor-proxy. Ausschalten hält die aktuelle Ausrichtung fest."));
         let row = b.row(s, "display.primary");
         let primary = b.add(row, Switch::new(""));
         b.hint(row, tr("Auf dem Hauptbildschirm liegt die Leiste."));
@@ -430,6 +447,7 @@ impl Page for Display {
             mode,
             refresh,
             rotation,
+            auto_rotate,
             primary,
             buttons: line,
             apply,
@@ -535,6 +553,11 @@ impl Page for Display {
                     self.show_draft(app);
                 }
             }
+            ActionKind::Toggled(on) if src == c.auto_rotate => {
+                cx.save::<DesktopSettings>(|s| s.display.auto_rotate = *on);
+                self.automatic = cx.load::<DesktopSettings>().display.auto_rotate;
+                self.show(app);
+            }
             ActionKind::Toggled(true) if src == c.primary => {
                 display::set_primary(&mut self.draft, self.selected);
                 self.show_draft(app);
@@ -568,7 +591,12 @@ impl Page for Display {
         }
     }
 
-    fn refresh(&mut self, _app: &mut App, cx: &mut Ctx<'_>) {
+    fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
+        let automatic = cx.load::<DesktopSettings>().display.auto_rotate;
+        if automatic != self.automatic {
+            self.automatic = automatic;
+            self.show(app);
+        }
         // Outputs that come and go rebuild the page, unless the user is in
         // the middle of a change.
         if self.pending.is_none()

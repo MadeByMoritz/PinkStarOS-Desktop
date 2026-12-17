@@ -31,6 +31,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Anzeigen | Auflösung, Bildwiederholrate | vorhanden | aus den Modi, die der Bildschirm meldet |
 | Anzeigen | Spiegeln, Bildschirm aus | vorhanden | je Bildschirm „Inhalt“ und „Eingeschaltet“ |
 | Anzeigen | Hauptbildschirm, Drehung | vorhanden | `primary`, `rotation` in `[[output]]` |
+| Anzeigen | Automatisch drehen | vorhanden | `[display] auto_rotate` in `desktop.toml`, ab Werk aus. Nur für interne Bildschirme mit iio-sensor-proxy. Ausschalten hält die aktuelle Ausrichtung in der Sitzung fest. |
 | Anzeigen | Nachtmodus mit Zeitplan und Stärke | vorhanden | `[night]` in `desktop.toml`, Gammakurve der Grafikkarte |
 | Anzeigen | HDR mit Helligkeit von Weiß | vorhanden | `orbit-comp/src/colour`; an keinem HDR-Bildschirm geprüft |
 | Anzeigen | Variable Bildwiederholrate | vorhanden | ohne Schalter, nur bei Vollbild |
@@ -135,5 +136,5 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 ## Reihenfolge für die Lücken
 
 1. Benutzer: Fingerabdruck an einem Gerät mit Sensor prüfen.
-2. Automatisches Drehen des Bildschirms (iio-sensor-proxy).
+2. Automatisches Drehen und Sperren an einem Gerät mit Lagesensor prüfen.
 3. Scanner, Untertitel.

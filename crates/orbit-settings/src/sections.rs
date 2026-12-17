@@ -532,6 +532,18 @@ const BLUETOOTH_DOCS: &[(&str, &str)] = &[(
     mark("Dateien über Bluetooth annehmen; bei jeder wird vorher gefragt."),
 )];
 
+/// Automatic orientation of the built-in panel.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DisplaySettings {
+    pub auto_rotate: bool,
+}
+
+const DISPLAY_DOCS: &[(&str, &str)] = &[(
+    "auto_rotate",
+    mark("Eingebauten Bildschirm mit dem Lagesensor drehen."),
+)];
+
 /// The clock of the system, as far as the desktop does more than that.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -838,6 +850,7 @@ pub struct DesktopSettings {
     pub search: Search,
     pub bluetooth: Bluetooth,
     pub time: Time,
+    pub display: DisplaySettings,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -883,6 +896,7 @@ impl SettingsFile for DesktopSettings {
             search: take_section(doc, "search", notes),
             bluetooth: take_section(doc, "bluetooth", notes),
             time: take_section(doc, "time", notes),
+            display: take_section(doc, "display", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
@@ -930,6 +944,7 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "search", &self.search, SEARCH_DOCS)?;
         write_section(&mut out, "bluetooth", &self.bluetooth, BLUETOOTH_DOCS)?;
         write_section(&mut out, "time", &self.time, TIME_DOCS)?;
+        write_section(&mut out, "display", &self.display, DISPLAY_DOCS)?;
         Ok(out)
     }
 }
@@ -1068,6 +1083,7 @@ mod tests {
         d.locale.language = Language::En;
         d.panel.position = PanelPosition::Top;
         d.panel.clock_seconds = true;
+        d.display.auto_rotate = true;
         d.panel.show_search = false;
         d.panel.task_titles = false;
         d.idle.lock_after_minutes = 0;

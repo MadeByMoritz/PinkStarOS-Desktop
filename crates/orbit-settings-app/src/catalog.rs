@@ -301,6 +301,7 @@ pub const SETTINGS: &[Setting] = settings![
     "display.mirror", Display, mark("Inhalt"), mark("spiegeln duplizieren klonen beamer");
     "display.mode", Display, mark("Auflösung"), mark("modus pixel");
     "display.refresh", Display, mark("Bildwiederholrate"), mark("hertz hz");
+    "display.auto_rotate", Display, mark("Automatisch drehen"), mark("lagesensor drehsperre tablet");
     "display.rotation", Display, mark("Ausrichtung"), mark("drehen hochformat querformat rotation kopf pivot");
     "display.primary", Display, mark("Hauptbildschirm"), mark("primär leiste taskleiste monitor");
     "display.profile", Display, mark("Farbprofil"), mark("icc icm kalibrieren farben farbraum srgb p3");

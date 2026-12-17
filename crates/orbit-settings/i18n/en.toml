@@ -99,3 +99,4 @@
 "Ordner, in denen Dateien gesucht werden; ~ ist der persönliche Ordner." = "Folders in which files are searched; ~ is the home folder."
 "Dateien über Bluetooth annehmen; bei jeder wird vorher gefragt." = "Accept files over Bluetooth; every one is asked about first."
 "Zeitzone nach dem Standort stellen; fragt dafür GeoClue." = "Set the time zone to where the computer is; asks GeoClue for that."
+"Eingebauten Bildschirm mit dem Lagesensor drehen." = "Rotate the built-in display using the orientation sensor."

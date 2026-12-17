@@ -287,6 +287,7 @@ fn run(mut args: Args, start: Instant) -> Result<(), String> {
         }
     }
 
+    comp.follow_rotation();
     comp.follow_touchpad();
     comp.follow_night();
     comp.follow_access(&orbit_settings::access::Access::default());

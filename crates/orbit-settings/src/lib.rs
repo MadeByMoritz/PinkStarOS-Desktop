@@ -54,3 +54,21 @@ pub use watch::{Change, Watcher};
 /// English texts; German is the source language. [`language::apply`]
 /// registers them.
 pub const CATALOG_EN: &str = include_str!("../i18n/en.toml");
+
+/// DRM connector families used for built-in displays.
+pub fn internal_panel(name: &str) -> bool {
+    ["eDP", "LVDS", "DSI"].iter().any(|p| name.starts_with(p))
+}
+
+#[cfg(test)]
+mod panel_tests {
+    #[test]
+    fn only_internal_panels_follow_the_sensor() {
+        for name in ["eDP-1", "LVDS-1", "DSI-2"] {
+            assert!(super::internal_panel(name));
+        }
+        for name in ["DP-1", "HDMI-A-1", "Virtual-1"] {
+            assert!(!super::internal_panel(name));
+        }
+    }
+}

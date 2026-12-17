@@ -37,6 +37,7 @@ pub mod outputs;
 pub mod perf;
 pub mod render;
 pub mod rim;
+mod rotation;
 pub mod screenshot;
 pub mod settings;
 pub mod state;

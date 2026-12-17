@@ -1358,3 +1358,6 @@
 "Löschen" = "Delete"
 "Den Finger mehrmals auf den Sensor legen, jedes Mal ein wenig anders." = "Put your finger on the sensor several times, a little differently each time."
 "Gut. Den Finger abheben und wieder auflegen." = "Good. Lift your finger and put it down again."
+"Automatisch drehen" = "Rotate automatically"
+"lagesensor drehsperre tablet" = "orientation sensor rotation lock tablet"
+"Benötigt einen Lagesensor und iio-sensor-proxy. Ausschalten hält die aktuelle Ausrichtung fest." = "Requires an orientation sensor and iio-sensor-proxy. Switch off to lock the current orientation."

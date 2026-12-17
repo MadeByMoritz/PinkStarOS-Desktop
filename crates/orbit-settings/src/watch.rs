@@ -290,6 +290,7 @@ mod tests {
                     "clipboard".into(),
                     "default-apps".into(),
                     "desktops".into(),
+                    "display".into(),
                     "drives".into(),
                     "idle".into(),
                     "locale".into(),
@@ -309,6 +310,10 @@ mod tests {
         store.save(&d).unwrap();
         let changes = wait(&mut watcher, Duration::from_secs(3));
         assert_eq!(changes[0].sections, vec!["idle".to_owned()]);
+        d.display.auto_rotate = true;
+        store.save(&d).unwrap();
+        let changes = wait(&mut watcher, Duration::from_secs(3));
+        assert_eq!(changes[0].sections, vec!["display".to_owned()]);
 
         // Saving the same content again is silent.
         store.save(&d).unwrap();
@@ -321,7 +326,7 @@ mod tests {
         // Removing a file means defaults for all its sections.
         std::fs::remove_file(store.path::<DesktopSettings>()).unwrap();
         let changes = wait(&mut watcher, Duration::from_secs(3));
-        assert_eq!(changes[0].sections.len(), 16);
+        assert_eq!(changes[0].sections.len(), 17);
     }
 
     #[test]

@@ -21,6 +21,7 @@ pub struct Settings {
     pub store: Store,
     pub input: InputSettings,
     pub desktop: DesktopSettings,
+    pub(crate) rotation: Option<crate::rotation::Rotation>,
     watcher: Option<Watcher>,
 }
 
@@ -39,6 +40,7 @@ impl Settings {
             desktop: load(&store),
             store,
             watcher: None,
+            rotation: None,
         }
     }
 
@@ -178,6 +180,7 @@ impl Comp {
                     self.settings.desktop = load(&self.settings.store);
                     self.refresh_xsettings();
                     self.follow_night();
+                    self.follow_rotation();
                     self.follow_access(&old_access);
                     if old_look != Look::of(&self.settings.desktop) {
                         self.relayout_all();
