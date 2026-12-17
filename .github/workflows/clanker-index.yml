@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
+name: Clanker Index
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  badge:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: LuminoOwO/clanker-index-badge@1746403e4ddd68c464602b525c4c80f692b7ed70

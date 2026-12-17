@@ -1,0 +1,79 @@
+{
+  "style": "clanker",
+  "title": null,
+  "overall": 100,
+  "categories": [
+    {
+      "id": "code",
+      "label": "Code",
+      "estimated": false,
+      "ai": 99,
+      "shares": [
+        {
+          "id": "claude",
+          "p": 98
+        },
+        {
+          "id": "codex",
+          "p": 1
+        },
+        {
+          "id": "human",
+          "p": 1
+        }
+      ],
+      "otherMembers": []
+    },
+    {
+      "id": "bugfix",
+      "label": "Bug fixing",
+      "estimated": false,
+      "ai": 100,
+      "shares": [
+        {
+          "id": "claude",
+          "p": 100
+        }
+      ],
+      "otherMembers": []
+    },
+    {
+      "id": "tests",
+      "label": "Tests",
+      "estimated": false,
+      "ai": 100,
+      "shares": [
+        {
+          "id": "claude",
+          "p": 99
+        },
+        {
+          "id": "codex",
+          "p": 1
+        }
+      ],
+      "otherMembers": []
+    },
+    {
+      "id": "docs",
+      "label": "Docs",
+      "estimated": false,
+      "ai": 99,
+      "shares": [
+        {
+          "id": "claude",
+          "p": 98
+        },
+        {
+          "id": "codex",
+          "p": 1
+        },
+        {
+          "id": "human",
+          "p": 1
+        }
+      ],
+      "otherMembers": []
+    }
+  ]
+}

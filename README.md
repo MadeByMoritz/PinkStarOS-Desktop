@@ -205,3 +205,8 @@ Die Rust-Version ist in `rust-toolchain.toml` festgelegt.
 Eigener Code und eigene Assets stehen unter der Moritz Open License 1.0, siehe
 [LICENSE](LICENSE). Die Projekte, auf denen der Desktop aufbaut, nennt
 [CREDITS.md](CREDITS.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".clanker/clanker-dark.svg">
+  <img alt="Clanker Index" src=".clanker/clanker-light.svg">
+</picture>
