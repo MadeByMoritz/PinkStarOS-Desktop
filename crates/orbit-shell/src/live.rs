@@ -294,9 +294,7 @@ impl Backend for LiveBackend {
             return;
         };
         let mut cmd = cmd;
-        if let Some(language) = self.env.get("LANGUAGE") {
-            cmd.env.push(("LANGUAGE".into(), language.into()));
-        }
+        cmd.follow(&self.env);
         if let Err(e) = orbit_xdg::spawn_detached(&cmd) {
             tracing::warn!(error = %e, "spawn failed");
         }

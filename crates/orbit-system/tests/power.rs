@@ -292,6 +292,8 @@ fn power_follows_services() {
             && s.logind.is_available()
             && s.profiles.is_available()
             && s.session_path.is_some()
+            && s.session_active
+            && !s.inhibitors.is_empty()
     });
     let s = power.state();
     let battery = s.battery.clone().unwrap_or_else(|| panic!("no battery"));

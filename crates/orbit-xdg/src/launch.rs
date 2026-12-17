@@ -11,6 +11,21 @@ use std::process::Stdio;
 use crate::basedir::Env;
 use crate::desktop_entry::{find_program, DesktopEntry, ExecError};
 
+/// Variables that follow the settings while the desktop runs: the language
+/// and the proxy.
+const FOLLOWED: [&str; 10] = [
+    "LANGUAGE",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+    "no_proxy",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "ORBIT_PROXY",
+];
+
 /// A fully resolved command, ready to start.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Command {
@@ -36,6 +51,17 @@ impl Command {
             args: it.collect(),
             ..Self::default()
         })
+    }
+
+    /// Hands on what the settings may have changed in `env` since this
+    /// process was started.
+    pub fn follow(&mut self, env: &Env) {
+        for name in FOLLOWED {
+            match env.get(name) {
+                Some(value) => self.env.push((name.into(), value.into())),
+                None => self.env_remove.push(name.into()),
+            }
+        }
     }
 
     /// Prepares the environment for XDG activation: the compositor hands out
@@ -205,9 +231,7 @@ pub fn commands_for_entry(
         cmd.env_remove = vec!["XDG_ACTIVATION_TOKEN".into(), "DESKTOP_STARTUP_ID".into()];
         // The desktop can speak another language than the process that
         // starts the program grew up with.
-        if let Some(language) = env.get("LANGUAGE") {
-            cmd.env.push(("LANGUAGE".into(), language.into()));
-        }
+        cmd.follow(env);
         if let Some(token) = &options.activation_token {
             cmd.set_activation_token(token);
         }
@@ -292,7 +316,18 @@ mod tests {
         assert!(cmds[0]
             .env
             .contains(&("XDG_ACTIVATION_TOKEN".into(), "tok".into())));
-        assert!(cmds[0].env_remove.is_empty());
+        assert!(!cmds[0].env_remove.contains(&"XDG_ACTIVATION_TOKEN".into()));
+    }
+
+    #[test]
+    fn programs_follow_the_proxy_of_the_settings() {
+        let e = entry("[Desktop Entry]\nType=Application\nName=Top\nExec=top\n");
+        let env = Env::from_pairs([("https_proxy", "http://p:1")]);
+        let cmds = commands_for_entry(&e, None, &[], &LaunchOptions::default(), &env).unwrap();
+        assert!(cmds[0]
+            .env
+            .contains(&("https_proxy".into(), "http://p:1".into())));
+        assert!(cmds[0].env_remove.contains(&"http_proxy".into()));
     }
 
     #[test]

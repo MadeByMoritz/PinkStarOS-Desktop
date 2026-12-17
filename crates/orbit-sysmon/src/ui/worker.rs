@@ -167,9 +167,7 @@ fn folder((pid, start): Target, store: &Store) -> Result<(), Problem> {
         args: vec!["--select".into(), path.to_string_lossy().into_owned()],
         ..Default::default()
     };
-    if let Some(v) = language::environment(store).get(language::VARIABLE) {
-        c.env.push((language::VARIABLE.into(), v.into()));
-    }
+    c.follow(&language::environment(store));
     spawn_detached(&c).map(drop).map_err(|_| Problem::Failed)
 }
 

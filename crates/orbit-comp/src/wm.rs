@@ -1320,7 +1320,13 @@ impl Comp {
         if !self.greeter {
             let proxy = &self.settings.desktop.proxy;
             if proxy.concerns(&orbit_xdg::Env::from_process()) {
-                command.envs(proxy.variables());
+                for (name, value) in proxy.variables() {
+                    if value.is_empty() {
+                        command.env_remove(name);
+                    } else {
+                        command.env(name, value);
+                    }
+                }
             }
         }
         command

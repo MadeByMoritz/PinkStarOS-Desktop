@@ -357,12 +357,16 @@ impl Files {
         };
         let weak = self.weak();
         let added = rt.add_fd(watcher, move |rt, w| {
-            if !w.dispatch().is_empty() && language::apply(&store) {
-                with(&weak, |f| {
-                    f.launcher.set_env(language::environment(&store));
-                    f.rebuild_windows(rt);
-                });
+            if w.dispatch().is_empty() {
+                return;
             }
+            let new_language = language::apply(&store);
+            with(&weak, |f| {
+                f.launcher.set_env(language::environment(&store));
+                if new_language {
+                    f.rebuild_windows(rt);
+                }
+            });
         });
         if let Err(e) = added {
             tracing::warn!("settings are not watched: {e}");
