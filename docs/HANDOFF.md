@@ -63,13 +63,9 @@ Kennwortabfrage, Pfeil der Leiste, Papierkorb.
 
 ## Bekannte Fehler
 
-- `mzed` (MoritzEdit, eigenes Repo) fängt SIGHUP und SIGTERM ab, beendet sich
-  aber nicht und läuft ohne Terminal mit voller Last weiter. Komet räumt solche
-  Programme inzwischen ab; der Fehler selbst gehört in `mzed` behoben.
-- `komet::zsh_prompt` und
-  `orbit-files::errors_are_reported_and_job_continues` schlagen auf dem
-  Laptop fehl, wenn die Tests aus einer root-Sitzung über einen
-  Nutzerwechsel laufen.
+- `mzed` bis 0.3.3 (MoritzEdit, eigenes Repo) läuft mit voller Last weiter,
+  wenn sein Terminal verschwindet. Behoben im dortigen Zweig
+  `fix/terminal-hangup`; es fehlt noch eine Veröffentlichung.
 
 ## Als Nächstes
 
