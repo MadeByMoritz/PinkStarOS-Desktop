@@ -32,7 +32,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Anzeigen | Nachtmodus mit Zeitplan und Stärke | vorhanden | `[night]` in `desktop.toml`, Gammakurve der Grafikkarte |
 | Anzeigen | HDR, variable Bildwiederholrate | fehlt | Compositor |
 | Ton | Ausgabe- und Eingabegerät, Lautstärke, stumm, Lautstärke je Programm | vorhanden | Tondienst über `orbit-system` |
-| Ton | Balance, Profil/Anschluss des Geräts, Testton, Warnton, Pegelanzeige | fehlt | Karten-Profile und Peak-Monitor des Tondienstes; Testton braucht eine Wiedergabe-Bibliothek |
+| Ton | Balance, Betriebsart und Anschluss des Geräts, Testton links/rechts, Pegel des Mikrofons | vorhanden | Testton und Pegel über `pw-play`, `pw-record` |
+| Ton | Warntöne des Desktops | fehlt | Klangthema nach XDG |
 | Energie | Akkustand mit Restzeit, Energieprofil | vorhanden | UPower, power-profiles-daemon |
 | Energie | Bildschirm aus nach, Sperren nach | vorhanden | `[idle]` in `desktop.toml`, der Compositor wertet es aus |
 | Energie | Sperren vor Bereitschaft/Ruhezustand und beim Zuklappen | vorhanden | immer an (Compositor), wird als Hinweis gezeigt |
@@ -130,7 +131,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
    VPN-Import.
 2. Benutzer: Fingerabdruck.
 3. Tastatur: Belegung je Fenster; Tastaturhilfen (AccessX).
-4. Ton: Geräteprofil, Balance, Pegelanzeige, Testton.
+4. Ton: Warntöne.
 5. Akkus von Geräten.
 6. Drucker über IPP.
 7. Hoher Kontrast, Bildschirmleser und Vergrößerung (brauchen Arbeit im Kit

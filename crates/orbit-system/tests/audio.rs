@@ -138,6 +138,9 @@ fn serve_client(stream: UnixStream, state: Arc<Mutex<ServerState>>) -> std::io::
             Command::GetSourceOutputInfoList => {
                 pa::write_reply_message(&mut w, seq, &Vec::<pa::SourceOutputInfo>::new(), V)
             }
+            Command::GetCardInfoList => {
+                pa::write_reply_message(&mut w, seq, &Vec::<pa::CardInfo>::new(), V)
+            }
             Command::SetSinkVolume(p) => {
                 let i = p.device_index.unwrap_or(0);
                 if let Some(s) = st.sinks.iter_mut().find(|s| s.index == i) {

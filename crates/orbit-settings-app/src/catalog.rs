@@ -260,8 +260,14 @@ pub const SETTINGS: &[Setting] = settings![
     "user.create", Users, mark("Neues Konto"), mark("benutzer hinzufügen anlegen familie gast");
     "sound.output", Sound, mark("Ausgabegerät"), mark("lautsprecher kopfhörer");
     "sound.output_volume", Sound, mark("Lautstärke"), mark("laut leise");
+    "sound.output_port", Sound, mark("Anschluss"), mark("kopfhörer lautsprecher buchse hdmi");
+    "sound.profile", Sound, mark("Betriebsart"), mark("stereo surround profil hdmi bluetooth");
+    "sound.balance", Sound, mark("Balance"), mark("links rechts");
+    "sound.test", Sound, mark("Testton"), mark("lautsprecher prüfen links rechts");
     "sound.input", Sound, mark("Eingabegerät"), mark("mikrofon");
     "sound.input_volume", Sound, mark("Eingangspegel"), mark("mikrofon empfindlichkeit");
+    "sound.input_port", Sound, mark("Anschluss"), mark("mikrofon headset buchse");
+    "sound.listen", Sound, mark("Mikrofon prüfen"), mark("pegel lautstärke testen");
     "sound.streams", Sound, mark("Programme"), mark("wiedergabe streams anwendungen");
     "net.airplane", Network, mark("Flugmodus"), mark("funk aus");
     "net.wifi", Network, mark("WLAN"), mark("wifi drahtlos");

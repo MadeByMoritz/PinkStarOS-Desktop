@@ -2,11 +2,19 @@
 //! Output and input device, their volume, and the volume per application.
 
 use orbit_i18n::tr;
-use orbit_kit::widgets::{CheckBox, ComboBox, Label, LabelStyle, Slider};
+use orbit_kit::widgets::{
+    Button, CheckBox, ComboBox, Label, LabelStyle, ProgressBar, Slider, Switch,
+};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
-use orbit_system::audio::{AudioDevice, AudioState, Direction};
+use orbit_system::audio::{
+    self, AudioCard, AudioDevice, AudioProfile, AudioState, Direction, PortAvailability,
+};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use super::{ellipsize, min_width, set_choice, set_disabled, set_text, Ctx, Page};
+use crate::backend::tone::Speaker;
+use crate::backend::{Done, Job};
 use crate::model::format;
 use crate::ui::form::Builder;
 
@@ -76,6 +84,8 @@ struct Shape {
     default_sink: Option<String>,
     default_source: Option<String>,
     streams: Vec<(u32, String, bool)>,
+    /// Ports and profiles with the chosen ones.
+    ways: Vec<(String, Option<String>)>,
 }
 
 fn shape(a: &AudioState) -> Shape {
@@ -95,6 +105,25 @@ fn shape(a: &AudioState) -> Shape {
             .iter()
             .map(|s| (s.index, s.app_name.clone(), s.volume_writable))
             .collect(),
+        ways: a
+            .output()
+            .into_iter()
+            .chain(a.input())
+            .flat_map(|d| {
+                let ports = d
+                    .ports
+                    .iter()
+                    .map(|p| (p.name.clone(), d.active_port.clone()));
+                let card = a.cards.iter().find(|c| Some(c.index) == d.card);
+                let profiles = card.into_iter().flat_map(|c| {
+                    let name = |p: &AudioProfile| format!("{} {}", p.name, p.available);
+                    c.profiles
+                        .iter()
+                        .map(move |p| (name(p), c.active_profile.clone()))
+                });
+                ports.chain(profiles).collect::<Vec<_>>()
+            })
+            .collect(),
     }
 }
 
@@ -105,6 +134,9 @@ struct Side {
     volume: Option<Volume>,
     /// Server index of the device the volume line belongs to.
     device: Option<u32>,
+    balance: Option<WidgetId>,
+    port: Option<WidgetId>,
+    profile: Option<WidgetId>,
 }
 
 #[derive(Default)]
@@ -114,6 +146,28 @@ pub struct Sound {
     input: Side,
     /// Playback streams by server index.
     streams: Vec<(u32, Volume)>,
+    /// Buttons for a tone from the left and the right.
+    tones: Vec<(WidgetId, Speaker)>,
+    listen: Option<WidgetId>,
+    level: Option<WidgetId>,
+    /// Set while the microphone is listened to.
+    listening: Option<Arc<AtomicBool>>,
+}
+
+/// The profiles worth a choice: available ones and the one in use.
+fn profiles(card: &AudioCard) -> Vec<&AudioProfile> {
+    card.profiles
+        .iter()
+        .filter(|p| p.available || Some(&p.name) == card.active_profile.as_ref())
+        .collect()
+}
+
+impl Sound {
+    fn stop_listening(&mut self) {
+        if let Some(on) = self.listening.take() {
+            on.store(false, Ordering::Relaxed);
+        }
+    }
 }
 
 /// Device choice and volume rows of one direction.
@@ -122,8 +176,10 @@ fn build_side(
     section: WidgetId,
     keys: (&'static str, &'static str),
     devices: &[AudioDevice],
+    cards: &[AudioCard],
     empty: &str,
 ) -> Side {
+    let output = keys.0 == "sound.output";
     let row = b.row(section, keys.0);
     if devices.is_empty() {
         b.hint(row, empty);
@@ -145,12 +201,57 @@ fn build_side(
         let row = b.row(section, keys.1);
         side.volume = Some(Volume::build(b, row, d.volume, d.muted));
         side.device = Some(d.index);
+        if d.ports.len() > 1 {
+            let key = if output {
+                "sound.output_port"
+            } else {
+                "sound.input_port"
+            };
+            let row = b.row(section, key);
+            let names: Vec<String> = d
+                .ports
+                .iter()
+                .map(|p| match p.available {
+                    PortAvailability::No => {
+                        tr!("{name} (nicht angeschlossen)", name = p.description)
+                    }
+                    _ => p.description.clone(),
+                })
+                .collect();
+            let at = d
+                .ports
+                .iter()
+                .position(|p| Some(&p.name) == d.active_port.as_ref());
+            let combo = ComboBox::new(&names).selected(at.unwrap_or(0));
+            side.port = Some(b.add(row, combo.width(DEVICE_WIDTH)));
+        }
+        let card = cards.iter().find(|c| Some(c.index) == d.card);
+        if let Some(card) = card.filter(|c| output && profiles(c).len() > 1) {
+            let row = b.row(section, "sound.profile");
+            let list = profiles(card);
+            let names: Vec<&str> = list.iter().map(|p| p.description.as_str()).collect();
+            let at = list
+                .iter()
+                .position(|p| Some(&p.name) == card.active_profile.as_ref());
+            let combo = ComboBox::new(&names).selected(at.unwrap_or(0));
+            side.profile = Some(b.add(row, combo.width(DEVICE_WIDTH)));
+        }
+        if let Some(balance) = audio::balance(&d.channel_volumes).filter(|_| output) {
+            let row = b.row(section, "sound.balance");
+            let line = b.line(row);
+            b.add(line, Label::new(tr("Links")).style(LabelStyle::Dim));
+            let slider = b.add(line, Slider::new(-1.0, 1.0, balance).step(0.05));
+            min_width(b.app, slider, 180.0);
+            b.add(line, Label::new(tr("Rechts")).style(LabelStyle::Dim));
+            side.balance = Some(slider);
+        }
     }
     side
 }
 
 impl Page for Sound {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
+        self.stop_listening();
         let a = &cx.backend.snap.audio;
         *self = Sound {
             shape: shape(a),
@@ -170,16 +271,38 @@ impl Page for Sound {
             s,
             ("sound.output", "sound.output_volume"),
             &a.sinks,
+            &a.cards,
             tr("Kein Ausgabegerät gefunden."),
         );
+        if self.output.device.is_some() {
+            let row = b.row(s, "sound.test");
+            let line = b.line(row);
+            for (label, speaker) in [(tr("Links"), Speaker::Left), (tr("Rechts"), Speaker::Right)] {
+                let id = b.add(line, Button::new(label).icon("audio-volume-medium"));
+                self.tones.push((id, speaker));
+            }
+        }
         let s = b.section(page, tr("Eingabe"));
         self.input = build_side(
             b,
             s,
             ("sound.input", "sound.input_volume"),
             &a.sources,
+            &a.cards,
             tr("Kein Eingabegerät gefunden."),
         );
+        if self.input.device.is_some() {
+            let row = b.row(s, "sound.listen");
+            let line = b.line(row);
+            self.listen = Some(b.add(line, Switch::new("")));
+            let level = b.add(line, ProgressBar::new(Some(0.0)));
+            min_width(b.app, level, SLIDER_WIDTH);
+            self.level = Some(level);
+            b.hint(
+                row,
+                tr("Zeigt, wie laut das Mikrofon dich hört. Aufgenommen wird nichts."),
+            );
+        }
 
         let s = b.section(page, tr("Wiedergabe"));
         if a.playback.is_empty() {
@@ -213,6 +336,23 @@ impl Page for Sound {
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         let src = a.source;
+        if let Some((_, speaker)) = self.tones.iter().find(|(id, _)| *id == src) {
+            if a.kind == ActionKind::Clicked {
+                cx.out.jobs.push(Job::Tone(*speaker));
+            }
+            return true;
+        }
+        if let (Some(id), ActionKind::Toggled(on)) = (self.listen, &a.kind) {
+            if id == src {
+                self.stop_listening();
+                if *on {
+                    let flag = Arc::new(AtomicBool::new(true));
+                    cx.out.jobs.push(Job::Listen(Arc::clone(&flag)));
+                    self.listening = Some(flag);
+                }
+                return true;
+            }
+        }
         for (dir, side) in [
             (Direction::Output, self.output),
             (Direction::Input, self.input),
@@ -225,6 +365,39 @@ impl Page for Sound {
                 ActionKind::Selected(Some(i)) if side.combo == Some(src) => {
                     if let Some(name) = devices.get(*i).map(|d| d.name.clone()) {
                         let now = cx.backend.set_default_device(dir, &name);
+                        cx.changed(now);
+                    }
+                    return true;
+                }
+                ActionKind::Selected(Some(i)) if side.port == Some(src) => {
+                    let chosen = devices
+                        .iter()
+                        .find(|d| Some(d.index) == side.device)
+                        .and_then(|d| Some((d.index, d.ports.get(*i)?.name.clone())));
+                    if let Some((index, port)) = chosen {
+                        let now = cx.backend.set_port(dir, index, &port);
+                        cx.changed(now);
+                    }
+                    return true;
+                }
+                ActionKind::Selected(Some(i)) if side.profile == Some(src) => {
+                    let audio = &cx.backend.snap.audio;
+                    let chosen = devices
+                        .iter()
+                        .find(|d| Some(d.index) == side.device)
+                        .and_then(|d| audio.cards.iter().find(|c| Some(c.index) == d.card))
+                        .and_then(|c| Some((c.index, profiles(c).get(*i)?.name.clone())));
+                    if let Some((card, profile)) = chosen {
+                        let now = cx.backend.set_card_profile(card, &profile);
+                        cx.changed(now);
+                    }
+                    return true;
+                }
+                ActionKind::ValueChanged(v) if side.balance == Some(src) => {
+                    if let Some(index) = side.device {
+                        // The middle is easy to miss by a hair.
+                        let v = if v.abs() < 0.08 { 0.0 } else { *v };
+                        let now = cx.backend.set_balance(dir, index, v);
                         cx.changed(now);
                     }
                     return true;
@@ -266,6 +439,24 @@ impl Page for Sound {
         false
     }
 
+    fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
+        match done {
+            Done::Level(level) => {
+                if let Some(id) = self.level {
+                    app.with_widget::<ProgressBar, _>(id, |w, c| {
+                        w.set_value(c, Some(f64::from(*level)));
+                    });
+                }
+            }
+            Done::Tone(Err(e)) => cx.note(e.clone()),
+            _ => {}
+        }
+    }
+
+    fn leave(&mut self, _cx: &mut Ctx<'_>) {
+        self.stop_listening();
+    }
+
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         let a = &cx.backend.snap.audio;
         if shape(a) != self.shape {
@@ -278,6 +469,14 @@ impl Page for Sound {
         ] {
             if let (Some(v), Some(d)) = (side.volume, device) {
                 v.show(app, d.volume, d.muted);
+            }
+            let balance = device.and_then(|d| audio::balance(&d.channel_volumes));
+            if let (Some(id), Some(balance)) = (side.balance, balance) {
+                app.with_widget::<Slider, _>(id, |w, cx| {
+                    if (w.value() - balance).abs() > 0.03 {
+                        w.set_value(cx, balance);
+                    }
+                });
             }
             if let Some(combo) = side.combo {
                 set_choice(app, combo, list.iter().position(|d| d.is_default));

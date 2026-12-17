@@ -119,6 +119,30 @@ pub struct AudioDevice {
     pub bus: String,
     /// It is the default device of its direction.
     pub is_default: bool,
+    /// Index of the sound card it belongs to.
+    pub card: Option<u32>,
+}
+
+/// A way to run a sound card, like stereo, surround or HDMI only.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AudioProfile {
+    /// Name, used in [`Audio::set_profile`].
+    pub name: String,
+    /// Human readable description.
+    pub description: String,
+    /// What it needs is plugged in.
+    pub available: bool,
+}
+
+/// A sound card.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AudioCard {
+    /// Server index.
+    pub index: u32,
+    /// Its profiles.
+    pub profiles: Vec<AudioProfile>,
+    /// Name of the profile in use.
+    pub active_profile: Option<String>,
 }
 
 /// A playback or recording stream of an application.
@@ -167,6 +191,8 @@ pub struct AudioState {
     pub playback: Vec<AudioStream>,
     /// Recording streams.
     pub recording: Vec<AudioStream>,
+    /// Sound cards.
+    pub cards: Vec<AudioCard>,
 }
 
 impl AudioState {
@@ -233,6 +259,34 @@ pub(crate) fn scaled(current: &[f64], target: f64) -> ChannelVolume {
     out
 }
 
+/// The channels of `current` with their loudness moved to one side:
+/// -1.0 is left only, 1.0 right only. The loudest channel stays.
+pub(crate) fn balanced(current: &[f64], balance: f64) -> Vec<f64> {
+    let top = current.iter().copied().fold(0.0, f64::max);
+    let balance = balance.clamp(-1.0, 1.0);
+    match current {
+        [_, _] => vec![
+            top * (1.0 - balance).min(1.0),
+            top * (1.0 + balance).min(1.0),
+        ],
+        other => other.to_vec(),
+    }
+}
+
+/// How far a pair of channels leans to one side, as in [`balanced`];
+/// `None` for anything but a pair.
+pub fn balance(channels: &[f64]) -> Option<f64> {
+    let [left, right] = *channels else {
+        return None;
+    };
+    let top = f64::max(left, right);
+    Some(if top <= 0.0 {
+        0.0
+    } else {
+        (right - left) / top
+    })
+}
+
 fn prop(props: &Props, p: Prop) -> String {
     props
         .get(p)
@@ -283,6 +337,7 @@ pub(crate) fn sink_device(s: &pa::SinkInfo, default: Option<&str>) -> AudioDevic
         icon_name: prop(&s.props, Prop::DeviceIconName),
         form_factor: prop(&s.props, Prop::DeviceFormFactor),
         bus: prop(&s.props, Prop::DeviceBus),
+        card: s.card_index,
         name,
     }
 }
@@ -304,6 +359,7 @@ pub(crate) fn source_device(s: &pa::SourceInfo, default: Option<&str>) -> AudioD
         icon_name: prop(&s.props, Prop::DeviceIconName),
         form_factor: prop(&s.props, Prop::DeviceFormFactor),
         bus: prop(&s.props, Prop::DeviceBus),
+        card: s.card_index,
         name,
     }
 }
@@ -462,6 +518,37 @@ impl Audio {
         self.send("audio-default", cmd)
     }
 
+    /// Moves the loudness of a stereo device between left (-1.0) and right
+    /// (1.0).
+    pub fn set_balance(&self, dir: Direction, device: u32, balance: f64) -> ActionId {
+        let cmd = self.device(dir, device).map(|d| {
+            let params = pa::SetDeviceVolumeParams {
+                device_index: Some(d.index),
+                device_name: None,
+                volume: scaled(&balanced(&d.channel_volumes, balance), d.volume),
+            };
+            match dir {
+                Direction::Output => Command::SetSinkVolume(params),
+                Direction::Input => Command::SetSourceVolume(params),
+            }
+        });
+        self.send("audio-balance", cmd)
+    }
+
+    /// Runs a sound card in another way.
+    pub fn set_profile(&self, card: u32, profile: &str) -> ActionId {
+        let cmd = CString::new(profile)
+            .map_err(|_| Error::InvalidArgument(profile.to_owned()))
+            .map(|profile_name| {
+                Command::SetCardProfile(pa::SetCardProfileParams {
+                    card_index: Some(card),
+                    card_name: None,
+                    profile_name,
+                })
+            });
+        self.send("audio-profile", cmd)
+    }
+
     /// Switches the active port of a device.
     pub fn set_port(&self, dir: Direction, device: u32, port: &str) -> ActionId {
         let cmd = CString::new(port)
@@ -551,7 +638,7 @@ fn facility_key(f: SubscriptionEventFacility) -> Option<u8> {
         SubscriptionEventFacility::SinkInput => Some(2),
         SubscriptionEventFacility::SourceOutput => Some(3),
         SubscriptionEventFacility::Server => Some(4),
-        // Card changes (profile switch) show up as sink/source events.
+        SubscriptionEventFacility::Card => Some(5),
         _ => None,
     }
 }
@@ -685,7 +772,7 @@ fn pulse_error(e: pa::PulseError) -> Error {
 /// Fetches the facilities in `dirty` (all of them on `None`) into `state`.
 async fn refresh(conn: &mut PaConn, state: &mut AudioState, all: bool) -> std::io::Result<()> {
     let dirty: BTreeSet<u8> = if all {
-        (0..5).collect()
+        (0..6).collect()
     } else {
         std::mem::take(&mut conn.dirty)
     };
@@ -757,7 +844,28 @@ async fn refresh(conn: &mut PaConn, state: &mut AudioState, all: bool) -> std::i
             })
             .collect();
     }
+    if dirty.contains(&5) {
+        let list: pa::CardInfoList = conn.request(Command::GetCardInfoList).await?;
+        state.cards = list.iter().map(card).collect();
+    }
     Ok(())
+}
+
+fn card(c: &pa::CardInfo) -> AudioCard {
+    let string = |s: &CString| s.to_string_lossy().into_owned();
+    AudioCard {
+        index: c.index,
+        profiles: c
+            .profiles
+            .iter()
+            .map(|p| AudioProfile {
+                name: string(&p.name),
+                description: text(&p.description),
+                available: p.available != 0,
+            })
+            .collect(),
+        active_profile: c.active_profile.as_ref().map(string),
+    }
 }
 
 async fn session(
@@ -919,5 +1027,17 @@ mod tests {
         assert_eq!(d.description, "Speakers");
         assert!((d.volume - 1.0).abs() < 1e-9);
         assert_eq!(d.channel_volumes.len(), 2);
+    }
+
+    #[test]
+    fn balance_moves_between_the_sides() {
+        assert_eq!(balanced(&[0.5, 0.5], 0.0), [0.5, 0.5]);
+        assert_eq!(balanced(&[0.5, 0.5], -1.0), [0.5, 0.0]);
+        assert_eq!(balanced(&[0.5, 0.0], 0.5), [0.25, 0.5]);
+        assert_eq!(balanced(&[0.3], 1.0), [0.3]);
+        assert_eq!(balance(&[0.25, 0.5]), Some(0.5));
+        assert_eq!(balance(&[0.5, 0.5]), Some(0.0));
+        assert_eq!(balance(&[0.0, 0.0]), Some(0.0));
+        assert_eq!(balance(&[0.5]), None);
     }
 }

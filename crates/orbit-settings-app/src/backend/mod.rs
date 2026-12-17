@@ -22,10 +22,13 @@ pub mod logind;
 pub mod password;
 mod pick;
 pub mod thumbs;
+pub mod tone;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use image::RgbaImage;
 use orbit_i18n::{mark, tr};
@@ -635,6 +638,33 @@ impl Backend {
         )
     }
 
+    pub fn set_balance(&mut self, dir: Direction, index: u32, balance: f64) -> Option<Category> {
+        self.act(
+            Category::Sound,
+            mark("Balance"),
+            |s| s.audio().set_balance(dir, index, balance),
+            |_| {},
+        )
+    }
+
+    pub fn set_port(&mut self, dir: Direction, index: u32, port: &str) -> Option<Category> {
+        self.act(
+            Category::Sound,
+            mark("Anschluss"),
+            |s| s.audio().set_port(dir, index, port),
+            |snap| demo::device(snap, dir, index, |d| d.active_port = Some(port.to_owned())),
+        )
+    }
+
+    pub fn set_card_profile(&mut self, card: u32, profile: &str) -> Option<Category> {
+        self.act(
+            Category::Sound,
+            mark("Betriebsart"),
+            |s| s.audio().set_profile(card, profile),
+            |_| {},
+        )
+    }
+
     pub fn set_default_device(&mut self, dir: Direction, name: &str) -> Option<Category> {
         self.act(
             Category::Sound,
@@ -920,6 +950,7 @@ impl Backend {
         Runner {
             demo: self.is_demo(),
             cache: self.cache_dir.clone(),
+            later: None,
         }
     }
 }
@@ -966,6 +997,10 @@ pub enum Job {
     SetHandling(Vec<(&'static str, &'static str)>),
     Account(accounts::Change),
     Hostname(String),
+    /// A tone from one loudspeaker.
+    Tone(tone::Speaker),
+    /// Tell how loud the microphone is while the flag is set.
+    Listen(Arc<AtomicBool>),
     /// New assignments for the system locale.
     SetLocale(Vec<String>),
     Password {
@@ -1002,6 +1037,9 @@ pub enum Done {
     Account(Result<(), String>),
     /// The new name of the machine.
     Hostname(Result<String, String>),
+    Tone(Result<(), String>),
+    /// Loudness of the microphone from 0 to 1.
+    Level(f32),
     /// The assignments in effect after a change, or why it failed.
     LocaleSet(Result<Vec<String>, String>),
     Password(Outcome),
@@ -1014,6 +1052,18 @@ pub enum Done {
 pub struct Runner {
     demo: bool,
     cache: Option<PathBuf>,
+    /// Takes results that come after their job has ended.
+    later: Option<Later>,
+}
+
+/// Where a thread of its own hands in results.
+#[derive(Clone)]
+pub struct Later(pub Arc<dyn Fn(Done) + Send + Sync>);
+
+impl std::fmt::Debug for Later {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Later")
+    }
 }
 
 fn crop_source(path: &Path) -> Result<RgbaImage, String> {
@@ -1035,6 +1085,11 @@ fn crop_source(path: &Path) -> Result<RgbaImage, String> {
 }
 
 impl Runner {
+    pub fn later(mut self, later: Later) -> Self {
+        self.later = Some(later);
+        self
+    }
+
     pub fn run(&self, job: Job, emit: &mut dyn FnMut(Done)) {
         match job {
             Job::Thumbnails(paths) => {
@@ -1090,6 +1145,20 @@ impl Runner {
                 emit(Done::Account(result));
                 if changed {
                     emit(Done::Users(accounts::list()));
+                }
+            }
+            Job::Tone(speaker) => {
+                let result = match &self.cache {
+                    Some(dir) => tone::play(speaker, dir),
+                    None => Ok(()),
+                };
+                emit(Done::Tone(result));
+            }
+            Job::Listen(on) => {
+                if let Some(later) = self.later.clone().filter(|_| !self.demo) {
+                    if let Err(e) = tone::listen(on, move |level| (later.0)(Done::Level(level))) {
+                        tracing::warn!("microphone: {e}");
+                    }
                 }
             }
             Job::Hostname(name) => {

@@ -9,7 +9,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use orbit_i18n::tr;
@@ -24,7 +24,7 @@ use orbit_settings::{DesktopSettings, Store};
 use orbit_system::EventReceiver;
 
 use crate::args::Options;
-use crate::backend::{Backend, Done, Job};
+use crate::backend::{Backend, Done, Job, Later};
 use crate::catalog::{self, Category, Hit};
 use crate::ui::form::Builder;
 use crate::ui::pages::{self, to_pixmap, Ctx, Effects, Page, Pictures};
@@ -719,6 +719,10 @@ pub fn open(
             shell.on_done(rt, &s, done);
         }
     })?;
+    let later = results.clone();
+    let runner = runner.later(Later(Arc::new(move |done| {
+        later.send(done);
+    })));
     let (tx, rx) = mpsc::channel::<Job>();
     std::thread::Builder::new()
         .name("orbit-settings-work".into())
