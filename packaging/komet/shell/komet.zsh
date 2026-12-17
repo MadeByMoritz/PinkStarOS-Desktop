@@ -37,7 +37,7 @@ setopt prompt_subst
     local user='%B%F{#ff3d81}'
     [[ $EUID -eq 0 ]] && user='%B%F{15}%K{1}'
     local start=$'%{\e]133;A\e\\%}' end=$'%{\e]133;B\e\\%}'
-    local sign='%(?.%{'$'\e[0;2m''%}.%{'$'\e[0;1;31m''%})%(!.#.\$)%{'$'\e[0m''%}'
+    local sign='%(?.%{'$'\e[0;2m''%}.%{'$'\e[0;1;31m''%})%(0#.#.\$)%{'$'\e[0m''%}'
     local dim=$'%{\e[0;2m%}' path=$'%{\e[0;97m%}'
     PROMPT="${start}${user}%n%b%f%k${dim}:${path}%~${sign} ${end}"
 }
