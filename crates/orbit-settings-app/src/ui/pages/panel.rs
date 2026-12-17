@@ -4,9 +4,9 @@
 //! it runs, so the real panel at the edge of the screen is the preview.
 
 use orbit_i18n::tr;
-use orbit_kit::widgets::Switch;
+use orbit_kit::widgets::{ComboBox, Switch};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
-use orbit_settings::{DesktopSettings, Panel as PanelSettings};
+use orbit_settings::{DesktopSettings, Panel as PanelSettings, PanelPosition};
 
 use super::{Ctx, Page};
 use crate::ui::form::Builder;
@@ -21,10 +21,12 @@ pub enum Option_ {
     Seconds,
     Date,
     Battery,
+    Hide,
 }
 
 impl Option_ {
-    pub const ALL: [Option_; 7] = [
+    pub const ALL: [Option_; 8] = [
+        Option_::Hide,
         Option_::Search,
         Option_::Desktops,
         Option_::Titles,
@@ -44,6 +46,7 @@ impl Option_ {
             Option_::Seconds => "clock.seconds",
             Option_::Date => "clock.date",
             Option_::Battery => "panel.battery",
+            Option_::Hide => "panel.hide",
         }
     }
 
@@ -56,6 +59,7 @@ impl Option_ {
             Option_::Seconds => p.clock_seconds,
             Option_::Date => p.clock_date,
             Option_::Battery => p.battery_percent,
+            Option_::Hide => p.auto_hide,
         }
     }
 
@@ -68,6 +72,7 @@ impl Option_ {
             Option_::Seconds => p.clock_seconds = on,
             Option_::Date => p.clock_date = on,
             Option_::Battery => p.battery_percent = on,
+            Option_::Hide => p.auto_hide = on,
         }
     }
 
@@ -81,6 +86,9 @@ impl Option_ {
             )),
             Option_::Titles => Some(tr("Ohne Titel zeigt die Fensterliste nur die Symbole.")),
             Option_::Date => Some(tr("Das Datum steht unter der Uhrzeit.")),
+            Option_::Hide => Some(tr(
+                "Die Leiste kommt, wenn der Zeiger an ihren Rand stößt. Das schont OLED-Bildschirme.",
+            )),
             Option_::Clock24h | Option_::Seconds | Option_::Battery => None,
         }
     }
@@ -89,6 +97,7 @@ impl Option_ {
 #[derive(Default)]
 pub struct Panel {
     switches: Vec<(Option_, WidgetId)>,
+    position: Option<WidgetId>,
 }
 
 impl Page for Panel {
@@ -96,10 +105,18 @@ impl Page for Panel {
         let p = cx.load::<DesktopSettings>().panel;
         self.switches.clear();
         let bar = b.section(page, tr("Leiste"));
+        let row = b.row(bar, "panel.position");
+        let place = usize::from(p.position == PanelPosition::Top);
+        let places = ComboBox::new(&[tr("Unten"), tr("Oben")]).selected(place);
+        self.position = Some(b.add(row, places));
         let clock = b.section(page, tr("Uhr"));
         for option in Option_::ALL {
             let section = match option {
-                Option_::Search | Option_::Desktops | Option_::Titles | Option_::Battery => bar,
+                Option_::Hide
+                | Option_::Search
+                | Option_::Desktops
+                | Option_::Titles
+                | Option_::Battery => bar,
                 Option_::Clock24h | Option_::Seconds | Option_::Date => clock,
             };
             let row = b.row(section, option.key());
@@ -109,13 +126,19 @@ impl Page for Panel {
             }
             self.switches.push((option, switch));
         }
-        b.hint(
-            page,
-            tr("Änderungen erscheinen sofort in der Leiste am unteren Bildschirmrand."),
-        );
+        b.hint(page, tr("Änderungen erscheinen sofort in der Leiste."));
     }
 
     fn action(&mut self, _app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+        if let (ActionKind::Selected(Some(i)), true) = (&a.kind, Some(a.source) == self.position) {
+            let position = if *i == 1 {
+                PanelPosition::Top
+            } else {
+                PanelPosition::Bottom
+            };
+            cx.save::<DesktopSettings>(|d| d.panel.position = position);
+            return true;
+        }
         let ActionKind::Toggled(on) = a.kind else {
             return false;
         };

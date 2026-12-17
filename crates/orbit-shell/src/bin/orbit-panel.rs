@@ -7,8 +7,9 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::time::Instant;
 
-use orbit_kit::wayland::{self, Repeat, Runtime, SourceId, Window};
+use orbit_kit::wayland::{self, Margins, Repeat, Runtime, SourceId, Window};
 use orbit_settings::{language, Store};
+use orbit_shell::hiding::Hiding;
 use orbit_shell::live::{self, BridgeWriter, IpcMessage, LiveBackend};
 use orbit_shell::model::start::StartModel;
 use orbit_shell::panel::Panel;
@@ -24,6 +25,8 @@ struct State {
     windows: Windows,
     index: AppIndex,
     clock: Option<(Instant, SourceId)>,
+    hiding: Hiding,
+    hide_timer: Option<SourceId>,
 }
 
 type Shared = Rc<RefCell<State>>;
@@ -54,6 +57,11 @@ fn with(rt: &mut Runtime, st: &Shared, f: impl FnOnce(&mut Panel, &mut Host<'_>)
         hook(rt, st, id, w);
     }
     arm_clock(rt, st, deadline);
+    let hides = st.borrow().panel.settings().auto_hide;
+    if hides {
+        // A menu may have opened by a key.
+        hide_or_show(rt, st);
+    }
 }
 
 fn hook(rt: &mut Runtime, st: &Shared, id: SurfaceId, w: Window) {
@@ -66,6 +74,15 @@ fn hook(rt: &mut Runtime, st: &Shared, id: SurfaceId, w: Window) {
             reopen(rt, &s);
         }
     });
+    if id == SurfaceId::Panel {
+        st.borrow_mut().hiding.renewed(Instant::now());
+        let s = Rc::clone(st);
+        rt.on_hover(w, move |rt, inside| {
+            s.borrow_mut().hiding.hover(inside, Instant::now());
+            hide_or_show(rt, &s);
+        });
+        hide_or_show(rt, st);
+    }
     if id == SurfaceId::StartMenu {
         // The compositor takes the keyboard from the menu when the user
         // clicks elsewhere. Wait for the rest of that input batch first: a
@@ -87,6 +104,50 @@ fn hook(rt: &mut Runtime, st: &Shared, id: SurfaceId, w: Window) {
                 tracing::warn!(error = %e, "start menu does not follow the focus");
             }
         });
+    }
+}
+
+/// Moves the bar that hides, and sees to it that it goes on moving.
+fn hide_or_show(rt: &mut Runtime, st: &Shared) {
+    if let Some(old) = st.borrow_mut().hide_timer.take() {
+        rt.remove_source(old);
+    }
+    let (place, again, window, top) = {
+        let mut guard = st.borrow_mut();
+        let state = &mut *guard;
+        let host = Host {
+            rt: &mut *rt,
+            windows: &mut state.windows,
+        };
+        let settings = state.panel.settings();
+        let (animate, top) = (settings.animations, settings.top);
+        let busy = state.panel.busy(&host);
+        state.hiding.set(settings.auto_hide, Instant::now());
+        let (place, again) = state.hiding.step(Instant::now(), busy, animate);
+        (place, again, state.windows.window(SurfaceId::Panel), top)
+    };
+    if let (Some(place), Some(window)) = (place, window) {
+        let mut margin = Margins::default();
+        if top {
+            margin.top = place.margin;
+        } else {
+            margin.bottom = place.margin;
+        }
+        rt.place_layer(window, place.exclusive, margin);
+    }
+    let Some(again) = again else {
+        return;
+    };
+    let s = Rc::clone(st);
+    let armed = rt.add_timer(again, move |rt| {
+        // This source ends by itself.
+        s.borrow_mut().hide_timer = None;
+        hide_or_show(rt, &s);
+        Repeat::Stop
+    });
+    match armed {
+        Ok(id) => st.borrow_mut().hide_timer = Some(id),
+        Err(e) => tracing::warn!(error = %e, "the bar stays where it is"),
     }
 }
 
@@ -166,6 +227,8 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
         windows: Windows::default(),
         index: start.index,
         clock: None,
+        hiding: Hiding::default(),
+        hide_timer: None,
     }));
     let sys = Rc::clone(&system);
     with(rt, &st, |p, h| {
@@ -215,6 +278,7 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
                 if !w.dispatch().is_empty() {
                     let settings = panel_settings(&store);
                     with(rt, &s, |p, h| p.set_settings(h, settings));
+                    hide_or_show(rt, &s);
                     follow_language(rt, &s, &store);
                 }
             })?;

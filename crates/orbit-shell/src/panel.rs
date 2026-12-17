@@ -85,6 +85,10 @@ pub struct PanelSettings {
     pub tray: Vec<String>,
     /// The charge next to the battery symbol.
     pub battery_percent: bool,
+    /// At the upper edge instead of the lower one.
+    pub top: bool,
+    /// Shows only while the pointer is there.
+    pub auto_hide: bool,
     /// Days from Monday to the first day of a calendar week.
     pub week_shift: u32,
     pub animations: bool,
@@ -104,6 +108,8 @@ impl Default for PanelSettings {
             task_titles: true,
             tray: Vec::new(),
             battery_percent: false,
+            top: false,
+            auto_hide: false,
             week_shift: 0,
             animations: true,
             keyboard_layouts: Vec::new(),
@@ -520,11 +526,14 @@ impl Panel {
 
     // --- surfaces ---------------------------------------------------------
 
-    fn panel_spec(screen: Size) -> SurfaceSpec {
+    fn panel_spec(&self, screen: Size) -> SurfaceSpec {
+        let exclusive = BAR_HEIGHT;
         SurfaceSpec {
             size: Size::new(screen.w, PANEL_HEIGHT),
-            anchor: Anchor::BottomEdge {
-                exclusive: BAR_HEIGHT,
+            anchor: if self.settings.top {
+                Anchor::TopEdge { exclusive }
+            } else {
+                Anchor::BottomEdge { exclusive }
             },
             keyboard: Keyboard::OnDemand,
             overlay: false,
@@ -536,14 +545,17 @@ impl Panel {
         MENU_HEIGHT.min(screen.h - PANEL_HEIGHT - 24.0).max(320.0)
     }
 
-    fn start_spec(screen: Size) -> SurfaceSpec {
+    fn start_spec(&self, screen: Size) -> SurfaceSpec {
+        let gap = PANEL_HEIGHT + 4.0 - MENU_MARGIN;
         SurfaceSpec {
             size: Size::new(
                 MENU_WIDTH + 2.0 * MENU_MARGIN,
                 Self::menu_height(screen) + 2.0 * MENU_MARGIN,
             ),
-            anchor: Anchor::BottomCenter {
-                gap: PANEL_HEIGHT + 4.0 - MENU_MARGIN,
+            anchor: if self.settings.top {
+                Anchor::TopCenter { gap }
+            } else {
+                Anchor::BottomCenter { gap }
             },
             // On demand: the compositor hands the menu the keyboard when it
             // opens and takes it back on a click elsewhere, which closes it.
@@ -556,10 +568,10 @@ impl Panel {
     pub fn show(&mut self, s: &mut dyn Surfaces) {
         self.choose_terminal();
         let screen = s.screen();
-        let Some(app) = s.show(SurfaceId::Panel, Self::panel_spec(screen)) else {
+        let Some(app) = s.show(SurfaceId::Panel, self.panel_spec(screen)) else {
             return;
         };
-        let root = app.add(PanelRoot::new());
+        let root = app.add(PanelRoot::new(self.settings.top));
         let switcher = app.add_child(root, DesktopSwitcher::new());
         let tasks = app.add_child(root, TaskList::new());
         let search = app.add_child(
@@ -941,12 +953,26 @@ impl Panel {
         self.backend.set_terminal(chosen);
     }
 
+    /// Something of the panel is open, so it has to stay.
+    pub fn busy(&self, s: &dyn Surfaces) -> bool {
+        self.popup.is_some()
+            || self.menu.is_some()
+            || s.is_shown(SurfaceId::StartMenu)
+            || s.is_shown(SurfaceId::Confirm)
+    }
+
     pub fn set_settings(&mut self, s: &mut dyn Surfaces, settings: PanelSettings) {
         let clock_changed = settings.clock_24h != self.settings.clock_24h
             || settings.clock_seconds != self.settings.clock_seconds
             || settings.clock_date != self.settings.clock_date;
+        let moved = settings.top != self.settings.top;
         self.settings = settings;
         self.choose_terminal();
+        if moved && s.is_shown(SurfaceId::Panel) {
+            self.dismiss_all(s);
+            s.hide(SurfaceId::Panel);
+            self.show(s);
+        }
         self.apply_bar_options(s);
         if clock_changed {
             self.refresh_clock(s, Instant::now());
@@ -1431,11 +1457,12 @@ impl Panel {
         let Some(app) = s.app(SurfaceId::Panel) else {
             return;
         };
-        let bar_top = app.size().h - BAR_HEIGHT;
-        let id = app.open_popup(
-            Menu::new(items),
-            Placement::At(Point::new(pos.x, bar_top.min(pos.y))),
-        );
+        let y = if self.settings.top {
+            pos.y.max(BAR_HEIGHT)
+        } else {
+            pos.y.min(app.size().h - BAR_HEIGHT)
+        };
+        let id = app.open_popup(Menu::new(items), Placement::At(Point::new(pos.x, y)));
         self.menu = Some((id, owner));
     }
 
@@ -1594,7 +1621,11 @@ impl Panel {
         let x = (ar.x + ar.w / 2.0 - outer / 2.0)
             .round()
             .clamp(0.0, (screen.w - outer).max(0.0));
-        let y = screen.h - BAR_HEIGHT + POPUP_MARGIN - 2.0;
+        let y = if self.settings.top {
+            BAR_HEIGHT - POPUP_MARGIN + 2.0
+        } else {
+            screen.h - BAR_HEIGHT + POPUP_MARGIN - 2.0
+        };
         let root = app.open_popup(frame, Placement::At(Point::new(x, y)));
         let content = app.add_child(root, Flex::column().spacing(8.0));
         self.popup = Some(OpenPopup {
@@ -2922,7 +2953,7 @@ impl Panel {
         self.start.reset();
         self.start.set_query(query);
         let screen = s.screen();
-        let spec = Self::start_spec(screen);
+        let spec = self.start_spec(screen);
         let Some(app) = s.show(SurfaceId::StartMenu, spec) else {
             return;
         };

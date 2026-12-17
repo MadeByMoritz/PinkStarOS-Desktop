@@ -22,6 +22,7 @@ pub mod video;
 mod window;
 
 use orbit_i18n::tr;
+use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::reexports::protocols::xdg::toplevel_tag::v1::client::xdg_toplevel_tag_manager_v1::XdgToplevelTagManagerV1;
 use smithay_client_toolkit::reexports::protocols::xdg::foreign::zv2::client::zxdg_importer_v2::ZxdgImporterV2;
 use std::collections::VecDeque;
@@ -514,6 +515,23 @@ impl Runtime {
     pub fn on_focus(&mut self, w: Window, f: impl FnMut(&mut Runtime, bool) + 'static) {
         if let Some(e) = self.entry_mut(w) {
             e.on_focus = Some(Box::new(f));
+        }
+    }
+
+    /// Called when the pointer comes to `w` or one of its popups, and when
+    /// it leaves them all.
+    pub fn on_hover(&mut self, w: Window, f: impl FnMut(&mut Runtime, bool) + 'static) {
+        if let Some(e) = self.entry_mut(w) {
+            e.on_hover = Some(Box::new(f));
+        }
+    }
+
+    /// Moves a layer surface: the space kept free for it and its margins.
+    pub fn place_layer(&mut self, w: Window, exclusive_zone: i32, margin: Margins) {
+        if let Some(window::Role::Layer(s)) = self.entry(w).map(|e| &e.role) {
+            s.set_exclusive_zone(exclusive_zone);
+            s.set_margin(margin.top, margin.right, margin.bottom, margin.left);
+            s.wl_surface().commit();
         }
     }
 

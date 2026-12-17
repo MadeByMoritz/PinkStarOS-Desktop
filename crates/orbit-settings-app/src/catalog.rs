@@ -232,6 +232,8 @@ pub const SETTINGS: &[Setting] = settings![
     "look.animations", Appearance, mark("Animationen"), mark("bewegung übergänge effekte");
     "look.font_scale", Appearance, mark("Schriftgröße"), mark("schrift text größe skalierung");
     "look.preview", Appearance, mark("Vorschau"), mark("fenster titelleiste");
+    "panel.position", Panel, mark("Position"), mark("oben unten rand verschieben taskleiste");
+    "panel.hide", Panel, mark("Automatisch ausblenden"), mark("verstecken verschwinden oled platz");
     "panel.search", Panel, mark("Suchfeld"), mark("suche leiste");
     "panel.desktops", Panel, mark("Desktop-Umschalter"), mark("arbeitsflächen wechseln leiste");
     "panel.titles", Panel, mark("Fenstertitel"), mark("fensterliste symbole titel");

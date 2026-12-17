@@ -798,6 +798,11 @@ impl PointerHandler for Runtime {
             })
             .collect();
         let transfers = input::transfers(&crossings);
+        let hovered = self
+            .seat
+            .as_ref()
+            .and_then(|s| s.pointer_focus)
+            .map(|f| f.0);
         let now = Instant::now();
         for ((event, target), transfer) in events.iter().zip(targets).zip(transfers) {
             let Some((w, popup)) = target else {
@@ -862,6 +867,31 @@ impl PointerHandler for Runtime {
                 self.deliver(w, kit);
             }
         }
+        let now = self
+            .seat
+            .as_ref()
+            .and_then(|s| s.pointer_focus)
+            .map(|f| f.0);
+        if now != hovered {
+            if let Some(w) = hovered {
+                self.hover(w, false);
+            }
+            if let Some(w) = now {
+                self.hover(w, true);
+            }
+        }
+    }
+}
+
+impl Runtime {
+    fn hover(&mut self, w: Window, inside: bool) {
+        let Some(mut f) = self.entry_mut(w).and_then(|e| e.on_hover.take()) else {
+            return;
+        };
+        f(self, inside);
+        if let Some(e) = self.entry_mut(w) {
+            e.on_hover.get_or_insert(f);
+        }
     }
 }
 
@@ -890,6 +920,7 @@ impl TouchHandler for Runtime {
             s.serial = Some(serial);
             s.press = Some((w, surface, serial));
         }
+        self.hover(w, true);
         self.deliver(w, Event::PointerMove(pos));
         self.deliver(
             w,

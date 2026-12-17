@@ -13,6 +13,7 @@ pub mod bridge;
 pub mod cast;
 pub mod chime;
 pub mod headless;
+pub mod hiding;
 pub mod icons;
 pub mod live;
 pub mod model;

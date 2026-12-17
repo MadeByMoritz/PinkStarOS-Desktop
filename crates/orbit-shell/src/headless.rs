@@ -54,7 +54,7 @@ impl Headless {
     /// Size of the app backing a surface.
     fn app_size(&self, spec: &SurfaceSpec) -> Size {
         match spec.anchor {
-            Anchor::BottomEdge { .. } => self.screen,
+            Anchor::BottomEdge { .. } | Anchor::TopEdge { .. } => self.screen,
             _ => spec.size,
         }
     }
@@ -64,7 +64,8 @@ impl Headless {
         let e = self.surfaces.get(&id)?;
         let size = e.app.size();
         let (x, y) = match e.spec.anchor {
-            Anchor::BottomEdge { .. } => (0.0, 0.0),
+            Anchor::BottomEdge { .. } | Anchor::TopEdge { .. } => (0.0, 0.0),
+            Anchor::TopCenter { gap } => (((self.screen.w - size.w) / 2.0).round(), gap),
             Anchor::BottomCenter { gap } => (
                 ((self.screen.w - size.w) / 2.0).round(),
                 self.screen.h - gap - size.h,

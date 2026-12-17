@@ -67,6 +67,17 @@ pub fn describe(id: SurfaceId, spec: &SurfaceSpec) -> WindowDesc {
             exclusive as i32,
             Size::new(0.0, spec.size.h),
         ),
+        Anchor::TopEdge { exclusive } => (
+            Edges {
+                top: true,
+                left: true,
+                right: true,
+                bottom: false,
+            },
+            Margins::default(),
+            exclusive as i32,
+            Size::new(0.0, spec.size.h),
+        ),
         // Bottom margins count from the panel's exclusive zone, which the
         // compositor keeps free for every surface that does not ignore it.
         Anchor::BottomCenter { gap } => (
@@ -76,6 +87,15 @@ pub fn describe(id: SurfaceId, spec: &SurfaceSpec) -> WindowDesc {
             },
             Margins {
                 bottom: (gap - BAR_HEIGHT).max(0.0) as i32,
+                ..Margins::default()
+            },
+            0,
+            spec.size,
+        ),
+        Anchor::TopCenter { gap } => (
+            Edges { top: true, ..none },
+            Margins {
+                top: (gap - BAR_HEIGHT).max(0.0) as i32,
                 ..Margins::default()
             },
             0,
@@ -131,7 +151,7 @@ impl Surfaces for Host<'_> {
     fn show(&mut self, id: SurfaceId, spec: SurfaceSpec) -> Option<&mut App> {
         if let Some(w) = self.windows.map.get(&id).copied() {
             let want = match spec.anchor {
-                Anchor::BottomEdge { .. } => None,
+                Anchor::BottomEdge { .. } | Anchor::TopEdge { .. } => None,
                 _ => Some(spec.size),
             };
             if let Some(size) = want {

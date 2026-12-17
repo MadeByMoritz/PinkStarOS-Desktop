@@ -106,6 +106,7 @@ pub(super) struct WinEntry {
     pub fullscreen: bool,
     pub maximized: bool,
     pub on_focus: Option<FocusFn>,
+    pub on_hover: Option<FocusFn>,
     pub stats: WindowStats,
     /// Logical size the opaque region was set for.
     pub opaque: Option<(i32, i32)>,
@@ -633,6 +634,7 @@ impl Runtime {
             fullscreen: false,
             maximized: false,
             on_focus: None,
+            on_hover: None,
             stats: WindowStats::default(),
             opaque: None,
             foreign_parent: None,

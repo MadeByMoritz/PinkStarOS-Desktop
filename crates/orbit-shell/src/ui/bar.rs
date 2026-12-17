@@ -948,11 +948,22 @@ pub struct PanelParts {
 pub struct PanelRoot {
     /// The bar rectangle, for the search icon painted over the field.
     search: Option<Rect>,
+    /// The bar hangs from the upper edge.
+    top: bool,
 }
 
 impl PanelRoot {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(top: bool) -> Self {
+        Self { search: None, top }
+    }
+
+    fn bar(&self, r: Rect) -> Rect {
+        let y = if self.top {
+            r.y
+        } else {
+            r.bottom() - BAR_HEIGHT
+        };
+        Rect::new(r.x, y, r.w, BAR_HEIGHT)
     }
 }
 
@@ -968,11 +979,16 @@ impl Widget for PanelRoot {
         };
         let search_shown = !cx.props(search).hidden;
         let switcher_shown = !cx.props(switcher).hidden;
-        let bar = Rect::new(rect.x, rect.bottom() - BAR_HEIGHT, rect.w, BAR_HEIGHT);
+        let bar = self.bar(rect);
         let mid = |h: f32| bar.y + ((BAR_HEIGHT - h) / 2.0).round();
         let orb_r = Rect::new(
             (rect.x + (rect.w - ORB) / 2.0).round(),
-            rect.bottom() - ORB,
+            // The button stands out towards the middle of the screen.
+            if self.top {
+                rect.y
+            } else {
+                rect.bottom() - ORB
+            },
             ORB,
             ORB,
         );
@@ -1010,8 +1026,7 @@ impl Widget for PanelRoot {
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
-        let r = cx.rect;
-        bar_surface(p, Rect::new(r.x, r.bottom() - BAR_HEIGHT, r.w, BAR_HEIGHT));
+        bar_surface(p, self.bar(cx.rect));
     }
 
     fn paint_over(&mut self, p: &mut Painter<'_>, _cx: &PaintCx) {

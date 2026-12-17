@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! What the panel reads at start: programs, pins, settings and the user.
 
-use orbit_settings::{language, DesktopSettings, InputSettings, Store, WeekStart};
+use orbit_settings::{language, DesktopSettings, InputSettings, PanelPosition, Store, WeekStart};
 use orbit_xdg::{AppIndex, BaseDirs, DesktopEntry, Env, RecentApps};
 
 use crate::backend::Backend;
@@ -21,6 +21,8 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         task_titles: desktop.panel.task_titles,
         tray: desktop.panel.tray.clone(),
         battery_percent: desktop.panel.battery_percent,
+        top: desktop.panel.position == PanelPosition::Top,
+        auto_hide: desktop.panel.auto_hide,
         week_shift: match desktop.panel.week_starts {
             WeekStart::Monday => 0,
             WeekStart::Saturday => 5,

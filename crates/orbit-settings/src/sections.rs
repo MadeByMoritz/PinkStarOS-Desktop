@@ -247,6 +247,8 @@ pub enum PanelPosition {
 #[serde(default, deny_unknown_fields)]
 pub struct Panel {
     pub position: PanelPosition,
+    /// Shows only while the pointer is at its edge.
+    pub auto_hide: bool,
     /// Height in logical pixels.
     pub height: u32,
     /// 24 hour clock instead of AM/PM.
@@ -283,6 +285,7 @@ impl Default for Panel {
     fn default() -> Self {
         Self {
             position: PanelPosition::Bottom,
+            auto_hide: false,
             height: 36,
             clock_24h: true,
             clock_seconds: false,
@@ -304,6 +307,10 @@ impl Panel {
 }
 
 const PANEL_DOCS: &[(&str, &str)] = &[
+    (
+        "auto_hide",
+        mark("Leiste ausblenden, solange der Zeiger nicht an ihrem Rand ist."),
+    ),
     (
         "position",
         mark("Bildschirmkante der Leiste: \"bottom\" oder \"top\"."),

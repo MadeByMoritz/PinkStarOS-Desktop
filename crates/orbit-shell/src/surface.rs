@@ -24,8 +24,12 @@ pub enum SurfaceId {
 pub enum Anchor {
     /// Along the whole bottom edge; `exclusive` pixels are kept free for it.
     BottomEdge { exclusive: f32 },
+    /// The same at the top.
+    TopEdge { exclusive: f32 },
     /// Centred horizontally, its bottom `gap` pixels above the screen edge.
     BottomCenter { gap: f32 },
+    /// Centred horizontally, its top `gap` pixels below the screen edge.
+    TopCenter { gap: f32 },
     /// Top right corner with a margin.
     TopRight { margin: f32 },
     /// Centred on the screen.
