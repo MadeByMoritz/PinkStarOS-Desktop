@@ -13,6 +13,22 @@ fn write(p: &Path, data: &[u8]) {
     fs::write(p, data).unwrap();
 }
 
+/// Give up every capability of this thread, so that file modes count. Root
+/// has them, and so does a user after a switch from root that kept them.
+fn obey_permissions() {
+    use rustix::thread::{set_capabilities, CapabilitySet, CapabilitySets};
+    let none = CapabilitySet::empty();
+    set_capabilities(
+        None,
+        CapabilitySets {
+            effective: none,
+            permitted: none,
+            inheritable: none,
+        },
+    )
+    .unwrap();
+}
+
 fn tree(root: &Path) {
     write(&root.join("src/a.txt"), b"alpha");
     write(&root.join("src/sub/b.bin"), &vec![7u8; 100_000]);
@@ -304,10 +320,7 @@ fn cancel_mid_copy_leaves_no_partial_file() {
 
 #[test]
 fn errors_are_reported_and_job_continues() {
-    if crate::sys::uid() == 0 {
-        // Root reads everything; the permission error cannot be provoked.
-        return;
-    }
+    obey_permissions();
     let tmp = tempfile::tempdir().unwrap();
     let r = tmp.path();
     write(&r.join("src/ok1"), b"1");
