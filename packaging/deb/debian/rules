@@ -40,17 +40,13 @@ override_dh_auto_clean:
 override_dh_auto_configure:
 
 override_dh_auto_build:
-	# xtask-assets finds the repo through env!("CARGO_MANIFEST_DIR"), which
-	# cargo does not track: a copy built in another source tree would write
-	# there. Rebuilding it costs seconds.
-	$(CARGO) clean --release -p xtask-assets --offline
 	$(CARGO) build --release --workspace --bins $(CARGO_FLAGS)
 	mkdir -p $(GEN)
 	# Icon and cursor themes from the SVG sources (writes dist/).
-	$(RELEASE)/xtask-assets icons
-	$(RELEASE)/xtask-assets cursors
+	$(RELEASE)/xtask-assets icons --root "$(CURDIR)"
+	$(RELEASE)/xtask-assets cursors --root "$(CURDIR)"
 ifneq (,$(GTKQT))
-	$(RELEASE)/xtask-assets themes
+	$(RELEASE)/xtask-assets themes --root "$(CURDIR)"
 endif
 	# License texts of every crate in Cargo.lock, regenerated for this
 	# build; the copy in the repo is only compared.

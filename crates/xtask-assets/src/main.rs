@@ -20,7 +20,7 @@ use std::path::PathBuf;
 pub use error::{Context, Error, Result};
 
 const USAGE: &str = "\
-usage: xtask-assets <command> [--preview]
+usage: xtask-assets <command> [--preview] [--root PATH]
 
 commands:
   cursors   build the Xcursor theme into dist/cursors/
@@ -29,37 +29,62 @@ commands:
   themes    build the GTK 3, GTK 4 and Kvantum themes into dist/themes/
   help      show this text
 
---preview also writes contact sheets as PNG next to the output";
+--preview also writes contact sheets as PNG next to the output
+--root names the repository; otherwise it is the one around the current directory";
+
+/// A file that tells this repository from any other directory.
+const MARKER: &str = "crates/xtask-assets/Cargo.toml";
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let command = args.next();
     let mut preview = false;
-    for arg in args {
+    let mut root = None;
+    while let Some(arg) = args.next() {
         match arg.as_str() {
             "--preview" => preview = true,
+            "--root" => {
+                let path = args
+                    .next()
+                    .ok_or_else(|| Error::new("--root wants a path"))?;
+                root = Some(PathBuf::from(path));
+            }
             other => return Err(Error::new(format!("unknown option `{other}`\n\n{USAGE}"))),
         }
     }
-    let root = repo_root()?;
+    if matches!(command.as_deref(), Some("help" | "--help" | "-h")) {
+        println!("{USAGE}");
+        return Ok(());
+    }
+    let root = repo_root(root)?;
     match command.as_deref() {
         Some("cursors") => cursors::build(&root, preview).map(drop),
         Some("icons") => icons::build(&root, preview).map(drop),
         Some("theme") => theme::build(&root, preview),
         Some("themes") => themes::build(&root).map(drop),
-        Some("help" | "--help" | "-h") => {
-            println!("{USAGE}");
-            Ok(())
-        }
         Some(other) => Err(Error::new(format!("unknown command `{other}`\n\n{USAGE}"))),
         None => Err(Error::new(USAGE)),
     }
 }
 
-/// The workspace root, two levels above this crate's manifest.
-fn repo_root() -> Result<PathBuf> {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let root = manifest_dir.join("../..");
-    root.canonicalize()
-        .context(|| format!("cannot resolve workspace root {}", root.display()))
+/// The repository: `--root`, or the current directory or one above it. Never
+/// the place this program was built in, which may be another copy.
+fn repo_root(given: Option<PathBuf>) -> Result<PathBuf> {
+    let start = match given {
+        Some(p) => p,
+        None => std::env::current_dir().context(|| "cannot tell the current directory".into())?,
+    };
+    let start = start
+        .canonicalize()
+        .context(|| format!("cannot resolve {}", start.display()))?;
+    start
+        .ancestors()
+        .find(|d| d.join(MARKER).is_file())
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            Error::new(format!(
+                "{} is not inside the repository (no {MARKER}); use --root PATH",
+                start.display()
+            ))
+        })
 }

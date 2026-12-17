@@ -106,8 +106,7 @@ check() {
 }
 
 package() {
-    # A fixed path: cargo keys its cache on it, and xtask-assets finds the
-    # repo through the path compiled into it (CARGO_MANIFEST_DIR).
+    # A fixed path: cargo keys its cache on it.
     work=${WORK:-$HOME/deb-work}
     rm -rf "$work"
     mkdir -p "$work"
