@@ -41,6 +41,7 @@ fn set_language() {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::version!();
     set_language();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
@@ -54,7 +55,7 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<(), String> {
     let Some(command) = args.first() else {
-        println!("{}", usage());
+        orbit_cli::say(usage());
         return Ok(());
     };
     let rest = &args[1..];
@@ -158,7 +159,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "reload" => Request::Reload,
         "quit" => Request::Quit,
         "-h" | "--help" | "help" => {
-            println!("{}", usage());
+            orbit_cli::say(usage());
             return Ok(());
         }
         other => {
@@ -189,7 +190,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Request::State => {
             let data = response.data.unwrap_or_default();
             if rest.iter().any(|a| a == "--json") {
-                println!("{data}");
+                orbit_cli::say(data);
             } else {
                 let state: StateData = serde_json::from_value(data)
                     .map_err(|e| tr!("unverständliche Antwort: {e}", e = e))?;
@@ -202,7 +203,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Request::Outputs => {
             let data = response.data.unwrap_or_default();
             if rest.iter().any(|a| a == "--json") {
-                println!("{data}");
+                orbit_cli::say(data);
             } else {
                 let heads: Vec<HeadInfo> = serde_json::from_value(data)
                     .map_err(|e| tr!("unverständliche Antwort: {e}", e = e))?;
@@ -211,14 +212,14 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         Request::Subscribe => loop {
             let event = client.next_event().map_err(|e| e.to_string())?;
-            println!(
+            orbit_cli::sayln!(
                 "{}",
                 serde_json::to_string(&event).map_err(|e| e.to_string())?
             );
         },
         _ => {
             if let Some(data) = response.data {
-                println!("{data}");
+                orbit_cli::say(data);
             }
         }
     }
@@ -233,7 +234,7 @@ fn print_heads(heads: &[HeadInfo]) {
             (None, true) => tr("an").to_owned(),
         };
         let mode = head.mode.map(|m| m.text()).unwrap_or_else(|| "-".into());
-        println!(
+        orbit_cli::sayln!(
             "{} {} ({status}) {mode} +{}+{} Scale {}",
             tr("Bildschirm"),
             head.name,
@@ -247,31 +248,32 @@ fn print_heads(heads: &[HeadInfo]) {
             .filter(|s| !s.is_empty())
             .collect();
         if !maker.is_empty() {
-            println!("  {}", maker.join(" / "));
+            orbit_cli::sayln!("  {}", maker.join(" / "));
         }
         if !head.edid.is_empty() {
-            println!("  {}: {}", tr("EDID-Kennung"), head.edid);
+            orbit_cli::sayln!("  {}: {}", tr("EDID-Kennung"), head.edid);
         }
         if head.physical_width_mm > 0 && head.physical_height_mm > 0 {
-            println!(
+            orbit_cli::sayln!(
                 "  {} mm x {} mm",
-                head.physical_width_mm, head.physical_height_mm
+                head.physical_width_mm,
+                head.physical_height_mm
             );
         }
         for m in &head.modes {
             let current = if Some(*m) == head.mode { " *" } else { "" };
             let preferred = if m.preferred { tr(" (bevorzugt)") } else { "" };
-            println!("  {}{current}{preferred}", m.text());
+            orbit_cli::sayln!("  {}{current}{preferred}", m.text());
         }
     }
 }
 
 fn print_state(state: &StateData) {
     if state.locked {
-        println!("{}", tr("Gesperrt"));
+        orbit_cli::sayln!("{}", tr("Gesperrt"));
     }
     for output in &state.outputs {
-        println!(
+        orbit_cli::sayln!(
             "{} {} {}x{}+{}+{} Scale {} Desktop {}{}",
             tr("Bildschirm"),
             output.name,
@@ -290,7 +292,7 @@ fn print_state(state: &StateData) {
             } else {
                 tr("frei")
             };
-            println!("  Desktop {} ({mode}): {}", desktop.index, ids.join(", "));
+            orbit_cli::sayln!("  Desktop {} ({mode}): {}", desktop.index, ids.join(", "));
         }
     }
     for w in &state.windows {
@@ -309,7 +311,7 @@ fn print_state(state: &StateData) {
                 flags.push(name);
             }
         }
-        println!(
+        orbit_cli::sayln!(
             "{} {} [{}] \"{}\" {}/{} {}x{}+{}+{} {}",
             tr("Fenster"),
             w.id,
@@ -331,7 +333,7 @@ fn print_state(state: &StateData) {
 fn print_perf(data: &serde_json::Value) {
     let bursts = data.as_array().map(Vec::as_slice).unwrap_or_default();
     if bursts.is_empty() {
-        println!("{}", tr("keine Bildfolgen aufgezeichnet"));
+        orbit_cli::sayln!("{}", tr("keine Bildfolgen aufgezeichnet"));
         return;
     }
     let ms = |v: &serde_json::Value, key: &str| v[key].as_u64().unwrap_or(0) as f64 / 1000.0;
@@ -339,7 +341,7 @@ fn print_perf(data: &serde_json::Value) {
         let frames = b["frames"].as_u64().unwrap_or(0).max(1) as f64;
         let renders = b["renders"].as_u64().unwrap_or(0).max(1) as f64;
         let (sum, worst) = (&b["sum"], &b["worst"]);
-        println!(
+        orbit_cli::sayln!(
             "{} frames={} missed={} max_interval={:.1}ms render avg={:.2}ms max={:.2}ms",
             b["output"].as_str().unwrap_or("?"),
             b["frames"],
@@ -348,7 +350,7 @@ fn print_perf(data: &serde_json::Value) {
             b["avg_render_ms"].as_f64().unwrap_or(0.0),
             b["max_render_ms"].as_f64().unwrap_or(0.0),
         );
-        println!(
+        orbit_cli::sayln!(
             "  avg/frame: layout={:.2} deco={:.2} commit={:.2} build={:.2} composite={:.2} post={:.2} submit={:.2} ms, upload={:.0} KiB",
             ms(sum, "layout_us") / frames,
             ms(sum, "decoration_us") / frames,
@@ -359,7 +361,7 @@ fn print_perf(data: &serde_json::Value) {
             ms(sum, "submit_us") / renders,
             sum["upload_bytes"].as_u64().unwrap_or(0) as f64 / 1024.0 / frames,
         );
-        println!(
+        orbit_cli::sayln!(
             "  worst:     layout={:.2} deco={:.2} commit={:.2} build={:.2} composite={:.2} post={:.2} submit={:.2} ms (cpu {:.2}), upload={} KiB",
             ms(worst, "layout_us"),
             ms(worst, "decoration_us"),

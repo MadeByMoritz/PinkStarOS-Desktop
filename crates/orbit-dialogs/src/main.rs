@@ -78,6 +78,7 @@ fn start(frontend: Option<Arc<dyn DialogFrontend>>) -> Result<Service, String> {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     init_logging();
     orbit_i18n::add_catalog(orbit_dialogs::CATALOG_EN);
     orbit_i18n::add_catalog(orbit_files_app::CATALOG_EN);

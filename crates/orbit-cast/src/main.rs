@@ -283,6 +283,10 @@ fn show(address: &Address, what: Picture, name: &str, sound: bool) -> Result<End
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!(
+        "find",
+        "show ADDRESS screen:NAME|window:ID|extend [--name NAME] [--sound]"
+    );
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("ORBIT_LOG").unwrap_or_else(|_| EnvFilter::new("info")),

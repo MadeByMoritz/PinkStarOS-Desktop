@@ -253,6 +253,7 @@ fn setup(rt: &mut Runtime, o: &Options) -> Result<(), wayland::Error> {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!("[--socket PATH] [--stats]");
     orbit_lock::init_logging();
     orbit_lock::messages::early();
     let options = match parse(std::env::args().skip(1), std::env::var(SOCKET_ENV).ok()) {

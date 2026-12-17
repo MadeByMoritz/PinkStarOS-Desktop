@@ -328,6 +328,7 @@ fn follow_environment(rt: &mut Runtime, st: &Shared, store: &Store, proxy: Optio
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     live::init_logging();
     orbit_i18n::add_catalog(orbit_shell::CATALOG_EN);
     let start = Startup::load();

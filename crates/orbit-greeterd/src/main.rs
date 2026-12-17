@@ -38,10 +38,6 @@ fn parse_args() -> Result<Args, String> {
             }
             Some("--test-mode") => args.test_mode = true,
             Some("--worker") => args.worker = true,
-            Some("--help" | "-h") => return Err(
-                "usage: orbit-greeterd [--config PATH] | --test-mode --socket PATH [--config PATH]"
-                    .into(),
-            ),
             _ => return Err(format!("unknown argument {}", a.to_string_lossy())),
         }
     }
@@ -49,6 +45,10 @@ fn parse_args() -> Result<Args, String> {
 }
 
 fn main() {
+    orbit_cli::standard!(
+        "[--config PATH]",
+        "--test-mode --socket PATH [--config PATH]"
+    );
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("ORBIT_LOG").unwrap_or_else(|_| EnvFilter::new("info")),

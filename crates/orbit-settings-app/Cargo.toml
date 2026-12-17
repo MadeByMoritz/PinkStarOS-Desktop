@@ -16,6 +16,7 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
+orbit-cli = { path = "../orbit-cli" }
 orbit-picker = { path = "../orbit-picker" }
 orbit-kit.workspace = true
 orbit-ipc.workspace = true

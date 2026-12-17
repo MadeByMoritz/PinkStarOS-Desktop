@@ -308,6 +308,7 @@ fn run_effect(
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!("[--stats]", "--preview [--quit-after MS]");
     orbit_lock::init_logging();
     orbit_lock::messages::early();
     let options = match parse(std::env::args().skip(1)) {

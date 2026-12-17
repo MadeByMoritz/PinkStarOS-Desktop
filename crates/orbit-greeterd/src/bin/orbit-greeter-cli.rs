@@ -228,6 +228,10 @@ fn run(o: &Opts) -> Result<bool, String> {
 }
 
 fn main() -> ExitCode {
+    orbit_cli::standard!(
+        "[--socket PATH] users | sessions | power-off | reboot",
+        "[--socket PATH] login [USER] [--session ID] [--check-only]"
+    );
     let o = match parse() {
         Ok(o) => o,
         Err(e) => {

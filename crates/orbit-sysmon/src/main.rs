@@ -33,6 +33,7 @@ fn instance() -> io::Result<Option<UnixDatagram>> {
     }
 }
 fn main() -> ExitCode {
+    orbit_cli::standard!();
     orbit_i18n::add_catalog(orbit_sysmon::CATALOG_EN);
     let store = Store::from_base(&BaseDirs::from_process());
     language::apply(&store);

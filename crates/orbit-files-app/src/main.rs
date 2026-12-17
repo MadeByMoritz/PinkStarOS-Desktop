@@ -11,6 +11,7 @@ use orbit_xdg::BaseDirs;
 use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
+    orbit_cli::version!();
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("ORBIT_LOG").unwrap_or_else(|_| EnvFilter::new("warn")),
@@ -30,7 +31,7 @@ fn main() -> ExitCode {
         }
     };
     if opts.help {
-        print!("{}", text::cli_usage());
+        orbit_cli::say(text::cli_usage().trim_end());
         return ExitCode::SUCCESS;
     }
     let files = Files::new(opts);

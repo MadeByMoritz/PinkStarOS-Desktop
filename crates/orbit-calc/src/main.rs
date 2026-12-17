@@ -2,6 +2,7 @@
 mod ui;
 
 fn main() -> std::process::ExitCode {
+    orbit_cli::standard!();
     orbit_i18n::add_catalog(orbit_calc::CATALOG_EN);
     if orbit_kit::wayland::run(|rt| {
         orbit_look::follow(rt, |t| t)?;

@@ -10,6 +10,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+orbit-cli = { path = "../orbit-cli" }
 orbit-files = { path = "../orbit-files" }
 orbit-i18n = { path = "../orbit-i18n" }
 orbit-settings = { path = "../orbit-settings" }
