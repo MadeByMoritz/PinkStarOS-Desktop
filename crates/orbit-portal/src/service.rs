@@ -629,6 +629,7 @@ impl Service {
                     let listener = thread_stop.listen();
                     let setup = async {
                         let conn = connect(&bus).await?;
+                        let changes = crate::screencast::owner_changes(&conn).await?;
                         let server = conn.object_server();
                         server.at(PATH, FileChooser { core: core.clone() }).await?;
                         server.at(PATH, Settings { core: core.clone() }).await?;
@@ -639,15 +640,21 @@ impl Service {
                         if request_name {
                             conn.request_name(BUS_NAME).await?;
                         }
-                        Ok::<Connection, zbus::Error>(conn)
+                        Ok::<_, zbus::Error>((conn, changes))
                     };
-                    let conn = match setup.await {
+                    let (conn, changes) = match setup.await {
                         Ok(c) => c,
                         Err(e) => {
                             let _ = tx.send(Err(e.to_string()));
                             return;
                         }
                     };
+                    let owner_watch = zruntime::SharedRuntime::current().map(|rt| {
+                        rt.spawn(
+                            "portal-owner",
+                            crate::screencast::watch_owner(conn.clone(), core.clone(), changes),
+                        )
+                    });
                     let watch = zruntime::SharedRuntime::current().map(|rt| {
                         rt.spawn(
                             "portal-settings",
@@ -657,6 +664,7 @@ impl Service {
                     let _ = tx.send(Ok(()));
                     listener.await;
                     drop(watch);
+                    drop(owner_watch);
                     drop(conn);
                 });
             })?;

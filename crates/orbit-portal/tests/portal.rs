@@ -696,6 +696,9 @@ fn a_window_is_shared_until_the_session_ends() {
     };
     let conn = connect(&s.bus.address);
     let iface = "org.freedesktop.impl.portal.ScreenCast";
+    zbus::block_on(conn.request_name("org.freedesktop.portal.Desktop"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let other = connect(&s.bus.address);
     let path = |p: &str| ObjectPath::try_from(p.to_owned()).unwrap_or_else(|e| panic!("{e}"));
     let request = path("/org/freedesktop/portal/desktop/request/t/1");
     let session = path("/org/freedesktop/portal/desktop/session/t/s");
@@ -724,6 +727,40 @@ fn a_window_is_shared_until_the_session_ends() {
         &(&request, &session, app, &none),
     );
     assert_eq!(code, 0);
+    assert_eq!(
+        call(
+            &conn,
+            iface,
+            "CreateSession",
+            &(&request, &session, app, &none)
+        )
+        .0,
+        2
+    );
+    assert_eq!(
+        call(&conn, iface, "Start", &(&request, &session, app, "", &none)).0,
+        2
+    );
+    assert_eq!(
+        call(
+            &other,
+            iface,
+            "SelectSources",
+            &(&request, &session, app, &none)
+        )
+        .0,
+        2
+    );
+    assert_eq!(
+        call(
+            &conn,
+            iface,
+            "SelectSources",
+            &(&request, &session, "org.example.Other", &none)
+        )
+        .0,
+        2
+    );
     let wish = opts(vec![
         ("types", Variant::from(3u32)),
         ("cursor_mode", Variant::from(2u32)),
@@ -735,6 +772,26 @@ fn a_window_is_shared_until_the_session_ends() {
         &(&request, &session, app, &wish),
     );
     assert_eq!(code, 0);
+    assert_eq!(
+        call(
+            &other,
+            iface,
+            "Start",
+            &(&request, &session, app, "", &none)
+        )
+        .0,
+        2
+    );
+    assert_eq!(
+        call(
+            &conn,
+            iface,
+            "Start",
+            &(&request, &session, "org.example.Other", "", &none)
+        )
+        .0,
+        2
+    );
     let (code, results) = call(&conn, iface, "Start", &(&request, &session, app, "", &none));
     assert_eq!(code, 0);
     let streams = results
@@ -748,6 +805,18 @@ fn a_window_is_shared_until_the_session_ends() {
         *s.casts.started.lock().unwrap_or_else(|e| e.into_inner()),
         [(ShareTarget::Window(7), true)]
     );
+    assert_eq!(
+        call(&conn, iface, "Start", &(&request, &session, app, "", &none)).0,
+        2
+    );
+    zbus::block_on(other.call_method(
+        Some(BUS_NAME),
+        session.as_str(),
+        Some("org.freedesktop.impl.portal.Session"),
+        "Close",
+        &(),
+    ))
+    .unwrap_or_else(|e| panic!("{e}"));
     assert!(!s.casts.dropped.load(Ordering::SeqCst));
 
     zbus::block_on(async {
@@ -762,4 +831,41 @@ fn a_window_is_shared_until_the_session_ends() {
         .unwrap_or_else(|e| panic!("Close: {e}"));
     });
     assert!(s.casts.dropped.load(Ordering::SeqCst), "stream still runs");
+}
+
+#[test]
+fn sharing_stops_when_the_portal_disconnects() {
+    let Some(s) = setup(true) else { return };
+    let conn = connect(&s.bus.address);
+    let iface = "org.freedesktop.impl.portal.ScreenCast";
+    let request = ObjectPath::try_from("/org/freedesktop/portal/desktop/request/t/1")
+        .unwrap_or_else(|e| panic!("{e}"));
+    let session = ObjectPath::try_from("/org/freedesktop/portal/desktop/session/t/s")
+        .unwrap_or_else(|e| panic!("{e}"));
+    let app = "org.example.Meeting";
+    let options = opts(vec![("types", Variant::from(3u32))]);
+    let args = (&request, &session, app, &options);
+    assert_eq!(call(&conn, iface, "CreateSession", &args).0, 2);
+    zbus::block_on(conn.request_name("org.freedesktop.portal.Desktop"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    for method in ["CreateSession", "SelectSources"] {
+        assert_eq!(call(&conn, iface, method, &args).0, 0);
+    }
+    assert_eq!(
+        call(
+            &conn,
+            iface,
+            "Start",
+            &(&request, &session, app, "", &options)
+        )
+        .0,
+        0
+    );
+    assert!(!s.casts.dropped.load(Ordering::SeqCst));
+    drop(conn);
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while !s.casts.dropped.load(Ordering::SeqCst) {
+        assert!(std::time::Instant::now() < deadline, "stream still runs");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }

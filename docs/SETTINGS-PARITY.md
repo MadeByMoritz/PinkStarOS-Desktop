@@ -86,7 +86,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System: Benutzer | Konten anlegen, löschen, Administrator | vorhanden | AccountsService |
 | System: Benutzer | Automatische Anmeldung nach dem Einschalten | vorhanden | `/etc/pinkstaros/autologin`, gelesen von `orbit-greeterd`; am Gerät ungeprüft |
 | System: Benutzer | Fingerabdruck | vorhanden | `fprintd`; entsperrt nur den Bildschirm. Nie mit einem echten Sensor geprüft |
-| System: Fernzugriff | Bildschirmfreigabe, Fernanmeldung | fehlt | braucht einen RDP/VNC-Dienst und das ScreenCast-Portal |
+| System: Fernzugriff | Bildschirmfreigabe, Fernanmeldung | teilweise | ScreenCast bindet die Freigabe an die Portalverbindung und die App. Nach Verbindungsabbruch endet der Stream. RDP/VNC-Dienst und Eingabe über libei fehlen. |
 | System: Info | Name des Geräts, System, Kernel, Prozessor, Speicher, Grafik, Platz, kopieren, Lizenzen | vorhanden | |
 | System: Info | Gerätenamen ändern | vorhanden | hostname1 |
 | System: Software-Updates | alle | bewusst nicht | nicht Teil dieses Auftrags |
