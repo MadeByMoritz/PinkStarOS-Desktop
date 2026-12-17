@@ -532,6 +532,19 @@ const BLUETOOTH_DOCS: &[(&str, &str)] = &[(
     mark("Dateien über Bluetooth annehmen; bei jeder wird vorher gefragt."),
 )];
 
+/// The clock of the system, as far as the desktop does more than that.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Time {
+    /// The time zone follows the place the computer is at.
+    pub automatic_zone: bool,
+}
+
+const TIME_DOCS: &[(&str, &str)] = &[(
+    "automatic_zone",
+    mark("Zeitzone nach dem Standort stellen; fragt dafür GeoClue."),
+)];
+
 /// Applications that open terminals, folders and text files.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -824,6 +837,7 @@ pub struct DesktopSettings {
     pub proxy: Proxy,
     pub search: Search,
     pub bluetooth: Bluetooth,
+    pub time: Time,
 }
 
 /// Version 2 added `[locale]`. Drafts of that change kept the language
@@ -868,6 +882,7 @@ impl SettingsFile for DesktopSettings {
             proxy: take_section(doc, "proxy", notes),
             search: take_section(doc, "search", notes),
             bluetooth: take_section(doc, "bluetooth", notes),
+            time: take_section(doc, "time", notes),
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
@@ -914,6 +929,7 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "proxy", &self.proxy, PROXY_DOCS)?;
         write_section(&mut out, "search", &self.search, SEARCH_DOCS)?;
         write_section(&mut out, "bluetooth", &self.bluetooth, BLUETOOTH_DOCS)?;
+        write_section(&mut out, "time", &self.time, TIME_DOCS)?;
         Ok(out)
     }
 }

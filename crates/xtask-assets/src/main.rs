@@ -13,6 +13,7 @@ mod sheet;
 mod svg;
 mod theme;
 mod themes;
+mod towns;
 mod xcursor;
 
 use std::path::PathBuf;
@@ -27,9 +28,11 @@ commands:
   icons     build the icon theme and avatars into dist/icons/
   theme     build both and merge them into dist/theme/
   themes    build the GTK 3, GTK 4 and Kvantum themes into dist/themes/
+  towns     pack the towns and their time zones for orbit-timezone
   help      show this text
 
 --preview also writes contact sheets as PNG next to the output
+--from names the list of GeoNames for `towns` (cities15000.txt)
 --root names the repository; otherwise it is the one around the current directory";
 
 /// A file that tells this repository from any other directory.
@@ -40,6 +43,7 @@ fn main() -> Result<()> {
     let command = args.next();
     let mut preview = false;
     let mut root = None;
+    let mut from = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--preview" => preview = true,
@@ -48,6 +52,12 @@ fn main() -> Result<()> {
                     .next()
                     .ok_or_else(|| Error::new("--root wants a path"))?;
                 root = Some(PathBuf::from(path));
+            }
+            "--from" => {
+                let path = args
+                    .next()
+                    .ok_or_else(|| Error::new("--from wants a path"))?;
+                from = Some(PathBuf::from(path));
             }
             other => return Err(Error::new(format!("unknown option `{other}`\n\n{USAGE}"))),
         }
@@ -62,6 +72,10 @@ fn main() -> Result<()> {
         Some("icons") => icons::build(&root, preview).map(drop),
         Some("theme") => theme::build(&root, preview),
         Some("themes") => themes::build(&root).map(drop),
+        Some("towns") => {
+            let from = from.ok_or_else(|| Error::new("towns wants --from cities15000.txt"))?;
+            towns::build(&root, &from)
+        }
         Some(other) => Err(Error::new(format!("unknown command `{other}`\n\n{USAGE}"))),
         None => Err(Error::new(USAGE)),
     }

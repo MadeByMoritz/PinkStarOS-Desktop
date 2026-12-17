@@ -78,7 +78,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System: Region und Sprache | Sprache der eigenen Programme, Systemsprache, Formate | vorhanden | `[locale]`, locale1 |
 | System: Datum und Zeit | Automatische Zeit, Zeitzone mit Suche, 24-Stunden-Format | vorhanden | timedate1 |
 | System: Datum und Zeit | Zeit von Hand stellen, Wochenbeginn, Wochennummern | vorhanden | `timedate1.SetTime`, `[panel] week_starts` |
-| System: Datum und Zeit | Automatische Zeitzone | fehlt | braucht einen Ortungsdienst (GeoClue) |
+| System: Datum und Zeit | Automatische Zeitzone | vorhanden | `orbit-timezone` mit GeoClue, ab Werk aus |
 | System: Benutzer | Eigenes Bild (Vorlagen, Datei, Zuschnitt), Name, Passwort mit Stärke | vorhanden | AccountsService, PAM; ohne AccountsService Bild nach `~/.face` |
 | System: Benutzer | Konten anlegen, löschen, Administrator | vorhanden | AccountsService |
 | System: Benutzer | Automatische Anmeldung nach dem Einschalten | vorhanden | `/etc/pinkstaros/autologin`, gelesen von `orbit-greeterd`; am Gerät ungeprüft |

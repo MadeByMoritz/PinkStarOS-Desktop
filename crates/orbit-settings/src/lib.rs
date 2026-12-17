@@ -45,7 +45,7 @@ pub use search::Search;
 pub use sections::{
     Appearance, BackgroundSettings, Bluetooth, DefaultApps, DesktopSettings, Desktops, Drives,
     Idle, InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, PlugAction, Pointer,
-    SettingsFile, ThemeChoice, TouchpadScroll, WeekStart,
+    SettingsFile, ThemeChoice, Time, TouchpadScroll, WeekStart,
 };
 pub use store::{Loaded, Store};
 pub use touchpad::{CircleScroll, ClickMethod, Gestures, Side, Touchpad, TouchpadUse};

@@ -1,3 +1,6 @@
 usr/bin/orbit-settings
+usr/bin/orbit-timezone
 usr/bin/orbit-admin usr/libexec/
+packaging/timezone/50-orbit-timezone.conf etc/geoclue/conf.d/
+packaging/timezone/50-orbit-timezone.rules usr/share/polkit-1/rules.d/
 packaging/settings/org.pinkstaros.admin.policy usr/share/polkit-1/actions/

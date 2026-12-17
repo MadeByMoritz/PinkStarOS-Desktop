@@ -392,6 +392,7 @@ pub const SETTINGS: &[Setting] = settings![
     "a11y.repeat", Accessibility, mark("Tastenwiederholung"), mark("taste halten wiederholen");
     "time.now", DateTime, mark("Aktuelle Zeit"), mark("uhrzeit datum");
     "time.zone", DateTime, mark("Zeitzone"), mark("region ort");
+    "time.zone_auto", DateTime, mark("Nach dem Standort"), mark("zeitzone automatisch reise geoclue ortung");
     "time.ntp", DateTime, mark("Automatisch stellen"), mark("ntp zeitabgleich internet");
     "time.set", DateTime, mark("Von Hand stellen"), mark("uhrzeit datum ändern");
     "time.week", DateTime, mark("Woche beginnt am"), mark("kalender wochenanfang montag sonntag");

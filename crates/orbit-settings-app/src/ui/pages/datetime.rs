@@ -87,6 +87,9 @@ pub struct DateTime {
     sync: Option<WidgetId>,
     h24: Option<WidgetId>,
     zone: Option<WidgetId>,
+    /// The time zone follows the place.
+    follows: Option<WidgetId>,
+    automatic: bool,
     filter: Option<WidgetId>,
     apply: Option<WidgetId>,
     list: Option<WidgetId>,
@@ -138,6 +141,19 @@ impl DateTime {
         cx.changed(now);
     }
 
+    /// The zone is chosen by hand only while it does not follow the place.
+    fn show_automatic(&mut self, app: &mut App, cx: &Ctx<'_>) {
+        self.automatic =
+            cx.load::<DesktopSettings>().time.automatic_zone && orbit_timezone::available();
+        if let Some(id) = self.follows {
+            set_on(app, id, self.automatic);
+        }
+        for id in [self.filter, self.list].into_iter().flatten() {
+            set_disabled(app, id, self.automatic);
+        }
+        self.update_apply(app, cx);
+    }
+
     fn zone_text(cx: &Ctx<'_>) -> String {
         let t = &cx.backend.snap.time;
         if t.timezone.is_empty() {
@@ -162,7 +178,7 @@ impl DateTime {
             .selected_zone(app)
             .is_some_and(|z| z != cx.backend.snap.time.timezone);
         if let Some(id) = self.apply {
-            set_disabled(app, id, !(self.available && differs));
+            set_disabled(app, id, self.automatic || !(self.available && differs));
         }
     }
 
@@ -356,6 +372,19 @@ impl Page for DateTime {
         self.build_locale(b, page, cx);
 
         let s = b.section(page, tr("Zeitzone"));
+        let row = b.row(s, "time.zone_auto");
+        let follows = b.add(row, Switch::new(""));
+        set_disabled(b.app, follows, !orbit_timezone::available());
+        self.follows = Some(follows);
+        b.hint(
+            row,
+            if orbit_timezone::available() {
+                tr("Stellt die Zeitzone auf Reisen um. Dafür schickt GeoClue die WLAN-Netze in der Nähe an einen Ortungsdienst im Internet. Nahe einer Grenze oder mit VPN kann es danebenliegen.")
+            } else {
+                tr("Dafür fehlt das Paket geoclue-2.0.")
+            },
+        );
+
         let row = b.row(s, "time.zone");
         self.zone = Some(b.add(row, Label::new(&Self::zone_text(cx))));
         if !self.available {
@@ -391,8 +420,9 @@ impl Page for DateTime {
         self.apply_filter(b.app, cx, "");
         b.hint(
             row,
-            tr("Das Ändern der Zeitzone fragt nach dem Passwort eines Administrators."),
+            tr("Gilt für alle Benutzer dieses Rechners. Wer kein Administrator ist, braucht dafür das Passwort von einem."),
         );
+        self.show_automatic(b.app, cx);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
@@ -401,6 +431,10 @@ impl Page for DateTime {
             ActionKind::Toggled(on) if src == self.ntp => {
                 let now = cx.backend.set_ntp(*on);
                 cx.changed(now);
+            }
+            ActionKind::Toggled(on) if src == self.follows => {
+                cx.save::<DesktopSettings>(|d| d.time.automatic_zone = *on);
+                self.show_automatic(app, cx);
             }
             ActionKind::Clicked if src == self.set_clock => self.set_by_hand(app, cx),
             ActionKind::Selected(Some(i)) if src == self.week => {
@@ -466,7 +500,7 @@ impl Page for DateTime {
         if let Some(id) = self.zone {
             set_text(app, id, &Self::zone_text(cx));
         }
-        self.update_apply(app, cx);
+        self.show_automatic(app, cx);
         self.show_clock(app, cx);
     }
 

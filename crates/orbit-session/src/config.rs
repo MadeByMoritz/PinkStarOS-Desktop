@@ -55,6 +55,7 @@ impl Default for SessionConfig {
                     command: vec!["orbit-obex".into(), "receive".into()],
                     ..part("bluetooth-files", "")
                 },
+                part("timezone", "orbit-timezone"),
             ],
             autostart: true,
         }

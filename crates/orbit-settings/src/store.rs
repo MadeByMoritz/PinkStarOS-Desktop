@@ -2,9 +2,11 @@
 //! The settings directory and typed access to its files.
 
 use std::io;
+use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 
 use orbit_xdg::BaseDirs;
+use rustix::event::{poll, PollFd, PollFlags};
 
 use crate::atomic::write_atomic;
 use crate::document::{invalid, load, FileStatus, LoadOptions, Schema, Warning};
@@ -91,6 +93,29 @@ impl Store {
     /// Watch all settings files of this store.
     pub fn watch(&self) -> io::Result<Watcher> {
         Watcher::new(&self.dir, &Self::SCHEMAS)
+    }
+
+    /// Calls `changed` after every change, on a thread of its own, until it
+    /// returns false. For programs without an event loop.
+    pub fn follow(&self, changed: impl Fn() -> bool + Send + 'static) -> io::Result<()> {
+        let mut watcher = self.watch()?;
+        std::thread::Builder::new()
+            .name("settings".into())
+            .spawn(move || loop {
+                let fd = watcher.as_fd();
+                let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+                match poll(&mut fds, None) {
+                    Ok(_) | Err(rustix::io::Errno::INTR) => {}
+                    Err(e) => {
+                        tracing::warn!(error = %e, "settings are not watched");
+                        return;
+                    }
+                }
+                if !watcher.dispatch().is_empty() && !changed() {
+                    return;
+                }
+            })
+            .map(drop)
     }
 }
 

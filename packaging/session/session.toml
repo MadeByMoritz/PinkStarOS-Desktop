@@ -42,3 +42,8 @@ command = ["orbit-automount"]
 [[part]]
 name = "bluetooth-files"
 command = ["orbit-obex", "receive"]
+
+# Stellt die Zeitzone nach dem Standort, wenn das in den Einstellungen an ist.
+[[part]]
+name = "timezone"
+command = ["orbit-timezone"]

@@ -75,6 +75,9 @@ struct Shell {
     content: Option<WidgetId>,
     /// Rows of the current page by catalog key.
     marks: Vec<(&'static str, WidgetId)>,
+    /// The setting somebody came for. A page that is built again because
+    /// the system answered shows it again.
+    sought: Option<&'static str>,
     /// What the sidebar lists.
     hits: Vec<Hit>,
     query: String,
@@ -240,7 +243,11 @@ impl Shell {
                 self.show_chrome(rt);
                 self.build_page(rt)
             } else if std::mem::take(&mut fx.rebuild) {
-                self.build_page(rt)
+                let next = self.build_page(rt);
+                if let Some(key) = self.sought {
+                    self.show_setting(rt, key);
+                }
+                next
             } else if std::mem::take(&mut fx.refresh) {
                 self.with_page(rt, |p, app, cx| p.refresh(app, cx))
             } else {
@@ -298,6 +305,7 @@ impl Shell {
             let fx = self.with_page(rt, |p, _, cx| p.leave(cx));
             self.settle(rt, me, fx);
             self.category = category;
+            self.sought = None;
             self.page = pages::create(category);
             let (ids, window) = (self.ids, self.window);
             rt.set_title(window, &window_title(category));
@@ -321,7 +329,8 @@ impl Shell {
 
     /// Shows the row of a search hit: it takes the focus, which scrolls
     /// it into view, and carries the selection look until the focus moves.
-    fn show_setting(&mut self, rt: &mut Runtime, key: &str) {
+    fn show_setting(&mut self, rt: &mut Runtime, key: &'static str) {
+        self.sought = Some(key);
         let Some(&(_, row)) = self.marks.iter().find(|(k, _)| *k == key) else {
             return;
         };
@@ -421,6 +430,7 @@ impl Shell {
     }
 
     fn on_action(&mut self, rt: &mut Runtime, me: &Shared, action: Action) {
+        self.sought = None;
         let ids = self.ids;
         match &action.kind {
             ActionKind::Menu(cmd) if cmd == CMD_QUIT => {
@@ -714,6 +724,7 @@ pub fn open(
         page: pages::create(category),
         content: None,
         marks: Vec::new(),
+        sought: None,
         hits: catalog::search(""),
         query: String::new(),
         jobs: None,

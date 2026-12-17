@@ -2070,7 +2070,6 @@ dependencies = [
  "orbit-notes",
  "orbit-settings",
  "orbit-xdg",
- "rustix 1.1.6",
  "tempfile",
  "tracing",
  "tracing-subscriber",
@@ -2217,6 +2216,7 @@ dependencies = [
  "orbit-picker",
  "orbit-settings",
  "orbit-system",
+ "orbit-timezone",
  "orbit-xdg",
  "png",
  "qrcodegen",
@@ -2301,6 +2301,20 @@ dependencies = [
  "tracing",
  "unicode-segmentation",
  "unicode-width",
+]
+
+[[package]]
+name = "orbit-timezone"
+version = "1.0.1"
+dependencies = [
+ "orbit-cli",
+ "orbit-i18n",
+ "orbit-notes",
+ "orbit-settings",
+ "orbit-xdg",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
 ]
 
 [[package]]

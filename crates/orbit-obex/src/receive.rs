@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::os::fd::AsFd;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -406,30 +405,6 @@ fn watch_service(conn: &Connection, tx: Sender<Message>) -> zbus::Result<()> {
         .map_err(zbus::Error::from)
 }
 
-fn watch_settings(store: &Store, tx: Sender<Message>) -> std::io::Result<()> {
-    let mut watcher = store.watch()?;
-    std::thread::Builder::new()
-        .name("obex-settings".into())
-        .spawn(move || loop {
-            let fd = watcher.as_fd();
-            let mut fds = [rustix::event::PollFd::new(
-                &fd,
-                rustix::event::PollFlags::IN,
-            )];
-            match rustix::event::poll(&mut fds, None) {
-                Ok(_) | Err(rustix::io::Errno::INTR) => {}
-                Err(e) => {
-                    tracing::warn!(error = %e, "settings are not watched");
-                    return;
-                }
-            }
-            if !watcher.dispatch().is_empty() && tx.send(Message::Settings).is_err() {
-                return;
-            }
-        })
-        .map(|_| ())
-}
-
 /// Runs until the session bus is gone.
 pub fn run(store: Store, base: BaseDirs) -> Result<(), Box<dyn std::error::Error>> {
     let (tx, rx) = mpsc::channel();
@@ -446,7 +421,7 @@ pub fn run(store: Store, base: BaseDirs) -> Result<(), Box<dyn std::error::Error
             .await
     })?;
     watch_service(&conn, tx.clone())?;
-    watch_settings(&store, tx)?;
+    store.follow(move || tx.send(Message::Settings).is_ok())?;
     let mut me = Receive {
         conn,
         notes,

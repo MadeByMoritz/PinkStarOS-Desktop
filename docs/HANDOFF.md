@@ -28,6 +28,7 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 | Auf ein Display übertragen | `orbit-cast`, `orbit-shell/src/cast.rs` | Mod+K. Solange der Desktop zu sehen ist, zeigt er ein neutrales Hintergrundbild (`[background] neutral_on_display`). Google Cast: Suche über mDNS, TLS auf Port 8009, H.264 oder VP8 und Opus über verschlüsseltes RTP, 1080p mit 30 Bildern. Gespiegelt, einzelnes Fenster oder zweiter Bildschirm (`virt.rs` im Compositor, lebt so lange wie die IPC-Verbindung). Miracast über das Netz (MS-MICE: Windows-PCs, viele Beamer): `mice.rs` klopft an, `wfd.rs` spricht RTSP, H.264 und AAC als MPEG-TS. Ohne gemeinsames Netz über Wi-Fi Direct: `direct.rs`, nur mit NetworkManager, nur gegen einen Nachbau geprüft. Ohne Fernseher: `cargo run -p orbit-cast --example display` und `--example miracast_display` |
 | Laufwerke | `orbit-automount` | Einbinden beim Einstecken, `/usb1`, `/usb2` … über `orbit-usb-links`. NTFS, exFAT, FAT, HFS+, APFS (nur lesen), Linux-Formate. Ohne Stick: `modprobe dummy_hcd; modprobe g_mass_storage file=abbild.img removable=1` |
 | Handys | `orbit-mtp`, `orbit-automount/src/phones.rs`, `orbit-files/src/phones.rs` | Android per USB (MTP) als Ordner über FUSE; Seitenleiste und Auswerfen wie Laufwerke. Ohne Handy: `umtp-responder` an `dummy_hcd` |
+| Zeitzone nach Standort | `orbit-timezone` | Ab Werk aus. Fragt GeoClue beim Anmelden, nach dem Ruhezustand und stündlich; es gilt die Zone der nächsten Stadt aus GeoNames (`data/towns.bin`, neu packen mit `xtask-assets towns`). Umgestellt wird nur, wenn die Uhr dort anders geht |
 | Thunderbolt | `orbit-automount/src/bolt.rs` | `orbit-automount` fragt bei neuen Geräten, ob sie verbunden werden sollen; verwaltet werden sie unter Einstellungen > Gerätesicherheit. Von selbst erlaubt Orbit nichts |
 | Dateien über Bluetooth | `orbit-obex`, `orbit-notes` | Senden im Dateimanager (Rechtsklick, nur gekoppelte Geräte, die Dateien annehmen). Empfangen ist aus, Schalter unter Einstellungen > Bluetooth; jede Datei wird einzeln gefragt, ohne Antwort nach 50 s abgelehnt, und landet unter sicherem Namen in den Downloads. Braucht `bluez-obexd` |
 | Touchpad | `orbit-touchpad`, `orbit-comp/src/{rim,swipe}.rs` | Scrollen im Kreis am Rand (Dienst `orbit-touchpadd`, gestartet über seinen Socket, liest nur mit), Wischen mit drei Fingern (vier erkennt nicht jedes Touchpad). Alles Übrige macht libinput (`backend/devices.rs`) |
@@ -48,6 +49,8 @@ Headless oder mit Attrappen geprüft, am Gerät noch nie:
 - Miracast an einem echten Display (gegen einen eigenen Empfänger geprüft)
 - Scrollen im Kreis an einem runden Touchpad, japanische Tastatur
 - HFS+ an einem echten Datenträger
+- Zeitzone nach Standort (gegen einen nachgebauten GeoClue geprüft), die
+  Freigaben für GeoClue und polkit in `packaging/timezone`
 - Thunderbolt-Geräte (gegen einen nachgebauten `bolt` geprüft), Secure Boot
   eingeschaltet
 - Dateien über Bluetooth (gegen einen nachgebauten obexd geprüft, nie mit
