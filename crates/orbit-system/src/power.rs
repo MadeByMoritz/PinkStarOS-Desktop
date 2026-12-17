@@ -850,12 +850,10 @@ async fn watch_logind(
             .unwrap_or_default(),
         None => Props::default(),
     };
-    let apply_session = |props: &Props| {
-        state.update(|s| {
-            s.session_active = props.bool("Active");
-            s.session_locked = props.bool("LockedHint");
-            s.idle_hint = props.bool("IdleHint");
-        })
+    let apply_session = |s: &mut PowerState, props: &Props| {
+        s.session_active = props.bool("Active");
+        s.session_locked = props.bool("LockedHint");
+        s.idle_hint = props.bool("IdleHint");
     };
     tracing::debug!(?session, ?can, "logind ready");
     state.update(|s| {
@@ -863,8 +861,9 @@ async fn watch_logind(
         s.can = can;
         s.session_path = session.clone();
         s.inhibitors = inhibitors;
+        // Together with the path: nobody may see a session without its state.
+        apply_session(s, &session_props);
     });
-    apply_session(&session_props);
     while let Some(msg) = signals.next().await {
         let msg = msg?;
         let Some((iface, member, path)) = dbus::signal_parts(&msg) else {
@@ -893,7 +892,7 @@ async fn watch_logind(
                 };
                 if target == SESSION && Some(&path) == session.as_ref() {
                     session_props.merge(changed, &invalidated);
-                    apply_session(&session_props);
+                    state.update(|s| apply_session(s, &session_props));
                 } else if target == MANAGER
                     && (changed.contains_key("BlockInhibited")
                         || changed.contains_key("DelayInhibited"))
