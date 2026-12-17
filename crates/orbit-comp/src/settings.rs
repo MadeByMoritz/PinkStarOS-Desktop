@@ -182,6 +182,7 @@ impl Comp {
                     if old_look != Look::of(&self.settings.desktop) {
                         self.relayout_all();
                     }
+                    self.desktop_count_changed();
                     if old_idle != self.settings.desktop.idle {
                         self.idle_settings_changed();
                     }

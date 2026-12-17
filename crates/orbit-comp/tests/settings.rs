@@ -72,3 +72,138 @@ fn broken_input_file_keeps_working_keymap() {
     assert_eq!(w.app.repeat, Some((25, 600)));
     assert_eq!(state(&comp).outputs.len(), 1);
 }
+
+/// Wait until the state looks as expected.
+fn wait_state(comp: &Compositor, what: &str, done: impl Fn(&orbit_ipc::StateData) -> bool) {
+    for _ in 0..100 {
+        if done(&state(comp)) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("{what}: {:?}", state(comp));
+}
+
+#[test]
+fn fewer_desktops_take_effect_at_once_and_keep_the_windows() {
+    let comp = start_with(
+        "desktops",
+        &[],
+        &[(
+            "config/pinkstaros/desktop.toml",
+            "version = 2\n[desktops]\ncount = 5\n",
+        )],
+    );
+    let mut w = open_window(&comp, "far");
+    w.draw([10, 10, 10, 255]);
+    assert_eq!(state(&comp).outputs[0].desktops.len(), 5);
+    let id = focused(&comp).id;
+    key(&comp, "Super+Shift+5");
+    key(&comp, "Super+5");
+    assert_eq!(state(&comp).outputs[0].active_desktop, 5);
+    // There is no sixth.
+    key(&comp, "Super+6");
+    action(&comp, "desktop next");
+    assert_eq!(state(&comp).outputs[0].active_desktop, 5);
+
+    let on = |n: u8| {
+        move |s: &orbit_ipc::StateData| {
+            let o = &s.outputs[0];
+            o.desktops.len() == usize::from(n)
+                && o.active_desktop == n
+                && s.focused == Some(id)
+                && s.windows.iter().any(|w| w.id == id && w.desktop == n)
+        }
+    };
+    write_atomically(
+        &comp,
+        "desktop.toml",
+        "version = 2\n[desktops]\ncount = 2\n",
+    );
+    wait_state(&comp, "two desktops", on(2));
+    write_atomically(
+        &comp,
+        "desktop.toml",
+        "version = 2\n[desktops]\ncount = 9\n",
+    );
+    wait_state(&comp, "nine desktops", |s| {
+        s.outputs[0].desktops.len() == 9 && s.outputs[0].active_desktop == 2
+    });
+}
+
+#[test]
+fn a_corner_acts_once_until_the_pointer_has_left() {
+    let comp = start_with(
+        "corner",
+        &[],
+        &[(
+            "config/pinkstaros/input.toml",
+            "version = 1\n[corners]\ntop_right = \"desktop next\"\n",
+        )],
+    );
+    let point = |x: f64, y: f64| {
+        let r = ipc(
+            &comp,
+            &orbit_ipc::Request::InjectPointer {
+                x,
+                y,
+                button: None,
+                scroll: 0,
+            },
+        );
+        assert!(r.ok, "{:?}", r.error);
+    };
+    let desktop = || state(&comp).outputs[0].active_desktop;
+    let right = f64::from(state(&comp).outputs[0].width);
+    point(0.0, 0.0);
+    assert_eq!(desktop(), 1, "this corner is not set up");
+    point(right, 0.0);
+    assert_eq!(desktop(), 2);
+    point(right - 10.0, 5.0);
+    point(right, 0.0);
+    assert_eq!(desktop(), 2, "the pointer never left");
+    point(right - 200.0, 200.0);
+    point(right, 0.0);
+    assert_eq!(desktop(), 3);
+}
+
+#[test]
+fn a_window_comes_back_to_a_screen_that_has_fewer_desktops_by_now() {
+    let comp = start_with(
+        "desktops-home",
+        &["--outputs", "2"],
+        &[(
+            "config/pinkstaros/desktop.toml",
+            "version = 2\n[desktops]\ncount = 5\n",
+        )],
+    );
+    let plug = || {
+        let name = "HEADLESS-2".to_owned();
+        let r = ipc(&comp, &orbit_ipc::Request::InjectHotplug { name });
+        assert!(r.ok, "{:?}", r.error);
+    };
+    let mut w = open_window(&comp, "traveller");
+    w.draw([10, 10, 10, 255]);
+    let id = focused(&comp).id;
+    action(&comp, &format!("window {id} move-to-output right"));
+    action(&comp, &format!("window {id} move-to-desktop 5"));
+    let held = |s: &orbit_ipc::StateData, output: &str, desktop: u8| {
+        s.windows
+            .iter()
+            .any(|w| w.id == id && w.output == output && w.desktop == desktop)
+            && s.outputs
+                .iter()
+                .any(|o| o.name == output && o.desktops.iter().any(|d| d.windows.contains(&id)))
+    };
+    wait_state(&comp, "on the second screen", |s| held(s, "HEADLESS-2", 5));
+    plug();
+    wait_state(&comp, "on the first screen", |s| held(s, "HEADLESS-1", 5));
+    write_atomically(
+        &comp,
+        "desktop.toml",
+        "version = 2\n[desktops]\ncount = 2\n",
+    );
+    wait_state(&comp, "two desktops", |s| held(s, "HEADLESS-1", 2));
+    plug();
+    wait_state(&comp, "back", |s| held(s, "HEADLESS-2", 2));
+}

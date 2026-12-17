@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::access::{Access, ACCESS_DOCS};
 use crate::background::{Background, BACKGROUND_DOCS};
 use crate::color::Rgb;
+use crate::corners::{Corners, CORNERS_DOCS};
 use crate::document::{take_section, Schema};
 use crate::night::{Night, NIGHT_DOCS};
 use crate::notify::{Notifications, Sounds, NOTIFICATIONS_DOCS, SOUNDS_DOCS};
@@ -342,6 +343,35 @@ const PANEL_DOCS: &[(&str, &str)] = &[
         mark("Erster Tag der Woche im Kalender: \"monday\", \"saturday\" oder \"sunday\"."),
     ),
 ];
+
+/// The desktops windows are spread over, the same number on every screen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Desktops {
+    pub count: u32,
+}
+
+impl Desktops {
+    /// As many as there are number keys.
+    pub const COUNTS: std::ops::RangeInclusive<u32> = 1..=9;
+
+    fn validate(&mut self, notes: &mut Vec<String>) {
+        clamp_u32(&mut self.count, Self::COUNTS, "[desktops] count", notes);
+    }
+}
+
+impl Default for Desktops {
+    fn default() -> Self {
+        Self {
+            count: *Self::COUNTS.end(),
+        }
+    }
+}
+
+const DESKTOPS_DOCS: &[(&str, &str)] = &[(
+    "count",
+    mark("Anzahl der Desktops je Bildschirm, 1 bis 9. Fenster von wegfallenden Desktops\nkommen auf den letzten."),
+)];
 
 /// What was copied before.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -730,6 +760,7 @@ pub struct DesktopSettings {
     pub appearance: Appearance,
     pub locale: Locale,
     pub panel: Panel,
+    pub desktops: Desktops,
     pub notifications: Notifications,
     pub idle: Idle,
     pub default_apps: DefaultApps,
@@ -771,6 +802,7 @@ impl SettingsFile for DesktopSettings {
             appearance: take_section(doc, "appearance", notes),
             locale: take_section(doc, "locale", notes),
             panel: take_section(doc, "panel", notes),
+            desktops: take_section(doc, "desktops", notes),
             notifications: take_section(doc, "notifications", notes),
             idle: take_section(doc, "idle", notes),
             default_apps: take_section(doc, "default-apps", notes),
@@ -783,6 +815,7 @@ impl SettingsFile for DesktopSettings {
         };
         s.appearance.validate(notes);
         s.panel.validate(notes);
+        s.desktops.validate(notes);
         s.notifications.validate(notes);
         s.idle.validate(notes);
         s.default_apps.validate(notes);
@@ -802,6 +835,7 @@ impl SettingsFile for DesktopSettings {
         write_section(&mut out, "appearance", &self.appearance, APPEARANCE_DOCS)?;
         write_section(&mut out, "locale", &self.locale, LOCALE_DOCS)?;
         write_section(&mut out, "panel", &self.panel, PANEL_DOCS)?;
+        write_section(&mut out, "desktops", &self.desktops, DESKTOPS_DOCS)?;
         write_section(
             &mut out,
             "notifications",
@@ -832,6 +866,7 @@ pub struct InputSettings {
     pub pointer: Pointer,
     pub touchpad: Touchpad,
     pub gestures: Gestures,
+    pub corners: Corners,
 }
 
 impl SettingsFile for InputSettings {
@@ -846,6 +881,7 @@ impl SettingsFile for InputSettings {
             pointer: take_section(doc, "pointer", notes),
             touchpad: take_section(doc, "touchpad", notes),
             gestures: take_section(doc, "gestures", notes),
+            corners: take_section(doc, "corners", notes),
         };
         s.keyboard.validate(notes);
         s.pointer.validate(notes);
@@ -860,6 +896,7 @@ impl SettingsFile for InputSettings {
         write_section(&mut out, "pointer", &self.pointer, POINTER_DOCS)?;
         write_section(&mut out, "touchpad", &self.touchpad, TOUCHPAD_DOCS)?;
         write_section(&mut out, "gestures", &self.gestures, GESTURES_DOCS)?;
+        write_section(&mut out, "corners", &self.corners, CORNERS_DOCS)?;
         Ok(out)
     }
 }

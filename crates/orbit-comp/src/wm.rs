@@ -97,7 +97,38 @@ impl Comp {
     }
 
     pub(crate) fn workspace(&mut self, output: &str) -> &mut Workspace<WinId> {
-        self.workspaces.entry(output.to_owned()).or_default()
+        let count = self.desktop_count();
+        self.workspaces
+            .entry(output.to_owned())
+            .or_insert_with(|| Workspace::new(count))
+    }
+
+    /// Desktops per output, from the settings.
+    fn desktop_count(&self) -> usize {
+        self.settings.desktop.desktops.count as usize
+    }
+
+    /// Follow a changed number of desktops.
+    pub(crate) fn desktop_count_changed(&mut self) {
+        let (count, gap) = (self.desktop_count(), self.gap());
+        for output in self.outputs() {
+            let name = output.name();
+            let work = self.work_area(&output).unwrap_or_default();
+            let ws = self.workspace(&name);
+            let before = ws.active_index();
+            if !ws.set_count(count, work, gap) {
+                continue;
+            }
+            let now = ws.active_index();
+            self.relayout(&name);
+            if now != before {
+                self.refocus(&name);
+                self.ipc_broadcast(Event::Desktop {
+                    output: name,
+                    desktop: now as u8 + 1,
+                });
+            }
+        }
     }
 
     /// Windows shown on an output with their mode, bottom first.
@@ -1391,7 +1422,10 @@ impl Comp {
         let scale = output.current_scale().fractional_scale();
         let (x, y) = output.current_location().into();
         self.space.map_output(output, (x, y));
-        self.workspaces.entry(name.clone()).or_default();
+        // One that was away may still have the number of desktops of then.
+        let (count, gap) = (self.desktop_count(), self.gap());
+        let work = self.work_area(output).unwrap_or_default();
+        self.workspace(&name).set_count(count, work, gap);
         if self.active_output.is_none() {
             self.active_output = Some(name.clone());
             // Start with the pointer in the middle of the first output.
@@ -1430,9 +1464,9 @@ impl Comp {
             if let Some(ws) = self.workspaces.get_mut(&from) {
                 ws.remove(id);
             }
-            if let Some(d) = self.workspace(&name).desktop_mut(desktop) {
-                d.add(id, floating, work, gap);
-            }
+            self.workspace(&name)
+                .nearest_mut(desktop)
+                .add(id, floating, work, gap);
             if let Some(info) = self.windows.get_mut(&id) {
                 info.output = name.clone();
                 info.home = None;
@@ -1485,9 +1519,12 @@ impl Comp {
                         info.home = Some((name.clone(), index, floating));
                     }
                 }
-                if let Some(d) = self.workspace(&target_name).desktop_mut(index) {
-                    d.add(id, floating.map(|r| r.clamp_into(work)), work, gap);
-                }
+                self.workspace(&target_name).nearest_mut(index).add(
+                    id,
+                    floating.map(|r| r.clamp_into(work)),
+                    work,
+                    gap,
+                );
             }
             if self.active_output.as_deref() == Some(name.as_str()) {
                 self.active_output = Some(target_name.clone());
@@ -1520,6 +1557,7 @@ impl Comp {
         for w in &warnings {
             warn!("config: {w}");
         }
+        self.desktop_count_changed();
         let input_changed = config.legacy.input != self.config.legacy.input;
         let cursor_changed = config.cursor != self.config.cursor;
         self.config = config;

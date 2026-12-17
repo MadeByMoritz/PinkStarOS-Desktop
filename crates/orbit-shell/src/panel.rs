@@ -41,7 +41,7 @@ use crate::model::start::{
     category_name, Column, Item, LeftRow, Nav, Outcome, Place, Power, StartModel,
 };
 use crate::model::status::{self, Indicator};
-use crate::model::tasks::{MenuRow, TaskModel};
+use crate::model::tasks::{MenuRow, TaskModel, DESKTOPS};
 use crate::model::warn::{device_name, Space, Step, Warner};
 use crate::surface::{Anchor, Keyboard, SurfaceId, SurfaceSpec, Surfaces};
 use crate::ui::bar::{
@@ -80,6 +80,8 @@ pub struct PanelSettings {
     pub show_search: bool,
     /// The desktop switcher next to the start button.
     pub show_desktops: bool,
+    /// How many desktops there are.
+    pub desktops: u8,
     /// Titles in the window list.
     pub task_titles: bool,
     /// Programs whose symbols are always visible.
@@ -106,6 +108,7 @@ impl Default for PanelSettings {
             clock_date: true,
             show_search: true,
             show_desktops: true,
+            desktops: DESKTOPS,
             task_titles: true,
             tray: Vec::new(),
             battery_percent: false,
@@ -500,13 +503,15 @@ impl Panel {
         let mut icons = IconResolver::new(&base);
         icons.preload(start.entries());
         let user_dirs = UserDirs::load(&base);
+        let mut tasks = TaskModel::new(output);
+        tasks.set_count(settings.desktops);
         Self {
             backend,
             settings,
             user_stamp: avatar_stamp(&user),
             user_source: None,
             user,
-            tasks: TaskModel::new(output),
+            tasks,
             start,
             entries,
             icons,
@@ -1015,6 +1020,7 @@ impl Panel {
             || settings.clock_date != self.settings.clock_date;
         let moved = settings.top != self.settings.top;
         self.settings = settings;
+        self.tasks.set_count(self.settings.desktops);
         self.choose_terminal();
         if moved && s.is_shown(SurfaceId::Panel) {
             self.dismiss_all(s);
@@ -1022,6 +1028,7 @@ impl Panel {
             self.show(s);
         }
         self.apply_bar_options(s);
+        self.refresh_tasks(s);
         if clock_changed {
             self.refresh_clock(s, Instant::now());
         }

@@ -204,6 +204,8 @@ pub struct Comp {
     pub capture: crate::capture::CaptureState,
     pub virtuals: Vec<crate::virt::Virtual>,
     pub swipe: Option<crate::swipe::Swipe>,
+    /// The corner of the screen the pointer was pushed into and is still near.
+    pub corner: Option<Point<f64, Logical>>,
     pub rim: crate::rim::Rim,
     pub night: crate::night::NightLight,
     pub helpers: crate::access::Helpers,
@@ -460,6 +462,7 @@ impl Comp {
             capture,
             virtuals: Vec::new(),
             swipe: None,
+            corner: None,
             rim: crate::rim::Rim::default(),
             night: crate::night::NightLight::default(),
             helpers: crate::access::Helpers::default(),

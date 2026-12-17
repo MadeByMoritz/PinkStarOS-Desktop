@@ -48,7 +48,7 @@ fn wheel_steps(delta: ScrollDelta) -> f32 {
 
 // --- desktop switcher -------------------------------------------------
 
-/// Nine numbered cells in a sunken well; the active one is pink plastic,
+/// Numbered cells in a sunken well; the active one is pink plastic,
 /// occupied ones show their number bright with a dot below.
 #[derive(Debug, Default)]
 pub struct DesktopSwitcher {
@@ -66,6 +66,11 @@ impl DesktopSwitcher {
 
     pub fn set_cells(&mut self, cx: &mut Cx<'_>, cells: Vec<DesktopCell>) {
         if self.cells != cells {
+            if self.cells.len() != cells.len() {
+                self.hot = None;
+                self.pressed = None;
+                cx.request_layout();
+            }
             self.cells = cells;
             cx.request_paint();
         }
@@ -87,7 +92,10 @@ impl DesktopSwitcher {
 
 impl Widget for DesktopSwitcher {
     fn measure(&mut self, _cx: &mut Cx<'_>, _avail: Size) -> Size {
-        Size::new(9.0 * SWITCH_CELL.w + 4.0, SWITCH_CELL.h + 4.0)
+        Size::new(
+            self.cells.len() as f32 * SWITCH_CELL.w + 4.0,
+            SWITCH_CELL.h + 4.0,
+        )
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {

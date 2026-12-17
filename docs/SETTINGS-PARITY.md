@@ -42,7 +42,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Energie | Verhalten von Deckel (Akku, Netzteil) und Ein/Aus-Taste | vorhanden | `orbit-admin` über pkexec schreibt `logind.conf.d` |
 | Energie | Automatische Bereitschaft (Akku, Netzteil), Akkustand in Prozent in der Leiste | vorhanden | `[idle]`, `[panel] battery_percent` |
 | Energie | Akkus von Geräten, Warnung bei wenig Ladung | vorhanden | UPower; auch in der Leiste. Echte Geräte ungeprüft |
-| Multitasking | Kachelmodus, Arbeitsflächen | teilweise | Tastenkürzel dafür sind einstellbar; Schalter für aktive Ecken, Anzahl der Arbeitsflächen fehlen (Compositor hat feste neun) |
+| Multitasking | Kachelmodus, Anzahl der Arbeitsflächen, aktive Ecken | vorhanden | `[desktops] count` (1 bis 9) in `desktop.toml`, `[corners]` in `input.toml`; Kachelmodus per Tastenkürzel, Geste oder Ecke |
 | Darstellung | Hintergrund (Motive, eigenes Bild, Füllart, Farbe, Verlauf, Wechsel), Akzentfarbe | vorhanden | |
 | Darstellung | Flächen: klassisch (Graphit) oder OLED-Schwarz | vorhanden | `[appearance] theme`; GTK und Qt über `PinkStarOS-OLED` |
 | Darstellung | Hell/Dunkel | bewusst nicht | PinkStarOS hat ein dunkles Design |

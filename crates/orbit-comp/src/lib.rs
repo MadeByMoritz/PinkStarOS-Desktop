@@ -14,6 +14,7 @@ pub mod capture;
 pub mod colour;
 pub mod compat;
 pub mod config;
+pub mod corners;
 pub mod cursor;
 pub mod deco;
 pub mod decoration;

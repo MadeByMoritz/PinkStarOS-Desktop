@@ -252,6 +252,7 @@ pub const SETTINGS: &[Setting] = settings![
     "panel.hide", Panel, mark("Automatisch ausblenden"), mark("verstecken verschwinden oled platz");
     "panel.search", Panel, mark("Suchfeld"), mark("suche leiste");
     "panel.desktops", Panel, mark("Desktop-Umschalter"), mark("arbeitsflächen wechseln leiste");
+    "desktops.count", Panel, mark("Anzahl der Desktops"), mark("arbeitsflächen virtuelle multitasking");
     "panel.titles", Panel, mark("Fenstertitel"), mark("fensterliste symbole titel");
     "panel.battery", Panel, mark("Akkustand in Prozent"), mark("batterie ladung anzeigen");
     "clock.24h", Panel, mark("24-Stunden-Format"), mark("uhr am pm");
@@ -344,6 +345,10 @@ pub const SETTINGS: &[Setting] = settings![
     "gesture.3r", Mouse, mark("3 Finger nach rechts"), mark("wischen geste touchpad");
     "gesture.3u", Mouse, mark("3 Finger nach oben"), mark("wischen geste touchpad");
     "gesture.3d", Mouse, mark("3 Finger nach unten"), mark("wischen geste touchpad");
+    "corner.tl", Mouse, mark("Oben links"), mark("aktive ecken bildschirmecke");
+    "corner.tr", Mouse, mark("Oben rechts"), mark("aktive ecken bildschirmecke");
+    "corner.bl", Mouse, mark("Unten links"), mark("aktive ecken bildschirmecke");
+    "corner.br", Mouse, mark("Unten rechts"), mark("aktive ecken bildschirmecke");
     "mouse.test", Mouse, mark("Testfeld"), mark("ausprobieren klick doppelklick");
     "mouse.cursor_size", Mouse, mark("Zeigergröße"), mark("mauszeiger cursor größe");
     "a11y.font", Accessibility, mark("Textgröße"), mark("schrift größer lesen");

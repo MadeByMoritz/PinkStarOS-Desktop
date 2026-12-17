@@ -8,7 +8,8 @@
 use orbit_i18n::tr;
 use orbit_ipc::{Action, Event, OutputInfo, StateData, WindowInfo};
 
-/// Number of desktops the switcher shows.
+/// Most desktops there can be, and the number of them unless the settings
+/// say otherwise.
 pub const DESKTOPS: u8 = 9;
 
 /// One cell of the desktop switcher.
@@ -34,6 +35,8 @@ pub struct Task {
 
 #[derive(Debug, Clone, Default)]
 pub struct TaskModel {
+    /// Desktops there are.
+    count: u8,
     /// Output the panel sits on; `None` follows the first output.
     output: Option<String>,
     outputs: Vec<OutputInfo>,
@@ -48,8 +51,13 @@ impl TaskModel {
     pub fn new(output: Option<String>) -> Self {
         Self {
             output,
+            count: DESKTOPS,
             ..Self::default()
         }
+    }
+
+    pub fn set_count(&mut self, count: u8) {
+        self.count = count.clamp(1, DESKTOPS);
     }
 
     /// Replace everything with a state snapshot.
@@ -138,7 +146,7 @@ impl TaskModel {
 
     pub fn desktops(&self) -> Vec<DesktopCell> {
         let active = self.active_desktop();
-        (1..=DESKTOPS)
+        (1..=self.count)
             .map(|index| {
                 let mut on = self
                     .windows
@@ -204,7 +212,7 @@ impl TaskModel {
     }
 
     pub fn switch_to(&self, desktop: u8) -> Option<String> {
-        ((1..=DESKTOPS).contains(&desktop) && desktop != self.active_desktop())
+        ((1..=self.count).contains(&desktop) && desktop != self.active_desktop())
             .then(|| Action::Desktop(desktop).to_string())
     }
 
@@ -253,7 +261,7 @@ impl TaskModel {
         };
         let act = |a: Action| Action::Window(id, Box::new(a)).to_string();
         let mut rows = Vec::new();
-        let desktops = (1..=DESKTOPS)
+        let desktops = (1..=self.count)
             .map(|d| MenuRow {
                 label: tr!("Desktop {d}", d = d),
                 command: act(Action::MoveToDesktop(d)),

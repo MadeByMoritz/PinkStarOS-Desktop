@@ -486,6 +486,7 @@ impl Comp {
         );
         pointer.frame(self);
         self.activate_pointer_constraint();
+        self.corner_motion(pos);
         // Redraw where the cursor was and where it is now.
         for p in [old, pos] {
             let outputs: Vec<_> = self.space.output_under(p).cloned().collect();

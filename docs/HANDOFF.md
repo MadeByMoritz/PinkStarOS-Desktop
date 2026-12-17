@@ -17,7 +17,7 @@ Es gibt einen Zweig, `main`. Ältere Zweige sind eingearbeitet und gelöscht.
 
 | Baustein | Crates | Anmerkung |
 |---|---|---|
-| Compositor | `orbit-comp`, `orbit-ipc` | freier und gekachelter Modus, neun Desktops, XWayland, mehrere Bildschirme, Sperre, Bildschirmfotos, Eingabe für Tests (`orbitctl inject-key`, `inject-pointer`, nur headless) |
+| Compositor | `orbit-comp`, `orbit-ipc` | freier und gekachelter Modus, ein bis neun Desktops, aktive Ecken (`corners.rs`), XWayland, mehrere Bildschirme, Sperre, Bildschirmfotos, Eingabe für Tests (`orbitctl inject-key`, `inject-pointer`, nur headless) |
 | Sitzung, Anmeldung, Sperre | `orbit-session`, `orbit-greeterd`, `orbit-auth`, `orbit-lock` | [LOGIN.md](LOGIN.md) |
 | Shell | `orbit-shell` | Leiste, Startmenü, Popups, Benachrichtigungen; [SHELL.md](SHELL.md) |
 | Widget-Kit | `orbit-kit` | [KIT.md](KIT.md) |

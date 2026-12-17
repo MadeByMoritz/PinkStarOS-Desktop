@@ -23,6 +23,7 @@ pub mod access;
 pub mod atomic;
 pub mod background;
 pub mod color;
+pub mod corners;
 pub mod document;
 pub mod language;
 pub mod night;
@@ -34,14 +35,15 @@ pub mod touchpad;
 pub mod watch;
 
 pub use color::Rgb;
+pub use corners::{Corner, Corners};
 pub use document::{Schema, Warning, WarningKind};
 pub use night::{Night, NightMode};
 pub use notify::{Notifications, Sounds};
 pub use proxy::{Proxy, ProxyMode};
 pub use sections::{
-    Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Drives, Idle, InputSettings,
-    Keyboard, Language, Locale, Panel, PanelPosition, Pointer, SettingsFile, ThemeChoice,
-    TouchpadScroll, WeekStart,
+    Appearance, BackgroundSettings, DefaultApps, DesktopSettings, Desktops, Drives, Idle,
+    InputSettings, Keyboard, Language, Locale, Panel, PanelPosition, Pointer, SettingsFile,
+    ThemeChoice, TouchpadScroll, WeekStart,
 };
 pub use store::{Loaded, Store};
 pub use touchpad::{CircleScroll, ClickMethod, Gestures, Side, Touchpad, TouchpadUse};

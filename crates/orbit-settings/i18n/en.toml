@@ -48,6 +48,8 @@
 "Am rechten Rand scrollen statt mit zwei Fingern." = "Scroll at the right edge instead of with two fingers."
 "Mit einem Finger am Rand im Kreis scrollen: \"automatic\" (nur auf runden Touchpads),\n\"on\", \"off\"." = "Scroll with one finger in circles along the rim: \"automatic\" (only on round touchpads),\n\"on\", \"off\"."
 "Wischen mit drei Fingern. Aktionen wie bei den Tastenkürzeln in\ncompositor.toml, leer schaltet ab." = "Swiping with three fingers. Actions as for the shortcuts in\ncompositor.toml, empty switches off."
+"Was geschieht, wenn der Zeiger in eine Ecke des Bildschirms stößt. Aktionen wie\nbei den Tastenkürzeln in compositor.toml, leer schaltet ab." = "What happens when the pointer is pushed into a corner of the screen. Actions as for\nthe shortcuts in compositor.toml, empty switches off."
+"Anzahl der Desktops je Bildschirm, 1 bis 9. Fenster von wegfallenden Desktops\nkommen auf den letzten." = "Number of desktops on each screen, 1 to 9. Windows on desktops that go away\nmove to the last one."
 "Linke und rechte Taste vertauschen." = "Swap the left and right buttons."
 "Schnelle Bewegungen gehen weiter; false: eins zu eins." = "Fast movements go further; false: one to one."
 "Faktor für das Mausrad, 0.2 bis 5.0." = "Factor for the mouse wheel, 0.2 to 5.0."
