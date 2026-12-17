@@ -23,6 +23,7 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         task_titles: desktop.panel.task_titles,
         tray: desktop.panel.tray.clone(),
         battery_percent: desktop.panel.battery_percent,
+        saver_below: desktop.idle.saver_below,
         top: desktop.panel.position == PanelPosition::Top,
         auto_hide: desktop.panel.auto_hide,
         week_shift: match desktop.panel.week_starts {

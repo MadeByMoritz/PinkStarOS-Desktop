@@ -57,6 +57,7 @@ pub enum SystemCommand {
         reply: AgentReply,
     },
     PowerProfile(String),
+    HoldSaver(bool),
     TrayActivate {
         key: String,
         x: i32,

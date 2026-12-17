@@ -12,6 +12,46 @@ use orbit_system::{
 };
 use zbus::{interface, object_server::SignalEmitter, OwnedObjectPath, OwnedVariant, Variant};
 
+const BAT: &str = "/org/freedesktop/UPower/devices/battery_BAT0";
+
+struct Battery;
+
+#[interface(name = "org.freedesktop.UPower.Device")]
+impl Battery {
+    #[zbus(property, name = "Type")]
+    fn kind(&self) -> u32 {
+        2
+    }
+    #[zbus(property)]
+    fn is_present(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn power_supply(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn has_history(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn native_path(&self) -> String {
+        "BAT0".into()
+    }
+    fn get_history(&self, kind: String, span: u32, resolution: u32) -> Vec<(u32, f64, u32)> {
+        if kind != "charge" || span != 86400 || resolution != 96 {
+            return vec![];
+        }
+        vec![
+            (3, 43.0, 2),
+            (1, 45.0, 2),
+            (1, 45.0, 2),
+            (2, 0.0, 0),
+            (4, 101.0, 2),
+        ]
+    }
+}
+
 struct UPower;
 
 const MOUSE: &str = "/org/freedesktop/UPower/devices/mouse_1";
@@ -45,7 +85,10 @@ impl Mouse {
 #[interface(name = "org.freedesktop.UPower")]
 impl UPower {
     fn enumerate_devices(&self) -> Vec<OwnedObjectPath> {
-        vec![OwnedObjectPath::try_from(MOUSE).unwrap_or_else(|e| panic!("{e}"))]
+        [MOUSE, BAT]
+            .into_iter()
+            .map(|name| OwnedObjectPath::try_from(name).unwrap_or_else(|e| panic!("{e}")))
+            .collect()
     }
     #[zbus(signal)]
     async fn device_removed(e: &SignalEmitter<'_>, path: OwnedObjectPath) -> zbus::Result<()>;
@@ -112,11 +155,19 @@ impl DisplayDevice {
 }
 
 struct Profiles {
+    calls: Calls,
     active: String,
 }
 
 #[interface(name = "org.freedesktop.UPower.PowerProfiles")]
 impl Profiles {
+    fn hold_profile(&self, profile: String, reason: String, app: String) -> u32 {
+        record(&self.calls, format!("hold {profile} {reason} {app}"));
+        101
+    }
+    fn release_profile(&self, cookie: u32) {
+        record(&self.calls, format!("release {cookie}"));
+    }
     #[zbus(property)]
     fn active_profile(&self) -> String {
         self.active.clone()
@@ -238,6 +289,7 @@ fn start_mocks(address: &str, calls: &Calls) -> Mock {
         let server = conn.object_server();
         server.at("/org/freedesktop/UPower", UPower).await.ok();
         server.at(MOUSE, Mouse).await.ok();
+        server.at(BAT, Battery).await.ok();
         server
             .at(
                 "/org/freedesktop/UPower/devices/DisplayDevice",
@@ -249,6 +301,7 @@ fn start_mocks(address: &str, calls: &Calls) -> Mock {
             .at(
                 "/org/freedesktop/UPower/PowerProfiles",
                 Profiles {
+                    calls: calls.clone(),
                     active: "balanced".into(),
                 },
             )
@@ -431,4 +484,25 @@ fn no_bus_means_unavailable_without_events() {
         action_result(&rx, id),
         Err(orbit_system::Error::Unavailable)
     );
+}
+
+#[test]
+fn charge_history_and_a_temporary_profile_use_the_private_bus() {
+    let Some(bus) = TestBus::start() else { return };
+    let calls = calls();
+    let _mock = start_mocks(&bus.address, &calls);
+    let history = orbit_system::power::charge_history(&bus.config().system_bus);
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].name, "BAT0");
+    assert_eq!(history[0].samples, [(1, 45.0), (3, 43.0)]);
+    let (sys, _events) = System::start(orbit_system::Config {
+        power: true,
+        ..bus.config()
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    let hold = sys.power().hold_saver("low".into());
+    wait_call(&calls, "hold power-saver low orbit-panel");
+    assert!(!has_call(&calls, "release 101"));
+    drop(hold);
+    wait_call(&calls, "release 101");
 }

@@ -329,6 +329,16 @@ pub enum PowerEvent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct InhibitId(pub ActionId);
 
+/// A temporary power-saver request. Dropping it lets the daemon restore
+/// the previous profile. Selecting a profile by hand cancels the hold.
+pub struct SaverHold(zruntime::Event);
+
+impl Drop for SaverHold {
+    fn drop(&mut self) {
+        self.0.notify(1);
+    }
+}
+
 /// Handle of the power module.
 #[derive(Clone)]
 pub struct Power {
@@ -516,6 +526,42 @@ impl Power {
         self.session_call("idle-hint", "SetIdleHint", Some(idle))
     }
 
+    /// Tie the cookie to the unique owner that issued it. Never send an
+    /// old cookie to a replacement daemon, even after a delayed reply.
+    pub fn hold_saver(&self, reason: String) -> SaverHold {
+        let released = zruntime::Event::new();
+        let done = released.listen();
+        if let Some(conn) = self.ctx.system() {
+            self.ctx.spawn("battery-saver", async move {
+                for name in PROFILES_NAMES {
+                    let Some(owner) = dbus::name_owner(&conn, name).await else {
+                        continue;
+                    };
+                    let path = profiles_path(name);
+                    let args = ("power-saver", reason.as_str(), "orbit-panel");
+                    let cookie: u32 =
+                        match dbus::call(&conn, &owner, path, name, "HoldProfile", &args).await {
+                            Ok(cookie) => cookie,
+                            Err(e) => {
+                                tracing::warn!("cannot hold power-saver: {e}");
+                                return;
+                            }
+                        };
+                    done.await;
+                    // A manual selection may already have released it.
+                    if let Err(e) =
+                        dbus::call::<_, ()>(&conn, &owner, path, name, "ReleaseProfile", &cookie)
+                            .await
+                    {
+                        tracing::debug!("power-saver release: {e}");
+                    }
+                    break;
+                }
+            });
+        }
+        SaverHold(released)
+    }
+
     /// Switches the power profile.
     pub fn set_profile(&self, profile: PowerProfile) -> ActionId {
         let conn = self.ctx.system();
@@ -579,6 +625,69 @@ fn profiles_path(name: &str) -> &'static str {
     } else {
         "/org/freedesktop/UPower/PowerProfiles"
     }
+}
+
+/// Charge samples for one physical system battery, oldest first.
+/// Timestamps are Unix seconds, levels are percentages.
+#[derive(Clone, Debug)]
+pub struct ChargeHistory {
+    pub name: String,
+    pub samples: Vec<(u32, f64)>,
+}
+
+/// Read one day on a worker thread. The composite DisplayDevice and
+/// peripheral batteries do not represent a physical laptop battery.
+pub fn charge_history(bus: &crate::Bus) -> Vec<ChargeHistory> {
+    zruntime::block_on(async {
+        let Some(conn) = dbus::connect(bus).await else {
+            return Vec::new();
+        };
+        let paths: Vec<OwnedObjectPath> =
+            dbus::call_quick(&conn, UPOWER, UPOWER_PATH, UPOWER, "EnumerateDevices", &())
+                .await
+                .unwrap_or_default();
+        let mut history = Vec::new();
+        for path in paths {
+            let path = path.as_str();
+            let Ok(props) = dbus::get_all(&conn, UPOWER, path, UPOWER_DEVICE).await else {
+                continue;
+            };
+            if props.u32("Type") != 2
+                || !props.bool("PowerSupply")
+                || !props.bool("IsPresent")
+                || !props.bool("HasHistory")
+            {
+                continue;
+            }
+            let readings: Vec<(u32, f64, u32)> = dbus::call_quick(
+                &conn,
+                UPOWER,
+                path,
+                UPOWER_DEVICE,
+                "GetHistory",
+                &("charge", 86400u32, 96u32),
+            )
+            .await
+            .unwrap_or_default();
+            let mut samples: Vec<_> = readings
+                .into_iter()
+                .filter(|(time, level, state)| {
+                    *time > 0 && *state != 0 && (0.0..=100.0).contains(level)
+                })
+                .map(|(time, level, _)| (time, level))
+                .collect();
+            samples.sort_by_key(|s| s.0);
+            samples.dedup_by_key(|s| s.0);
+            if !samples.is_empty() {
+                let name = props
+                    .str("NativePath")
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| path.rsplit('/').next().unwrap_or_default().into());
+                history.push(ChargeHistory { name, samples });
+            }
+        }
+        history
+    })
 }
 
 /// Builds the battery from the DisplayDevice properties.

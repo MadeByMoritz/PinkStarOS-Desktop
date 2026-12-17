@@ -397,6 +397,8 @@ const CLIPBOARD_DOCS: &[(&str, &str)] = &[(
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Idle {
+    /// Zero leaves the power profile under manual control.
+    pub saver_below: u32,
     pub lock_after_minutes: u32,
     pub screen_off_after_minutes: u32,
     /// Minutes until the machine sleeps on battery and on mains.
@@ -407,6 +409,7 @@ pub struct Idle {
 impl Default for Idle {
     fn default() -> Self {
         Self {
+            saver_below: 0,
             lock_after_minutes: 10,
             screen_off_after_minutes: 15,
             suspend_on_battery_after_minutes: 0,
@@ -417,6 +420,7 @@ impl Default for Idle {
 
 impl Idle {
     fn validate(&mut self, notes: &mut Vec<String>) {
+        clamp_u32(&mut self.saver_below, 0..=100, "[idle] saver_below", notes);
         clamp_u32(
             &mut self.lock_after_minutes,
             0..=720,
@@ -445,6 +449,10 @@ impl Idle {
 }
 
 const IDLE_DOCS: &[(&str, &str)] = &[
+    (
+        "saver_below",
+        mark("Im Akkubetrieb unter diesem Ladestand in Prozent Energie sparen, 0 = aus."),
+    ),
     (
         "lock_after_minutes",
         mark("Sperren nach so vielen Minuten ohne Eingabe, 0 = nie."),
@@ -1087,6 +1095,7 @@ mod tests {
         d.panel.show_search = false;
         d.panel.task_titles = false;
         d.idle.lock_after_minutes = 0;
+        d.idle.saver_below = 20;
         d.default_apps.editor = "org.example.Edit.desktop".into();
         round_trip(d);
         let mut i = InputSettings::default();

@@ -39,6 +39,8 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | Ton | Balance, Betriebsart und Anschluss des Geräts, Testton links/rechts, Pegel des Mikrofons | vorhanden | Testton und Pegel über `pw-play`, `pw-record` |
 | Ton | Töne bei Meldungen und Signalton, Lautstärke dafür | vorhanden | `[sounds]`; `orbit-notifyd` erzeugt und spielt sie |
 | Energie | Akkustand mit Restzeit, Energieprofil | vorhanden | UPower, power-profiles-daemon |
+| Energie | Energiesparen unter einem Ladestand | vorhanden | `[idle] saver_below` in Prozent, ab Werk aus (0). Die Leiste der aktiven Sitzung hält das Profil im Akkubetrieb über `HoldProfile`. Am Netzteil und beim Sitzungswechsel gibt sie es frei. Manuelle Auswahl hat Vorrang. |
+| Energie | Akkuverlauf | vorhanden | Bis zu fünf Messpunkte der letzten 24 Stunden je Systemakku aus UPower. Beim Öffnen und über „Verlauf aktualisieren“ neu gelesen. |
 | Energie | Bildschirm aus nach, Sperren nach | vorhanden | `[idle]` in `desktop.toml`, der Compositor wertet es aus |
 | Energie | Sperren vor Bereitschaft/Ruhezustand und beim Zuklappen | vorhanden | immer an (Compositor), wird als Hinweis gezeigt |
 | Energie | Verhalten von Deckel (Akku, Netzteil) und Ein/Aus-Taste | vorhanden | `orbit-admin` über pkexec schreibt `logind.conf.d` |
@@ -100,7 +102,7 @@ gnome-control-center und den Einstellungen von Windows 11. Status:
 | System | Benachrichtigungen, Nicht stören | vorhanden | |
 | System | Fokus (Zeitplan für Nicht stören) | vorhanden | Ruhezeit |
 | System | Netzbetrieb und Akku: Energiemodus, Bildschirm aus, Sperren | vorhanden | |
-| System | Akkuverbrauch je App, Energiesparmodus ab Schwelle | fehlt | UPower-Verlauf; Schwelle über power-profiles-daemon |
+| System | Akkuverbrauch je App, Energiesparmodus ab Schwelle | teilweise | Schwelle und Verlauf vorhanden. UPower liefert keine Verbrauchswerte je App. |
 | System | Speicher (Belegung, Aufräumen, Warnung bei wenig Platz) | vorhanden | `backend/storage.rs`, Warnung in der Leiste |
 | System | Multitasking (Fenster andocken, Desktops) | teilweise | Kachelmodus per Tastenkürzel |
 | System | Zwischenablage (Verlauf) | vorhanden | Super+V, `orbit-clipboard`; abschaltbar unter „Datenschutz“ |

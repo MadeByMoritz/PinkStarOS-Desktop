@@ -1043,6 +1043,7 @@ pub enum Job {
     /// The accounts that can sign in.
     LoadUsers,
     LoadLocale,
+    LoadCharge,
     LoadHandling,
     /// Lid and power button, as keys and values of logind.
     SetHandling(Vec<(&'static str, &'static str)>),
@@ -1090,6 +1091,7 @@ pub enum Done {
     User(User),
     Users(Vec<User>),
     Locale(LocaleState),
+    Charge(Vec<orbit_system::power::ChargeHistory>),
     Handling(logind::Handling),
     HandlingSet(Result<(), String>),
     Account(Result<(), String>),
@@ -1206,6 +1208,22 @@ impl Runner {
             }
             Job::LoadUser(user) if self.demo => emit(Done::User(user)),
             Job::LoadUser(user) => emit(Done::User(accounts::complete(user))),
+            Job::LoadCharge if self.demo => {
+                let now = clock::unix_now() as u32;
+                emit(Done::Charge(vec![orbit_system::power::ChargeHistory {
+                    name: "BAT0".into(),
+                    samples: vec![
+                        (now - 21600, 92.0),
+                        (now - 16200, 86.0),
+                        (now - 10800, 79.0),
+                        (now - 5400, 72.0),
+                        (now, 64.0),
+                    ],
+                }]));
+            }
+            Job::LoadCharge => emit(Done::Charge(orbit_system::power::charge_history(
+                &orbit_system::Bus::System,
+            ))),
             Job::LoadHandling if self.demo => emit(Done::Handling(demo::handling())),
             Job::LoadHandling => emit(Done::Handling(logind::load())),
             Job::SetHandling(_) if self.demo => emit(Done::HandlingSet(Ok(()))),

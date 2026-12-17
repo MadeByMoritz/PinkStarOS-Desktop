@@ -89,6 +89,7 @@ pub struct PanelSettings {
     pub tray: Vec<String>,
     /// The charge next to the battery symbol.
     pub battery_percent: bool,
+    pub saver_below: u32,
     /// At the upper edge instead of the lower one.
     pub top: bool,
     /// Shows only while the pointer is there.
@@ -115,6 +116,7 @@ impl Default for PanelSettings {
             task_titles: true,
             tray: Vec::new(),
             battery_percent: false,
+            saver_below: 0,
             top: false,
             auto_hide: false,
             week_shift: 0,
@@ -398,6 +400,7 @@ pub struct Panel {
     entries: Vec<DesktopEntry>,
     icons: IconResolver,
     user_dirs: UserDirs,
+    saving: bool,
     power: PowerState,
     network: NetworkState,
     audio: AudioState,
@@ -522,6 +525,7 @@ impl Panel {
             user_dirs,
             base,
             power: PowerState::default(),
+            saving: false,
             network: NetworkState::default(),
             audio: AudioState::default(),
             bluetooth: BluetoothState::default(),
@@ -1024,6 +1028,7 @@ impl Panel {
             || settings.clock_date != self.settings.clock_date;
         let moved = settings.top != self.settings.top;
         self.settings = settings;
+        self.follow_battery();
         self.tasks.set_count(self.settings.desktops);
         self.choose_terminal();
         if moved && s.is_shown(SurfaceId::Panel) {
@@ -1111,11 +1116,32 @@ impl Panel {
         }
     }
 
+    fn follow_battery(&mut self) {
+        let p = &self.power;
+        let threshold = self.settings.saver_below;
+        let saving = threshold > 0
+            && p.on_battery
+            && p.session_active
+            && p.logind.is_available()
+            && p.upower.is_available()
+            && p.profiles.is_available()
+            && p.available_profiles.contains(&PowerProfile::PowerSaver)
+            && p.battery
+                .as_ref()
+                .is_some_and(|b| (0.0..f64::from(threshold)).contains(&b.percentage));
+        // Never reassert a hold cancelled by a manual profile selection.
+        if self.saving != saving {
+            self.saving = saving;
+            self.backend.system(SystemCommand::HoldSaver(saving));
+        }
+    }
+
     pub fn system_event(&mut self, s: &mut dyn Surfaces, event: orbit_system::Event) {
         use orbit_system::Event as E;
         let kind = match event {
             E::Power(PowerEvent::Changed(p)) => {
                 self.power = p;
+                self.follow_battery();
                 let steps = self.warner.power(&self.power);
                 self.warn(steps);
                 Some(PopupKind::Battery)
@@ -1190,6 +1216,7 @@ impl Panel {
         tray: TrayState,
     ) {
         self.power = power;
+        self.follow_battery();
         let steps = self.warner.power(&self.power);
         self.warn(steps);
         self.network = network;

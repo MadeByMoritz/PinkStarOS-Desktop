@@ -402,6 +402,8 @@ pub const SETTINGS: &[Setting] = settings![
     "locale.language", DateTime, mark("Sprache"), mark("deutsch englisch language");
     "locale.formats", DateTime, mark("Formate"), mark("region datum zahlen währung einheiten");
     "power.battery", Power, mark("Akku"), mark("batterie ladung");
+    "power.saver", Power, mark("Energiesparen unter"), mark("akku automatisch schwelle ladestand");
+    "power.history", Power, mark("Akkuverlauf"), mark("ladung letzte 24 stunden upower");
     "power.profile", Power, mark("Energieprofil"), mark("leistung energiesparen ausgewogen");
     "power.lock", Power, mark("Sperren nach"), mark("bildschirmsperre leerlauf");
     "power.screen_off", Power, mark("Bildschirm aus nach"), mark("abschalten leerlauf");

@@ -828,3 +828,57 @@ fn symbols_hide_behind_the_arrow_and_can_be_dragged() {
     assert_eq!(r.p.visible_symbols(), Vec::<String>::new());
     assert!(r.p.tray_arrow().is_some());
 }
+
+#[test]
+fn saving_follows_the_threshold_and_releases_on_mains_or_session_switch() {
+    use orbit_system::{
+        power::{Battery, PowerEvent, PowerProfile, PowerState},
+        Availability::Available,
+    };
+    let mut r = rig();
+    let mut p = PowerState {
+        on_battery: true,
+        session_active: true,
+        logind: Available,
+        upower: Available,
+        profiles: Available,
+        available_profiles: vec![PowerProfile::PowerSaver, PowerProfile::Balanced],
+        battery: Some(Battery {
+            percentage: 19.0,
+            ..Battery::default()
+        }),
+        ..PowerState::default()
+    };
+    let send = |r: &mut Rig, p: &PowerState| {
+        r.p.system_event(
+            &mut r.h,
+            orbit_system::Event::Power(PowerEvent::Changed(p.clone())),
+        );
+        r.log
+            .take()
+            .into_iter()
+            .filter(|s| s.contains("HoldSaver"))
+            .collect::<Vec<_>>()
+    };
+    assert!(send(&mut r, &p).is_empty());
+    let mut settings = r.p.settings().clone();
+    settings.saver_below = 20;
+    r.p.set_settings(&mut r.h, settings.clone());
+    assert!(r.log.take().iter().any(|s| s == "system: HoldSaver(true)"));
+    p.active_profile = Some(PowerProfile::Balanced);
+    assert!(send(&mut r, &p).is_empty());
+    p.on_battery = false;
+    assert_eq!(send(&mut r, &p), ["system: HoldSaver(false)"]);
+    p.on_battery = true;
+    p.battery.as_mut().unwrap().percentage = 20.0;
+    assert!(send(&mut r, &p).is_empty());
+    p.battery.as_mut().unwrap().percentage = 19.9;
+    assert_eq!(send(&mut r, &p), ["system: HoldSaver(true)"]);
+    p.session_active = false;
+    assert_eq!(send(&mut r, &p), ["system: HoldSaver(false)"]);
+    p.session_active = true;
+    assert_eq!(send(&mut r, &p), ["system: HoldSaver(true)"]);
+    settings.saver_below = 0;
+    r.p.set_settings(&mut r.h, settings);
+    assert!(r.log.take().iter().any(|s| s == "system: HoldSaver(false)"));
+}

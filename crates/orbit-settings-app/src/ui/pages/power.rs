@@ -3,14 +3,14 @@
 
 use orbit_i18n::tr;
 use orbit_kit::layout::Axis;
-use orbit_kit::widgets::{ComboBox, Image, Label, ProgressBar, Radio, RadioGroup};
+use orbit_kit::widgets::{Button, ComboBox, Image, Label, ProgressBar, Radio, RadioGroup};
 use orbit_kit::{Action, ActionKind, App, WidgetId};
 use orbit_settings::DesktopSettings;
 use orbit_system::power::{
-    Battery, BatteryState, DeviceBattery, DeviceKind, PowerProfile, PowerState,
+    Battery, BatteryState, ChargeHistory, DeviceBattery, DeviceKind, PowerProfile, PowerState,
 };
 
-use super::{min_width, set_choice, set_disabled, set_text, Ctx, Page};
+use super::{min_width, set_choice, set_disabled, set_hidden, set_text, Ctx, Page};
 use crate::backend::{logind, Done, Job};
 use crate::model::format;
 use crate::ui::form::Builder;
@@ -19,6 +19,76 @@ use crate::ui::form::Builder;
 const LID: &str = "HandleLidSwitch";
 const LID_MAINS: &str = "HandleLidSwitchExternalPower";
 const POWER_KEY: &str = "HandlePowerKey";
+
+const THRESHOLDS: [u32; 8] = [0, 5, 10, 15, 20, 25, 30, 50];
+const POINTS: usize = 5;
+
+struct History {
+    choice: WidgetId,
+    notice: WidgetId,
+    refresh: WidgetId,
+    rows: [(WidgetId, WidgetId, WidgetId, WidgetId); POINTS],
+    data: Vec<ChargeHistory>,
+}
+
+impl History {
+    fn build(b: &mut Builder<'_>, section: WidgetId) -> Self {
+        let row = b.row(section, "power.history");
+        let choice = b.add(row, ComboBox::new::<&str>(&[]));
+        set_hidden(b.app, choice, true);
+        let notice = b.hint(row, tr("Ladestand der letzten 24 Stunden wird geladen …"));
+        let rows = std::array::from_fn(|_| {
+            let line = b.line(row);
+            let time = b.add(line, Label::new(""));
+            min_width(b.app, time, 90.0);
+            let bar = b.add(line, ProgressBar::new(Some(0.0)));
+            min_width(b.app, bar, 140.0);
+            let value = b.add(line, Label::new(""));
+            set_hidden(b.app, line, true);
+            (line, time, bar, value)
+        });
+        let refresh = b.add(row, Button::new(tr("Verlauf aktualisieren")));
+        set_disabled(b.app, refresh, true);
+        Self {
+            choice,
+            notice,
+            refresh,
+            rows,
+            data: Vec::new(),
+        }
+    }
+
+    fn show(&self, app: &mut App, index: usize, h24: bool) {
+        let samples = self
+            .data
+            .get(index)
+            .map_or(&[][..], |v| v.samples.as_slice());
+        set_text(
+            app,
+            self.notice,
+            if samples.is_empty() {
+                tr("UPower liefert für die letzten 24 Stunden keine Messwerte.")
+            } else {
+                tr("Messwerte der letzten 24 Stunden")
+            },
+        );
+        // Use actual readings, including both ends, without interpolating gaps.
+        let count = samples.len().min(POINTS);
+        for (i, &(line, time, bar, value)) in self.rows.iter().enumerate() {
+            set_hidden(app, line, i >= count);
+            if i >= count {
+                continue;
+            }
+            let (stamp, level) = samples[i * (samples.len() - 1) / count.saturating_sub(1).max(1)];
+            let utc = i64::from(stamp);
+            let local = utc + i64::from(crate::backend::clock::utc_offset(utc).unwrap_or(0));
+            let (hour, minute, second) = format::time_of_day(local);
+            set_text(app, time, &format::clock(hour, minute, second, h24, false));
+            set_text(app, value, &format::percent(level / 100.0));
+            app.with_widget::<ProgressBar, _>(bar, |w, c| w.set_value(c, Some(level / 100.0)));
+        }
+    }
+}
 
 /// Idle times offered, in minutes; 0 is never.
 const MINUTES: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
@@ -130,6 +200,9 @@ pub struct Power {
     bar: Option<WidgetId>,
     battery: Option<WidgetId>,
     profile: Option<WidgetId>,
+    saver: Option<WidgetId>,
+    thresholds: Vec<u32>,
+    history: Option<History>,
     lock: Option<WidgetId>,
     screen_off: Option<WidgetId>,
     suspend_battery: Option<WidgetId>,
@@ -168,6 +241,8 @@ impl Page for Power {
         self.bar = None;
         self.battery = None;
         self.profile = None;
+        self.saver = None;
+        self.history = None;
 
         let s = b.section(page, tr("Energie"));
         let row = b.row(s, "power.battery");
@@ -227,6 +302,41 @@ impl Page for Power {
         }
 
         let idle = cx.load::<DesktopSettings>().idle;
+        if state.battery.is_some() {
+            let row = b.row(s, "power.saver");
+            self.thresholds = THRESHOLDS.to_vec();
+            if !self.thresholds.contains(&idle.saver_below) {
+                self.thresholds.push(idle.saver_below);
+                self.thresholds.sort_unstable();
+            }
+            let labels: Vec<String> = self
+                .thresholds
+                .iter()
+                .map(|n| {
+                    if *n == 0 {
+                        tr("Aus").into()
+                    } else {
+                        format!("{n} %")
+                    }
+                })
+                .collect();
+            let at = self
+                .thresholds
+                .iter()
+                .position(|n| *n == idle.saver_below)
+                .unwrap_or(0);
+            let saver = b.add(row, ComboBox::new(&labels).selected(at));
+            let supported = self.shape.1.contains(&PowerProfile::PowerSaver);
+            set_disabled(b.app, saver, !supported && idle.saver_below == 0);
+            self.saver = Some(saver);
+            b.hint(row, if supported {
+                tr("Nur im Akkubetrieb. Am Netzteil gilt wieder das vorherige Profil. Eine manuelle Auswahl hat Vorrang.")
+            } else {
+                tr("Das Profil „Energiesparen“ ist nicht verfügbar.")
+            });
+            self.history = Some(History::build(b, s));
+            cx.out.jobs.push(Job::LoadCharge);
+        }
         let labels: Vec<String> = MINUTES.iter().map(|m| format::minutes(*m)).collect();
         let s = b.section(page, tr("Sperren und Bildschirm"));
         let row = b.row(s, "power.screen_off");
@@ -291,9 +401,31 @@ impl Page for Power {
         }
     }
 
-    fn action(&mut self, _app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+    fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         let src = Some(a.source);
         match &a.kind {
+            ActionKind::Selected(Some(i)) if src == self.saver => {
+                if let Some(&n) = self.thresholds.get(*i) {
+                    cx.save::<DesktopSettings>(|d| d.idle.saver_below = n);
+                    let saved = cx.load::<DesktopSettings>().idle.saver_below;
+                    set_choice(
+                        app,
+                        a.source,
+                        self.thresholds.iter().position(|v| *v == saved),
+                    );
+                }
+            }
+            ActionKind::Selected(Some(i))
+                if self.history.as_ref().is_some_and(|h| h.choice == a.source) =>
+            {
+                if let Some(h) = &self.history {
+                    h.show(app, *i, cx.load::<DesktopSettings>().panel.clock_24h);
+                }
+            }
+            ActionKind::Clicked if self.history.as_ref().is_some_and(|h| h.refresh == a.source) => {
+                set_disabled(app, a.source, true);
+                cx.out.jobs.push(Job::LoadCharge);
+            }
             ActionKind::Selected(Some(i)) if src == self.profile => {
                 if let Some(p) = self.shape.1.get(*i).cloned() {
                     let r = cx.backend.set_profile(p);
@@ -330,6 +462,16 @@ impl Page for Power {
     }
 
     fn done(&mut self, app: &mut App, cx: &mut Ctx<'_>, done: &Done) {
+        if let (Some(h), Done::Charge(data)) = (&mut self.history, done) {
+            h.data.clone_from(data);
+            let names: Vec<_> = data.iter().map(|d| d.name.clone()).collect();
+            set_hidden(app, h.choice, names.len() < 2);
+            app.with_widget::<ComboBox, _>(h.choice, |w, c| {
+                w.set_items(c, &names, (!names.is_empty()).then_some(0))
+            });
+            set_disabled(app, h.refresh, false);
+            h.show(app, 0, cx.load::<DesktopSettings>().panel.clock_24h);
+        }
         if let Done::HandlingSet(result) = done {
             if let Err(e) = result {
                 cx.note(e.clone());

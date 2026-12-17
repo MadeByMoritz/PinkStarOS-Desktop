@@ -136,6 +136,7 @@ pub struct LiveBackend {
     terminal: Option<Vec<String>>,
     cast: CastLink,
     finder: Finder,
+    saver: Option<orbit_system::power::SaverHold>,
 }
 
 impl LiveBackend {
@@ -153,6 +154,7 @@ impl LiveBackend {
             terminal,
             cast: CastLink::default(),
             finder: Finder::default(),
+            saver: None,
         }
     }
 
@@ -248,6 +250,13 @@ impl Backend for LiveBackend {
             SystemCommand::BluetoothPair { device } => s.bluetooth().pair_and_connect(&device),
             SystemCommand::BluetoothReply { id, reply } => {
                 s.bluetooth().agent_reply(id, reply);
+                return None;
+            }
+            SystemCommand::HoldSaver(enabled) => {
+                self.saver = enabled.then(|| {
+                    s.power()
+                        .hold_saver(orbit_i18n::tr("Niedriger Akkustand").into())
+                });
                 return None;
             }
             SystemCommand::PowerProfile(name) => {

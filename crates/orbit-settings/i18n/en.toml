@@ -100,3 +100,4 @@
 "Dateien über Bluetooth annehmen; bei jeder wird vorher gefragt." = "Accept files over Bluetooth; every one is asked about first."
 "Zeitzone nach dem Standort stellen; fragt dafür GeoClue." = "Set the time zone to where the computer is; asks GeoClue for that."
 "Eingebauten Bildschirm mit dem Lagesensor drehen." = "Rotate the built-in display using the orientation sensor."
+"Im Akkubetrieb unter diesem Ladestand in Prozent Energie sparen, 0 = aus." = "On battery, save power below this charge percentage, 0 = off."
