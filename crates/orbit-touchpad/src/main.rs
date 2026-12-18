@@ -31,7 +31,8 @@ struct Touchpad {
     at: (f64, f64),
     touched: bool,
     /// More than one finger.
-    several: bool,
+    several: std::collections::BTreeSet<u16>,
+    blocked: bool,
 }
 
 /// The touchpad behind `path`, if it is one.
@@ -76,7 +77,8 @@ fn open(path: &Path) -> Option<Touchpad> {
         round,
         at: (f64::from(x.value()), f64::from(y.value())),
         touched: false,
-        several: false,
+        several: Default::default(),
+        blocked: false,
     })
 }
 
@@ -95,14 +97,21 @@ impl Touchpad {
                 EventSummary::Key(_, KeyCode::BTN_TOUCH, v) => self.touched = v != 0,
                 EventSummary::Key(
                     _,
-                    KeyCode::BTN_TOOL_DOUBLETAP
+                    key @ (KeyCode::BTN_TOOL_DOUBLETAP
                     | KeyCode::BTN_TOOL_TRIPLETAP
                     | KeyCode::BTN_TOOL_QUADTAP
-                    | KeyCode::BTN_TOOL_QUINTTAP,
+                    | KeyCode::BTN_TOOL_QUINTTAP),
                     v,
-                ) => self.several = v != 0,
+                ) => {
+                    if v != 0 {
+                        self.several.insert(key.0);
+                    } else {
+                        self.several.remove(&key.0);
+                    }
+                }
                 EventSummary::Synchronization(_, evdev::SynchronizationCode::SYN_REPORT, _) => {
-                    let one = wanted && self.touched && !self.several;
+                    self.blocked = self.touched && (self.blocked || !self.several.is_empty());
+                    let one = wanted && self.touched && !self.blocked;
                     out.extend(self.circle.report(one.then_some(self.at)));
                 }
                 _ => {}

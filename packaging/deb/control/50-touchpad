@@ -4,6 +4,7 @@ Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+Recommends: zenit (>= 1.0.0)
 Description: scrolling in circles on the touchpad for the Orbit desktop
  Round touchpads, as on the laptops of the Let's Note series, are made for
  scrolling with one finger in circles along the rim. This small service

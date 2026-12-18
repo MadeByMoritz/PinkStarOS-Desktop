@@ -126,6 +126,9 @@ impl Comp {
 
     /// Lights on the keyboards for caps, num and scroll lock.
     pub fn show_leds(&mut self, leds: LedState) {
+        if self.typing.leds == leds {
+            return;
+        }
         self.typing.leds = leds;
         crate::backend::show_leds(self, leds);
     }

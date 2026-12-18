@@ -117,9 +117,22 @@ where
 {
     match doc.remove(name) {
         None => T::default(),
-        Some(value) => match value.try_into::<T>() {
+        Some(value) => match value.clone().try_into::<T>() {
             Ok(v) => v,
             Err(e) => {
+                if let toml::Value::Table(fields) = value {
+                    let mut valid = toml::Table::new();
+                    for (key, field) in fields {
+                        valid.insert(key.clone(), field);
+                        if valid.clone().try_into::<T>().is_err() {
+                            valid.remove(&key);
+                            notes.push(format!("[{name}] ignoring invalid or unknown field {key}"));
+                        }
+                    }
+                    if let Ok(part) = valid.try_into::<T>() {
+                        return part;
+                    }
+                }
                 notes.push(format!(
                     "[{name}] is invalid, using defaults: {}",
                     e.to_string().trim()

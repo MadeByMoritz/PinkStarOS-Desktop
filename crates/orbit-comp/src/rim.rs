@@ -27,6 +27,7 @@ const AGAIN: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub struct Rim {
+    retries: u8,
     service: Option<(Wanted, RegistrationToken)>,
     /// A finger goes round; the pointer rests.
     pub turning: bool,
@@ -67,9 +68,15 @@ impl Comp {
             Ok(s)
         });
         let stream = match connected {
-            Ok(s) => s,
+            Ok(s) => {
+                self.rim.retries = 0;
+                s
+            }
             Err(e) => {
-                // Not installed, or a system without it.
+                if self.rim.retries < 3 {
+                    self.rim.retries += 1;
+                    self.follow_touchpad_later();
+                }
                 debug!(place = %place.display(), "no circles on the touchpad: {e}");
                 return;
             }
@@ -90,7 +97,13 @@ impl Comp {
                     }
                     Ok(n) => rest.extend_from_slice(&buf[..n]),
                     Err(e) if e.kind() == ErrorKind::WouldBlock => {}
-                    Err(e) => return Err(e),
+                    Err(e) => {
+                        debug!("touchpad connection lost: {e}");
+                        comp.rim.service = None;
+                        comp.circle(Event::End);
+                        comp.follow_touchpad_later();
+                        return Ok(PostAction::Remove);
+                    }
                 }
                 while let Some(end) = rest.iter().position(|b| *b == b'\n') {
                     let line: Vec<u8> = rest.drain(..=end).collect();

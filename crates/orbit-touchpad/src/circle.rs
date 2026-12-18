@@ -120,8 +120,9 @@ impl Circle {
                 angle: last,
                 turned,
             } => {
-                let turned = turned + between(last, angle);
-                if radius < STAY || (radius - began).abs() > ASTRAY {
+                let step = between(last, angle);
+                let turned = turned + step;
+                if step.abs() > JUMP || radius < STAY || (radius - began).abs() > ASTRAY {
                     self.state = State::Other;
                     None
                 } else if turned.abs() >= DECIDE {
@@ -140,8 +141,8 @@ impl Circle {
                 let step = between(last, angle);
                 if radius < MIDDLE || step.abs() > JUMP {
                     // Near the middle angles mean nothing.
-                    self.state = State::Circle { angle };
-                    return None;
+                    self.state = State::Other;
+                    return Some(Event::End);
                 }
                 self.state = State::Circle { angle };
                 (step != 0.0).then_some(Event::Turn(step))
@@ -206,6 +207,19 @@ mod tests {
         // A straight line near the edge leaves the rim, too.
         let line = (0..50).map(|i| Some((90.0, 250.0 - 4.0 * f64::from(i))));
         assert!(run(line).len() < 50);
+    }
+
+    #[test]
+    fn jumps_cannot_capture_or_hold_the_pointer() {
+        assert!(run([at(0.95, 0.), at(0.95, 130.), None]).is_empty());
+        for end in [at(0.05, 80.), at(0.95, 220.)] {
+            let mut c = Circle::new(PAD);
+            for i in 0..20 {
+                c.report(at(0.95, f64::from(i) * 4.));
+            }
+            assert_eq!(c.report(end), Some(Event::End));
+            assert_eq!(c.report(None), None);
+        }
     }
 
     #[test]

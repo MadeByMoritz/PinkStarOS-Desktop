@@ -165,7 +165,20 @@ impl Comp {
                         continue;
                     }
                     if old.keyboard != self.settings.input.keyboard {
-                        self.apply_keyboard_settings();
+                        let mut before = old.keyboard.clone();
+                        let after = &self.settings.input.keyboard;
+                        before.repeat_rate = after.repeat_rate;
+                        before.repeat_delay = after.repeat_delay;
+                        if before == *after {
+                            if let Some(handle) = self.seat.get_keyboard() {
+                                handle.change_repeat_info(
+                                    after.repeat_rate as i32,
+                                    after.repeat_delay as i32,
+                                );
+                            }
+                        } else {
+                            self.apply_keyboard_settings();
+                        }
                     }
                     let new = &self.settings.input;
                     if old.pointer != new.pointer || old.touchpad != new.touchpad {

@@ -367,7 +367,7 @@ impl Power {
                 dbus::supervise(
                     conn.clone(),
                     &[UPOWER],
-                    Activation::Never,
+                    Activation::Start,
                     {
                         let s = s.clone();
                         move || {
@@ -739,16 +739,6 @@ async fn watch_upower(
     let mut daemon = dbus::get_all(&conn, UPOWER, UPOWER_PATH, UPOWER).await?;
     let mut display = dbus::get_all(&conn, UPOWER, DISPLAY_DEVICE, UPOWER_DEVICE).await?;
     let mut devices: BTreeMap<String, Props> = BTreeMap::new();
-    // Devices are an extra: without them the battery still shows.
-    let paths: Vec<OwnedObjectPath> =
-        dbus::call(&conn, UPOWER, UPOWER_PATH, UPOWER, "EnumerateDevices", &())
-            .await
-            .unwrap_or_default();
-    for path in paths {
-        if let Ok(props) = dbus::get_all(&conn, UPOWER, path.as_str(), UPOWER_DEVICE).await {
-            devices.insert(path.as_str().to_owned(), props);
-        }
-    }
     let apply = |daemon: &Props, display: &Props, devices: &BTreeMap<String, Props>| {
         let mut list: Vec<DeviceBattery> = devices
             .iter()
@@ -770,6 +760,17 @@ async fn watch_upower(
             s.devices = list;
         })
     };
+    apply(&daemon, &display, &devices);
+    // Devices are an extra: without them the battery still shows.
+    let paths: Vec<OwnedObjectPath> =
+        dbus::call(&conn, UPOWER, UPOWER_PATH, UPOWER, "EnumerateDevices", &())
+            .await
+            .unwrap_or_default();
+    for path in paths {
+        if let Ok(props) = dbus::get_all(&conn, UPOWER, path.as_str(), UPOWER_DEVICE).await {
+            devices.insert(path.as_str().to_owned(), props);
+        }
+    }
     apply(&daemon, &display, &devices);
     while let Some(msg) = signals.next().await {
         let msg = msg?;

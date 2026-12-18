@@ -510,6 +510,8 @@ pub(crate) async fn watch_props(
 pub(crate) enum Activation {
     /// Only use a service that is already running.
     Never,
+    /// Request startup and invalidate stale state on disconnect.
+    Start,
     /// Services such as timedated run on demand and quit when idle. Start
     /// them once for the first snapshot, keep the snapshot while they are
     /// gone and refresh when they come back.
@@ -587,7 +589,7 @@ pub(crate) async fn supervise<F, Fut>(
                 break;
             }
         }
-        if current.is_none() && first && activation == Activation::OnDemand {
+        if current.is_none() && first && activation != Activation::Never {
             for name in names {
                 if start_service(&conn, name).await {
                     if let Some(owner) = name_owner(&conn, name).await {
@@ -599,7 +601,7 @@ pub(crate) async fn supervise<F, Fut>(
         }
         match current {
             None => {
-                if first || activation == Activation::Never {
+                if first || activation != Activation::OnDemand {
                     on_down();
                 }
                 first = false;
@@ -616,7 +618,7 @@ pub(crate) async fn supervise<F, Fut>(
                     Either::Left((result, lost)) => {
                         if let Err(e) = result {
                             tracing::warn!(service = name, error = %e, "service watch failed");
-                            if activation == Activation::Never {
+                            if activation != Activation::OnDemand {
                                 on_down();
                             }
                         }
@@ -630,7 +632,7 @@ pub(crate) async fn supervise<F, Fut>(
                         }
                     }
                 }
-                if activation == Activation::Never {
+                if activation != Activation::OnDemand {
                     on_down();
                 }
             }

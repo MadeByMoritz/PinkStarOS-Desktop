@@ -246,9 +246,6 @@ pub fn battery_icon(percentage: f64, charging: bool) -> String {
 }
 
 pub fn battery(state: &PowerState) -> Option<Indicator> {
-    if !state.upower.is_available() {
-        return None;
-    }
     let b = state.battery.as_ref()?;
     let pct = percent(b.percentage.clamp(0.0, 100.0) / 100.0);
     let charging = !state.on_battery
@@ -446,6 +443,8 @@ mod tests {
             ))
         );
         s.upower = Availability::Unavailable;
+        assert!(battery(&s).is_some());
+        s.battery = None;
         assert_eq!(battery(&s), None);
     }
 

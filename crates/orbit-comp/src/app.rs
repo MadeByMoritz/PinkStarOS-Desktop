@@ -210,6 +210,11 @@ fn run(mut args: Args, start: Instant) -> Result<(), String> {
     let own_file = args.config.is_none();
     let store = orbit_settings::Store::from_env();
     if let (true, Some(path)) = (own_file, &config_path) {
+        if !args.greeter {
+            if let Err(e) = store.snapshot() {
+                warn!("settings backup: {e}");
+            }
+        }
         match migrate::migrate_file(path, &store) {
             Ok(notes) => notes.iter().for_each(|n| info!("config: {n}")),
             Err(e) => warn!("config: {e}"),

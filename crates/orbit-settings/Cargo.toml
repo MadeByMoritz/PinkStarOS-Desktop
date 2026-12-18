@@ -19,7 +19,6 @@ tracing.workspace = true
 image.workspace = true
 rustix = { workspace = true, features = ["event", "time"] }
 
-[dev-dependencies]
 tempfile = "=3.27.0"
 
 [lints]

@@ -236,7 +236,11 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
         p.show(h);
         p.set_system(
             h,
-            sys.power().state(),
+            {
+                let mut power = sys.power().state();
+                local_charge(&mut power);
+                power
+            },
             sys.network().state(),
             sys.audio().state(),
             sys.bluetooth().state(),
@@ -251,7 +255,12 @@ fn setup(rt: &mut Runtime, start: Startup) -> Result<(), wayland::Error> {
     rt.add_fd(events, move |rt, events| {
         let list = events.drain();
         with(rt, &s, |p, h| {
-            for e in list {
+            for mut e in list {
+                if let orbit_system::Event::Power(orbit_system::power::PowerEvent::Changed(p)) =
+                    &mut e
+                {
+                    local_charge(p);
+                }
                 p.system_event(h, e);
             }
         });
@@ -343,4 +352,69 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn local_charge(power: &mut orbit_system::power::PowerState) {
+    if !power.upower.is_available() && power.battery.is_none() {
+        if let Some(b) = system_battery(std::path::Path::new("/sys/class/power_supply")) {
+            power.on_battery = matches!(
+                b.state,
+                orbit_system::power::BatteryState::Discharging
+                    | orbit_system::power::BatteryState::Unknown
+            );
+            power.battery = Some(b);
+        }
+    }
+}
+
+fn system_battery(dir: &std::path::Path) -> Option<orbit_system::power::Battery> {
+    use orbit_system::power::{Battery, BatteryState};
+    std::fs::read_dir(dir).ok()?.flatten().find_map(|e| {
+        let read = |k: &str| {
+            std::fs::read_to_string(e.path().join(k))
+                .unwrap_or_default()
+                .trim()
+                .to_owned()
+        };
+        if read("type") != "Battery" || read("scope") == "Device" || read("present") == "0" {
+            return None;
+        }
+        let percentage = read("capacity").parse::<u8>().ok()?;
+        if percentage > 100 {
+            return None;
+        }
+        let state = match read("status").as_str() {
+            "Charging" => BatteryState::Charging,
+            "Discharging" => BatteryState::Discharging,
+            "Full" => BatteryState::Full,
+            "Not charging" => BatteryState::PendingCharge,
+            _ => BatteryState::Unknown,
+        };
+        Some(Battery {
+            percentage: f64::from(percentage),
+            state,
+            ..Default::default()
+        })
+    })
+}
+
+#[test]
+#[allow(clippy::unwrap_used)]
+fn charge_before_upower() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = dir.path().join("BAT1");
+    std::fs::create_dir(&b).unwrap();
+    for (k, v) in [
+        ("type", "Battery"),
+        ("scope", "Device"),
+        ("capacity", "76\n"),
+        ("status", "Charging"),
+    ] {
+        std::fs::write(b.join(k), v).unwrap();
+    }
+    assert!(system_battery(dir.path()).is_none());
+    std::fs::write(b.join("scope"), "System").unwrap();
+    let found = system_battery(dir.path()).unwrap();
+    assert_eq!(found.percentage, 76.);
+    assert_eq!(found.state, orbit_system::power::BatteryState::Charging);
 }
