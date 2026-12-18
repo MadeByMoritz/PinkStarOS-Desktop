@@ -1,1 +1,3 @@
 usr/bin/komet
+packaging/komet/shell/su.bash usr/share/orbit/komet/
+packaging/komet/shell/install-su.sh usr/share/orbit/komet/
