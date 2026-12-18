@@ -73,6 +73,7 @@ fn avatar_stamp(user: &UserInfo) -> Option<std::time::SystemTime> {
 /// The settings the panel follows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PanelSettings {
+    pub height: u32,
     pub clock_24h: bool,
     pub clock_seconds: bool,
     pub clock_date: bool,
@@ -108,6 +109,7 @@ impl Default for PanelSettings {
             show_desktops: true,
             task_titles: true,
             tray: Vec::new(),
+            height: 36,
             battery_percent: false,
             top: false,
             auto_hide: false,
@@ -564,9 +566,10 @@ impl Panel {
     // --- surfaces ---------------------------------------------------------
 
     fn panel_spec(&self, screen: Size) -> SurfaceSpec {
-        let exclusive = BAR_HEIGHT;
+        let zoom = self.settings.height as f32 / 36.0;
+        let exclusive = (BAR_HEIGHT * zoom).round();
         SurfaceSpec {
-            size: Size::new(screen.w, PANEL_HEIGHT),
+            size: Size::new(screen.w, (PANEL_HEIGHT * zoom).round()),
             anchor: if self.settings.top {
                 Anchor::TopEdge { exclusive }
             } else {
@@ -608,6 +611,7 @@ impl Panel {
         let Some(app) = s.show(SurfaceId::Panel, self.panel_spec(screen)) else {
             return;
         };
+        app.set_content_zoom(self.settings.height as f32 / 36.0);
         let root = app.add(PanelRoot::new(self.settings.top));
         let switcher = app.add_child(root, DesktopSwitcher::new());
         let tasks = app.add_child(root, TaskList::new());
@@ -1013,7 +1017,7 @@ impl Panel {
         let clock_changed = settings.clock_24h != self.settings.clock_24h
             || settings.clock_seconds != self.settings.clock_seconds
             || settings.clock_date != self.settings.clock_date;
-        let moved = settings.top != self.settings.top;
+        let moved = settings.top != self.settings.top || settings.height != self.settings.height;
         self.settings = settings;
         self.choose_terminal();
         if moved && s.is_shown(SurfaceId::Panel) {
@@ -2295,7 +2299,8 @@ impl Panel {
         let p = &self.power;
         if let Some(b) = p.battery.as_ref().filter(|_| p.upower.is_available()) {
             let row = app.add_child(content, Flex::row().spacing(12.0).cross(CrossAlign::Center));
-            let charging = matches!(b.state, orbit_system::power::BatteryState::Charging);
+            let charging =
+                !p.on_battery || matches!(b.state, orbit_system::power::BatteryState::Charging);
             app.add_child(
                 row,
                 Image::icon(&status::battery_icon(b.percentage, charging), 48.0),
@@ -2306,6 +2311,9 @@ impl Panel {
                 Label::new(&status::percent(b.percentage / 100.0)).style(LabelStyle::Heading),
             );
             app.add_child(col, Label::new(status::battery_state_text(b.state)));
+            if !p.on_battery {
+                app.add_child(col, Label::new(tr("Netzbetrieb")));
+            }
             let rest = match (b.time_to_empty, b.time_to_full) {
                 (Some(d), _) if !p.on_battery_is_charging(b) => {
                     Some(tr!("Noch {dauer}", dauer = status::duration_text(d)))

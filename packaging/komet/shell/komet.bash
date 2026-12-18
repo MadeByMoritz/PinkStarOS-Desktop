@@ -53,10 +53,6 @@ __komet_setup() {
     local reset='\[\033[0m\]' dim='\[\033[0;2m\]' path='\[\033[0;97m\]'
     local user='\[\033[0;1;38;2;255;61;129m\]'
     local start='\[\033]133;A\033\\\]' end='\[\033]133;B\033\\\]'
-    if [ "${EUID:-$(id -u)}" -eq 0 ]; then
-        # Root stands out: white on red.
-        user='\[\033[0;1;97;41m\]'
-    fi
     # These are expanded when the prompt is printed, after bash has
     # decoded its own escapes, so they carry the raw bytes: \001 and
     # \002 tell readline that the colour takes no room.

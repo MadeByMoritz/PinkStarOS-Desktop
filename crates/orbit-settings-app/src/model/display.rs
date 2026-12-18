@@ -201,7 +201,7 @@ pub const ROTATIONS: [(u16, &str); 4] = [
 
 /// The scale steps offered: 100 % to 200 % in quarters, then halves, the
 /// same the compositor picks from for a new screen.
-pub const SCALES: [f64; 7] = [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+pub const SCALES: [f64; 8] = [0.9, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 
 pub fn scale_label(scale: f64) -> String {
     format!("{} %", (scale * 100.0).round())
@@ -728,8 +728,8 @@ mod tests {
 
     #[test]
     fn scale_steps() {
-        assert_eq!(scale_index(1.3), 1);
-        assert_eq!(scale_index(3.2), 6);
+        assert_eq!(scale_index(1.3), 2);
+        assert_eq!(scale_index(3.2), 7);
         assert_eq!(scale_label(1.25), "125 %");
     }
 

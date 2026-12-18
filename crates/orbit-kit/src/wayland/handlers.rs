@@ -83,6 +83,8 @@ macro_rules! ignore_events {
 }
 
 ignore_events!(
+    super::ShortcutManager,
+    super::ShortcutGuard,
     super::XdgSystemBellV1,
     super::video::WlSubcompositor,
     super::video::WlSubsurface,
@@ -279,6 +281,7 @@ impl Runtime {
             return;
         };
         let key = KeyEvent {
+            evdev: Some(event.raw_code),
             keysym: input::keysym(event.keysym),
             text: if pressed {
                 input::key_text(event.utf8)

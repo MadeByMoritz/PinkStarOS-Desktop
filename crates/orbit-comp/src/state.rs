@@ -400,7 +400,7 @@ impl Comp {
         let (layout, variant, options) = crate::settings::xkb_names(keyboard);
         let xkb = XkbConfig {
             rules: "",
-            model: "",
+            model: &keyboard.model,
             layout: &layout,
             variant: &variant,
             options,
@@ -421,7 +421,7 @@ impl Comp {
         // A headless run (tests, screenshots) is no login of the rotation.
         let background = Background::new(&lh, !matches!(backend, Backend::Headless(_)));
 
-        Ok(Comp {
+        let mut comp = Comp {
             greeter,
             dh,
             lh,
@@ -519,7 +519,11 @@ impl Comp {
             logging_out: false,
             buttons_down: 0,
             dnd_icon: None,
-        })
+        };
+        if !comp.keyboard_settings().remap.is_empty() {
+            comp.apply_keyboard_settings();
+        }
+        Ok(comp)
     }
 
     pub fn pointer_location(&self) -> Point<f64, Logical> {

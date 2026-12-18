@@ -20,16 +20,7 @@ pub struct Legends {
 
 impl Legends {
     pub fn new(keyboard: &Keyboard) -> Self {
-        let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
-        let keymap = xkb::Keymap::new_from_names(
-            &context,
-            "",
-            "",
-            &keyboard.xkb_layout(),
-            &keyboard.xkb_variant(),
-            (!keyboard.options.is_empty()).then(|| keyboard.options.clone()),
-            xkb::KEYMAP_COMPILE_NO_FLAGS,
-        );
+        let keymap = keyboard.compiled();
         let Some(keymap) = keymap else {
             tracing::warn!("the layouts of the keyboard are unknown to xkb");
             return Self::default();

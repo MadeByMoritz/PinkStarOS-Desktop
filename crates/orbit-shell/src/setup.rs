@@ -20,6 +20,7 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         show_desktops: desktop.panel.show_desktops,
         task_titles: desktop.panel.task_titles,
         tray: desktop.panel.tray.clone(),
+        height: desktop.panel.height,
         battery_percent: desktop.panel.battery_percent,
         top: desktop.panel.position == PanelPosition::Top,
         auto_hide: desktop.panel.auto_hide,

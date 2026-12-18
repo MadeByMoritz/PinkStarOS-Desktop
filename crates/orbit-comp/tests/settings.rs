@@ -72,3 +72,23 @@ fn broken_input_file_keeps_working_keymap() {
     assert_eq!(w.app.repeat, Some((25, 600)));
     assert_eq!(state(&comp).outputs.len(), 1);
 }
+
+#[test]
+fn jis_custom_map_reaches_clients_and_can_be_removed() {
+    let input="version = 1\n[keyboard]\nlayouts = [\"jp\",\"kr\",\"ru\"]\nremap = { \"92\" = \"ISO_Level3_Shift\", \"94\" = \"F13\" }\n";
+    let comp = start_with("jis", &[], &[("config/pinkstaros/input.toml", input)]);
+    let mut w = open_window(&comp, "jis");
+    w.draw([10, 10, 10, 255]);
+    w.wait_for("Japanese keymap", |a| !a.keymaps.is_empty());
+    let map = w.app.keymaps.last().cloned().unwrap_or_default();
+    assert!(symbols(&map).contains("Japanese"));
+    assert!(map
+        .lines()
+        .any(|l| l.contains("<MUHE>") && l.contains("F13")));
+    let n = w.app.keymaps.len();
+    write_atomically(&comp, "input.toml", INPUT_DE);
+    w.wait_for("removed mapping", |a| a.keymaps.len() > n);
+    assert!(
+        symbols(w.app.keymaps.last().map(String::as_str).unwrap_or_default()).contains("German")
+    );
+}

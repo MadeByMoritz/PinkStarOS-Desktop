@@ -757,3 +757,18 @@ fn symbols_hide_behind_the_arrow_and_can_be_dragged() {
     assert_eq!(r.p.visible_symbols(), Vec::<String>::new());
     assert!(r.p.tray_arrow().is_some());
 }
+
+#[test]
+fn scaled_panel_keeps_working_hit_targets() {
+    let mut r = rig();
+    let mut settings = r.p.settings().clone();
+    settings.height = 54;
+    r.p.set_settings(&mut r.h, settings);
+    r.h.render_all();
+    let scale = r.h.scale();
+    let app = r.h.app(SurfaceId::Panel).unwrap();
+    assert_eq!(app.scale(), 1.5 * scale);
+    let orb = r.center(SurfaceId::Panel, r.p.bar_parts().map(|b| b.orb));
+    r.click(orb, MouseButton::Left);
+    assert!(r.h.is_shown(SurfaceId::StartMenu));
+}

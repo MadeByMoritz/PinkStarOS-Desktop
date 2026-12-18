@@ -98,6 +98,7 @@ impl Option_ {
 pub struct Panel {
     switches: Vec<(Option_, WidgetId)>,
     position: Option<WidgetId>,
+    zoom: Option<WidgetId>,
 }
 
 impl Page for Panel {
@@ -106,6 +107,15 @@ impl Page for Panel {
         self.switches.clear();
         let bar = b.section(page, tr("Leiste"));
         let row = b.row(bar, "panel.position");
+        let scale_row = b.row(bar, "panel.scale");
+        let labels: Vec<String> = (24..=64)
+            .map(|h| format!("{} %", (h * 100 + 18) / 36))
+            .collect();
+        let names: Vec<&str> = labels.iter().map(String::as_str).collect();
+        self.zoom = Some(b.add(
+            scale_row,
+            ComboBox::new(&names).selected((p.height - 24) as usize),
+        ));
         let place = usize::from(p.position == PanelPosition::Top);
         let places = ComboBox::new(&[tr("Unten"), tr("Oben")]).selected(place);
         self.position = Some(b.add(row, places));
@@ -137,6 +147,10 @@ impl Page for Panel {
                 PanelPosition::Bottom
             };
             cx.save::<DesktopSettings>(|d| d.panel.position = position);
+            return true;
+        }
+        if let (ActionKind::Selected(Some(i)), true) = (&a.kind, Some(a.source) == self.zoom) {
+            cx.save::<DesktopSettings>(|d| d.panel.height = 24 + *i as u32);
             return true;
         }
         let ActionKind::Toggled(on) = a.kind else {

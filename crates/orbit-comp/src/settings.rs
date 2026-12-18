@@ -131,12 +131,17 @@ impl Comp {
         let (layout, variant, options) = xkb_names(&keyboard);
         let xkb = XkbConfig {
             rules: "",
-            model: "",
+            model: &keyboard.model,
             layout: &layout,
             variant: &variant,
             options,
         };
-        if let Err(e) = handle.set_xkb_config(self, xkb) {
+        let result = if let Some(map) = keyboard.custom_map() {
+            handle.set_keymap_from_string(self, map)
+        } else {
+            handle.set_xkb_config(self, xkb)
+        };
+        if let Err(e) = result {
             warn!(%layout, %variant, "keyboard layout rejected, keeping the old one: {e:?}");
         }
         self.start_num_lock();

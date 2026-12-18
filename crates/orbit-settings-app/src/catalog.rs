@@ -248,6 +248,7 @@ pub const SETTINGS: &[Setting] = settings![
     "look.animations", Appearance, mark("Animationen"), mark("bewegung übergänge effekte");
     "look.font_scale", Appearance, mark("Schriftgröße"), mark("schrift text größe skalierung");
     "look.preview", Appearance, mark("Vorschau"), mark("fenster titelleiste");
+    "panel.scale", Panel, mark("Skalierung der Leiste"), mark("zoom");
     "panel.position", Panel, mark("Position"), mark("oben unten rand verschieben taskleiste");
     "panel.hide", Panel, mark("Automatisch ausblenden"), mark("verstecken verschwinden oled platz");
     "panel.search", Panel, mark("Suchfeld"), mark("suche leiste");
@@ -257,6 +258,7 @@ pub const SETTINGS: &[Setting] = settings![
     "clock.24h", Panel, mark("24-Stunden-Format"), mark("uhr am pm");
     "clock.seconds", Panel, mark("Sekunden anzeigen"), mark("uhr");
     "clock.date", Panel, mark("Datum anzeigen"), mark("uhr kalender");
+    "kb.remap", Keyboard, mark("Eigene Tastenbelegung"), mark("AltGr F13 JIS");
     "kb.layouts", Keyboard, mark("Belegungen"), mark("layout sprache tastatur");
     "kb.variant", Keyboard, mark("Variante"), mark("layout nodeadkeys");
     "kb.add", Keyboard, mark("Hinzufügen"), mark("belegung layout");

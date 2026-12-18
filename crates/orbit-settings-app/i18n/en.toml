@@ -1210,3 +1210,27 @@
 "Liest vor, was gerade gewählt ist, und neue Meldungen. Für Programme anderer Hersteller startet Orca (Paket orca)." = "Reads aloud what is selected and new notifications. Orca (package orca) is started for programs of other makers."
 "Seiten" = "Pages"
 "{nummer} von {alle}" = "{nummer} of {alle}"
+
+"Skalierung der Leiste" = "Panel scale"
+
+"Eigene Tastenbelegung" = "Custom key mapping"
+
+"Taste drücken" = "Press a key"
+
+"Zuweisen" = "Assign"
+
+"Taste auswählen oder drücken. Standard entfernt die Zuordnung für alle Belegungen." = "Select or press a key. Default removes the mapping for all layouts."
+"zoom" = "zoom"
+"AltGr F13 JIS" = "AltGr F13 JIS"
+
+"Kürzel prüfen" = "Check shortcut"
+
+"Tasten drücken, um die Aktion zu sehen." = "Press keys to see their action."
+
+"In Orbit nicht belegt" = "Unassigned in Orbit"
+
+"Layout anpassen" = "Customize layout"
+
+"Eine Taste auf der Tastatur auswählen." = "Choose a key on the keyboard."
+
+"Ausgewählte Taste" = "Selected key"

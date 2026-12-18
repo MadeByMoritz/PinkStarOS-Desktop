@@ -184,6 +184,7 @@ pub(crate) struct Core {
     layers: Vec<Layer>,
     theme: Theme,
     res: Resources,
+    zoom: f32,
     scale: f32,
     size: Size,
     damage: Damage,
@@ -280,6 +281,7 @@ impl Core {
             layers: Vec::new(),
             theme,
             res: Resources::new(),
+            zoom: 1.0,
             scale,
             size,
             damage: Damage::new(IRect::new(0, 0, w as i32, h as i32)),
@@ -1161,6 +1163,14 @@ impl Core {
         }
         if key.keysym == Keysym::ESCAPE && self.drag.is_some() && !self.native_drag() {
             self.cancel_drag();
+            return;
+        }
+        if let Some(f) = self.focus.filter(|id| {
+            self.node(*id)
+                .and_then(|n| n.widget.as_deref())
+                .is_some_and(|w| w.capturing_shortcut())
+        }) {
+            self.send(f, WidgetEvent::Key(key));
             return;
         }
         if key.mods.alt && !key.mods.ctrl {
@@ -2269,6 +2279,23 @@ impl App {
         &mut self.core.res
     }
 
+    pub fn surface_size(&self) -> Size {
+        let c = &self.core;
+        Size::new(c.size.w * c.zoom, c.size.h * c.zoom)
+    }
+
+    /// Scale content independently of the compositor's surface coordinates.
+    pub fn set_content_zoom(&mut self, zoom: f32) {
+        if !zoom.is_finite() || zoom <= 0.0 || self.core.zoom == zoom {
+            return;
+        }
+        let size = self.surface_size();
+        self.core.scale *= zoom / self.core.zoom;
+        self.core.zoom = zoom;
+        self.core.size = Size::new(size.w / zoom, size.h / zoom);
+        self.resize_frame();
+    }
+
     pub fn size(&self) -> Size {
         self.core.size
     }
@@ -2277,6 +2304,13 @@ impl App {
         self.core.scale
     }
 
+    pub fn capturing_shortcut(&self) -> bool {
+        self.core
+            .focus
+            .and_then(|id| self.core.node(id))
+            .and_then(|n| n.widget.as_deref())
+            .is_some_and(|w| w.capturing_shortcut())
+    }
     pub fn focus(&self) -> Option<WidgetId> {
         self.core.focus
     }
@@ -2432,6 +2466,36 @@ impl App {
     // --- events and frames ---------------------------------------------
 
     pub fn handle(&mut self, event: Event, now: Instant) {
+        let z = self.core.zoom;
+        let point = |p: Point| Point::new(p.x / z, p.y / z);
+        let event = match event {
+            Event::PointerMove(pos) => Event::PointerMove(point(pos)),
+            Event::PointerButton {
+                pos,
+                button,
+                pressed,
+            } => Event::PointerButton {
+                pos: point(pos),
+                button,
+                pressed,
+            },
+            Event::Scroll { pos, delta } => Event::Scroll {
+                pos: point(pos),
+                delta,
+            },
+            Event::DragEnter { pos, payload } => Event::DragEnter {
+                pos: point(pos),
+                payload,
+            },
+            Event::DragMove(pos) => Event::DragMove(point(pos)),
+            Event::Drop { pos, payload } => Event::Drop {
+                pos: point(pos),
+                payload,
+            },
+            Event::Scale(s) => Event::Scale(s * z),
+            Event::Resize { w, h } => Event::Resize { w: w / z, h: h / z },
+            e => e,
+        };
         self.core.now = now;
         let core = &mut self.core;
         match event {

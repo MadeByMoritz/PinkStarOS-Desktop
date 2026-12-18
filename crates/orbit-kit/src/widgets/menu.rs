@@ -153,6 +153,7 @@ struct Chain {
 /// [`crate::App::open_popup`] from the application.
 #[derive(Debug, Clone)]
 pub struct Menu {
+    offset: f32,
     items: Vec<MenuItem>,
     hot: Option<usize>,
     /// The open submenu and the entry it belongs to.
@@ -170,6 +171,7 @@ impl Menu {
     pub fn new(items: Vec<MenuItem>) -> Self {
         Self {
             items,
+            offset: 0.0,
             hot: None,
             sub: None,
             pending: None,
@@ -221,7 +223,7 @@ impl Menu {
 
     /// Entry rectangles inside the menu rectangle `r`.
     fn rects(&self, r: Rect, m: &Metrics) -> Vec<Rect> {
-        let mut y = r.y + PAD;
+        let mut y = r.y + PAD - self.offset;
         self.items
             .iter()
             .map(|item| {
@@ -263,6 +265,17 @@ impl Menu {
 
     fn set_hot(&mut self, cx: &mut Cx<'_>, hot: Option<usize>) {
         if self.hot != hot {
+            if self.keyboard {
+                if let Some(row) =
+                    hot.and_then(|i| self.rects(cx.rect(), &cx.theme().metrics).get(i).copied())
+                {
+                    let r = cx.rect();
+                    self.offset = (self.offset
+                        + (row.bottom() - r.bottom() + PAD).max(0.0)
+                        + (row.y - r.y - PAD).min(0.0))
+                    .max(0.0);
+                }
+            }
             self.hot = hot;
             cx.request_paint();
         }
@@ -491,7 +504,7 @@ impl Widget for Menu {
         Some(Speech::new("", tr("Menü"), state))
     }
 
-    fn measure(&mut self, cx: &mut Cx<'_>, _avail: Size) -> Size {
+    fn measure(&mut self, cx: &mut Cx<'_>, avail: Size) -> Size {
         let theme = cx.theme().clone();
         let m = &theme.metrics;
         let font = theme.fonts.ui;
@@ -508,7 +521,7 @@ impl Widget for Menu {
         let gap = if shortcut > 0.0 { SHORTCUT_GAP } else { 0.0 };
         let w = 2.0 * PAD + GUTTER + label + gap + shortcut + ARROW;
         let w = grid_up(w, m.grid).max(m.menu_min_width).max(self.min_width);
-        Size::new(w, h)
+        Size::new(w, h.min(avail.h).min(480.0))
     }
 
     fn paint(&mut self, p: &mut Painter<'_>, cx: &PaintCx) {
@@ -516,6 +529,7 @@ impl Widget for Menu {
         let r = cx.rect;
         p.shadow(r, 0.0);
         p.raised(r, theme.palette.panel);
+        p.push_clip(r);
         let open = self.sub.map(|(i, _)| i);
         for (i, (item, rect)) in self
             .items
@@ -528,6 +542,7 @@ impl Widget for Menu {
                 self.paint_item(p, item, rect, hot && item.selectable(), cx);
             }
         }
+        p.pop_clip();
     }
 
     fn event(&mut self, cx: &mut Cx<'_>, event: WidgetEvent) -> Response {
@@ -535,6 +550,22 @@ impl Widget for Menu {
             WidgetEvent::PointerMove(pos) | WidgetEvent::Press { pos, .. }
                 if !cx.rect().contains(pos) =>
             {
+                Response::Handled
+            }
+            WidgetEvent::Scroll { pos, delta } => {
+                use crate::event::ScrollDelta;
+                let m = &cx.theme().metrics;
+                let h = self.items.iter().map(|item| item.height(m)).sum::<f32>() + 2.0 * PAD;
+                let dy = match delta {
+                    ScrollDelta::Lines { y, .. } => y * m.wheel_step,
+                    ScrollDelta::Pixels { y, .. } => y,
+                };
+                self.offset = (self.offset + dy).clamp(0.0, (h - cx.rect().h).max(0.0));
+                self.keyboard = false;
+                self.pending = None;
+                self.close_sub(cx);
+                self.hot = self.index_at(cx, pos);
+                cx.request_paint();
                 Response::Handled
             }
             WidgetEvent::PointerMove(pos) => {

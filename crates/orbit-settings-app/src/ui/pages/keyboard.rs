@@ -20,6 +20,7 @@ use crate::model::xkb::{self, Layout};
 use crate::model::xkboptions::{self, Choice};
 use crate::ui::form::Builder;
 use crate::ui::widgets::capture::KeyCapture;
+use crate::ui::widgets::keybed::Keybed;
 
 const DELAY: (f64, f64, f64) = (150.0, 1000.0, 50.0);
 const RATE: (f64, f64, f64) = (10.0, 60.0, 5.0);
@@ -114,6 +115,16 @@ fn shortcut_rows(rows: &[Row]) -> Vec<VecRow> {
 
 #[derive(Default)]
 pub struct Keyboard {
+    tabs: Option<WidgetId>,
+    board: Option<WidgetId>,
+    summary: Option<WidgetId>,
+    preview: Option<WidgetId>,
+    physical: Option<WidgetId>,
+    source: Option<WidgetId>,
+    target: Option<WidgetId>,
+    assign: Option<WidgetId>,
+    codes: Vec<u32>,
+    targets: Vec<String>,
     layouts: Option<Rc<[Layout]>>,
     list: Option<WidgetId>,
     first: Option<WidgetId>,
@@ -132,6 +143,8 @@ pub struct Keyboard {
     file: Vec<(String, String)>,
     rows: Vec<Row>,
     shortcuts: Option<WidgetId>,
+    lookup: Option<WidgetId>,
+    lookup_label: Option<WidgetId>,
     capture: Option<WidgetId>,
     reset: Option<WidgetId>,
     disable: Option<WidgetId>,
@@ -173,6 +186,7 @@ impl Keyboard {
             list,
             Some(select.min(k.layouts.len().saturating_sub(1))),
         );
+        self.refresh_keys(app, k);
         self.show_variants(app, k);
     }
 
@@ -304,12 +318,12 @@ impl Keyboard {
             .iter()
             .map(|l| l.description.as_str())
             .collect();
-        let de = self
+        let initial = self
             .known()
             .iter()
-            .position(|l| l.name == "de")
+            .position(|l| k.layouts.first() == Some(&l.name))
             .unwrap_or(0);
-        self.add_choice = Some(b.add(line, ComboBox::new(&names).selected(de).width(WIDE)));
+        self.add_choice = Some(b.add(line, ComboBox::new(&names).selected(initial).width(WIDE)));
         self.add = Some(b.add(line, Button::new(tr("Hinzufügen"))));
         let row = b.row(s, "kb.per_window");
         self.per_window = Some(b.add(row, Switch::new("").on(k.layout_per_window)));
@@ -477,6 +491,16 @@ impl Keyboard {
         k: &KeyboardSettings,
     ) {
         let s = b.section(page, tr("Tastenkürzel"));
+        let find = b.line(s);
+        let first = k.layouts.first().map_or("de", String::as_str);
+        self.lookup = Some(b.add(
+            find,
+            KeyCapture::new("", first).placeholder(tr("Kürzel prüfen")),
+        ));
+        self.lookup_label = Some(b.add(
+            find,
+            Label::new(tr("Tasten drücken, um die Aktion zu sehen.")),
+        ));
         let list = b.add(
             s,
             ListView::new(VecModel::new(shortcut_rows(&self.rows))).columns(vec![
@@ -504,7 +528,158 @@ impl Keyboard {
     }
 }
 
+impl Keyboard {
+    fn build_editor(&mut self, b: &mut Builder<'_>, s: WidgetId, k: &KeyboardSettings) {
+        self.summary = Some(b.add(s, Label::new("").style(LabelStyle::Bold)));
+        let mut board = Keybed::default();
+        board.load(k, 0);
+        let id = b.add(s, board);
+        self.board = Some(id);
+        b.mark("kb.remap", id);
+        self.preview = Some(b.add(
+            s,
+            Label::new(tr("Eine Taste auf der Tastatur auswählen.")).style(LabelStyle::Bold),
+        ));
+        let keys = k.key_names();
+        self.codes = keys.iter().map(|(code, _)| *code).collect();
+        let names: Vec<_> = keys.into_iter().map(|(_, name)| name).collect();
+        let line = b.line(s);
+        let source = b.add(line, ComboBox::new(&names).width(265.0));
+        b.app
+            .with_widget::<ComboBox, _>(source, |w, cx| w.set_selected(cx, None));
+        self.source = Some(source);
+        self.physical = Some(
+            b.add(
+                line,
+                KeyCapture::new("", "")
+                    .physical()
+                    .placeholder(tr("Taste drücken")),
+            ),
+        );
+        let mut targets = vec![
+            String::new(),
+            "ISO_Level3_Shift".into(),
+            "Control_L".into(),
+            "Alt_L".into(),
+            "Super_L".into(),
+            "Shift_L".into(),
+            "Escape".into(),
+            "Return".into(),
+            "BackSpace".into(),
+            "Tab".into(),
+            "space".into(),
+            "Delete".into(),
+            "Home".into(),
+            "End".into(),
+            "Left".into(),
+            "Right".into(),
+            "Up".into(),
+            "Down".into(),
+        ];
+        targets.extend((1..=35).map(|i| format!("F{i}")));
+        targets.extend(('a'..='z').chain('0'..='9').map(|c| c.to_string()));
+        self.targets = targets;
+        let mut labels: Vec<&str> = self.targets.iter().map(String::as_str).collect();
+        labels[0] = tr("Standard");
+        labels[1] = "AltGr";
+        let line = b.line(s);
+        self.target = Some(b.add(line, ComboBox::new(&labels).selected(0).width(WIDE)));
+        self.assign = Some(b.add(
+            line,
+            Button::new(tr("Zuweisen")).kind(orbit_kit::widgets::ButtonKind::Default),
+        ));
+        b.hint(s,tr("Taste auswählen oder drücken. Standard entfernt die Zuordnung für alle Belegungen."));
+
+        if let Some(id) = self.assign {
+            set_disabled(b.app, id, true);
+        }
+        self.refresh_keys(b.app, k);
+    }
+    fn preview_change(&self, app: &mut App) {
+        let get = |id: Option<WidgetId>| app.widget::<ComboBox>(id?)?.selection();
+        let code = get(self.source).and_then(|i| self.codes.get(i)).copied();
+        let target = get(self.target).unwrap_or(0);
+        let mut before = None;
+        let mut changed = false;
+        if let Some(id) = self.board {
+            app.with_widget::<Keybed, _>(id, |w, cx| {
+                w.selected = code;
+                changed = code.is_some_and(|n| w.mapped(n));
+                before = code.and_then(|n| w.caption(n));
+                cx.request_paint();
+            });
+        }
+        if let Some(id) = self.assign {
+            set_disabled(app, id, code.is_none() || (!changed && target == 0));
+        }
+        if let Some(id) = self.preview {
+            let label = if let Some(n) = code {
+                let current = before.unwrap_or_else(|| format!("#{n}"));
+                let name = match target {
+                    0 => tr("Standard"),
+                    1 => "AltGr",
+                    _ => self.targets.get(target).map_or("", String::as_str),
+                };
+                if target == 0 && !changed || current == name {
+                    format!("{}   ·   {current}", tr("Ausgewählte Taste"))
+                } else {
+                    format!("{current}   →   {name}")
+                }
+            } else {
+                tr("Eine Taste auf der Tastatur auswählen.").into()
+            };
+            set_text(app, id, &label);
+        }
+    }
+    fn refresh_target(&self, app: &mut App, cx: &mut Ctx<'_>) {
+        let Some(id) = self.target else { return };
+        let k = cx.load::<InputSettings>().keyboard;
+        let index = self
+            .source
+            .and_then(|id| app.widget::<ComboBox>(id))
+            .and_then(ComboBox::selection)
+            .and_then(|i| self.codes.get(i))
+            .and_then(|code| k.remap.get(&code.to_string()))
+            .and_then(|name| self.targets.iter().position(|t| t == name))
+            .unwrap_or(0);
+        app.with_widget::<ComboBox, _>(id, |w, cx| w.set_selected(cx, Some(index)));
+        self.preview_change(app);
+    }
+    fn refresh_keys(&mut self, app: &mut App, k: &KeyboardSettings) {
+        let Some(id) = self.source else { return };
+        let keys = k.key_names();
+        let group = self.list.and_then(|id| list_current(app, id)).unwrap_or(0);
+        if let Some(board) = self.board {
+            app.with_widget::<Keybed, _>(board, |w, cx| {
+                w.load(k, group as u32);
+                cx.request_paint();
+            });
+        }
+        if let Some(summary) = self.summary {
+            let name = k.layouts.get(group).map_or("", String::as_str);
+            let title = xkb::describe(self.known(), name, variant(k, group));
+            set_text(
+                app,
+                summary,
+                &format!("{}   ·   {}", tr("Eigene Tastenbelegung"), title),
+            );
+        }
+        self.codes = keys.iter().map(|(code, _)| *code).collect();
+        let names: Vec<_> = keys.into_iter().map(|(_, name)| name).collect();
+        app.with_widget::<ComboBox, _>(id, |w, cx| w.set_items(cx, &names, w.selection()));
+    }
+}
 impl Page for Keyboard {
+    fn reveal(&mut self, app: &mut App, key: &str) {
+        let index = match key {
+            "kb.remap" => 1,
+            "kb.shortcuts" | "kb.custom" => 2,
+            _ => 0,
+        };
+        if let Some(id) = self.tabs {
+            app.with_widget::<orbit_kit::widgets::Tabs, _>(id, |w, cx| w.select(cx, index));
+        }
+    }
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         let k = cx.load::<InputSettings>().keyboard;
         let file = cx.backend.key_bindings();
@@ -514,18 +689,74 @@ impl Page for Keyboard {
             file,
             ..Keyboard::default()
         };
+        let tabs = b.add(
+            page,
+            orbit_kit::widgets::Tabs::new()
+                .tab(tr("Tastatur"))
+                .tab(tr("Layout anpassen"))
+                .tab(tr("Tastenkürzel")),
+        );
+        self.tabs = Some(tabs);
+        let column = || {
+            orbit_kit::layout::Flex::column()
+                .spacing(12.0)
+                .cross(orbit_kit::layout::CrossAlign::Stretch)
+        };
+        let page = b.add(tabs, column());
+        let editor = b.add(tabs, column());
+        let shortcuts = b.add(tabs, column());
         self.build_layouts(b, page, &k);
         self.build_repeat(b, page, &k);
         self.build_keys(b, page, &k);
-        self.build_shortcuts(b, page, cx, &k);
+        self.build_editor(b, editor, &k);
+        self.build_shortcuts(b, shortcuts, cx, &k);
     }
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         let src = Some(a.source);
         let selected = self.list.and_then(|l| list_current(app, l)).unwrap_or(0);
         match &a.kind {
+            ActionKind::Selected(_) if src == self.target => self.preview_change(app),
+            ActionKind::Selected(Some(code)) if src == self.board => {
+                let index = self.codes.iter().position(|n| *n == *code as u32);
+                if let Some(id) = self.source {
+                    app.with_widget::<ComboBox, _>(id, |w, cx| w.set_selected(cx, index));
+                }
+                self.refresh_target(app, cx);
+            }
+            ActionKind::TextChanged(value) if src == self.physical => {
+                let index = value
+                    .parse::<u32>()
+                    .ok()
+                    .and_then(|code| self.codes.iter().position(|c| *c == code));
+                if let Some(id) = self.source {
+                    app.with_widget::<ComboBox, _>(id, |w, cx| w.set_selected(cx, index));
+                }
+                self.refresh_target(app, cx);
+            }
+            ActionKind::Selected(_) if src == self.source => self.refresh_target(app, cx),
+            ActionKind::Clicked if src == self.assign => {
+                let get = |id: Option<WidgetId>| app.widget::<ComboBox>(id?)?.selection();
+                if let (Some(code), Some(target)) = (
+                    get(self.source).and_then(|i| self.codes.get(i)),
+                    get(self.target).and_then(|i| self.targets.get(i)),
+                ) {
+                    let code = code.to_string();
+                    if let Some(s) = cx.save::<InputSettings>(|s| {
+                        if target.is_empty() {
+                            s.keyboard.remap.remove(&code);
+                        } else {
+                            s.keyboard.remap.insert(code, target.clone());
+                        }
+                    }) {
+                        self.refresh_keys(app, &s.keyboard);
+                        self.preview_change(app);
+                    }
+                }
+            }
             ActionKind::Selected(_) if src == self.list => {
                 let k = cx.load::<InputSettings>().keyboard;
+                self.refresh_keys(app, &k);
                 self.show_variants(app, &k);
             }
             ActionKind::Clicked if src == self.first => {
@@ -609,6 +840,22 @@ impl Page for Keyboard {
             ActionKind::Activated(_) if src == self.shortcuts => {
                 if let Some(id) = self.capture {
                     app.set_focus(Some(id));
+                }
+            }
+            ActionKind::TextChanged(config) if src == self.lookup => {
+                let found = Combo::parse(config)
+                    .ok()
+                    .and_then(|combo| self.rows.iter().position(|row| row.combos.contains(&combo)));
+                if let Some(id) = self.lookup_label {
+                    set_text(
+                        app,
+                        id,
+                        found.map_or(tr("In Orbit nicht belegt"), |i| self.rows[i].label.as_str()),
+                    );
+                }
+                if let (Some(list), Some(i)) = (self.shortcuts, found) {
+                    select_row(app, list, Some(i));
+                    self.show_shortcut(app);
                 }
             }
             ActionKind::TextChanged(config) if src == self.capture => {
