@@ -2279,6 +2279,28 @@ impl App {
         &mut self.core.res
     }
 
+    pub(crate) fn content_zoom(&self) -> f32 {
+        self.core.zoom
+    }
+
+    /// Convert layout units to the surface coordinates used by xdg_positioner.
+    pub(crate) fn surface_popups(&mut self) -> Vec<PopupInfo> {
+        let z = self.core.zoom;
+        let rect = |r: Rect| Rect::new(r.x * z, r.y * z, r.w * z, r.h * z);
+        let mut infos = self.popups();
+        for p in &mut infos {
+            p.rect = rect(p.rect);
+            p.margin *= z;
+            p.placement = match p.placement {
+                Placement::At(a) => Placement::At(Point::new(a.x * z, a.y * z)),
+                Placement::Below(a) => Placement::Below(rect(a)),
+                Placement::RightOf(a) => Placement::RightOf(rect(a)),
+                Placement::Center => Placement::Center,
+            };
+        }
+        infos
+    }
+
     pub fn surface_size(&self) -> Size {
         let c = &self.core;
         Size::new(c.size.w * c.zoom, c.size.h * c.zoom)
@@ -3448,6 +3470,23 @@ mod tests {
         // What the compositor answers counts again.
         app.configure_popup(p, Point::new(short.x + 5.0, short.y));
         assert_eq!(app.popups()[0].rect.x, short.x + 5.0);
+    }
+
+    #[test]
+    fn panel_zoom_converts_popup_geometry_and_anchor_once() {
+        let l = log();
+        let (mut app, a, _) = window(&l, Probe::new("a", &l), Probe::new("b", &l));
+        app.set_native_popups(true);
+        app.set_content_zoom(48.0 / 36.0);
+        let anchor = Rect::new(90.0, 30.0, 30.0, 15.0);
+        app.open_popup_near(Probe::new("p", &l), a, Placement::Below(anchor));
+        let layout = app.popups()[0].rect;
+        let surface = &app.surface_popups()[0];
+        assert_eq!(surface.rect.x, layout.x * (48.0 / 36.0));
+        assert_eq!(surface.rect.w, layout.w * (48.0 / 36.0));
+        assert!(
+            matches!(surface.placement, Placement::Below(r) if r == Rect::new(120.0,40.0,40.0,20.0))
+        );
     }
 
     #[test]

@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+case "$1" in remove|abort-install|disappear)
+ for a in komet orbit-panel orbit-comp orbit-settings orbit-notifyd orbit-osk orbitctl; do
+ if [ "$(dpkg-divert --listpackage /usr/bin/$a)" = orbit-local-desktop ]; then
+ dpkg-divert --package orbit-local-desktop --remove --rename --divert "/usr/bin/$a.orbit-original" "/usr/bin/$a"
+ fi
+ done
+ if grep -q ' # orbit-local-desktop$' /etc/bash.bashrc; then
+ sed -i '/ # orbit-local-desktop$/d' /etc/bash.bashrc
+ fi
+esac

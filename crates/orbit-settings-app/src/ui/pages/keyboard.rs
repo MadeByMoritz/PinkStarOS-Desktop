@@ -113,6 +113,46 @@ fn shortcut_rows(rows: &[Row]) -> Vec<VecRow> {
         .collect()
 }
 
+fn target_label(name: &str) -> &str {
+    match name {
+        "" => tr("Standard"),
+        "NoSymbol" => tr("Deaktivieren"),
+        "Prior" => tr("Bild auf · Page Up"),
+        "Next" => tr("Bild ab · Page Down"),
+        "ISO_Level3_Shift" => "AltGr",
+        _ => name,
+    }
+}
+fn filtered_targets(query: &str) -> Vec<String> {
+    let query = query.trim();
+    let normalize = |s: &str| s.to_lowercase().replace([' ', '_', '-'], "");
+    let q = normalize(query);
+    let mut names: Vec<_> = orbit_settings::key_targets()
+        .iter()
+        .filter(|n| {
+            q.is_empty() || normalize(n).contains(&q) || normalize(target_label(n)).contains(&q)
+        })
+        .cloned()
+        .collect();
+    if !q.is_empty() {
+        if orbit_settings::valid_target(query) && !names.iter().any(|name| name == query) {
+            names.insert(0, query.to_owned());
+        }
+        names.sort_by_key(|name| {
+            if name == query {
+                0
+            } else if normalize(name) == q {
+                1
+            } else if normalize(name).starts_with(&q) {
+                2
+            } else {
+                3
+            }
+        });
+    }
+    names
+}
+
 #[derive(Default)]
 pub struct Keyboard {
     tabs: Option<WidgetId>,
@@ -122,6 +162,7 @@ pub struct Keyboard {
     physical: Option<WidgetId>,
     source: Option<WidgetId>,
     target: Option<WidgetId>,
+    filter: Option<WidgetId>,
     assign: Option<WidgetId>,
     codes: Vec<u32>,
     targets: Vec<String>,
@@ -556,34 +597,18 @@ impl Keyboard {
                     .placeholder(tr("Taste drücken")),
             ),
         );
-        let mut targets = vec![
-            String::new(),
-            "ISO_Level3_Shift".into(),
-            "Control_L".into(),
-            "Alt_L".into(),
-            "Super_L".into(),
-            "Shift_L".into(),
-            "Escape".into(),
-            "Return".into(),
-            "BackSpace".into(),
-            "Tab".into(),
-            "space".into(),
-            "Delete".into(),
-            "Home".into(),
-            "End".into(),
-            "Left".into(),
-            "Right".into(),
-            "Up".into(),
-            "Down".into(),
-        ];
-        targets.extend((1..=35).map(|i| format!("F{i}")));
-        targets.extend(('a'..='z').chain('0'..='9').map(|c| c.to_string()));
-        self.targets = targets;
-        let mut labels: Vec<&str> = self.targets.iter().map(String::as_str).collect();
-        labels[0] = tr("Standard");
-        labels[1] = "AltGr";
+        self.targets = orbit_settings::key_targets().to_vec();
+        let labels: Vec<_> = self.targets.iter().map(|n| target_label(n)).collect();
         let line = b.line(s);
-        self.target = Some(b.add(line, ComboBox::new(&labels).selected(0).width(WIDE)));
+        self.filter = Some(
+            b.add(
+                line,
+                TextField::new("")
+                    .placeholder(tr("Zieltaste suchen"))
+                    .width(170.0),
+            ),
+        );
+        self.target = Some(b.add(line, ComboBox::new(&labels).width(212.0)));
         self.assign = Some(b.add(
             line,
             Button::new(tr("Zuweisen")).kind(orbit_kit::widgets::ButtonKind::Default),
@@ -598,7 +623,7 @@ impl Keyboard {
     fn preview_change(&self, app: &mut App) {
         let get = |id: Option<WidgetId>| app.widget::<ComboBox>(id?)?.selection();
         let code = get(self.source).and_then(|i| self.codes.get(i)).copied();
-        let target = get(self.target).unwrap_or(0);
+        let target = get(self.target).unwrap_or(usize::MAX);
         let mut before = None;
         let mut changed = false;
         if let Some(id) = self.board {
@@ -610,16 +635,19 @@ impl Keyboard {
             });
         }
         if let Some(id) = self.assign {
-            set_disabled(app, id, code.is_none() || (!changed && target == 0));
+            set_disabled(
+                app,
+                id,
+                code.is_none() || target >= self.targets.len() || (!changed && target == 0),
+            );
         }
         if let Some(id) = self.preview {
             let label = if let Some(n) = code {
                 let current = before.unwrap_or_else(|| format!("#{n}"));
-                let name = match target {
-                    0 => tr("Standard"),
-                    1 => "AltGr",
-                    _ => self.targets.get(target).map_or("", String::as_str),
-                };
+                let name = self
+                    .targets
+                    .get(target)
+                    .map_or(tr("Keine Treffer"), |n| target_label(n));
                 if target == 0 && !changed || current == name {
                     format!("{}   ·   {current}", tr("Ausgewählte Taste"))
                 } else {
@@ -631,19 +659,33 @@ impl Keyboard {
             set_text(app, id, &label);
         }
     }
-    fn refresh_target(&self, app: &mut App, cx: &mut Ctx<'_>) {
+    fn filter_targets(&mut self, app: &mut App, query: &str, current: Option<&str>) {
         let Some(id) = self.target else { return };
+        self.targets = filtered_targets(query);
+        if let Some(name) = current
+            .filter(|n| orbit_settings::valid_target(n) && !self.targets.iter().any(|t| t == n))
+        {
+            self.targets.push(name.to_owned());
+        }
+        let labels: Vec<_> = self.targets.iter().map(|n| target_label(n)).collect();
+        let index = current
+            .and_then(|name| self.targets.iter().position(|t| t == name))
+            .unwrap_or(0);
+        app.with_widget::<ComboBox, _>(id, |w, cx| w.set_items(cx, &labels, Some(index)));
+        self.preview_change(app);
+    }
+    fn refresh_target(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         let k = cx.load::<InputSettings>().keyboard;
-        let index = self
+        let current = self
             .source
             .and_then(|id| app.widget::<ComboBox>(id))
             .and_then(ComboBox::selection)
             .and_then(|i| self.codes.get(i))
-            .and_then(|code| k.remap.get(&code.to_string()))
-            .and_then(|name| self.targets.iter().position(|t| t == name))
-            .unwrap_or(0);
-        app.with_widget::<ComboBox, _>(id, |w, cx| w.set_selected(cx, Some(index)));
-        self.preview_change(app);
+            .and_then(|code| k.remap.get(&code.to_string()));
+        if let Some(id) = self.filter {
+            app.with_widget::<TextField, _>(id, |w, cx| w.set_text(cx, ""));
+        }
+        self.filter_targets(app, "", current.map(String::as_str));
     }
     fn refresh_keys(&mut self, app: &mut App, k: &KeyboardSettings) {
         let Some(id) = self.source else { return };
@@ -716,6 +758,9 @@ impl Page for Keyboard {
         let src = Some(a.source);
         let selected = self.list.and_then(|l| list_current(app, l)).unwrap_or(0);
         match &a.kind {
+            ActionKind::TextChanged(value) if src == self.filter => {
+                self.filter_targets(app, value, None)
+            }
             ActionKind::Selected(_) if src == self.target => self.preview_change(app),
             ActionKind::Selected(Some(code)) if src == self.board => {
                 let index = self.codes.iter().position(|n| *n == *code as u32);
@@ -933,6 +978,20 @@ mod tests {
         assert_eq!(variant(&k, 5), "");
     }
 
+    #[test]
+    fn targets_are_searchable() {
+        for (q, name) in [
+            ("Page Down", "Next"),
+            ("Page Up", "Prior"),
+            ("AltGr", "ISO_Level3_Shift"),
+            ("F13", "F13"),
+            ("XF86AudioMute", "XF86AudioMute"),
+            ("U20AC", "U20AC"),
+        ] {
+            assert_eq!(filtered_targets(q).first().map(String::as_str), Some(name));
+        }
+        assert!(filtered_targets("bad }").is_empty());
+    }
     #[test]
     fn disabled_shortcuts_are_dimmed() {
         let file = vec![("Super+Return".to_owned(), "none".to_owned())];

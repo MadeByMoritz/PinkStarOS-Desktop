@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+[ "$1" = configure ] || exit 0
+rc=/etc/bash.bashrc
+line='if [ -n "${BASH_VERSION:-}" ] && [ -r /usr/share/orbit-local/komet-su.bash ]; then . /usr/share/orbit-local/komet-su.bash; fi # orbit-local-desktop'
+bash -n /usr/share/orbit-local/komet-su.bash
+if ! grep -Fxq "$line" "$rc"; then
+ cp -an "$rc" /etc/bash.bashrc.before-orbit-local
+ printf '\n%s\n' "$line" >> "$rc"
+fi
+bash -n "$rc"

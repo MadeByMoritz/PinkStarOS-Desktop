@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+[ "$1" = install ] || exit 0
+bash -n /etc/bash.bashrc
+for a in komet orbit-panel orbit-comp orbit-settings orbit-notifyd orbit-osk orbitctl; do
+ test -f "/usr/bin/$a"
+ test ! -e "/usr/bin/$a.orbit-original"
+ test -z "$(dpkg-divert --listpackage /usr/bin/$a)"
+done
+for a in komet orbit-panel orbit-comp orbit-settings orbit-notifyd orbit-osk orbitctl; do
+ dpkg-divert --package orbit-local-desktop --add --rename --divert "/usr/bin/$a.orbit-original" "/usr/bin/$a"
+done

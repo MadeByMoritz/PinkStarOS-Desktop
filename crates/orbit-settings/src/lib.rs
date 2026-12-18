@@ -29,7 +29,7 @@ pub mod language;
 pub mod night;
 pub mod notify;
 pub mod proxy;
-pub use keymap::symbol_name;
+pub use keymap::{key_targets, symbol_name, valid_target};
 pub mod sections;
 mod store;
 pub mod touchpad;

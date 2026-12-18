@@ -155,7 +155,7 @@ impl Surfaces for Host<'_> {
                 _ => Some(spec.size),
             };
             if let Some(size) = want {
-                if self.rt.ui(w).is_some_and(|a| a.size() != size) {
+                if self.rt.ui(w).is_some_and(|a| a.surface_size() != size) {
                     self.rt.resize(w, size);
                 }
             }
