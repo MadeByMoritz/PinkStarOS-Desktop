@@ -1674,9 +1674,10 @@ impl Panel {
         let outer = frame.outer_width();
         let screen = app.size();
         let ar = app.rect(anchor).unwrap_or(Rect::ZERO);
+        // Leave room for fractional rounding so the positioner cannot flip the entire menu left.
         let x = (ar.x + ar.w / 2.0 - outer / 2.0)
             .round()
-            .clamp(0.0, (screen.w - outer).max(0.0));
+            .clamp(0.0, (screen.w - outer - 2.0).floor().max(0.0));
         let y = if self.settings.top {
             BAR_HEIGHT - POPUP_MARGIN + 2.0
         } else {
