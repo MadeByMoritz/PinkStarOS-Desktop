@@ -1081,19 +1081,21 @@ impl PopupHandler for Runtime {
         let Some(e) = self.entry_mut(w) else {
             return;
         };
-        let infos = e.app.popups();
+        let infos = e.app.surface_popups();
         let parent = match e.popups.iter().find(|p| p.id == id).and_then(|p| p.parent) {
             Some(pid) => infos.iter().find(|i| i.id == pid).map(|i| i.rect),
             None => {
-                let s = e.app.size();
+                let s = e.app.surface_size();
                 Some(Rect::new(0.0, 0.0, s.w, s.h))
             }
         };
         let Some(parent) = parent else {
             return;
         };
+        let origin = configured_origin(parent, config.position);
+        let z = e.app.content_zoom();
         e.app
-            .configure_popup(id, configured_origin(parent, config.position));
+            .configure_popup(id, Point::new(origin.x / z, origin.y / z));
         if let Some(p) = e.popups.iter_mut().find(|p| p.id == id) {
             p.configured = true;
         }

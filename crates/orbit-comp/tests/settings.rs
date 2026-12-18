@@ -227,3 +227,33 @@ fn jis_custom_map_reaches_clients_and_can_be_removed() {
         symbols(w.app.keymaps.last().map(String::as_str).unwrap_or_default()).contains("German")
     );
 }
+
+#[test]
+fn disabled_keys_do_not_reach_bindings_or_clients() {
+    let input = "version = 1\n[keyboard]\nlayouts = [\"jp\"]\nremap = { \"41\" = \"NoSymbol\", \"3\" = \"NoSymbol\" }\n";
+    let comp = start_with(
+        "disabled-jis",
+        &[],
+        &[("config/pinkstaros/input.toml", input)],
+    );
+    let mut w = open_window(&comp, "disabled");
+    w.draw([10, 10, 10, 255]);
+    w.wait_for("keyboard focus", |a| {
+        a.keyboard_focus && !a.keymaps.is_empty()
+    });
+    let first = w.app.keymaps.len();
+    key(&comp, "Zenkaku_Hankaku");
+    key(&comp, "Super+2");
+    key(&comp, "a");
+    w.wait_for("ordinary key", |a| a.keys.contains(&(30, false)));
+    assert!(!w.app.keys.iter().any(|(code, _)| matches!(code, 41 | 3)));
+    assert_eq!(state(&comp).outputs[0].active_desktop, 1);
+    write_atomically(
+        &comp,
+        "input.toml",
+        "version = 1\n[keyboard]\nlayouts = [\"jp\"]\n",
+    );
+    w.wait_for("restored keymap", |a| a.keymaps.len() > first);
+    key(&comp, "Zenkaku_Hankaku");
+    w.wait_for("restored key", |a| a.keys.contains(&(41, false)));
+}

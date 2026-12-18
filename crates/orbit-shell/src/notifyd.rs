@@ -69,6 +69,7 @@ pub struct Notifyd {
     server: Box<dyn Server>,
     stack: Stack,
     osd: Osd,
+    zoom: f32,
     animations: bool,
     icons: IconResolver,
     state: NotificationState,
@@ -117,6 +118,7 @@ impl Notifyd {
             server,
             stack: Stack::new(animations),
             osd: Osd::default(),
+            zoom: 1.0,
             animations,
             icons: IconResolver::new(base),
             state: NotificationState::default(),
@@ -124,6 +126,14 @@ impl Notifyd {
             cards: Vec::new(),
             osd_view: None,
             height: 0.0,
+        }
+    }
+
+    pub fn set_panel_height(&mut self, height: u32) {
+        let zoom = height as f32 / 36.0;
+        if self.zoom != zoom {
+            self.zoom = zoom;
+            self.height = 0.0;
         }
     }
 
@@ -217,7 +227,10 @@ impl Notifyd {
 
     fn stack_spec(&self, height: f32) -> SurfaceSpec {
         SurfaceSpec {
-            size: Size::new(CARD_WIDTH + 2.0 * STACK_MARGIN, height.max(1.0)),
+            size: Size::new(
+                ((CARD_WIDTH + 2.0 * STACK_MARGIN) * self.zoom).ceil(),
+                (height * self.zoom).ceil().max(1.0),
+            ),
             anchor: Anchor::TopRight { margin: 0.0 },
             keyboard: Keyboard::None,
             overlay: true,
@@ -251,7 +264,7 @@ impl Notifyd {
             })
             .collect();
         let screen = s.screen();
-        let max_h = screen.h - 8.0;
+        let max_h = (screen.h - 8.0) / self.zoom;
         if !s.is_shown(SurfaceId::Notifications) {
             self.root = None;
             self.cards.clear();
@@ -264,6 +277,7 @@ impl Notifyd {
         let Some(app) = s.show(SurfaceId::Notifications, spec) else {
             return;
         };
+        app.set_content_zoom(self.zoom);
         let root = match self.root {
             Some(r) if app.contains(r) => r,
             _ => {
@@ -350,7 +364,7 @@ impl Notifyd {
     pub fn tick(&mut self, s: &mut dyn Surfaces, now: Instant) -> Option<Instant> {
         let before = self.stack.cards().len();
         self.stack.tick(now);
-        if self.stack.cards().len() != before || self.stack.is_empty() {
+        if self.height == 0.0 || self.stack.cards().len() != before || self.stack.is_empty() {
             self.rebuild(s, now);
         } else if let Some(app) = s.app(SurfaceId::Notifications) {
             self.place(app, now);
@@ -481,7 +495,10 @@ impl Notifyd {
         match (shown, opacity) {
             (Some(kind), Some(a)) => {
                 let spec = SurfaceSpec {
-                    size: Size::new(OSD_SIZE.w + 16.0, OSD_SIZE.h + 16.0),
+                    size: Size::new(
+                        ((OSD_SIZE.w + 16.0) * self.zoom).ceil(),
+                        ((OSD_SIZE.h + 16.0) * self.zoom).ceil(),
+                    ),
                     anchor: Anchor::BottomCenter {
                         gap: PANEL_HEIGHT + 64.0,
                     },
@@ -489,6 +506,7 @@ impl Notifyd {
                     overlay: true,
                 };
                 let app = s.show(SurfaceId::Osd, spec)?;
+                app.set_content_zoom(self.zoom);
                 let view = match self.osd_view {
                     Some(v) if app.contains(v) => v,
                     _ => {
@@ -510,6 +528,27 @@ impl Notifyd {
                 self.osd_view = None;
                 None
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cards_and_osd_follow_panel_zoom_on_unscaled_output() {
+        let mut d=Notifyd::new(Box::<ServerLog>::default(), &orbit_xdg::BaseDirs::from_process(), false);
+        let mut h=crate::headless::Headless::new(Size::new(1920.0,1080.0),1.0,false);
+        let width=d.stack_spec(120.0).size.w;
+        for height in [48,36,54] {
+            d.set_panel_height(height);
+            let z=height as f32/36.0;
+            let size=d.stack_spec(120.0).size;
+            assert_eq!(size.w,(width*z).ceil());
+            assert_eq!(size.h,(120.0*z).ceil());
+            d.show_osd(&mut h,OsdKind::Volume{level:0.6,muted:false},Instant::now());
+            h.render_all();
+            assert_eq!(h.app(SurfaceId::Osd).map(|a| a.scale()),Some(z));
         }
     }
 }

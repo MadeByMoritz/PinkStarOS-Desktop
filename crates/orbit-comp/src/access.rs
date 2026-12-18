@@ -90,6 +90,7 @@ struct Latch {
 /// The state behind sticky, slow and bouncing keys.
 #[derive(Debug, Default)]
 pub struct Keys {
+    blocked: std::collections::BTreeSet<u32>,
     /// Keys held so far, waiting to count: code and when they will.
     waiting: Vec<(u32, Instant)>,
     /// Pressed keys that were swallowed; their release is, too.
@@ -103,6 +104,16 @@ pub struct Keys {
 }
 
 impl Keys {
+    // Match releases to presses even if the user edits a held key.
+    fn block(&mut self, raw: u32, down: bool, disabled: bool) -> bool {
+        if !down {
+            return self.blocked.remove(&raw);
+        }
+        if disabled {
+            self.blocked.insert(raw);
+        }
+        self.blocked.contains(&raw)
+    }
     /// Takes one event and tells what goes on to the programs.
     fn feed(&mut self, access: &Access, code: u32, down: bool, now: Instant) -> Vec<Key> {
         if down {
@@ -312,6 +323,12 @@ impl Comp {
         let access = self.settings.desktop.accessibility.clone();
         let down = state == KeyState::Pressed;
         let raw = code.raw();
+        let disabled = raw
+            .checked_sub(OFFSET)
+            .is_some_and(|code| self.keyboard_settings().disabled(code));
+        if self.helpers.keys.block(raw, down, disabled) {
+            return;
+        }
         if access.mouse_keys && !self.lock.is_locked() && self.pad_key(raw, down) {
             self.activity();
             return;
@@ -542,6 +559,14 @@ mod tests {
         out
     }
 
+    #[test]
+    fn disabled_press_and_release_are_paired() {
+        let mut keys = Keys::default();
+        assert!(keys.block(49, true, true));
+        assert!(keys.block(49, false, false));
+        assert!(!keys.block(49, true, false));
+        assert!(!keys.block(49, false, true));
+    }
     #[test]
     fn without_help_keys_pass_as_they_are() {
         let (mut k, a) = (Keys::default(), Access::default());

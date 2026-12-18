@@ -217,7 +217,8 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     let system = Rc::new(system);
     let animations = settings.appearance.animations;
     orbit_look::follow(rt, shine_through)?;
-    let d = Notifyd::new(Box::new(LiveServer(Rc::clone(&system))), &base, animations);
+    let mut d = Notifyd::new(Box::new(LiveServer(Rc::clone(&system))), &base, animations);
+    d.set_panel_height(settings.panel.height);
     let st: Shared = Rc::new(RefCell::new(State {
         d,
         windows: Windows::default(),
@@ -377,6 +378,7 @@ fn follow(st: &Shared, system: &System, base: &BaseDirs, next: DesktopSettings) 
     }
     let animations = state.settings.appearance.animations;
     state.d.set_animations(animations);
+    state.d.set_panel_height(state.settings.panel.height);
 }
 
 /// Makes a notification heard, and seen by who cannot hear it.

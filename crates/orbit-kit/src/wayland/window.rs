@@ -203,7 +203,7 @@ impl WinEntry {
     fn parent_geometry(&self, infos: &[PopupInfo], parent: Option<WidgetId>) -> Option<Rect> {
         match parent {
             None => {
-                let s = self.app.size();
+                let s = self.app.surface_size();
                 Some(Rect::new(0.0, 0.0, s.w, s.h))
             }
             Some(id) => infos.iter().find(|i| i.id == id).map(|i| i.rect),
@@ -220,7 +220,7 @@ impl WinEntry {
         if self.is_lock() || !self.configured || !self.app.native_popups() {
             return;
         }
-        let infos = self.app.popups();
+        let infos = self.app.surface_popups();
         let mut keep = 0;
         while let (Some(p), Some(info)) = (self.popups.get(keep), infos.get(keep)) {
             let resized = popup_size(info) != p.spec.size;
@@ -822,6 +822,8 @@ impl Runtime {
             if size.w <= 0.0 || size.h <= 0.0 {
                 continue;
             }
+            let z = e.app.content_zoom();
+            let size = Size::new(size.w / z, size.h / z);
             e.app.set_popup_limit(size);
             if let Some(desc) = &e.layer {
                 let bounds = popup::layer_bounds(size, e.app.size(), desc.anchor, desc.margin);
