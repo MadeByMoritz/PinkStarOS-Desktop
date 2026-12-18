@@ -257,6 +257,9 @@ pub trait Widget: Any {
     }
 
     /// Takes part in Tab focus traversal.
+    fn capturing_shortcut(&self) -> bool {
+        false
+    }
     fn focusable(&self) -> bool {
         false
     }

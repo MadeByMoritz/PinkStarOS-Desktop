@@ -632,6 +632,8 @@ const DEFAULT_APPS_DOCS: &[(&str, &str)] = &[
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Keyboard {
+    pub model: String,
+    pub remap: std::collections::BTreeMap<String, String>,
     /// XKB layouts; the first one is active after login.
     pub layouts: Vec<String>,
     /// XKB variant per layout, matched by position; missing entries are empty.
@@ -651,6 +653,8 @@ pub struct Keyboard {
 impl Default for Keyboard {
     fn default() -> Self {
         Self {
+            model: String::new(),
+            remap: Default::default(),
             layouts: vec!["de".into()],
             variants: Vec::new(),
             options: String::new(),
@@ -975,7 +979,13 @@ impl SettingsFile for InputSettings {
 
     fn from_table(doc: &mut toml::Table, notes: &mut Vec<String>) -> Self {
         let mut s = InputSettings {
-            keyboard: take_section(doc, "keyboard", notes),
+            keyboard: if doc.contains_key("keyboard") {
+                take_section(doc, "keyboard", notes)
+            } else {
+                std::fs::read_to_string("/etc/default/keyboard")
+                    .map(|text| Keyboard::from_debian(&text))
+                    .unwrap_or_default()
+            },
             pointer: take_section(doc, "pointer", notes),
             touchpad: take_section(doc, "touchpad", notes),
             gestures: take_section(doc, "gestures", notes),

@@ -761,7 +761,12 @@ async fn watch_upower(
             s.lid_closed = daemon
                 .bool("LidIsPresent")
                 .then(|| daemon.bool("LidIsClosed"));
-            s.battery = battery_from(display);
+            s.battery = battery_from(display).or_else(|| {
+                devices
+                    .values()
+                    .filter(|props| props.bool("PowerSupply"))
+                    .find_map(battery_from)
+            });
             s.devices = list;
         })
     };

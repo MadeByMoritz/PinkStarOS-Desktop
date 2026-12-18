@@ -22,6 +22,7 @@ pub fn panel_settings(store: &Store) -> PanelSettings {
         desktops: u8::try_from(desktop.desktops.count).unwrap_or(DESKTOPS),
         task_titles: desktop.panel.task_titles,
         tray: desktop.panel.tray.clone(),
+        height: desktop.panel.height,
         battery_percent: desktop.panel.battery_percent,
         saver_below: desktop.idle.saver_below,
         top: desktop.panel.position == PanelPosition::Top,

@@ -62,7 +62,7 @@ impl Headless {
     /// Logical rectangle of a surface's app on the screen.
     pub fn rect(&self, id: SurfaceId) -> Option<Rect> {
         let e = self.surfaces.get(&id)?;
-        let size = e.app.size();
+        let size = e.app.surface_size();
         let (x, y) = match e.spec.anchor {
             Anchor::BottomEdge { .. } | Anchor::TopEdge { .. } => (0.0, 0.0),
             Anchor::TopCenter { gap } => (((self.screen.w - size.w) / 2.0).round(), gap),
@@ -172,7 +172,11 @@ impl Headless {
     pub fn widget_center(&self, id: SurfaceId, w: orbit_kit::WidgetId) -> Option<Point> {
         let r = self.rect(id)?;
         let wr = self.surfaces.get(&id)?.app.rect(w)?;
-        Some(Point::new(r.x + wr.x + wr.w / 2.0, r.y + wr.y + wr.h / 2.0))
+        let z = self.surfaces.get(&id)?.app.scale() / self.scale;
+        Some(Point::new(
+            r.x + (wr.x + wr.w / 2.0) * z,
+            r.y + (wr.y + wr.h / 2.0) * z,
+        ))
     }
 
     pub fn tick(&mut self, now: Instant) {
@@ -231,7 +235,7 @@ impl Surfaces for Headless {
         if self.surfaces.contains_key(&id) {
             let e = self.surfaces.get_mut(&id)?;
             e.spec = spec;
-            if e.app.size() != size {
+            if e.app.surface_size() != size {
                 e.app.handle(
                     Event::Resize {
                         w: size.w,

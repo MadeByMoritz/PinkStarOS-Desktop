@@ -335,6 +335,7 @@ impl Shell {
             return;
         };
         if let Some(app) = rt.ui(self.window) {
+            self.page.reveal(app, key);
             if app.widget::<FormRow>(row).is_some() {
                 app.with_widget::<FormRow, _>(row, |w, cx| {
                     w.mark(cx);

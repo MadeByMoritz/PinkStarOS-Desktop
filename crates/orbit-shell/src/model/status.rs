@@ -251,10 +251,11 @@ pub fn battery(state: &PowerState) -> Option<Indicator> {
     }
     let b = state.battery.as_ref()?;
     let pct = percent(b.percentage.clamp(0.0, 100.0) / 100.0);
-    let charging = matches!(
-        b.state,
-        BatteryState::Charging | BatteryState::PendingCharge
-    );
+    let charging = !state.on_battery
+        || matches!(
+            b.state,
+            BatteryState::Charging | BatteryState::PendingCharge
+        );
     let tip = match b.state {
         BatteryState::Full => tr!("Akku: {pct}, vollständig geladen", pct = pct),
         BatteryState::Charging => match b.time_to_full {
@@ -278,6 +279,11 @@ pub fn battery(state: &PowerState) -> Option<Indicator> {
         }
         BatteryState::Empty => tr!("Akku: {pct}, leer", pct = pct),
         BatteryState::Unknown => tr!("Akku: {pct}", pct = pct),
+    };
+    let tip = if !state.on_battery {
+        format!("{} · {tip}", tr("Netzbetrieb"))
+    } else {
+        tip
     };
     Some(Indicator::new(battery_icon(b.percentage, charging), tip))
 }
@@ -406,6 +412,7 @@ mod tests {
         assert_eq!(battery_icon(3.0, true), "battery-level-0-charging");
         assert_eq!(battery_icon(100.0, false), "battery-level-100");
         let mut s = PowerState {
+            on_battery: true,
             upower: Availability::Available,
             ..PowerState::default()
         };
@@ -424,6 +431,18 @@ mod tests {
             Some(Indicator::new(
                 "battery-level-60",
                 "Akku: 64 %, noch 2:10 h"
+            ))
+        );
+        s.on_battery = false;
+        if let Some(b) = s.battery.as_mut() {
+            b.state = BatteryState::Full;
+            b.percentage = 98.0;
+        }
+        assert_eq!(
+            battery(&s),
+            Some(Indicator::new(
+                "battery-level-100-charging",
+                "Netzbetrieb · Akku: 98 %, vollständig geladen"
             ))
         );
         s.upower = Availability::Unavailable;

@@ -149,7 +149,10 @@ mod tests {
         let store = Store::new(dir.path());
         std::fs::write(store.path::<InputSettings>(), "[keyboard\n").unwrap();
         let loaded = store.load::<InputSettings>();
-        assert_eq!(loaded.value, InputSettings::default());
+        assert_eq!(
+            loaded.value,
+            InputSettings::from_table(&mut toml::Table::new(), &mut Vec::new())
+        );
         assert!(matches!(
             loaded.warnings[0].kind,
             WarningKind::Broken { backup: Some(_) }

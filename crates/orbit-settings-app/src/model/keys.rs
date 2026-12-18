@@ -120,7 +120,9 @@ pub fn name(sym: u32) -> Option<String> {
     if (KP_0..KP_0 + 10).contains(&sym) {
         return Some(format!("KP_{}", sym - KP_0));
     }
-    let c = char::from_u32(sym)?;
+    let Some(c) = char::from_u32(sym) else {
+        return orbit_settings::symbol_name(sym);
+    };
     if c.is_ascii_alphanumeric() {
         return Some(c.to_ascii_lowercase().to_string());
     }
@@ -129,6 +131,7 @@ pub fn name(sym: u32) -> Option<String> {
         .iter()
         .find(|(p, _)| *p == lower)
         .map(|(_, n)| (*n).to_owned())
+        .or_else(|| orbit_settings::symbol_name(sym))
 }
 
 /// The key a shifted symbol of the number row comes from, for the layout

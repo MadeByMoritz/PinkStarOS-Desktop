@@ -221,3 +221,5 @@
 "{geraet}: Akku fast leer" = "{geraet}: battery low"
 "Dateien" = "Files"
 "Niedriger Akkustand" = "Low battery"
+
+"Netzbetrieb" = "AC power"

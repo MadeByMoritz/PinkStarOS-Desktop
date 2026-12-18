@@ -45,6 +45,10 @@ use smithay_client_toolkit::reexports::calloop::{
 };
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
+use smithay_client_toolkit::reexports::protocols::wp::keyboard_shortcuts_inhibit::zv1::client::{
+    zwp_keyboard_shortcuts_inhibit_manager_v1::ZwpKeyboardShortcutsInhibitManagerV1 as ShortcutManager,
+    zwp_keyboard_shortcuts_inhibitor_v1::ZwpKeyboardShortcutsInhibitorV1 as ShortcutGuard,
+};
 use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
 use smithay_client_toolkit::reexports::protocols::wp::fractional_scale::v1::client::wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1;
 use smithay_client_toolkit::reexports::protocols::wp::text_input::zv3::client::zwp_text_input_manager_v3::ZwpTextInputManagerV3;
@@ -294,6 +298,7 @@ impl std::error::Error for Error {}
 
 /// Protocol objects bound once at start.
 struct Globals {
+    shortcuts: Option<ShortcutManager>,
     video: video::Protocols,
     registry: RegistryState,
     outputs: OutputState,
@@ -376,6 +381,7 @@ where
         data_manager: DataDeviceManagerState::bind(&globals, &qh).ok(),
         primary_manager: PrimarySelectionManagerState::bind(&globals, &qh).ok(),
         activation: ActivationState::bind(&globals, &qh).ok(),
+        shortcuts: globals.bind(&qh, 1..=1, Ignore).ok(),
         bell: globals.bind(&qh, 1..=1, Ignore).ok(),
         session_lock: SessionLockState::new(&globals, &qh),
         viewporter: globals.bind(&qh, 1..=1, Ignore).ok(),

@@ -194,7 +194,7 @@ impl Widget for ComboBox {
                 ..
             } => {
                 self.open(cx, false);
-                Response::Handled
+                Response::Capture
             }
             WidgetEvent::Key(k) if k.pressed && !k.mods.ctrl => {
                 let n = self.items.len();
@@ -324,6 +324,44 @@ mod tests {
             Instant::now(),
         );
         assert_eq!(app.popup_count(), 1);
+    }
+
+    #[test]
+    fn long_list_keeps_open_and_scrolls_both_ways() {
+        use crate::event::ScrollDelta;
+        for (down, up, high) in [(100.0, 0.0, true), (100.0, -100.0, false)] {
+            let labels: Vec<_> = (0..100).map(|i| i.to_string()).collect();
+            let (mut app, c) = app_with(ComboBox::new(&labels));
+            let pos = Point::new(12.0, 12.0);
+            let click = |app: &mut App| {
+                for pressed in [true, false] {
+                    app.handle(
+                        Event::PointerButton {
+                            pos,
+                            button: MouseButton::Left,
+                            pressed,
+                        },
+                        Instant::now(),
+                    );
+                    app.render();
+                }
+            };
+            click(&mut app);
+            assert_eq!(app.popup_count(), 1);
+            for y in [down, up] {
+                app.handle(
+                    Event::Scroll {
+                        pos,
+                        delta: ScrollDelta::Lines { x: 0.0, y },
+                    },
+                    Instant::now(),
+                );
+                app.render();
+            }
+            click(&mut app);
+            assert_eq!(app.popup_count(), 0);
+            assert_eq!(selected(&app, c).is_some_and(|i| i > 80), high);
+        }
     }
 
     #[test]

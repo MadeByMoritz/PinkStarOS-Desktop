@@ -882,3 +882,18 @@ fn saving_follows_the_threshold_and_releases_on_mains_or_session_switch() {
     r.p.set_settings(&mut r.h, settings);
     assert!(r.log.take().iter().any(|s| s == "system: HoldSaver(false)"));
 }
+
+#[test]
+fn scaled_panel_keeps_working_hit_targets() {
+    let mut r = rig();
+    let mut settings = r.p.settings().clone();
+    settings.height = 54;
+    r.p.set_settings(&mut r.h, settings);
+    r.h.render_all();
+    let scale = r.h.scale();
+    let app = r.h.app(SurfaceId::Panel).unwrap();
+    assert_eq!(app.scale(), 1.5 * scale);
+    let orb = r.center(SurfaceId::Panel, r.p.bar_parts().map(|b| b.orb));
+    r.click(orb, MouseButton::Left);
+    assert!(r.h.is_shown(SurfaceId::StartMenu));
+}

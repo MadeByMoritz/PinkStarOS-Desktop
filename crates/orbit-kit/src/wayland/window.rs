@@ -110,6 +110,7 @@ pub(super) struct WinEntry {
     pub on_hover: Option<FocusFn>,
     pub stats: WindowStats,
     /// Logical size the opaque region was set for.
+    guard: Option<super::ShortcutGuard>,
     pub opaque: Option<(i32, i32)>,
     /// The window of another process this one is a dialog of.
     pub foreign_parent: Option<ZxdgImportedV2>,
@@ -117,6 +118,9 @@ pub(super) struct WinEntry {
 
 impl Drop for WinEntry {
     fn drop(&mut self) {
+        if let Some(guard) = self.guard.take() {
+            guard.destroy();
+        }
         // A popup must go before the popups it is the parent of.
         while self.popups.pop().is_some() {}
         if let Some(parent) = self.foreign_parent.take() {
@@ -639,6 +643,7 @@ impl Runtime {
             on_focus: None,
             on_hover: None,
             stats: WindowStats::default(),
+            guard: None,
             opaque: None,
             foreign_parent: None,
         };
@@ -990,6 +995,16 @@ impl Runtime {
         if !e.configured {
             return;
         }
+        if e.active && e.app.capturing_shortcut() {
+            if e.guard.is_none() {
+                if let (Some(manager), Some(seat)) = (&g.shortcuts, &self.seat) {
+                    e.guard =
+                        Some(manager.inhibit_shortcuts(&e.canvas.surface, &seat.seat, qh, Ignore));
+                }
+            }
+        } else if let Some(guard) = e.guard.take() {
+            guard.destroy();
+        }
         e.sync_popups(g, qh, serial);
         let count = |stats: &mut WindowStats, bytes: usize| {
             stats
@@ -1005,7 +1020,7 @@ impl Runtime {
             if e.canvas.ready(pool, fw, fh) {
                 let damage = e.app.render();
                 if !damage.is_empty() {
-                    let size = e.app.size();
+                    let size = e.app.surface_size();
                     let logical = (size.w.round() as i32, size.h.round() as i32);
                     e.canvas.scale_to(logical, scale);
                     if e.opaque != Some(logical) && e.app.theme().palette.window.a == u8::MAX {

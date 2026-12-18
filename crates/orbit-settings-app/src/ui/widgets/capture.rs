@@ -4,8 +4,7 @@
 //! Super pressed and released alone records the tap. Escape cancels,
 //! Backspace asks to switch the shortcut off.
 //!
-//! Combinations the compositor itself has bound never reach the window, so
-//! they cannot be recorded here; the page says so next to the field.
+//! The window inhibits compositor shortcuts only during recording.
 
 use orbit_i18n::tr;
 use orbit_kit::app::Cx;
@@ -71,7 +70,11 @@ impl Recorder {
             return Step::Clear;
         }
         let sym = if m.shift {
-            keys::unshift_digit(layout, sym).unwrap_or(sym)
+            key.evdev
+                .filter(|n| (2..=11).contains(n))
+                .map(|n| u32::from(b'0') + (n - 1) % 10)
+                .or_else(|| keys::unshift_digit(layout, sym))
+                .unwrap_or(sym)
         } else {
             sym
         };
@@ -110,6 +113,7 @@ fn held_label(m: Modifiers) -> String {
 
 #[derive(Debug, Clone)]
 pub struct KeyCapture {
+    physical: bool,
     text: String,
     layout: String,
     recorder: Option<Recorder>,
@@ -123,6 +127,7 @@ impl KeyCapture {
     /// keyboard layout, to read shifted digits right.
     pub fn new(text: &str, layout: &str) -> Self {
         Self {
+            physical: false,
             text: text.to_owned(),
             layout: layout.to_owned(),
             recorder: None,
@@ -131,6 +136,10 @@ impl KeyCapture {
         }
     }
 
+    pub fn physical(mut self) -> Self {
+        self.physical = true;
+        self
+    }
     pub fn placeholder(mut self, text: &'static str) -> Self {
         self.empty = text;
         self
@@ -213,6 +222,14 @@ impl Widget for KeyCapture {
                     }
                     return Response::Ignored;
                 };
+                if self.physical && k.pressed {
+                    if let Some(code) = k.evdev {
+                        self.text.clear();
+                        self.stop(cx);
+                        cx.emit(ActionKind::TextChanged(code.to_string()));
+                    }
+                    return Response::Handled;
+                }
                 let step = rec.feed(&k, &layout);
                 self.held = k.mods;
                 match step {
@@ -245,6 +262,9 @@ impl Widget for KeyCapture {
         }
     }
 
+    fn capturing_shortcut(&self) -> bool {
+        self.is_recording()
+    }
     fn focusable(&self) -> bool {
         true
     }
@@ -256,6 +276,7 @@ mod tests {
 
     fn key(sym: u32, mods: Modifiers, pressed: bool) -> KeyEvent {
         KeyEvent {
+            evdev: None,
             keysym: Keysym(sym),
             text: None,
             mods,

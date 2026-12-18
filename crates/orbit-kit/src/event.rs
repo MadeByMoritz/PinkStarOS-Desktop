@@ -108,6 +108,7 @@ pub enum ScrollDelta {
 /// A key press or release.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeyEvent {
+    pub evdev: Option<u32>,
     pub keysym: Keysym,
     /// Text produced by the keymap for this press, if any.
     pub text: Option<String>,
@@ -119,6 +120,7 @@ impl KeyEvent {
     /// A key press without text (navigation keys).
     pub fn press(keysym: Keysym, mods: Modifiers) -> Self {
         Self {
+            evdev: None,
             keysym,
             text: None,
             mods,
@@ -129,6 +131,7 @@ impl KeyEvent {
     /// A key press that types `ch`.
     pub fn typed(ch: char) -> Self {
         Self {
+            evdev: None,
             keysym: Keysym(u32::from(ch)),
             text: Some(ch.to_string()),
             mods: Modifiers::NONE,

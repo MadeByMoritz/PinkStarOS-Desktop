@@ -155,6 +155,7 @@ pub trait Page {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>);
 
     /// Whether the action belonged to this page.
+    fn reveal(&mut self, _app: &mut App, _key: &str) {}
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, action: &Action) -> bool;
 
     /// The system state behind the page changed.
