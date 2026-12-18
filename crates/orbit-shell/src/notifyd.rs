@@ -537,18 +537,29 @@ mod tests {
     use super::*;
     #[test]
     fn cards_and_osd_follow_panel_zoom_on_unscaled_output() {
-        let mut d=Notifyd::new(Box::<ServerLog>::default(), &orbit_xdg::BaseDirs::from_process(), false);
-        let mut h=crate::headless::Headless::new(Size::new(1920.0,1080.0),1.0,false);
-        let width=d.stack_spec(120.0).size.w;
-        for height in [48,36,54] {
+        let mut d = Notifyd::new(
+            Box::<ServerLog>::default(),
+            &orbit_xdg::BaseDirs::from_process(),
+            false,
+        );
+        let mut h = crate::headless::Headless::new(Size::new(1920.0, 1080.0), 1.0, false);
+        let width = d.stack_spec(120.0).size.w;
+        for height in [48, 36, 54] {
             d.set_panel_height(height);
-            let z=height as f32/36.0;
-            let size=d.stack_spec(120.0).size;
-            assert_eq!(size.w,(width*z).ceil());
-            assert_eq!(size.h,(120.0*z).ceil());
-            d.show_osd(&mut h,OsdKind::Volume{level:0.6,muted:false},Instant::now());
+            let z = height as f32 / 36.0;
+            let size = d.stack_spec(120.0).size;
+            assert_eq!(size.w, (width * z).ceil());
+            assert_eq!(size.h, (120.0 * z).ceil());
+            d.show_osd(
+                &mut h,
+                OsdKind::Volume {
+                    level: 0.6,
+                    muted: false,
+                },
+                Instant::now(),
+            );
             h.render_all();
-            assert_eq!(h.app(SurfaceId::Osd).map(|a| a.scale()),Some(z));
+            assert_eq!(h.app(SurfaceId::Osd).map(|a| a.scale()), Some(z));
         }
     }
 }
