@@ -57,6 +57,18 @@ pub fn play(speaker: Speaker, cache: &Path) -> Result<(), String> {
     }
 }
 
+pub fn preview(id: u32, volume: u32, cache: &Path) -> Result<(), String> {
+    let file = cache.join("orbit-preview.wav");
+    std::fs::create_dir_all(cache)
+        .and_then(|()| std::fs::write(&file, tone::wave(&tone::chime(&tone::cue(id), 0.5))))
+        .map_err(|e| e.to_string())?;
+    if tone::play(&file, f64::from(volume) / 100.0) {
+        Ok(())
+    } else {
+        Err(tr("Der Testton ließ sich nicht abspielen.").to_owned())
+    }
+}
+
 /// Loudness from 0 to 1 the way ears tell it: 60 dB below full is silence.
 fn loudness(samples: &[i16]) -> f32 {
     let top = samples.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);

@@ -78,9 +78,36 @@ pub fn play(file: &Path, volume: f64) -> bool {
         .is_ok_and(|s| s.success())
 }
 
+/// Short system sounds shared by the shell and the settings preview.
+pub fn cue(id: u32) -> Vec<Note> {
+    let note = |pitch, start, length| Note {
+        pitch,
+        start,
+        length,
+    };
+    match id {
+        1 => vec![note(740.0, 0.0, 0.105)],
+        2 => vec![note(523.25, 0.0, 0.16), note(784.0, 0.075, 0.22)],
+        3 => vec![note(784.0, 0.0, 0.16), note(523.25, 0.075, 0.22)],
+        4 => vec![note(987.77, 0.0, 0.24), note(1479.98, 0.04, 0.19)],
+        5 => vec![note(392.0, 0.0, 0.23)],
+        _ => vec![],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cues_are_short_and_silence_is_explicit() {
+        assert!(cue(0).is_empty());
+        for id in 1..=5 {
+            let samples = chime(&cue(id), 0.5);
+            assert!(samples.len() < RATE as usize / 3);
+            assert!(samples.iter().any(|s| s[0] != 0));
+        }
+    }
 
     #[test]
     fn a_chime_starts_and_ends_silent() {

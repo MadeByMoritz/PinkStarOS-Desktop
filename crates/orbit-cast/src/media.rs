@@ -3,7 +3,7 @@
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender as Channel;
+use std::sync::mpsc::SyncSender as Channel;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -200,7 +200,7 @@ fn deliver(
 /// The sound of our output as raw samples.
 fn sound_source() -> String {
     format!(
-        "appsrc name=sound is-live=true format=time block=false max-bytes=0 \
+        "appsrc name=sound is-live=true format=time block=false max-bytes=0 max-buffers=12 leaky-type=downstream \
          caps=audio/x-raw,format=S16LE,rate={},channels={},layout=interleaved",
         speaker::FREQUENCY,
         speaker::CHANNELS
@@ -310,7 +310,13 @@ impl Media {
             let Some(now) = clocked.upgrade().and_then(|p| p.current_running_time()) else {
                 return false;
             };
-            let time = at.unwrap_or(now);
+            // Do not replay old timestamps after a scheduler stall.
+            let expected = at.unwrap_or(now);
+            let time = if now.saturating_sub(expected) > gst::ClockTime::from_mseconds(40) {
+                now
+            } else {
+                expected
+            };
             at = Some(time + length);
             let mut buffer = gst::Buffer::from_slice(data);
             if let Some(b) = buffer.get_mut() {

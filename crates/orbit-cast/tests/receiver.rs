@@ -312,3 +312,37 @@ fn somebody_else_takes_the_display() {
     }
     panic!("not noticed");
 }
+
+#[test]
+fn silent_display_reopens_the_picture_gate_and_requests_a_keyframe() {
+    let udp = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap_or_else(|e| panic!("{e}"));
+    let sender = Sender::start(
+        udp.local_addr().unwrap_or_else(|e| panic!("{e}")),
+        &streams(),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let input = sender.input().unwrap_or_else(|| panic!("no input"));
+    let limit = orbit_cast::sender::picture_limit(30);
+    for id in 0..limit {
+        assert!(input
+            .send(Encoded {
+                stream: 0,
+                key: id == 0,
+                at: Duration::ZERO,
+                data: vec![0; 64]
+            })
+            .is_ok());
+    }
+    let feedback = sender.feedback();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while feedback.flying(0) != limit && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!(feedback.flying(0), limit);
+    while feedback.flying(0) != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(feedback.flying(0), 0);
+    assert!(feedback.take_key_wanted());
+    assert!(!feedback.take_key_wanted());
+}

@@ -1058,6 +1058,7 @@ pub enum Job {
     Storage(storage::Order),
     /// A tone from one loudspeaker.
     Tone(tone::Speaker),
+    PreviewCue(u32, u32),
     /// Tell how loud the microphone is while the flag is set.
     Listen(Arc<AtomicBool>),
     /// New assignments for the system locale.
@@ -1273,6 +1274,14 @@ impl Runner {
                 if let Some(later) = self.later.clone() {
                     storage::run(order, move |a| (later.0)(Done::Storage(a)));
                 }
+            }
+            Job::PreviewCue(id, volume) => {
+                let result = if let Some(dir) = self.cache.as_ref().filter(|_| !self.demo) {
+                    tone::preview(id, volume, dir)
+                } else {
+                    Ok(())
+                };
+                emit(Done::Tone(result));
             }
             Job::Tone(speaker) => {
                 let result = match &self.cache {

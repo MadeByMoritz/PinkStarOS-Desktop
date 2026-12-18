@@ -140,8 +140,14 @@ struct Side {
     profile: Option<WidgetId>,
 }
 
+type CueField = fn(&mut orbit_settings::Sounds) -> &mut u32;
+
 #[derive(Default)]
 pub struct Sound {
+    tabs: Option<WidgetId>,
+    tab: usize,
+    cues: Vec<(WidgetId, WidgetId, CueField)>,
+    percent: Option<WidgetId>,
     shape: Shape,
     output: Side,
     input: Side,
@@ -255,13 +261,103 @@ fn build_side(
 }
 
 impl Page for Sound {
+    fn reveal(&mut self, app: &mut App, key: &str) {
+        self.tab = usize::from(matches!(
+            key,
+            "sound.tones"
+                | "sound.notify"
+                | "sound.bell"
+                | "sound.level"
+                | "sound.usb_in"
+                | "sound.usb_out"
+                | "sound.bt_in"
+                | "sound.bt_out"
+                | "sound.ac_in"
+                | "sound.ac_out"
+        ));
+        if let Some(tabs) = self.tabs {
+            app.with_widget::<orbit_kit::widgets::Tabs, _>(tabs, |w, c| w.select(c, self.tab));
+        }
+    }
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         self.stop_listening();
         let a = &cx.backend.snap.audio;
         *self = Sound {
+            tab: self.tab,
             shape: shape(a),
             ..Sound::default()
         };
+        let tabs = b.add(
+            page,
+            orbit_kit::widgets::Tabs::new()
+                .tab(tr("Audiogeräte"))
+                .tab(tr("Systemtöne")),
+        );
+        self.tabs = Some(tabs);
+        let column = || {
+            orbit_kit::layout::Flex::column()
+                .spacing(12.0)
+                .cross(orbit_kit::layout::CrossAlign::Stretch)
+        };
+        let page = b.add(tabs, column());
+        let cues = b.add(tabs, column());
+        b.app
+            .with_widget::<orbit_kit::widgets::Tabs, _>(tabs, |w, c| w.select(c, self.tab));
+        let mut sounds = cx.load::<DesktopSettings>().sounds;
+        let s = b.section(cues, tr("Systemtöne"));
+        let row = b.row(s, "sound.notify");
+        self.notify = Some(b.add(row, Switch::new("").on(sounds.notifications)));
+        let row = b.row(s, "sound.bell");
+        self.bell = Some(b.add(row, Switch::new("").on(sounds.bell)));
+        b.hint(
+            row,
+            tr("Wenn ein Programm läutet, zum Beispiel das Terminal bei einer falschen Taste."),
+        );
+        let row = b.row(s, "sound.tones");
+        let slider = Slider::new(0.0, 100.0, f64::from(sounds.volume)).step(5.0);
+        let line = b.line(row);
+        let slider = b.add(line, slider);
+        self.percent = Some(b.add(
+            line,
+            Label::new(&format!("{} %", sounds.volume)).style(LabelStyle::Dim),
+        ));
+        min_width(b.app, slider, SLIDER_WIDTH);
+        self.loudness = Some(slider);
+
+        let labels = [
+            tr("Aus"),
+            tr("Impuls"),
+            tr("Aufsteigend"),
+            tr("Absteigend"),
+            tr("Glas"),
+            tr("Sanft"),
+        ];
+        let fields: [(&str, CueField); 7] = [
+            ("sound.level", |s| &mut s.level),
+            ("sound.usb_in", |s| &mut s.usb_in),
+            ("sound.usb_out", |s| &mut s.usb_out),
+            ("sound.bt_in", |s| &mut s.bt_in),
+            ("sound.bt_out", |s| &mut s.bt_out),
+            ("sound.ac_in", |s| &mut s.ac_in),
+            ("sound.ac_out", |s| &mut s.ac_out),
+        ];
+        let mut section = s;
+        for (key, field) in fields {
+            if key == "sound.usb_in" {
+                section = b.section(cues, tr("Geräte und Strom"));
+                b.hint(section, tr("Gerätetöne pausieren bei „Nicht stören“."));
+            }
+            let row = b.row(section, key);
+            let line = b.line(row);
+            let id = *field(&mut sounds);
+            let combo = b.add(
+                line,
+                ComboBox::new(&labels).selected(id as usize).width(158.0),
+            );
+            let preview = b.add(line, Button::new(tr("Hörprobe")));
+            set_disabled(b.app, preview, id == 0 || sounds.volume == 0);
+            self.cues.push((combo, preview, field));
+        }
         if !a.available.is_available() {
             let s = b.section(page, tr("Ton"));
             b.hint(
@@ -309,22 +405,6 @@ impl Page for Sound {
             );
         }
 
-        let sounds = cx.load::<DesktopSettings>().sounds;
-        let s = b.section(page, tr("Töne"));
-        let row = b.row(s, "sound.notify");
-        self.notify = Some(b.add(row, Switch::new("").on(sounds.notifications)));
-        let row = b.row(s, "sound.bell");
-        self.bell = Some(b.add(row, Switch::new("").on(sounds.bell)));
-        b.hint(
-            row,
-            tr("Wenn ein Programm läutet, zum Beispiel das Terminal bei einer falschen Taste."),
-        );
-        let row = b.row(s, "sound.tones");
-        let slider = Slider::new(0.0, 100.0, f64::from(sounds.volume)).step(5.0);
-        let slider = b.add(row, slider);
-        min_width(b.app, slider, SLIDER_WIDTH);
-        self.loudness = Some(slider);
-
         let s = b.section(page, tr("Wiedergabe"));
         if a.playback.is_empty() {
             let row = b.row(s, "sound.streams");
@@ -357,6 +437,36 @@ impl Page for Sound {
 
     fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         let src = a.source;
+        if Some(src) == self.tabs {
+            if let ActionKind::Selected(Some(i)) = &a.kind {
+                self.tab = *i;
+                if *i == 0 && shape(&cx.backend.snap.audio) != self.shape {
+                    cx.out.rebuild = true;
+                }
+            }
+            return true;
+        }
+        for &(combo, preview, field) in &self.cues {
+            if src == combo {
+                if let ActionKind::Selected(Some(i)) = &a.kind {
+                    cx.save::<DesktopSettings>(|d| *field(&mut d.sounds) = *i as u32);
+                    set_disabled(
+                        app,
+                        preview,
+                        *i == 0 || cx.load::<DesktopSettings>().sounds.volume == 0,
+                    );
+                }
+                return true;
+            }
+            if src == preview && a.kind == ActionKind::Clicked {
+                let mut sounds = cx.load::<DesktopSettings>().sounds;
+                let id = *field(&mut sounds);
+                if id > 0 && sounds.volume > 0 {
+                    cx.out.jobs.push(Job::PreviewCue(id, sounds.volume));
+                }
+                return true;
+            }
+        }
         if let Some((_, speaker)) = self.tones.iter().find(|(id, _)| *id == src) {
             if a.kind == ActionKind::Clicked {
                 cx.out.jobs.push(Job::Tone(*speaker));
@@ -386,6 +496,13 @@ impl Page for Sound {
             ActionKind::ValueChanged(v) if self.loudness == Some(src) => {
                 let volume = v.round().clamp(0.0, 100.0) as u32;
                 cx.save::<DesktopSettings>(|d| d.sounds.volume = volume);
+                if let Some(label) = self.percent {
+                    set_text(app, label, &format!("{volume} %"));
+                }
+                let mut sounds = cx.load::<DesktopSettings>().sounds;
+                for &(_, preview, field) in &self.cues {
+                    set_disabled(app, preview, volume == 0 || *field(&mut sounds) == 0);
+                }
                 return true;
             }
             _ => {}
@@ -496,6 +613,9 @@ impl Page for Sound {
 
     fn refresh(&mut self, app: &mut App, cx: &mut Ctx<'_>) {
         let a = &cx.backend.snap.audio;
+        if self.tab == 1 {
+            return;
+        }
         if shape(a) != self.shape {
             cx.out.rebuild = true;
             return;

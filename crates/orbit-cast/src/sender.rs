@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender as Channel};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender as Channel};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -72,6 +72,7 @@ impl Feedback {
 }
 
 struct Flying {
+    created: Instant,
     id: u32,
     packets: Vec<(Vec<u8>, Instant)>,
 }
@@ -120,7 +121,9 @@ impl Sender {
                 heard: start,
             })
             .collect();
-        let (tx, rx) = mpsc::channel();
+        // Block the encoder callbacks instead of growing an unlimited backlog.
+        // The raw sources have leaky queues before compression.
+        let (tx, rx) = mpsc::sync_channel(12);
         let feedback = Arc::new(Feedback::default());
         let mut work = Work {
             socket,
@@ -176,13 +179,37 @@ struct Work {
     reported: Option<Instant>,
 }
 
+// Keep a stalled receiver from closing the encoder gate permanently.
+// A new key frame replaces the expired reference chain.
+fn expire(frames: &mut VecDeque<Flying>, video: bool, now: Instant) -> bool {
+    let expired = |f: &Flying| now.saturating_duration_since(f.created) >= DELAY;
+    if video && frames.front().is_some_and(expired) {
+        frames.clear();
+        return true;
+    }
+    while frames.front().is_some_and(expired) || frames.len() > MAX_FLYING {
+        frames.pop_front();
+    }
+    false
+}
+
 impl Work {
     fn run(&mut self, frames: &Receiver<Encoded>) {
+        let mut video = VecDeque::new();
         loop {
-            match frames.recv_timeout(TICK) {
-                Ok(f) => self.frame(f),
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return,
+            if video.is_empty() {
+                match frames.recv_timeout(TICK) {
+                    Ok(f) => self.schedule(f, &mut video),
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+            }
+            // Let audio pass queued pictures, preserving order within each stream.
+            for f in frames.try_iter().take(12usize.saturating_sub(video.len())) {
+                self.schedule(f, &mut video);
+            }
+            if let Some(frame) = video.pop_front() {
+                self.frame(frame);
             }
             self.listen();
             let now = Instant::now();
@@ -205,6 +232,14 @@ impl Work {
                 std::thread::sleep(BREATH);
                 let _ = socket.send(packet);
             }
+        }
+    }
+
+    fn schedule(&mut self, f: Encoded, video: &mut VecDeque<Encoded>) {
+        if self.lanes.get(f.stream).is_some_and(|l| l.video) {
+            video.push_back(f);
+        } else if self.start.elapsed().saturating_sub(f.at) < DELAY {
+            self.frame(f);
         }
     }
 
@@ -241,6 +276,7 @@ impl Work {
             .sent
             .fetch_add(out.len() as u64, Ordering::Relaxed);
         lane.flying.push_back(Flying {
+            created: Instant::now(),
             id: frame.id,
             packets: out,
         });
@@ -255,7 +291,11 @@ impl Work {
 
     fn listen(&mut self) {
         let mut buf = [0u8; 2048];
-        while let Ok(n) = self.socket.recv(&mut buf) {
+        // Give new audio a turn even during a flood of loss reports.
+        for _ in 0..8 {
+            let Ok(n) = self.socket.recv(&mut buf) else {
+                break;
+            };
             for r in rtp::reports(&buf[..n]) {
                 self.report(r);
             }
@@ -272,9 +312,9 @@ impl Work {
             checkpoint, lost, ..
         } = r
         else {
-            self.feedback
-                .key_wanted
-                .store(lane.video, Ordering::Relaxed);
+            if lane.video {
+                self.feedback.key_wanted.store(true, Ordering::Relaxed);
+            }
             return;
         };
         let now = Instant::now();
@@ -290,10 +330,13 @@ impl Work {
             }
         }
         let mut again = 0;
-        for (frame, packet) in lost {
+        'repair: for (frame, packet) in lost {
             let Some(f) = lane.flying.iter_mut().find(|f| f.id as u8 == frame) else {
                 continue;
             };
+            if now.saturating_duration_since(f.created) + RESEND_PAUSE >= DELAY {
+                continue;
+            }
             for (n, (data, sent)) in f.packets.iter_mut().enumerate() {
                 let wanted = packet.is_none_or(|p| usize::from(p) == n);
                 if wanted && now.duration_since(*sent) >= RESEND_PAUSE {
@@ -301,6 +344,9 @@ impl Work {
                     Self::send(&self.socket, data);
                     *sent = now;
                     again += 1;
+                    if again >= BURST as u64 {
+                        break 'repair;
+                    }
                 }
             }
         }
@@ -327,7 +373,13 @@ impl Work {
     }
 
     fn nudge(&mut self, now: Instant) {
-        for lane in &mut self.lanes {
+        for (i, lane) in self.lanes.iter_mut().enumerate() {
+            if expire(&mut lane.flying, lane.video, now) {
+                self.feedback.key_wanted.store(true, Ordering::Relaxed);
+            }
+            if let Some(count) = self.feedback.flying.get(i) {
+                count.store(lane.flying.len() as u32, Ordering::Relaxed);
+            }
             let Some((data, sent)) = lane.flying.back_mut().and_then(|f| f.packets.last_mut())
             else {
                 continue;
@@ -336,10 +388,6 @@ impl Work {
                 lane.packetizer.renumber(data);
                 Self::send(&self.socket, data);
                 *sent = now;
-            }
-            // What is this late is of no use to anybody; keep the memory.
-            while lane.flying.len() > MAX_FLYING {
-                lane.flying.pop_front();
             }
         }
     }
@@ -361,6 +409,28 @@ fn units(t: Duration, clock: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stalled_video_recovers_and_recent_audio_survives() {
+        let start = Instant::now();
+        for video in [true, false] {
+            let mut queue: VecDeque<_> = (0..12)
+                .map(|id| Flying {
+                    id,
+                    created: start + Duration::from_millis(u64::from(id) * 10),
+                    packets: vec![],
+                })
+                .collect();
+            assert!(!expire(
+                &mut queue,
+                video,
+                start + DELAY - Duration::from_millis(1)
+            ));
+            assert_eq!(expire(&mut queue, video, start + DELAY), video);
+            assert_eq!(queue.len(), if video { 0 } else { 11 });
+            assert!(!expire(&mut queue, video, start + DELAY));
+        }
+    }
 
     #[test]
     fn times_turn_into_units_and_wrap() {

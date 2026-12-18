@@ -36,6 +36,7 @@ struct State {
     /// Whether the quiet hours were on when last looked at.
     quiet: bool,
     chime: Chime,
+    volume_timer: Option<SourceId>,
 }
 
 type Shared = Rc<RefCell<State>>;
@@ -189,6 +190,125 @@ fn serve(rt: &mut Runtime, st: &Shared) -> Result<(), wayland::Error> {
     Ok(())
 }
 
+/// Snapshot changes only. A service appearing or reconnecting is not a
+/// device connection, and switching outputs is not a volume adjustment.
+#[derive(Default)]
+struct CueState {
+    output: Option<(String, f64, bool)>,
+    battery: Option<bool>,
+    connected: Option<std::collections::BTreeSet<String>>,
+}
+
+impl CueState {
+    fn volume(&mut self, next: Option<(String, f64, bool)>) -> Option<bool> {
+        let old = std::mem::replace(&mut self.output, next);
+        if self.output == old {
+            return None;
+        }
+        Some(
+            matches!((old,&self.output),(Some((name,level,muted)),Some((out,v,false))) if name==*out && *v>0.0 && (muted || (level-v).abs()>0.004)),
+        )
+    }
+
+    fn bluetooth(&mut self, next: Option<std::collections::BTreeSet<String>>) -> Option<bool> {
+        let old = std::mem::replace(&mut self.connected, next)?;
+        let new = self.connected.as_ref()?;
+        if !new.is_subset(&old) {
+            Some(true)
+        } else if old != *new {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
+    fn power(&mut self, next: Option<bool>) -> Option<bool> {
+        let old = std::mem::replace(&mut self.battery, next)?;
+        let now = next?;
+        (old != now).then_some(!now)
+    }
+}
+
+fn device_cue(st: &Shared, system: &System, pick: impl FnOnce(&orbit_settings::Sounds) -> u32) {
+    let state = st.borrow();
+    let sounds = &state.settings.sounds;
+    if !system.notifications().state().do_not_disturb {
+        state.chime.play(Sound::Cue(pick(sounds)), sounds.volume);
+    }
+}
+
+fn observe(rt: &mut Runtime, st: &Shared, system: &System, cues: &mut CueState, event: &Event) {
+    match event {
+        Event::Audio(audio) => {
+            let next = audio.output().map(|o| (o.name.clone(), o.volume, o.muted));
+            let Some(play) = cues.volume(next) else {
+                return;
+            };
+            if let Some(old) = st.borrow_mut().volume_timer.take() {
+                rt.remove_source(old);
+            }
+            if play {
+                let s = Rc::clone(st);
+                st.borrow_mut().volume_timer = rt
+                    .add_timer(Duration::from_millis(95), move |_| {
+                        let mut state = s.borrow_mut();
+                        state.volume_timer = None;
+                        let sounds = &state.settings.sounds;
+                        state.chime.play(Sound::Cue(sounds.level), sounds.volume);
+                        Repeat::Stop
+                    })
+                    .ok();
+            }
+        }
+        Event::Power(orbit_system::power::PowerEvent::Changed(p)) => {
+            if let Some(plugged) =
+                cues.power((p.upower.is_available() && p.battery.is_some()).then_some(p.on_battery))
+            {
+                device_cue(st, system, |s| if plugged { s.ac_in } else { s.ac_out });
+            }
+        }
+        Event::Bluetooth(orbit_system::bluetooth::BluetoothEvent::Changed(b)) => {
+            let next = b.available.is_available().then(|| {
+                b.devices
+                    .iter()
+                    .filter(|d| d.connected)
+                    .map(|d| d.address.clone())
+                    .collect()
+            });
+            if let Some(added) = cues.bluetooth(next) {
+                device_cue(st, system, |s| if added { s.bt_in } else { s.bt_out });
+            }
+        }
+        _ => {}
+    }
+}
+
+fn watch_usb(rt: &mut Runtime, st: &Shared, system: &Rc<System>) {
+    let socket = udev::MonitorBuilder::new()
+        .and_then(|b| b.match_subsystem_devtype("usb", "usb_device"))
+        .and_then(|b| b.listen());
+    let socket = match socket {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::warn!(error=%e,"USB sounds unavailable");
+            return;
+        }
+    };
+    let st = Rc::clone(st);
+    let system = Rc::clone(system);
+    if let Err(e) = rt.add_fd(socket, move |_, socket| {
+        for event in socket.iter() {
+            match event.event_type() {
+                udev::EventType::Add => device_cue(&st, &system, |s| s.usb_in),
+                udev::EventType::Remove => device_cue(&st, &system, |s| s.usb_out),
+                _ => {}
+            }
+        }
+    }) {
+        tracing::warn!(error=%e,"USB event source unavailable");
+    }
+}
+
 fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     let base = BaseDirs::from_process();
     let store = Store::from_base(&base);
@@ -196,9 +316,9 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     language::apply(&store);
     let quiet = quiet_now(&settings.notifications);
     let config = Config {
-        power: false,
+        power: true,
         network: false,
-        bluetooth: false,
+        bluetooth: true,
         time: false,
         tray: None,
         notifications: Some(ServerConfig {
@@ -228,6 +348,7 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         settings: settings.clone(),
         quiet,
         chime: Chime::new(),
+        volume_timer: None,
     }));
     system
         .notifications()
@@ -239,7 +360,11 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
         Repeat::After(MINUTE)
     })?;
     // Prime the OSD with the current levels; only changes show.
+    watch_usb(rt, &st, &system);
+    let mut cues = CueState::default();
     let (audio, light) = (system.audio().state(), system.backlight().state());
+    cues.output = audio.output().map(|o| (o.name.clone(), o.volume, o.muted));
+    let sys_cues = Rc::clone(&system);
     with(rt, &st, |d, h| {
         let now = Instant::now();
         d.system_event(h, &Event::Audio(audio), now);
@@ -248,6 +373,9 @@ fn setup(rt: &mut Runtime) -> Result<(), wayland::Error> {
     let s = Rc::clone(&st);
     rt.add_fd(events, move |rt, events| {
         let list = events.drain();
+        for event in &list {
+            observe(rt, &s, &sys_cues, &mut cues, event);
+        }
         let mut changed = false;
         let mut news = Vec::new();
         with(rt, &s, |d, h| {
@@ -471,5 +599,37 @@ fn main() -> ExitCode {
             tracing::error!(error = %e, "notifyd ended");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn volume_ignores_startup_mute_and_device_switches() {
+        let mut c = CueState::default();
+        let out = |name: &str, v, m| Some((name.to_owned(), v, m));
+        assert_eq!(c.volume(out("speaker", 0.5, false)), Some(false));
+        assert_eq!(c.volume(out("speaker", 0.6, false)), Some(true));
+        assert_eq!(c.volume(out("speaker", 0.6, false)), None);
+        assert_eq!(c.volume(out("speaker", 0.6, true)), Some(false));
+        assert_eq!(c.volume(out("speaker", 0.7, true)), Some(false));
+        assert_eq!(c.volume(out("speaker", 0.7, false)), Some(true));
+        assert_eq!(c.volume(out("headset", 0.2, false)), Some(false));
+        assert_eq!(c.volume(out("headset", 0.0, false)), Some(false));
+    }
+    #[test]
+    fn devices_are_silent_on_first_snapshot_and_service_restart() {
+        let mut c = CueState::default();
+        let connected = || Some(["headphones".to_owned()].into_iter().collect());
+        assert_eq!(c.bluetooth(connected()), None);
+        assert_eq!(c.bluetooth(Some(Default::default())), Some(false));
+        assert_eq!(c.bluetooth(connected()), Some(true));
+        assert_eq!(c.bluetooth(None), None);
+        assert_eq!(c.bluetooth(connected()), None);
+        assert_eq!(c.power(Some(false)), None);
+        assert_eq!(c.power(Some(true)), Some(false));
+        assert_eq!(c.power(Some(false)), Some(true));
+        assert_eq!(c.power(Some(false)), None);
     }
 }

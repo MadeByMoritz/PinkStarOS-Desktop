@@ -327,6 +327,13 @@ pub const SETTINGS: &[Setting] = settings![
     "sound.test", Sound, mark("Testton"), mark("lautsprecher prüfen links rechts");
     "sound.notify", Sound, mark("Ton bei Meldungen"), mark("benachrichtigung klang geräusch stumm");
     "sound.bell", Sound, mark("Signalton"), mark("glocke piepen terminal fehler warnton");
+    "sound.level", Sound, mark("Lautstärke ändern"), mark("systemtöne klang geräte hörprobe");
+    "sound.usb_in", Sound, mark("USB angeschlossen"), mark("systemtöne klang geräte hörprobe");
+    "sound.usb_out", Sound, mark("USB entfernt"), mark("systemtöne klang geräte hörprobe");
+    "sound.bt_in", Sound, mark("Bluetooth verbunden"), mark("systemtöne klang geräte hörprobe");
+    "sound.bt_out", Sound, mark("Bluetooth getrennt"), mark("systemtöne klang geräte hörprobe");
+    "sound.ac_in", Sound, mark("Netzteil angeschlossen"), mark("systemtöne klang geräte hörprobe");
+    "sound.ac_out", Sound, mark("Netzteil entfernt"), mark("systemtöne klang geräte hörprobe");
     "sound.tones", Sound, mark("Lautstärke der Töne"), mark("meldungen glocke leise laut");
     "sound.input", Sound, mark("Eingabegerät"), mark("mikrofon");
     "sound.input_volume", Sound, mark("Eingangspegel"), mark("mikrofon empfindlichkeit");
@@ -460,6 +467,7 @@ pub const SETTINGS: &[Setting] = settings![
     "startup.program", Startup, mark("Programm"), mark("hinzufügen anmelden starten");
     "startup.command", Startup, mark("Befehl"), mark("hinzufügen skript anmelden starten");
     "about.name", About, mark("Gerätename"), mark("hostname umbenennen computername");
+    "about.orbit", About, mark("Orbit DE-Version"), mark("orbit desktop version");
     "about.system", About, mark("System"), mark("version os");
     "about.hardware", About, mark("Gerät"), mark("hardware prozessor speicher grafik");
     "about.license", About, mark("Lizenz"), mark("mol lizenzen rechtliches");

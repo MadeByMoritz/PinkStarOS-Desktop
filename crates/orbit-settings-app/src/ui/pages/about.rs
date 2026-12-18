@@ -61,7 +61,7 @@ pub fn facts(a: &Facts) -> Vec<(&'static str, String)> {
     );
     vec![
         (tr("System"), or_unknown(&a.system)),
-        (tr("Version des Desktops"), or_unknown(&a.desktop)),
+        (tr("Orbit DE-Version"), or_unknown(&a.desktop)),
         (tr("Kernel"), or_unknown(&a.kernel)),
         (tr("Gerätename"), or_unknown(&a.device)),
         (tr("Prozessor"), cpu),
@@ -93,7 +93,7 @@ impl Page for About {
         b.add(names, Label::new("PinkStarOS").style(LabelStyle::Heading));
         b.add(
             names,
-            Label::new(&tr!("Desktop {version}", version = a.desktop)).style(LabelStyle::Dim),
+            Label::new(&tr!("Orbit DE {version}", version = a.desktop)).style(LabelStyle::Dim),
         );
 
         for (i, (label, value)) in rows.iter().enumerate() {
@@ -104,6 +104,8 @@ impl Page for About {
             let (row, content) = b.row_with(s, label);
             if i == 0 {
                 b.mark("about.system", row);
+            } else if i == 1 {
+                b.mark("about.orbit", row);
             }
             b.text(content, value);
         }
@@ -213,6 +215,7 @@ mod tests {
         let a = demo::snapshot().about;
         let text = report(&a);
         assert_eq!(text.lines().count(), facts(&a).len());
+        assert!(text.contains(&format!("Orbit DE-Version: {}", a.desktop)));
         assert!(text.contains("Prozessor: Beispiel-Prozessor (8 Kerne)"));
         assert!(text.contains("Grafik: Beispiel-Grafik"));
         assert!(text.ends_with('\n'));

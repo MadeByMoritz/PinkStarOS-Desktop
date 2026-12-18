@@ -115,6 +115,11 @@ impl Speaker {
                 while !over.load(Ordering::Relaxed) {
                     next += PIECE;
                     std::thread::sleep(next.saturating_duration_since(Instant::now()));
+                    // Avoid sending a burst of overdue pieces on wakeup.
+                    let now = Instant::now();
+                    if now.saturating_duration_since(next) >= PIECE {
+                        next = now;
+                    }
                     let data = cushion
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)

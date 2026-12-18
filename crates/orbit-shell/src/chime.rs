@@ -13,6 +13,7 @@ pub enum Sound {
     Message,
     Critical,
     Bell,
+    Cue(u32),
     /// A file the program brought along.
     File(PathBuf),
 }
@@ -23,6 +24,11 @@ impl Sound {
             Sound::Message | Sound::File(_) => "message",
             Sound::Critical => "critical",
             Sound::Bell => "bell",
+            Sound::Cue(1) => "level",
+            Sound::Cue(2) => "rise",
+            Sound::Cue(3) => "fall",
+            Sound::Cue(4) => "glass",
+            Sound::Cue(_) => "soft",
         }
     }
 
@@ -42,6 +48,7 @@ impl Sound {
                 note(739.99, 0.16, 0.3),
                 note(987.77, 0.32, 0.6),
             ],
+            Sound::Cue(id) => tone::cue(*id),
             Sound::Bell => vec![note(659.26, 0.0, 0.25)],
         }
     }
@@ -75,6 +82,9 @@ impl Chime {
 
     /// Plays `sound`, unless one is still heard.
     pub fn play(&self, sound: Sound, percent: u32) {
+        if matches!(sound, Sound::Cue(0)) {
+            return;
+        }
         if let Some(tx) = self.0.as_ref().filter(|_| percent > 0) {
             let _ = tx.try_send((sound, f64::from(percent) / 100.0));
         }

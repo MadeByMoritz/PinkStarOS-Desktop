@@ -723,8 +723,6 @@
 "Kein passendes Programm installiert." = "No suitable application installed."
 
 # About
-"Desktop {version}" = "Desktop {version}"
-"Version des Desktops" = "Desktop version"
 "Kernel" = "Kernel"
 "Gerätename" = "Device name"
 "Prozessor" = "Processor"
@@ -1071,7 +1069,6 @@
 "So lange muss eine Taste gehalten werden, damit sie zählt." = "How long a key has to be held to count."
 "Tastaturmaus" = "Mouse keys"
 "Ton bei Meldungen" = "Sound for notifications"
-"Töne" = "Sounds"
 "Umgekehrt" = "Inverted"
 "Umschalt, Strg, Alt und Super gelten nach dem Antippen für die nächste Taste. Zweimal antippen hält sie fest." = "After a tap, Shift, Ctrl, Alt and Super count for the next key. Tapping twice keeps them down."
 "Vergrößert alles um den Zeiger. Jederzeit: Super und Plus, Minus oder 0." = "Magnifies everything around the pointer. At any time: Super and plus, minus or 0."
@@ -1403,3 +1400,45 @@
 "Bild ab · Page Down" = "Page Down"
 
 "Zieltaste suchen" = "Find target key"
+
+"Lautstärke ändern" = "Volume change"
+
+"USB angeschlossen" = "USB connected"
+
+"USB entfernt" = "USB disconnected"
+
+"Bluetooth verbunden" = "Bluetooth connected"
+
+"Bluetooth getrennt" = "Bluetooth disconnected"
+
+"Netzteil angeschlossen" = "Charger connected"
+
+"Netzteil entfernt" = "Charger disconnected"
+
+"Orbit DE-Version" = "Orbit DE version"
+
+"Orbit DE {version}" = "Orbit DE {version}"
+
+"orbit desktop version" = "orbit desktop version"
+
+"systemtöne klang geräte hörprobe" = "system sounds devices preview"
+
+"Systemtöne" = "System sounds"
+
+"Audiogeräte" = "Audio devices"
+
+"Geräte und Strom" = "Devices and power"
+
+"Hörprobe" = "Preview"
+
+"Impuls" = "Pulse"
+
+"Aufsteigend" = "Rising"
+
+"Absteigend" = "Falling"
+
+"Glas" = "Glass"
+
+"Sanft" = "Soft"
+
+"Gerätetöne pausieren bei „Nicht stören“." = "Device sounds pause during Do Not Disturb."
