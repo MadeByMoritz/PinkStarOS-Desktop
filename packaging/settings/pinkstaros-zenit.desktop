@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Zenit
+Comment=Drivers and firmware
+Comment[de]=Treiber und Firmware
+Icon=preferences-system
+Exec=orbit-settings zenit
+TryExec=zenit
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=Drivers;Firmware;Hardware;
+Keywords[de]=Treiber;Firmware;Hardware;

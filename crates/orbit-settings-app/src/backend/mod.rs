@@ -30,6 +30,7 @@ pub mod share;
 pub mod storage;
 pub mod thumbs;
 pub mod tone;
+pub mod zenit;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -1027,6 +1028,7 @@ fn problem(e: &orbit_system::Error) -> String {
 /// Blocking work for the worker thread.
 #[derive(Debug, Clone)]
 pub enum Job {
+    Zenit(zenit::Operation),
     /// Background previews, one result per picture.
     Thumbnails(Vec<PathBuf>),
     LoadDns,
@@ -1082,6 +1084,7 @@ pub enum Job {
 /// What a job produced.
 #[derive(Debug, Clone)]
 pub enum Done {
+    Zenit(Result<zenit::Report, String>),
     Thumbnail(PathBuf, Result<RgbaImage, String>),
     Square(PathBuf, Result<RgbaImage, String>),
     CropSource(PathBuf, Result<RgbaImage, String>),
@@ -1297,6 +1300,7 @@ impl Runner {
                     }
                 }
             }
+            Job::Zenit(op) => emit(Done::Zenit(zenit::run(op, self.demo))),
             Job::Hostname(name) => {
                 let result = if self.demo {
                     Ok(())

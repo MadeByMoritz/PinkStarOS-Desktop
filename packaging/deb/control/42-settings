@@ -6,6 +6,7 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  pkexec,
+Recommends: zenit (>= 1.1.0),
 Suggests:
  geoclue-2.0,
  openssh-server,

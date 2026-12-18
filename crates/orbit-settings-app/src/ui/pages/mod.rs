@@ -35,6 +35,7 @@ mod startup;
 mod storage;
 pub mod users;
 pub mod wifi_login;
+mod zenit;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -202,6 +203,7 @@ pub fn create(category: Category) -> Box<dyn Page> {
         Category::Search => Box::new(search::Search::default()),
         Category::Startup => Box::new(startup::Startup::default()),
         Category::Printers => Box::new(printers::Printers::default()),
+        Category::Zenit => Box::new(zenit::Zenit::default()),
         Category::About => Box::new(about::About::default()),
     }
 }

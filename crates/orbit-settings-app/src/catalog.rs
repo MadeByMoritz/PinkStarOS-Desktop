@@ -30,11 +30,12 @@ pub enum Category {
     Printers,
     DefaultApps,
     Startup,
+    Zenit,
     About,
 }
 
 impl Category {
-    pub const ALL: [Category; 22] = [
+    pub const ALL: [Category; 23] = [
         Category::Appearance,
         Category::Panel,
         Category::Keyboard,
@@ -56,6 +57,7 @@ impl Category {
         Category::Printers,
         Category::DefaultApps,
         Category::Startup,
+        Category::Zenit,
         Category::About,
     ];
 
@@ -87,6 +89,7 @@ impl Category {
             Category::Printers => tr("Drucker"),
             Category::DefaultApps => tr("Standardprogramme"),
             Category::Startup => tr("Autostart"),
+            Category::Zenit => tr("Treiber und Firmware"),
             Category::About => tr("Über PinkStarOS"),
         }
     }
@@ -115,6 +118,7 @@ impl Category {
             Category::Printers => tr("Drucker einrichten, Aufträge ansehen und abbrechen."),
             Category::DefaultApps => tr("Programme, die Dateien und Adressen öffnen."),
             Category::Startup => tr("Programme, die beim Anmelden starten."),
+            Category::Zenit => tr("Zenit prüft Hardware und installiert passende Pakete."),
             Category::About => tr("System, Version, Hardware und Lizenzen."),
         }
     }
@@ -142,6 +146,7 @@ impl Category {
             Category::Printers => "printer",
             Category::DefaultApps => "preferences-desktop-default-applications",
             Category::Startup => "media-playback-start",
+            Category::Zenit => "preferences-system",
             Category::About => "help-about",
         }
     }
@@ -170,6 +175,7 @@ impl Category {
             Category::Printers => "drucker",
             Category::DefaultApps => "standardprogramme",
             Category::Startup => "autostart",
+            Category::Zenit => "zenit",
             Category::About => "ueber",
         }
     }
@@ -198,6 +204,7 @@ impl Category {
             Category::Printers => "printers",
             Category::DefaultApps => "default-apps",
             Category::Startup => "startup",
+            Category::Zenit => "drivers",
             Category::About => "about",
         }
     }
@@ -235,6 +242,7 @@ impl Category {
             Category::Printers => tr("drucken papier tinte toner warteschlange"),
             Category::DefaultApps => tr("browser mail standard öffnen mit standardanwendungen"),
             Category::Startup => tr("starten anmelden hochfahren login"),
+            Category::Zenit => tr("zenit treiber firmware hardware module wiederherstellung"),
             Category::About => tr("system version hardware info lizenz"),
         }
     }
@@ -466,6 +474,9 @@ pub const SETTINGS: &[Setting] = settings![
     "startup.list", Startup, mark("Programme"), mark("anmelden login starten abschalten");
     "startup.program", Startup, mark("Programm"), mark("hinzufügen anmelden starten");
     "startup.command", Startup, mark("Befehl"), mark("hinzufügen skript anmelden starten");
+    "zenit.scan", Zenit, mark("Hardwareprüfung"), mark("treiber firmware zenit");
+    "zenit.auto", Zenit, mark("Automatische Installation"), mark("pakete automatisch installieren");
+    "zenit.restore", Zenit, mark("Wiederherstellung"), mark("installation rückgängig machen");
     "about.name", About, mark("Gerätename"), mark("hostname umbenennen computername");
     "about.orbit", About, mark("Orbit DE-Version"), mark("orbit desktop version");
     "about.system", About, mark("System"), mark("version os");
