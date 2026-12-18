@@ -378,7 +378,8 @@ fn follow(st: &Shared, system: &System, base: &BaseDirs, next: DesktopSettings) 
     }
     let animations = state.settings.appearance.animations;
     state.d.set_animations(animations);
-    state.d.set_panel_height(state.settings.panel.height);
+    let height = state.settings.panel.height;
+    state.d.set_panel_height(height);
 }
 
 /// Makes a notification heard, and seen by who cannot hear it.
