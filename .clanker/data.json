@@ -37,11 +37,11 @@
       "id": "tests",
       "label": "Tests",
       "estimated": false,
-      "ai": 99,
+      "ai": 98,
       "shares": [
         {
           "id": "claude",
-          "p": 98
+          "p": 97
         },
         {
           "id": "codex",
@@ -49,7 +49,7 @@
         },
         {
           "id": "human",
-          "p": 1
+          "p": 2
         }
       ],
       "otherMembers": []
