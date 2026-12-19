@@ -1084,7 +1084,7 @@ pub enum Job {
 /// What a job produced.
 #[derive(Debug, Clone)]
 pub enum Done {
-    Zenit(Result<zenit::Report, String>),
+    Zenit(Box<Result<zenit::Report, String>>),
     Thumbnail(PathBuf, Result<RgbaImage, String>),
     Square(PathBuf, Result<RgbaImage, String>),
     CropSource(PathBuf, Result<RgbaImage, String>),
@@ -1300,7 +1300,7 @@ impl Runner {
                     }
                 }
             }
-            Job::Zenit(op) => emit(Done::Zenit(zenit::run(op, self.demo))),
+            Job::Zenit(op) => emit(Done::Zenit(Box::new(zenit::run(op, self.demo)))),
             Job::Hostname(name) => {
                 let result = if self.demo {
                     Ok(())

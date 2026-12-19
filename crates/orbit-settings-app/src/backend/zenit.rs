@@ -34,7 +34,26 @@ pub struct Bios {
     pub available: Option<String>,
 }
 #[derive(Clone, Debug, serde::Deserialize)]
+pub struct Check {
+    pub at: i64,
+    pub outcome: String,
+    pub installed: usize,
+    pub unavailable: usize,
+    pub modules: usize,
+}
+#[derive(Clone, Debug, serde::Deserialize, Default)]
+pub struct Preview {
+    pub state: String,
+    pub extra: usize,
+    pub versions: BTreeMap<String, String>,
+}
+#[derive(Clone, Debug, serde::Deserialize)]
 pub struct Report {
+    #[serde(default)]
+    pub preview: Preview,
+    #[serde(default)]
+    pub undo: Preview,
+    pub checks: Option<Vec<Check>>,
     #[serde(default)]
     pub laptop: bool,
     #[serde(default)]
@@ -70,7 +89,40 @@ pub fn run(op: Operation, demo: bool) -> Result<Report, String> {
         if !matches!(op, Operation::Scan | Operation::Bios) {
             return Err(tr("In der Vorschau sind Änderungen gesperrt.").into());
         }
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
         return Ok(Report {
+            preview: Preview {
+                state: "ready".into(),
+                versions: BTreeMap::from([("firmware-intel-graphics".into(), "20250410-2".into())]),
+                extra: 0,
+            },
+            undo: Preview::default(),
+            checks: Some(vec![
+                Check {
+                    at: now - 600,
+                    outcome: "clean".into(),
+                    installed: 0,
+                    unavailable: 0,
+                    modules: 0,
+                },
+                Check {
+                    at: now - 22200,
+                    outcome: "applied".into(),
+                    installed: 1,
+                    unavailable: 0,
+                    modules: 1,
+                },
+                Check {
+                    at: now - 43800,
+                    outcome: "missing_source".into(),
+                    installed: 0,
+                    unavailable: 1,
+                    modules: 0,
+                },
+            ]),
             laptop: true,
             cpu: Some("intel-microcode".into()),
             platform: vec!["panasonic_laptop".into()],
@@ -147,6 +199,16 @@ pub fn run(op: Operation, demo: bool) -> Result<Report, String> {
     }
     Ok(report)
 }
+impl Report {
+    pub fn summary(&self) -> String {
+        let enabled = if self.automatic {
+            tr("Aktiviert")
+        } else {
+            tr("Deaktiviert")
+        };
+        tr!("Zenit · Automatik {status}\nAktive Module {drivers} · Installierte Pakete {ready}\nGeplante Pakete {install} · Zu ladende Module {load}\nFehlende Paketquellen {missing} · Weitere APT-Änderungen {extra}",status=enabled,drivers=self.drivers.len(),ready=self.ready.len(),install=self.install.len(),load=self.load.len(),missing=self.unavailable.len(),extra=self.preview.extra)
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,6 +219,18 @@ mod tests {
         assert!(run(Operation::Bios, true).is_ok_and(|r| r.bios.is_some()));
         assert!(run(Operation::Wizard, true).is_err());
         assert!(run(Operation::Rollback, true).is_err());
+    }
+    #[test]
+    fn summary_uses_counts_only() {
+        let Ok(mut r) = run(Operation::Scan, true) else {
+            panic!("demo")
+        };
+        let secret = "private-id-012345";
+        r.drivers.push(secret.into());
+        r.platform.push(secret.into());
+        r.install.push(secret.into());
+        r.rollback.insert(secret.into(), secret.into());
+        assert!(!r.summary().contains(secret));
     }
     #[test]
     fn rejects_incomplete_reports() {

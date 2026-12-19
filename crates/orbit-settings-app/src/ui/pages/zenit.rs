@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MOL-1.0
 use super::{Ctx, Page};
 use crate::backend::{
-    zenit::{Operation, Report},
+    zenit::{Check, Operation, Preview, Report},
     Done, Job,
 };
 use crate::ui::form::Builder;
@@ -17,6 +17,9 @@ pub struct Zenit {
     buttons: Vec<(WidgetId, Operation)>,
     confirm: bool,
     expanded: bool,
+    copy: Option<WidgetId>,
+    history: Option<WidgetId>,
+    show_all: bool,
     details: Option<WidgetId>,
     tune: Option<WidgetId>,
     previous: Option<Touchpad>,
@@ -32,10 +35,36 @@ impl Zenit {
         self.buttons.push((id, op));
     }
 }
+fn check_text(c: &Check) -> String {
+    let (h, m, _) = crate::model::format::time_of_day(c.at);
+    let date = crate::model::format::short_date(c.at);
+    let outcome = match c.outcome.as_str() {
+        "clean" => tr("Kein Handlungsbedarf"),
+        "applied" => tr("Änderungen angewendet"),
+        "missing_source" => tr("Paketquellen prüfen"),
+        "blocked" => tr("APT-Änderungen blockiert"),
+        _ => tr("Prüfung fehlgeschlagen"),
+    };
+    format!("{date} · {h:02}:{m:02} UTC · {outcome}")
+}
+fn preview_text(p: &Preview) -> String {
+    match p.state.as_str() {
+        "ready" => tr("APT-Vorschau geprüft").into(),
+        "changed" => tr("Paketversion geändert. Rücknahme gesperrt.").into(),
+        "blocked" => tr!(
+            "Gesperrt · Zusätzliche Paketänderungen {n}. Plan in APT prüfen.",
+            n = p.extra
+        ),
+        "" => tr("Die Vorschau benötigt Zenit 1.3.").into(),
+        _ => tr("APT-Vorschau fehlgeschlagen. Paketquellen prüfen.").into(),
+    }
+}
 impl Page for Zenit {
     fn build(&mut self, b: &mut Builder<'_>, page: WidgetId, cx: &mut Ctx<'_>) {
         self.buttons.clear();
         self.details = None;
+        self.copy = None;
+        self.history = None;
         self.tune = None;
         let s = b.section(page, tr("Zenit · Gerätestatus"));
         let row = b.row(s, "zenit.scan");
@@ -110,7 +139,12 @@ impl Page for Zenit {
             );
         }
         for pkg in &r.install {
-            b.text(changes, &tr!("Installieren · {paket}", paket = pkg));
+            let label = tr!("Installieren · {paket}", paket = pkg);
+            if let Some(v) = r.preview.versions.get(pkg) {
+                b.text(changes, &format!("{label} · {v}"));
+            } else {
+                b.text(changes, &label);
+            }
         }
         for m in &r.load {
             b.text(changes, &tr!("Treiber laden · {modul}", modul = m));
@@ -118,9 +152,54 @@ impl Page for Zenit {
         for pkg in &r.unavailable {
             b.text(changes, &tr!("Keine Paketquelle · {paket}", paket = pkg));
         }
-        if !r.install.is_empty() || !r.load.is_empty() {
+        if !r.install.is_empty() {
+            b.hint(changes, &preview_text(&r.preview));
+        }
+        if (!r.install.is_empty() && r.preview.state == "ready")
+            || (r.install.is_empty() && !r.load.is_empty())
+        {
             self.button(b, changes, tr("Jetzt anwenden"), Operation::Apply);
         }
+        let row = b.row(s, "zenit.history");
+        match &r.checks {
+            None => {
+                b.hint(row, tr("Verlauf nicht verfügbar."));
+            }
+            Some(list) if list.is_empty() => {
+                b.hint(row, tr("Noch keine automatische Prüfung aufgezeichnet."));
+            }
+            Some(list) => {
+                for c in list.iter().take(if self.show_all { 20 } else { 1 }) {
+                    b.text(row, &check_text(c));
+                    if c.installed > 0 || c.modules > 0 || c.unavailable > 0 {
+                        b.hint(
+                            row,
+                            &tr!(
+                                "Installiert {p} · Geladen {m} · Nicht verfügbar {u}",
+                                p = c.installed,
+                                m = c.modules,
+                                u = c.unavailable
+                            ),
+                        );
+                    }
+                }
+                if list.len() > 1 {
+                    self.history = Some(b.add(
+                        row,
+                        Button::new(if self.show_all {
+                            tr("Nur letzte Prüfung")
+                        } else {
+                            tr("Alle Prüfungen anzeigen")
+                        }),
+                    ));
+                }
+            }
+        }
+        self.copy = Some(b.add(row, Button::new(tr("Diagnose kopieren"))));
+        b.hint(
+            row,
+            tr("Kopiert nur Anzahl und Automatikstatus, ohne Gerätekennungen."),
+        );
         let s = b.section(page, tr("Systemfirmware"));
         let bios = b.row(s, "zenit.bios");
         if let Some(info) = r.bios {
@@ -207,6 +286,10 @@ impl Page for Zenit {
             for (name, v) in r.rollback {
                 b.text(restore, &format!("{name}  ·  {v}"));
             }
+            b.hint(restore, &preview_text(&r.undo));
+            if r.undo.state != "ready" {
+                return;
+            }
             b.hint(restore,tr("Entfernt die zuletzt hinzugefügten Pakete und stoppt die Automatik. Geräte können danach ausfallen."));
             self.button(
                 b,
@@ -223,11 +306,20 @@ impl Page for Zenit {
             }
         }
     }
-    fn action(&mut self, _: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
+    fn action(&mut self, app: &mut App, cx: &mut Ctx<'_>, a: &Action) -> bool {
         if a.kind != ActionKind::Clicked || self.busy.is_some() {
             return false;
         }
-        if Some(a.source) == self.tune {
+        if Some(a.source) == self.copy {
+            if let Some(Ok(report)) = &self.report {
+                app.copy(report.summary());
+                cx.note(tr("Diagnose in die Zwischenablage kopiert."));
+            }
+            return true;
+        } else if Some(a.source) == self.history {
+            self.show_all = !self.show_all;
+            self.confirm = false;
+        } else if Some(a.source) == self.tune {
             let mut old = None;
             let saved = cx.save::<InputSettings>(|settings| {
                 let pad = &mut settings.touchpad;
@@ -276,7 +368,7 @@ impl Page for Zenit {
                     "Installation abgeschlossen. Manche Geräte benötigen einen Neustart.",
                 ));
             }
-            self.report = Some(r.clone());
+            self.report = Some(r.as_ref().clone());
             cx.out.rebuild = true;
         }
     }

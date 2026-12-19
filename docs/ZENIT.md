@@ -13,3 +13,9 @@ Für die Vorschau mit Beispieldaten `orbit-settings zenit --demo --lang de` oder
 Die Seite zeigt erkannte Plattformmodule und das passende Prozessorpaket. Über die Einstellung `zenit.bios` lässt sich die Systemfirmware getrennt vom Treiberplan prüfen. Der Bericht verwendet den lokalen fwupd-Katalog. Der Komet-Assistent kann Metadaten nach Rückfrage aktualisieren. Er verlangt vor dem Update die Eingabe UPDATE. Nur fwupd entscheidet über die endgültige Freigabe. Der automatische Paketdienst ruft diese Funktion niemals auf.
 
 Bei fehlender Unterstützung die Herstellerdokumentation für das genaue Modell prüfen. Eine leere Angebotsliste kann auch durch fehlende oder alte Metadaten entstehen. Die Paketwiederherstellung kann ein BIOS-Update nicht zurücknehmen.
+
+## Zenit 1.3
+
+Über „Prüfverlauf“ zeigt Orbit die letzte automatische Prüfung und auf Wunsch bis zu 20 Einträge in UTC. Der Kopierknopf übernimmt den Automatikstatus und die Mengen aus dem aktuellen Scan. Paketnamen, Zeitstempel, BIOS-Daten und Hardwarekennungen bleiben außen vor.
+
+Die APT-Vorschau zeigt geplante Versionen vor dem Anwenden. Bei nicht auflösbaren Abhängigkeiten, zusätzlichen Änderungen oder veralteten Rücknahmedaten blendet Orbit die betroffene Paketaktion aus. Nach einer Korrektur der Paketquellen die Hardwareprüfung erneut starten.
