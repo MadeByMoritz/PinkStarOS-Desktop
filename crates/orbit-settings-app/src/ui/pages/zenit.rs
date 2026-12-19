@@ -45,7 +45,9 @@ impl Page for Zenit {
         if let Some(op) = self.busy {
             b.text(
                 row,
-                if op == Operation::Scan {
+                if op == Operation::Wizard {
+                    tr("Im Komet-Fenster fortfahren. Danach das Fenster schließen.")
+                } else if matches!(op, Operation::Scan | Operation::Bios) {
                     tr("Hardware wird geprüft …")
                 } else {
                     tr("Änderung läuft. Eventuell ist eine Anmeldung erforderlich.")
@@ -90,6 +92,16 @@ impl Page for Zenit {
                 b.text(row, pkg);
             }
         }
+        if r.laptop {
+            let (_, platform) = b.row_with(s, tr("Laptop-Profil"));
+            let mut labels = r.platform.clone();
+            labels.extend(r.cpu.iter().cloned());
+            if labels.is_empty() {
+                b.text(platform, tr("Automatische Komponentenerkennung"));
+            } else {
+                b.hint(platform, &labels.join(" · "));
+            }
+        }
         let (_, changes) = b.row_with(s, tr("Installationsplan"));
         if r.install.is_empty() && r.load.is_empty() && r.unavailable.is_empty() {
             b.text(
@@ -109,6 +121,43 @@ impl Page for Zenit {
         if !r.install.is_empty() || !r.load.is_empty() {
             self.button(b, changes, tr("Jetzt anwenden"), Operation::Apply);
         }
+        let s = b.section(page, tr("Systemfirmware"));
+        let bios = b.row(s, "zenit.bios");
+        if let Some(info) = r.bios {
+            if !info.current.is_empty() {
+                b.text(
+                    bios,
+                    &tr!("Installiert · {version}", version = info.current),
+                );
+            }
+            let state = match info.state.as_str() {
+                "available" => tr!(
+                    "Verfügbar · {version}",
+                    version = info.available.as_deref().unwrap_or_default()
+                ),
+                "missing" => tr("fwupd fehlt.").to_owned(),
+                "pending" => tr("Neustart für das Update ausstehend.").to_owned(),
+                "unsupported" => tr("Kein unterstütztes System-BIOS erkannt.").to_owned(),
+                "ambiguous" => tr("Mehrere mögliche Geräte. Update gesperrt.").to_owned(),
+                "no-offer" => tr("Kein Update im lokalen Katalog.").to_owned(),
+                _ => tr("fwupd konnte nicht abgefragt werden.").to_owned(),
+            };
+            b.text(bios, &state);
+            if !info.power_ok {
+                b.hint(
+                    bios,
+                    tr("Netzteil anschließen und alle Systemakkus auf mindestens 50 % laden."),
+                );
+            }
+            if matches!(
+                info.state.as_str(),
+                "available" | "no-offer" | "unsupported"
+            ) {
+                self.button(b, bios, tr("Assistent in Komet öffnen"), Operation::Wizard);
+            }
+        }
+        b.hint(bios,tr("BIOS-Updates erfordern eine eigene Bestätigung. Sie sind von Automatik und Paketwiederherstellung ausgeschlossen."));
+        self.button(b, bios, tr("BIOS prüfen"), Operation::Bios);
         let s = b.section(page, tr("Systemweite Regeln"));
         let auto = b.row(s, "zenit.auto");
         b.hint(auto,tr("Prüft nach dem Start und alle sechs Stunden. Installiert fehlende Treiber und Firmware aus APT für alle Benutzer."));

@@ -475,6 +475,7 @@ pub const SETTINGS: &[Setting] = settings![
     "startup.program", Startup, mark("Programm"), mark("hinzufügen anmelden starten");
     "startup.command", Startup, mark("Befehl"), mark("hinzufügen skript anmelden starten");
     "zenit.scan", Zenit, mark("Hardwareprüfung"), mark("treiber firmware zenit");
+    "zenit.bios", Zenit, mark("BIOS und UEFI"), mark("bios uefi firmware fwupd lvfs update");
     "zenit.auto", Zenit, mark("Automatische Installation"), mark("pakete automatisch installieren");
     "zenit.restore", Zenit, mark("Wiederherstellung"), mark("installation rückgängig machen");
     "about.name", About, mark("Gerätename"), mark("hostname umbenennen computername");
